@@ -955,36 +955,45 @@ function execVoice(raw){
 
 // ── Web Speech API ────────────────────────────────
 let recog = null, micActive = false;
-function setupVoice(){
-  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  if(!SR){ document.getElementById('tip').innerHTML += '<br><span style="color:#FF4D7D">Voice: Chrome only</span>'; return; }
-  recog = new SR();
-  recog.lang = 'en-IN';
-  recog.interimResults = true;
-  recog.maxAlternatives = 3;
-  recog.continuous = false;
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 
-  recog.onstart  = ()=>{ document.getElementById('mic').classList.add('listening');
-    document.getElementById('vov').classList.add('show'); setActText('🎤 Listening…'); };
-  recog.onend    = ()=>{
-    // Auto-restart after a short delay (iOS Safari requires ~300ms gap between stop and start)
+function makeRecog(){
+  // iOS Safari requires a FRESH instance on every start — reusing the same object silently fails
+  if(!SR) return null;
+  const r = new SR();
+  r.lang = 'en-IN';
+  r.interimResults = true;
+  r.maxAlternatives = 3;
+  r.continuous = false;
+
+  r.onstart = ()=>{
+    document.getElementById('mic').classList.add('listening');
+    document.getElementById('vov').classList.add('show');
+    setActText('🎤 Listening…');
+  };
+
+  r.onend = ()=>{
+    // Auto-restart: create fresh instance every time (iOS Safari requirement)
     if(micActive){
       setTimeout(()=>{
-        if(!micActive) return; // user tapped stop during the delay
-        try{ recog.start(); }
-        catch(e){ micActive=false; document.getElementById('mic').classList.remove('listening'); }
-      }, 300);
+        if(!micActive) return;
+        recog = makeRecog();
+        if(recog){ try{ recog.start(); } catch(e){ micActive=false; document.getElementById('mic').classList.remove('listening'); } }
+      }, 450);
     } else {
       document.getElementById('mic').classList.remove('listening');
     }
   };
-  recog.onerror  = e=>{
-    if(e.error==='aborted' || e.error==='no-speech'){ return; } // normal — just restart cycle
-    micActive=false; document.getElementById('mic').classList.remove('listening');
+
+  r.onerror = e=>{
+    // 'aborted' and 'no-speech' are normal — onend will restart
+    if(e.error==='aborted' || e.error==='no-speech') return;
+    micActive=false;
+    document.getElementById('mic').classList.remove('listening');
     document.getElementById('vov').classList.remove('show');
   };
 
-  recog.onresult = e=>{
+  r.onresult = e=>{
     let interim='', final='';
     for(let i=e.resultIndex;i<e.results.length;i++){
       const t=e.results[i][0].transcript;
@@ -1003,11 +1012,23 @@ function setupVoice(){
       execVoice(final);
     }
   };
+
+  return r;
 }
+
+function setupVoice(){
+  if(!SR){
+    document.getElementById('tip').innerHTML += '<br><span style="color:#FF4D7D">Voice: Chrome only</span>';
+    return;
+  }
+  recog = makeRecog();
+}
+
 function triggerMic(){
-  if(!recog){toast('Voice: Chrome/Edge only'); return;}
-  if(micActive){ micActive=false; recog.stop(); return; }  // set false FIRST so onend won't restart
-  micActive=true; // set true before start so onend knows to restart
+  if(!SR){ toast('Voice: Chrome/Edge only'); return; }
+  if(micActive){ micActive=false; if(recog) recog.stop(); return; }
+  micActive=true;
+  recog = makeRecog(); // always fresh on first tap too
   try{ recog.start(); } catch(err){ micActive=false; }
 }
 function setActText(html){ document.getElementById('act-t').innerHTML = html; }
