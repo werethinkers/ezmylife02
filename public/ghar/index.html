@@ -1,0 +1,993 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ghar v2 — 3D Interior Simulator | Ezyourlife</title>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@400;700;900&family=Hind:wght@300;400;600&display=swap" rel="stylesheet">
+<style>
+*{margin:0;padding:0;box-sizing:border-box;}
+body{font-family:'Hind',sans-serif;background:#0D0D0D;color:#0D0D0D;display:flex;flex-direction:column;height:100vh;overflow:hidden;}
+
+/* Top bar */
+#topbar{height:48px;background:#0D0D0D;border-bottom:2px solid #FFB800;display:flex;align-items:center;padding:0 16px;gap:12px;flex-shrink:0;}
+#topbar h1{font-family:'Unbounded',sans-serif;font-size:14px;color:#FFB800;letter-spacing:-0.5px;}
+#topbar .sub{font-size:11px;color:#888;margin-top:1px;}
+#topbar .badge{background:#FF4D7D;color:#fff;font-size:10px;font-weight:700;padding:2px 8px;border-radius:10px;font-family:'Unbounded',sans-serif;}
+#topbar .spacer{flex:1;}
+#room-label{background:#FFB800;color:#0D0D0D;padding:4px 14px;border-radius:14px;font-family:'Unbounded',sans-serif;font-size:11px;font-weight:700;}
+
+/* Main layout */
+#layout{flex:1;display:flex;overflow:hidden;}
+
+/* Sidebar */
+#sidebar{width:276px;background:#FFF8F0;border-right:2px solid #0D0D0D;display:flex;flex-direction:column;overflow:hidden;flex-shrink:0;}
+#sidebar-rooms{flex:1;overflow-y:auto;scrollbar-width:thin;scrollbar-color:#FFB800 #FFF8F0;}
+
+/* Accordion */
+.acc{border-bottom:2px solid #0D0D0D;}
+.acc-trigger{width:100%;padding:11px 14px;background:#FFF8F0;border:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;font-family:'Hind',sans-serif;font-size:13px;font-weight:600;color:#0D0D0D;text-align:left;transition:background .15s;}
+.acc-trigger:hover{background:#FFE4F0;}
+.acc-trigger.open{background:#FF4D7D;color:#fff;}
+.acc-trigger .em{font-size:16px;margin-right:8px;}
+.acc-trigger .chev{font-size:10px;transition:transform .3s;}
+.acc-trigger.open .chev{transform:rotate(180deg);}
+.acc-body{max-height:0;overflow:hidden;transition:max-height .35s ease;}
+.acc-body.open{max-height:900px;}
+.acc-inner{padding:12px;background:#fff;border-top:1px solid #EBEBEB;}
+
+/* Controls */
+.ctrl-lbl{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.6px;color:#888;margin-bottom:5px;margin-top:10px;}
+.ctrl-lbl:first-child{margin-top:0;}
+.chip-row{display:flex;gap:5px;overflow-x:auto;padding-bottom:3px;scrollbar-width:none;}
+.chip-row::-webkit-scrollbar{display:none;}
+.chip{flex-shrink:0;padding:4px 10px;border:2px solid #0D0D0D;border-radius:16px;font-size:11px;font-weight:600;cursor:pointer;background:#FFF8F0;transition:all .15s;white-space:nowrap;}
+.chip:hover{background:#FFB800;border-color:#FFB800;}
+.chip.active{background:#0D0D0D;color:#FFB800;border-color:#0D0D0D;}
+.swatch-row{display:flex;gap:4px;overflow-x:auto;padding-bottom:3px;scrollbar-width:none;flex-wrap:nowrap;}
+.swatch-row::-webkit-scrollbar{display:none;}
+.sw{width:26px;height:26px;border-radius:5px;border:2px solid #0D0D0D;cursor:pointer;flex-shrink:0;transition:transform .15s;}
+.sw:hover{transform:scale(1.2);}
+.sw.active{box-shadow:0 0 0 3px #FF4D7D;}
+.cpick-row{display:flex;align-items:center;gap:6px;margin-top:6px;}
+.cpick-row input[type="color"]{width:34px;height:34px;border:2px solid #0D0D0D;border-radius:5px;cursor:pointer;padding:2px;background:none;}
+.hex-in{flex:1;padding:4px 7px;border:2px solid #0D0D0D;border-radius:5px;font-family:'Hind',sans-serif;font-size:11px;background:#FFF8F0;}
+.apply-btn{padding:4px 10px;border:2px solid #0D0D0D;border-radius:5px;background:#FFB800;font-size:11px;font-weight:700;cursor:pointer;white-space:nowrap;}
+.apply-btn:hover{background:#FF4D7D;color:#fff;}
+.light-row{display:flex;align-items:center;gap:8px;margin-top:4px;}
+.toggle{position:relative;width:40px;height:22px;flex-shrink:0;}
+.toggle input{opacity:0;width:0;height:0;}
+.tslider{position:absolute;inset:0;background:#ccc;border-radius:11px;cursor:pointer;border:2px solid #0D0D0D;transition:.3s;}
+.tslider:before{content:'';position:absolute;width:14px;height:14px;background:#fff;border-radius:50%;top:2px;left:2px;transition:.3s;}
+.toggle input:checked+.tslider{background:#FFB800;}
+.toggle input:checked+.tslider:before{transform:translateX(18px);}
+.range-in{flex:1;accent-color:#FF4D7D;cursor:pointer;}
+
+/* Canvas */
+#main{flex:1;display:flex;flex-direction:column;overflow:hidden;}
+#canvas-wrap{flex:1;position:relative;overflow:hidden;}
+#threeCanvas{display:block;width:100%;height:100%;}
+
+/* Cost panel */
+#cost-panel{width:252px;background:#FFF8F0;border-left:2px solid #0D0D0D;display:flex;flex-direction:column;overflow:hidden;flex-shrink:0;}
+#cost-head{padding:14px 14px 10px;border-bottom:2px solid #0D0D0D;background:#00BFA5;}
+#cost-head h2{font-family:'Unbounded',sans-serif;font-size:11px;color:#fff;letter-spacing:-.3px;}
+#total-cost{font-family:'Unbounded',sans-serif;font-size:24px;color:#fff;margin-top:3px;}
+#cost-rooms{flex:1;overflow-y:auto;padding:10px;scrollbar-width:thin;scrollbar-color:#00BFA5 #FFF8F0;}
+.croom{background:#fff;border:2px solid #0D0D0D;border-radius:7px;margin-bottom:9px;overflow:hidden;box-shadow:3px 3px 0 #0D0D0D;}
+.croom-head{padding:7px 10px;background:#0D0D0D;color:#FFB800;font-family:'Unbounded',sans-serif;font-size:10px;display:flex;justify-content:space-between;align-items:center;}
+.croom-body{padding:8px 10px;}
+.cl{display:flex;justify-content:space-between;font-size:11px;padding:1.5px 0;}
+.cl .lbl{color:#666;}
+.cl .val{font-weight:600;}
+.croom-tot{border-top:1px solid #EEE;margin-top:5px;padding-top:5px;display:flex;justify-content:space-between;font-weight:700;font-size:12px;}
+
+/* Voice bar */
+#voice-bar{height:68px;background:#0D0D0D;border-top:2px solid #FFB800;display:flex;align-items:center;gap:10px;padding:0 14px;flex-shrink:0;}
+#mic-btn{width:46px;height:46px;border-radius:50%;border:2px solid #FFB800;background:#FFB800;color:#0D0D0D;font-size:20px;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all .2s;flex-shrink:0;}
+#mic-btn.on{background:#FF4D7D;border-color:#FF4D7D;animation:pulse 1.2s infinite;}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(255,77,125,.4)}50%{box-shadow:0 0 0 10px rgba(255,77,125,0)}}
+#voice-info{flex:1;min-width:0;}
+#vtranscript{font-size:12px;color:#FFB800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600;}
+#vstatus{font-size:10px;color:#888;margin-top:1px;}
+#vhint{font-size:9px;color:#555;}
+.voice-label{font-family:'Unbounded',sans-serif;font-size:9px;color:#FFB800;text-align:right;flex-shrink:0;line-height:1.4;}
+
+/* Toast */
+#toast{position:fixed;bottom:80px;left:50%;transform:translateX(-50%);background:#0D0D0D;color:#FFB800;padding:7px 18px;border-radius:18px;font-size:12px;font-weight:700;opacity:0;transition:opacity .25s;pointer-events:none;z-index:999;border:2px solid #FFB800;white-space:nowrap;}
+#toast.show{opacity:1;}
+</style>
+</head>
+<body>
+
+<!-- Top bar -->
+<div id="topbar">
+  <div>
+    <div id="topbar" style="all:unset;display:flex;align-items:baseline;gap:8px;">
+      <span style="font-family:'Unbounded',sans-serif;font-size:14px;color:#FFB800;font-weight:700;">🏠 Ghar v2</span>
+      <span style="font-size:11px;color:#888;">3D Interior Simulator</span>
+      <span style="background:#FF4D7D;color:#fff;font-size:9px;font-weight:700;padding:2px 8px;border-radius:10px;font-family:'Unbounded',sans-serif;">DEMO</span>
+    </div>
+  </div>
+  <div style="flex:1;"></div>
+  <div id="room-label" style="background:#FFB800;color:#0D0D0D;padding:4px 14px;border-radius:14px;font-family:'Unbounded',sans-serif;font-size:10px;font-weight:700;">🏠 Full House View</div>
+</div>
+
+<!-- Layout -->
+<div id="layout">
+
+  <!-- Sidebar -->
+  <div id="sidebar">
+    <div id="sidebar-rooms"></div>
+  </div>
+
+  <!-- 3D Canvas -->
+  <div id="main">
+    <div id="canvas-wrap">
+      <canvas id="threeCanvas"></canvas>
+    </div>
+    <!-- Voice bar inside main -->
+    <div id="voice-bar">
+      <button id="mic-btn" title="Click to start voice command">🎤</button>
+      <div id="voice-info">
+        <div id="vtranscript">Say: "set hall wall colour blue" or "bedroom one switches schneider"</div>
+        <div id="vstatus">🔴 Click mic to activate voice • Free • No AI cost</div>
+        <div id="vhint">Rooms: hall · bedroom one/two · kitchen · mandir | Brands: legrand · hettich · kajaria · duroflex · asian paints…</div>
+      </div>
+      <div class="voice-label">VOICE<br>CTRL</div>
+    </div>
+  </div>
+
+  <!-- Cost panel -->
+  <div id="cost-panel">
+    <div id="cost-head">
+      <h2>💰 Cost Estimate</h2>
+      <div id="total-cost">₹0</div>
+    </div>
+    <div id="cost-rooms"></div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+'use strict';
+// ================================================================
+// DATA
+// ================================================================
+const ROOMS = {
+  hall:    {key:'hall',    name:'Hall / Living', emoji:'🛋️',x:0,z:0,w:6,d:4, lightOn:true, brightness:85, temp:'warm',   wall:'#F0EBE0',floor:'marble_white',paint:'asian paints',tiles:'kajaria',switches:'legrand',  hardware:'hettich'},
+  bedroom1:{key:'bedroom1',name:'Bedroom 1',    emoji:'🛏️',x:6,z:4,w:4,d:4, lightOn:true, brightness:70, temp:'warm',   wall:'#E0EAF5',floor:'wood_teak',   paint:'asian paints',tiles:'kajaria',switches:'legrand',  hardware:'hettich',mattress:'wakefit',  bedSize:'queen',bedColor:'#5C3317'},
+  bedroom2:{key:'bedroom2',name:'Bedroom 2',    emoji:'🛏️',x:6,z:0,w:4,d:4, lightOn:true, brightness:65, temp:'warm',   wall:'#E5F5E0',floor:'wood_teak',   paint:'berger',      tiles:'kajaria',switches:'legrand',  hardware:'hettich',mattress:'sleepwell',bedSize:'double',bedColor:'#4A3728'},
+  kitchen: {key:'kitchen', name:'Kitchen',      emoji:'🍳',x:0,z:4,w:4,d:4, lightOn:true, brightness:100,temp:'cool',   wall:'#F5F5F5',floor:'tiles_white', paint:'nerolac',     tiles:'somany', switches:'havells',  hardware:'ebco'},
+  mandir:  {key:'mandir',  name:'Mandir',       emoji:'🪔',x:4,z:4,w:2,d:4, lightOn:true, brightness:100,temp:'warm',   wall:'#FFF8DC',floor:'marble_cream',paint:'indigo',      tiles:'kajaria',switches:'anchor',   hardware:'godrej'},
+};
+
+const FLOORS = {
+  marble_white:{label:'Marble White', col:'#F5F5F5',r:.08,price:120,type:'marble'},
+  marble_cream:{label:'Marble Cream', col:'#F5EDD5',r:.12,price:110,type:'marble'},
+  marble_black:{label:'Black Marble', col:'#1C1C1C',r:.15,price:150,type:'marble'},
+  tiles_white: {label:'White Tiles',  col:'#EBEBEB',r:.35,price:70, type:'tiles'},
+  tiles_grey:  {label:'Grey Tiles',   col:'#9E9E9E',r:.45,price:65, type:'tiles'},
+  wood_teak:   {label:'Teak Wood',    col:'#8B5E3C',r:.65,price:180,type:'wood'},
+  wood_oak:    {label:'Oak Wood',     col:'#C8A87A',r:.60,price:160,type:'wood'},
+  kota_stone:  {label:'Kota Stone',   col:'#7A9E8E',r:.85,price:55, type:'stone'},
+  red_oxide:   {label:'Red Oxide',    col:'#8B2020',r:.75,price:40, type:'cement'},
+  cement_grey: {label:'Cement Grey',  col:'#787878',r:.90,price:45, type:'cement'},
+};
+
+const BRANDS = {
+  paint:{
+    'asian paints':{price:20,label:'Asian Paints'},
+    'berger':       {price:18,label:'Berger'},
+    'nerolac':      {price:16,label:'Nerolac'},
+    'dulux':        {price:24,label:'Dulux'},
+    'indigo':       {price:19,label:'Indigo'},
+  },
+  tiles:{
+    'kajaria':      {price:85, label:'Kajaria'},
+    'somany':       {price:75, label:'Somany'},
+    'nitco':        {price:95, label:'Nitco'},
+    'johnson':      {price:90, label:'Johnson'},
+    'orientbell':   {price:65, label:'Orientbell'},
+    'asian granito':{price:70, label:'Asian Granito'},
+  },
+  switches:{
+    'legrand':  {price:850,label:'Legrand'},
+    'havells':  {price:700,label:'Havells'},
+    'anchor':   {price:400,label:'Anchor'},
+    'schneider':{price:950,label:'Schneider'},
+    'gm':       {price:500,label:'GM'},
+    'wipro':    {price:600,label:'Wipro'},
+  },
+  hardware:{
+    'hettich':{price:1800,label:'Hettich'},
+    'hafele':  {price:2500,label:'Häfele'},
+    'ebco':    {price:900, label:'Ebco'},
+    'godrej':  {price:1200,label:'Godrej'},
+  },
+  mattress:{
+    'springfit': {price:28000,label:'Springfit'},
+    'duroflex':  {price:32000,label:'Duroflex'},
+    'sleepwell': {price:20000,label:'Sleepwell'},
+    'peps':      {price:18000,label:'Peps'},
+    'kurlon':    {price:14000,label:'Kurlon'},
+    'wakefit':   {price:16000,label:'Wakefit'},
+  },
+};
+
+const BED_SIZES = {
+  single:{w:.9, d:1.9,label:'Single (3×6)'},
+  double:{w:1.2,d:1.9,label:'Double (4×6)'},
+  queen: {w:1.5,d:2.0,label:'Queen (5×6.5)'},
+  king:  {w:1.8,d:2.0,label:'King (6×6.5)'},
+};
+
+const ROOM_AREAS = {
+  hall:    {floor:258,wall:646,switches:10,hardware:2, furniture:85000},
+  bedroom1:{floor:172,wall:517,switches:8, hardware:4, furniture:95000},
+  bedroom2:{floor:172,wall:517,switches:8, hardware:3, furniture:85000},
+  kitchen: {floor:172,wall:517,switches:6, hardware:6, furniture:65000},
+  mandir:  {floor:86, wall:388,switches:4, hardware:2, furniture:25000},
+};
+
+const COLORS = {
+  'white':'#FFFFFF','cream':'#FFFDE7','beige':'#F5F5DC','ivory':'#FFFFF0',
+  'light grey':'#D3D3D3','grey':'#808080','gray':'#808080','dark grey':'#404040','charcoal':'#36454F',
+  'black':'#1A1A1A','silver':'#C0C0C0',
+  'red':'#CC2200','crimson':'#DC143C','maroon':'#800000',
+  'rose':'#FF007F','pink':'#FF69B4','coral':'#FF6B6B','salmon':'#FA8072','peach':'#FFDAB9',
+  'orange':'#FF8C00','amber':'#FFBF00',
+  'yellow':'#FFD700','gold':'#DAA520','wheat':'#F5DEB3',
+  'lime':'#32CD32','green':'#228B22','olive':'#6B8E23','sage':'#8FBC8F','mint':'#98FF98',
+  'teal':'#008080','cyan':'#00CED1','aqua':'#00CED1','turquoise':'#40E0D0',
+  'blue':'#1E5FBF','sky blue':'#87CEEB','navy':'#000080','royal blue':'#4169E1',
+  'indigo':'#4B0082','violet':'#7F00FF','purple':'#800080','lavender':'#967BB6',
+  'magenta':'#FF00FF',
+  'brown':'#8B4513','chocolate':'#D2691E','tan':'#D2B48C',
+  'off white':'#FAF9F6','warm white':'#FFF5E6','cool white':'#F0F8FF',
+  'blush':'#FFB6C1','dusty rose':'#DCAE96','taupe':'#B0A090','slate':'#708090',
+  'mustard':'#FFDB58','rust':'#B7410E','terracotta':'#E2725B',
+};
+
+const PAINT_SWATCHES = [
+  '#F0EBE0','#FFFDE7','#FFF8DC','#FCE4EC','#E3F2FD',
+  '#E8F5E9','#F3E5F5','#FFF3E0','#E0F7FA','#F5F5DC',
+  '#E8E0D8','#D7EAF5','#E5F5E0','#F5EDD5','#FFF0E6',
+  '#1A237E','#B71C1C','#1B5E20','#4A148C','#E65100',
+];
+
+// ================================================================
+// THREE.JS SCENE
+// ================================================================
+const canvas = document.getElementById('threeCanvas');
+const renderer = new THREE.WebGLRenderer({canvas, antialias:true});
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.1;
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color('#1A1A2E');
+scene.fog = new THREE.Fog('#1A1A2E',22,55);
+
+const camera = new THREE.PerspectiveCamera(55,1,.1,100);
+camera.position.set(5,11,16);
+
+const controls = new THREE.OrbitControls(camera,renderer.domElement);
+controls.enableDamping = true;
+controls.dampingFactor = .07;
+controls.target.set(5,1.5,4);
+controls.maxPolarAngle = Math.PI/2.05;
+controls.minDistance = 3;
+controls.maxDistance = 28;
+
+// Ambient
+scene.add(new THREE.AmbientLight(0xffffff,.30));
+// Hemisphere
+scene.add(new THREE.HemisphereLight(0xFFFDE7,0x334,0.25));
+
+const c3 = h => new THREE.Color(h);
+const stdMat = (col,rough=.75,metal=0,opt={}) => new THREE.MeshStandardMaterial({color:c3(col),roughness:rough,metalness:metal,...opt});
+
+const T=.13, CH=3.0, DH=2.1, DW=.9;
+
+const floorMeshes={}, wallPanels={}, ptLights={}, bedGroups={}, bedMats={}, matMeshes={};
+
+function mkBox(w,h,d,mat,x,y,z){
+  const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);
+  m.position.set(x,y,z);
+  m.castShadow=true; m.receiveShadow=true;
+  scene.add(m); return m;
+}
+
+// Exterior walls
+function buildExterior(){
+  const em=stdMat('#E8E4E0',.85,.03);
+  mkBox(10.26,CH,T,em,5,CH/2,-T/2);           // S
+  mkBox(10.26,CH,T,em,5,CH/2,8+T/2);          // N
+  mkBox(T,CH,8,em,-T/2,CH/2,4);               // W
+  mkBox(T,CH,8,em,10+T/2,CH/2,4);             // E
+}
+
+// Horizontal wall (along X) with optional door
+function wallH(x1,x2,z,m,dcx){
+  const y=CH/2,ab=CH-DH;
+  if(dcx==null){mkBox(x2-x1,CH,T,m,(x1+x2)/2,y,z);}
+  else{
+    const le=dcx-DW/2,rs=dcx+DW/2;
+    if(le>x1) mkBox(le-x1,CH,T,m,(x1+le)/2,y,z);
+    if(rs<x2)  mkBox(x2-rs,CH,T,m,(rs+x2)/2,y,z);
+    mkBox(DW,ab,T,m,dcx,DH+ab/2,z);
+  }
+}
+
+// Vertical wall (along Z) with optional door
+function wallV(z1,z2,x,m,dcz){
+  const y=CH/2,ab=CH-DH;
+  if(dcz==null){mkBox(T,CH,z2-z1,m,x,y,(z1+z2)/2);}
+  else{
+    const be=dcz-DW/2,ts=dcz+DW/2;
+    if(be>z1) mkBox(T,CH,be-z1,m,x,y,(z1+be)/2);
+    if(ts<z2)  mkBox(T,CH,z2-ts,m,x,y,(ts+z2)/2);
+    mkBox(T,ab,DW,m,x,DH+ab/2,dcz);
+  }
+}
+
+function buildInterior(){
+  const im=stdMat('#DDDBD8',.85,0);
+  wallV(0,4, 6,im,2);    // Hall|BR2
+  wallH(0,4, 4,im,2);    // Hall|Kitchen
+  wallH(4,6, 4,im,5);    // Hall|Mandir
+  wallV(4,8, 4,im,6);    // Kitchen|Mandir
+  wallV(4,8, 6,im,6);    // Mandir|BR1
+  wallH(6,10,4,im,8);    // BR2|BR1
+}
+
+function buildFloors(){
+  Object.values(ROOMS).forEach(r=>{
+    const F=FLOORS[r.floor];
+    const mat=stdMat(F.col,F.r,.01);
+    const m=new THREE.Mesh(new THREE.BoxGeometry(r.w-.02,.05,r.d-.02),mat);
+    m.position.set(r.x+r.w/2,.025,r.z+r.d/2);
+    m.receiveShadow=true; scene.add(m);
+    floorMeshes[r.key]=m;
+  });
+}
+
+function buildWallPanels(){
+  Object.values(ROOMS).forEach(r=>{
+    const panels=[];
+    const h=CH-.12; const ofs=.015;
+    const mkP=(w,d,px,pz)=>{
+      const mat=stdMat(r.wall,.9,0,{side:THREE.FrontSide});
+      const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);
+      m.position.set(px,h/2+.06,pz);
+      scene.add(m); panels.push(m);
+    };
+    mkP(r.w-.06,.01, r.x+r.w/2, r.z+ofs);         // S
+    mkP(r.w-.06,.01, r.x+r.w/2, r.z+r.d-ofs);     // N
+    mkP(.01,r.d-.06, r.x+ofs,   r.z+r.d/2);        // W
+    mkP(.01,r.d-.06, r.x+r.w-ofs, r.z+r.d/2);     // E
+    wallPanels[r.key]=panels;
+  });
+}
+
+function buildLights(){
+  Object.values(ROOMS).forEach(r=>{
+    const ptl=new THREE.PointLight(0xFFFDE7,0,8);
+    ptl.position.set(r.x+r.w/2,CH-.25,r.z+r.d/2);
+    ptl.castShadow=true;
+    ptl.shadow.mapSize.set(512,512);
+    scene.add(ptl);
+    ptLights[r.key]=ptl;
+    // Bulb glow
+    const bulbMat=new THREE.MeshStandardMaterial({color:0xFFFFDD,emissive:0xFFFFDD,emissiveIntensity:2});
+    const bulb=new THREE.Mesh(new THREE.SphereGeometry(.07,8,8),bulbMat);
+    bulb.position.copy(ptl.position);
+    scene.add(bulb);
+  });
+}
+
+function applyRoomLight(key){
+  const r=ROOMS[key]; const ptl=ptLights[key]; if(!ptl)return;
+  ptl.intensity=r.lightOn?(r.brightness/100)*1.9:0;
+  ptl.color.set(r.temp==='warm'?0xFFFDE7:r.temp==='cool'?0xEEF4FF:0xFFFFFF);
+}
+
+function applyWallColor(key,hex){
+  ROOMS[key].wall=hex;
+  wallPanels[key]?.forEach(m=>m.material.color.set(c3(hex)));
+}
+
+function applyFloor(key,fk){
+  ROOMS[key].floor=fk;
+  const F=FLOORS[fk];
+  if(floorMeshes[key]){
+    floorMeshes[key].material.color.set(c3(F.col));
+    floorMeshes[key].material.roughness=F.r;
+  }
+}
+
+// Mattress colors by brand
+const MATT_COLS={'springfit':'#F5E6D3','duroflex':'#E8D5C4','sleepwell':'#EEE8D5','peps':'#F0E8DC','kurlon':'#E5D8C8','wakefit':'#F2EDE6'};
+
+function buildBed(key){
+  const r=ROOMS[key];
+  if(!r.bedSize) return;
+  const BS=BED_SIZES[r.bedSize];
+  const cx=r.x+r.w/2;
+  // Position bed along back wall
+  const cz=key==='bedroom2' ? r.z+1.1 : r.z+r.d-1.1;
+
+  const grp=new THREE.Group();
+  const bmat=new THREE.MeshStandardMaterial({color:c3(r.bedColor||'#5C3317'),roughness:.8,metalness:.05});
+  bedMats[key]=bmat;
+
+  // Frame base
+  const frame=new THREE.Mesh(new THREE.BoxGeometry(BS.w+.12,.22,BS.d+.12),bmat);
+  frame.position.set(0,.11,0); frame.castShadow=true; grp.add(frame);
+
+  // Legs
+  const lpos=[[ .44,-.38],[ .44,.38],[-.44,-.38],[-.44,.38]];
+  lpos.forEach(([dx,dz])=>{
+    const leg=new THREE.Mesh(new THREE.BoxGeometry(.07,.2,.07),bmat);
+    leg.position.set(dx*(BS.w/.88),-.1,dz*(BS.d/1.88));
+    grp.add(leg);
+  });
+
+  // Headboard
+  const hb=new THREE.Mesh(new THREE.BoxGeometry(BS.w+.12,.85,.09),bmat.clone());
+  hb.position.set(0,.55,-(BS.d/2+.06));
+  hb.castShadow=true; grp.add(hb);
+
+  // Mattress
+  const mmat=new THREE.MeshStandardMaterial({color:c3(MATT_COLS[r.mattress]||'#F0EDE6'),roughness:.92,metalness:0});
+  const mattress=new THREE.Mesh(new THREE.BoxGeometry(BS.w-.04,.2,BS.d-.04),mmat);
+  mattress.position.set(0,.32,0); mattress.castShadow=true; grp.add(mattress);
+  matMeshes[key]=mattress;
+
+  // Pillows
+  const pmmat=stdMat('#FFF5F0',.95,0);
+  [-0.3,0.3].forEach(px=>{
+    const p=new THREE.Mesh(new THREE.BoxGeometry(.45,.1,.35),pmmat);
+    p.position.set(BS.w>.9?px:0,.47,-(BS.d/2-.28));
+    grp.add(p);
+  });
+
+  // Blanket
+  const blmat=stdMat(r.bedColor||'#5C3317',.9,0);
+  const bl=new THREE.Mesh(new THREE.BoxGeometry(BS.w-.06,.06,BS.d*.55),blmat);
+  bl.position.set(0,.44,BS.d*.12); grp.add(bl);
+
+  grp.position.set(cx,0,cz);
+  if(key==='bedroom2') grp.rotation.y=Math.PI; // headboard toward south wall
+  scene.add(grp);
+  bedGroups[key]=grp;
+}
+
+function applyBedColor(key,hex){
+  ROOMS[key].bedColor=hex;
+  if(bedMats[key]) bedMats[key].color.set(c3(hex));
+}
+
+function applyBedSize(key,sk){
+  ROOMS[key].bedSize=sk;
+  if(bedGroups[key]){scene.remove(bedGroups[key]);bedGroups[key].traverse(c=>{if(c.geometry)c.geometry.dispose();});delete bedGroups[key];}
+  buildBed(key); updateCost();
+}
+
+function applyMattress(key,brand){
+  ROOMS[key].mattress=brand;
+  if(matMeshes[key]) matMeshes[key].material.color.set(c3(MATT_COLS[brand]||'#F0EDE6'));
+  updateCost();
+}
+
+function buildKitchen(){
+  const cm=stdMat('#E0D8D0',.65,.08), top=stdMat('#C8C0B0',.3,.2);
+  const splash=stdMat('#E8F5F5',.7,.0);
+  mkBox(3.6,.92,.6,cm,  2,.46,7.6);     // back counter
+  mkBox(3.6,.04,.62,top,2,.94,7.6);     // top
+  mkBox(.6,.92,2.0,cm,  .3,.46,5.9);    // side counter
+  mkBox(.62,.04,2.0,top,.3,.94,5.9);    // side top
+  mkBox(3.6,1.0,.03,splash,2,1.5,7.78); // splashback
+  // Cabinet below counter
+  const cabM=stdMat('#D0C8C0',.75,0);
+  mkBox(3.6,.88,.56,cabM,2,.44,7.6);
+}
+
+function buildMandir(){
+  const wm=stdMat('#C8A87A',.7,.05), gm=stdMat('#DAA520',.3,.7);
+  // Main shelf
+  mkBox(1.6,.06,.5,wm, 5,2.0,7.65);
+  // Back panel
+  mkBox(1.6,1.4,.04,wm,5,2.73,7.84);
+  // Side panels
+  mkBox(.04,1.4,.5,wm,4.22,2.73,7.65);
+  mkBox(.04,1.4,.5,wm,5.78,2.73,7.65);
+  // Top arch
+  mkBox(1.68,.12,.04,wm,5,3.46,7.84);
+  // Diya
+  const diya=new THREE.Mesh(new THREE.CylinderGeometry(.06,.09,.07,8),gm);
+  diya.position.set(5,2.08,7.5); scene.add(diya);
+  // Diya glow
+  const dl=new THREE.PointLight(0xFF8800,.7,1.8);
+  dl.position.set(5,2.15,7.4); scene.add(dl);
+  // Incense
+  const incM=stdMat('#D4A85A',.8,.0);
+  mkBox(.015,.35,.015,incM,4.85,2.26,7.5);
+  mkBox(.015,.35,.015,incM,5.15,2.26,7.5);
+}
+
+function buildHallFurniture(){
+  const sofaM=stdMat('#8B7355',.9,0), cushM=stdMat('#C4A882',.95,0);
+  // Sofa
+  mkBox(2.4,.52,.8,sofaM,3,.26,.82);
+  mkBox(2.4,.5,.14,sofaM,3,.67,.52);
+  mkBox(.14,.52,.8,sofaM,1.87,.67,.82);
+  mkBox(.14,.52,.8,sofaM,4.13,.67,.82);
+  mkBox(.72,.14,.62,cushM,2.5,.61,.85);
+  mkBox(.72,.14,.62,cushM,3.0,.61,.85);
+  mkBox(.72,.14,.62,cushM,3.5,.61,.85);
+  // Coffee table
+  const ctM=stdMat('#5C4033',.5,.1);
+  mkBox(1.1,.04,.65,ctM,3,.4,2.0);
+  [[-.48,-.28],[-.48,.28],[.48,-.28],[.48,.28]].forEach(([dx,dz])=>mkBox(.06,.4,.06,ctM,3+dx,.2,2+dz));
+  // TV unit
+  const tvM=stdMat('#2C2C2C',.4,.2);
+  mkBox(2.0,.6,.35,tvM,3,.3,3.75);
+  mkBox(1.8,.85,.02,tvM,3,.75+.42,3.73);  // TV screen
+  // Rug
+  const rugM=new THREE.MeshStandardMaterial({color:c3('#B07040'),roughness:.95,metalness:0});
+  const rug=new THREE.Mesh(new THREE.BoxGeometry(3.0,.005,2.0),rugM);
+  rug.position.set(3,.028,1.8); rug.receiveShadow=true; scene.add(rug);
+}
+
+function buildCeilings(){
+  Object.values(ROOMS).forEach(r=>{
+    const cm=stdMat('#FFFFFF',.9,0,{transparent:true,opacity:.05});
+    const m=new THREE.Mesh(new THREE.BoxGeometry(r.w-.06,.04,r.d-.06),cm);
+    m.position.set(r.x+r.w/2,CH+.02,r.z+r.d/2);
+    scene.add(m);
+  });
+}
+
+// Build scene
+buildExterior(); buildInterior(); buildFloors(); buildWallPanels(); buildLights();
+buildBed('bedroom1'); buildBed('bedroom2');
+buildKitchen(); buildMandir(); buildHallFurniture(); buildCeilings();
+Object.keys(ROOMS).forEach(k=>applyRoomLight(k));
+
+// ================================================================
+// COST ENGINE
+// ================================================================
+function calcRoomCost(key){
+  const r=ROOMS[key]; const A=ROOM_AREAS[key]; const F=FLOORS[r.floor];
+  let floorP=F.price;
+  if(F.type==='tiles' && r.tiles) floorP=(BRANDS.tiles[r.tiles]||{price:70}).price;
+  const floorC=A.floor*floorP;
+  const wallC=A.wall*(BRANDS.paint[r.paint]||BRANDS.paint['asian paints']).price;
+  const swC=A.switches*(BRANDS.switches[r.switches]||BRANDS.switches['legrand']).price;
+  const hwC=A.hardware*(BRANDS.hardware[r.hardware]||BRANDS.hardware['hettich']).price;
+  const mattC=r.mattress?(BRANDS.mattress[r.mattress]?.price||0):0;
+  const furniture=A.furniture+mattC;
+  return{floor:floorC,wall:wallC,switches:swC,hardware:hwC,mattress:mattC,furniture:A.furniture,total:floorC+wallC+swC+hwC+furniture};
+}
+
+function fmt(n){
+  if(n>=10000000) return '₹'+(n/10000000).toFixed(1)+'Cr';
+  if(n>=100000)   return '₹'+(n/100000).toFixed(1)+'L';
+  if(n>=1000)     return '₹'+(n/1000).toFixed(1)+'K';
+  return '₹'+Math.round(n);
+}
+
+function updateCost(){
+  let grand=0;
+  const el=document.getElementById('cost-rooms');
+  el.innerHTML='';
+  Object.values(ROOMS).forEach(r=>{
+    const c=calcRoomCost(r.key); grand+=c.total;
+    const d=document.createElement('div'); d.className='croom';
+    d.innerHTML=`<div class="croom-head"><span>${r.emoji} ${r.name}</span><span>${fmt(c.total)}</span></div>
+    <div class="croom-body">
+      <div class="cl"><span class="lbl">Floor · ${FLOORS[r.floor].label}</span><span class="val">${fmt(c.floor)}</span></div>
+      <div class="cl"><span class="lbl">Paint · ${BRANDS.paint[r.paint]?.label||''}</span><span class="val">${fmt(c.wall)}</span></div>
+      <div class="cl"><span class="lbl">Switches · ${BRANDS.switches[r.switches]?.label||''}</span><span class="val">${fmt(c.switches)}</span></div>
+      <div class="cl"><span class="lbl">Hardware · ${BRANDS.hardware[r.hardware]?.label||''}</span><span class="val">${fmt(c.hardware)}</span></div>
+      ${r.mattress?`<div class="cl"><span class="lbl">Mattress · ${BRANDS.mattress[r.mattress]?.label||''}</span><span class="val">${fmt(c.mattress)}</span></div>`:''}
+      <div class="croom-tot"><span>Furniture & furnishings</span><span>${fmt(c.furniture)}</span></div>
+      <div class="croom-tot" style="color:#00BFA5;"><span>Room Total</span><span>${fmt(c.total)}</span></div>
+    </div>`;
+    el.appendChild(d);
+  });
+  document.getElementById('total-cost').textContent=fmt(grand);
+}
+
+// ================================================================
+// UI — SIDEBAR ACCORDIONS
+// ================================================================
+function buildUI(){
+  const cont=document.getElementById('sidebar-rooms');
+  cont.innerHTML='';
+  Object.values(ROOMS).forEach(r=>{
+    const isBed=r.mattress!==undefined;
+    const acc=document.createElement('div');
+    acc.className='acc';
+    acc.innerHTML=`
+<button class="acc-trigger" data-key="${r.key}">
+  <span><span class="em">${r.emoji}</span>${r.name}</span>
+  <span class="chev">▼</span>
+</button>
+<div class="acc-body" id="acc-${r.key}">
+<div class="acc-inner">
+
+<div class="ctrl-lbl">🎨 Wall Colour</div>
+<div class="swatch-row" id="sw-${r.key}">
+${PAINT_SWATCHES.map(c=>`<div class="sw${r.wall===c?' active':''}" style="background:${c}" data-room="${r.key}" data-swatch="${c}" title="${c}"></div>`).join('')}
+</div>
+<div class="cpick-row">
+  <input type="color" id="cp-${r.key}" value="${r.wall}">
+  <input type="text" class="hex-in" id="ch-${r.key}" value="${r.wall}" maxlength="7" placeholder="#RRGGBB">
+  <button class="apply-btn" data-aply="${r.key}">Apply</button>
+</div>
+
+<div class="ctrl-lbl">🖌️ Paint Brand</div>
+<div class="chip-row" id="pb-${r.key}">
+${Object.entries(BRANDS.paint).map(([k,v])=>`<div class="chip${r.paint===k?' active':''}" data-room="${r.key}" data-paint="${k}">${v.label}</div>`).join('')}
+</div>
+
+<div class="ctrl-lbl">🪵 Floor Material</div>
+<div class="chip-row" id="fl-${r.key}">
+${Object.entries(FLOORS).map(([k,v])=>`<div class="chip${r.floor===k?' active':''}" data-room="${r.key}" data-floor="${k}">${v.label}</div>`).join('')}
+</div>
+
+<div class="ctrl-lbl">🏷️ Tile Brand</div>
+<div class="chip-row" id="tb-${r.key}">
+${Object.entries(BRANDS.tiles).map(([k,v])=>`<div class="chip${r.tiles===k?' active':''}" data-room="${r.key}" data-tiles="${k}">${v.label}</div>`).join('')}
+</div>
+
+<div class="ctrl-lbl">🔌 Switches</div>
+<div class="chip-row" id="swb-${r.key}">
+${Object.entries(BRANDS.switches).map(([k,v])=>`<div class="chip${r.switches===k?' active':''}" data-room="${r.key}" data-sw="${k}">${v.label}</div>`).join('')}
+</div>
+
+<div class="ctrl-lbl">🔧 Hardware / Fittings</div>
+<div class="chip-row" id="hwb-${r.key}">
+${Object.entries(BRANDS.hardware).map(([k,v])=>`<div class="chip${r.hardware===k?' active':''}" data-room="${r.key}" data-hw="${k}">${v.label}</div>`).join('')}
+</div>
+
+${isBed?`
+<div class="ctrl-lbl">🛏️ Bed Size</div>
+<div class="chip-row" id="bsz-${r.key}">
+${Object.entries(BED_SIZES).map(([k,v])=>`<div class="chip${r.bedSize===k?' active':''}" data-room="${r.key}" data-bsz="${k}">${v.label}</div>`).join('')}
+</div>
+
+<div class="ctrl-lbl">💤 Mattress Brand</div>
+<div class="chip-row" id="mb-${r.key}">
+${Object.entries(BRANDS.mattress).map(([k,v])=>`<div class="chip${r.mattress===k?' active':''}" data-room="${r.key}" data-matt="${k}">${v.label}</div>`).join('')}
+</div>
+
+<div class="ctrl-lbl">🎨 Bed Colour</div>
+<div class="cpick-row">
+  <input type="color" id="bcp-${r.key}" value="${r.bedColor||'#5C3317'}">
+  <input type="text" class="hex-in" id="bch-${r.key}" value="${r.bedColor||'#5C3317'}" maxlength="7">
+  <button class="apply-btn" data-baply="${r.key}">Apply</button>
+</div>
+`:''}
+
+<div class="ctrl-lbl">💡 Lighting</div>
+<div class="light-row">
+  <label class="toggle"><input type="checkbox" id="lt-${r.key}"${r.lightOn?' checked':''}><div class="tslider"></div></label>
+  <span style="font-size:11px;color:#888;width:22px;">${r.lightOn?'On':'Off'}</span>
+  <input type="range" class="range-in" min="10" max="100" value="${r.brightness}" id="br-${r.key}">
+  <span id="brv-${r.key}" style="font-size:10px;width:28px;text-align:right;">${r.brightness}%</span>
+</div>
+<div class="ctrl-lbl">Colour Temp</div>
+<div class="chip-row">
+  <div class="chip${r.temp==='warm'?' active':''}" data-room="${r.key}" data-temp="warm">🟡 Warm</div>
+  <div class="chip${r.temp==='cool'?' active':''}" data-room="${r.key}" data-temp="cool">🔵 Cool</div>
+  <div class="chip${r.temp==='neutral'?' active':''}" data-room="${r.key}" data-temp="neutral">⚪ Neutral</div>
+</div>
+
+</div>
+</div>`;
+    cont.appendChild(acc);
+  });
+
+  // Event delegation
+  cont.addEventListener('click',e=>{
+    const t=e.target;
+
+    // Accordion trigger
+    const tr=t.closest('.acc-trigger');
+    if(tr){
+      const k=tr.dataset.key;
+      const body=document.getElementById(`acc-${k}`);
+      const wasOpen=tr.classList.contains('open');
+      document.querySelectorAll('.acc-trigger').forEach(x=>x.classList.remove('open'));
+      document.querySelectorAll('.acc-body').forEach(x=>x.classList.remove('open'));
+      if(!wasOpen){
+        tr.classList.add('open');
+        body.classList.add('open');
+        const r=ROOMS[k];
+        camTarget.set(r.x+r.w/2,1.5,r.z+r.d/2);
+        document.getElementById('room-label').textContent=`${r.emoji} ${r.name}`;
+      } else {
+        document.getElementById('room-label').textContent='🏠 Full House View';
+        camTarget.set(5,1.5,4);
+      }
+      return;
+    }
+
+    // Swatch
+    if(t.dataset.swatch){
+      const{room,swatch}=t.dataset;
+      applyWallColor(room,swatch);
+      document.getElementById(`cp-${room}`).value=swatch;
+      document.getElementById(`ch-${room}`).value=swatch;
+      document.querySelectorAll(`#sw-${room} .sw`).forEach(s=>s.classList.remove('active'));
+      t.classList.add('active');
+      updateCost(); return;
+    }
+    // Paint brand
+    if(t.dataset.paint){const{room,paint}=t.dataset;ROOMS[room].paint=paint;document.querySelectorAll(`#pb-${room} .chip`).forEach(c=>c.classList.remove('active'));t.classList.add('active');updateCost();toast(`🖌️ ${BRANDS.paint[paint].label} paint`);return;}
+    // Floor
+    if(t.dataset.floor){const{room,floor}=t.dataset;applyFloor(room,floor);document.querySelectorAll(`#fl-${room} .chip`).forEach(c=>c.classList.remove('active'));t.classList.add('active');updateCost();return;}
+    // Tiles brand
+    if(t.dataset.tiles){const{room,tiles}=t.dataset;ROOMS[room].tiles=tiles;document.querySelectorAll(`#tb-${room} .chip`).forEach(c=>c.classList.remove('active'));t.classList.add('active');updateCost();toast(`🏷️ ${BRANDS.tiles[tiles].label} tiles`);return;}
+    // Switches
+    if(t.dataset.sw){const{room,sw}=t.dataset;ROOMS[room].switches=sw;document.querySelectorAll(`#swb-${room} .chip`).forEach(c=>c.classList.remove('active'));t.classList.add('active');updateCost();toast(`🔌 ${BRANDS.switches[sw].label}`);return;}
+    // Hardware
+    if(t.dataset.hw){const{room,hw}=t.dataset;ROOMS[room].hardware=hw;document.querySelectorAll(`#hwb-${room} .chip`).forEach(c=>c.classList.remove('active'));t.classList.add('active');updateCost();toast(`🔧 ${BRANDS.hardware[hw].label}`);return;}
+    // Bed size
+    if(t.dataset.bsz){const{room,bsz}=t.dataset;applyBedSize(room,bsz);document.querySelectorAll(`#bsz-${room} .chip`).forEach(c=>c.classList.remove('active'));t.classList.add('active');toast(`🛏️ ${BED_SIZES[bsz].label} bed`);return;}
+    // Mattress
+    if(t.dataset.matt){const{room,matt}=t.dataset;applyMattress(room,matt);document.querySelectorAll(`#mb-${room} .chip`).forEach(c=>c.classList.remove('active'));t.classList.add('active');toast(`💤 ${BRANDS.mattress[matt].label}`);return;}
+    // Apply wall color btn
+    if(t.dataset.aply){const k=t.dataset.aply;const h=document.getElementById(`ch-${k}`).value;if(/^#[0-9A-Fa-f]{6}$/.test(h)){applyWallColor(k,h);updateCost();}return;}
+    // Apply bed color btn
+    if(t.dataset.baply){const k=t.dataset.baply;const h=document.getElementById(`bch-${k}`).value;if(/^#[0-9A-Fa-f]{6}$/.test(h)){applyBedColor(k,h);}return;}
+    // Temp
+    if(t.dataset.temp){const{room,temp}=t.dataset;ROOMS[room].temp=temp;applyRoomLight(room);document.querySelectorAll(`[data-room="${room}"][data-temp]`).forEach(c=>c.classList.remove('active'));t.classList.add('active');return;}
+  });
+
+  cont.addEventListener('input',e=>{
+    const t=e.target;
+    // Color picker - wall
+    if(t.type==='color'&&t.id.startsWith('cp-')){const k=t.id.slice(3);applyWallColor(k,t.value);document.getElementById(`ch-${k}`).value=t.value;updateCost();}
+    // Color picker - bed
+    if(t.type==='color'&&t.id.startsWith('bcp-')){const k=t.id.slice(4);applyBedColor(k,t.value);document.getElementById(`bch-${k}`).value=t.value;}
+    // Light toggle
+    if(t.type==='checkbox'&&t.id.startsWith('lt-')){const k=t.id.slice(3);ROOMS[k].lightOn=t.checked;applyRoomLight(k);}
+    // Brightness
+    if(t.type==='range'&&t.id.startsWith('br-')){const k=t.id.slice(3);ROOMS[k].brightness=+t.value;document.getElementById(`brv-${k}`).textContent=t.value+'%';applyRoomLight(k);}
+  });
+}
+
+function syncChips(){
+  Object.values(ROOMS).forEach(r=>{
+    const qs=(id,attr)=>document.querySelectorAll(`${id} .chip`).forEach(c=>c.classList.toggle('active',c.dataset[attr]===r[attr==='bsz'?'bedSize':attr==='sw'?'switches':attr]==='???'||false));
+    // paint
+    document.querySelectorAll(`#pb-${r.key} .chip`).forEach(c=>c.classList.toggle('active',c.dataset.paint===r.paint));
+    document.querySelectorAll(`#fl-${r.key} .chip`).forEach(c=>c.classList.toggle('active',c.dataset.floor===r.floor));
+    document.querySelectorAll(`#tb-${r.key} .chip`).forEach(c=>c.classList.toggle('active',c.dataset.tiles===r.tiles));
+    document.querySelectorAll(`#swb-${r.key} .chip`).forEach(c=>c.classList.toggle('active',c.dataset.sw===r.switches));
+    document.querySelectorAll(`#hwb-${r.key} .chip`).forEach(c=>c.classList.toggle('active',c.dataset.hw===r.hardware));
+    if(r.bedSize) document.querySelectorAll(`#bsz-${r.key} .chip`).forEach(c=>c.classList.toggle('active',c.dataset.bsz===r.bedSize));
+    if(r.mattress) document.querySelectorAll(`#mb-${r.key} .chip`).forEach(c=>c.classList.toggle('active',c.dataset.matt===r.mattress));
+  });
+}
+
+// ================================================================
+// VOICE COMMANDS
+// ================================================================
+const ROOM_MAP={
+  'hall':['hall','living','living room','lounge','drawing room'],
+  'bedroom1':['bedroom one','bedroom 1','first bedroom','master bedroom','room one','room 1','bed 1','bed one'],
+  'bedroom2':['bedroom two','bedroom 2','second bedroom','guest bedroom','room two','room 2','bed 2','bed two'],
+  'kitchen':['kitchen','cook'],
+  'mandir':['mandir','pooja','puja','temple','prayer room'],
+};
+
+function detectRoom(t){
+  for(const[k,aliases]of Object.entries(ROOM_MAP)){
+    for(const a of aliases){if(t.includes(a))return k;}
+  }
+  return null;
+}
+
+function detectColor(t){
+  // Try multi-word first
+  const sorted=Object.keys(COLORS).sort((a,b)=>b.length-a.length);
+  for(const name of sorted){if(t.includes(name))return COLORS[name];}
+  return null;
+}
+
+function detectBrand(cat,t){
+  for(const k of Object.keys(BRANDS[cat])){if(t.includes(k))return k;}
+  return null;
+}
+
+const FLOOR_MAP={
+  'marble white':'marble_white','white marble':'marble_white',
+  'marble cream':'marble_cream','cream marble':'marble_cream',
+  'black marble':'marble_black','dark marble':'marble_black',
+  'white tiles':'tiles_white','white tile':'tiles_white',
+  'grey tiles':'tiles_grey','gray tiles':'tiles_grey','grey tile':'tiles_grey',
+  'teak':'wood_teak','teak wood':'wood_teak',
+  'oak':'wood_oak','oak wood':'wood_oak',
+  'kota':'kota_stone','kota stone':'kota_stone',
+  'red oxide':'red_oxide','oxide':'red_oxide',
+  'cement':'cement_grey','concrete':'cement_grey',
+};
+
+function detectFloor(t){
+  const sorted=Object.keys(FLOOR_MAP).sort((a,b)=>b.length-a.length);
+  for(const p of sorted){if(t.includes(p))return FLOOR_MAP[p];}
+  return null;
+}
+
+function detectBedSize(t){
+  for(const k of Object.keys(BED_SIZES)){if(t.includes(k))return k;}
+  return null;
+}
+
+function execVoice(raw){
+  const t=raw.toLowerCase().trim();
+  document.getElementById('vtranscript').textContent=`"${raw}"`;
+  let done=false;
+  const rk=detectRoom(t);
+
+  // Wall colour
+  if(!done&&(t.includes('wall')||t.includes('wall colour')||t.includes('wall color'))){
+    const hex=detectColor(t);
+    if(hex&&rk){applyWallColor(rk,hex);updateCost();toast(`✅ ${ROOMS[rk].name} wall colour applied`);done=true;}
+  }
+  // Paint brand
+  if(!done&&t.includes('paint')&&!t.includes('wall')){
+    const b=detectBrand('paint',t);
+    if(b&&rk){ROOMS[rk].paint=b;updateCost();syncChips();toast(`✅ ${ROOMS[rk].name} → ${BRANDS.paint[b].label}`);done=true;}
+  }
+  // Floor
+  if(!done&&(t.includes('floor')||t.includes('flooring'))){
+    const fk=detectFloor(t);
+    if(fk&&rk){applyFloor(rk,fk);updateCost();syncChips();toast(`✅ ${ROOMS[rk].name} floor → ${FLOORS[fk].label}`);done=true;}
+  }
+  // Tiles brand
+  if(!done&&t.includes('tile')){
+    const tb=detectBrand('tiles',t);
+    const fk=detectFloor(t);
+    if(fk&&rk){applyFloor(rk,fk);updateCost();syncChips();toast(`✅ ${ROOMS[rk].name} floor → ${FLOORS[fk].label}`);done=true;}
+    else if(tb&&rk){ROOMS[rk].tiles=tb;updateCost();syncChips();toast(`✅ ${ROOMS[rk].name} tiles → ${BRANDS.tiles[tb].label}`);done=true;}
+  }
+  // Switches
+  if(!done&&(t.includes('switch')||t.includes('socket')||t.includes('electrical')||t.includes('plug'))){
+    const b=detectBrand('switches',t);
+    if(b&&rk){ROOMS[rk].switches=b;updateCost();syncChips();toast(`✅ ${ROOMS[rk].name} switches → ${BRANDS.switches[b].label}`);done=true;}
+  }
+  // Hardware
+  if(!done&&(t.includes('hardware')||t.includes('hinge')||t.includes('handle')||t.includes('fitting')||t.includes('bolt')||t.includes('nut')||t.includes('fittings'))){
+    const b=detectBrand('hardware',t);
+    if(b&&rk){ROOMS[rk].hardware=b;updateCost();syncChips();toast(`✅ ${ROOMS[rk].name} hardware → ${BRANDS.hardware[b].label}`);done=true;}
+  }
+  // Bed size
+  if(!done&&(t.includes('bed size')||t.includes('bed type'))){
+    const sk=detectBedSize(t);
+    if(sk&&rk){applyBedSize(rk,sk);syncChips();toast(`✅ ${ROOMS[rk].name} → ${BED_SIZES[sk].label} bed`);done=true;}
+  }
+  // Mattress
+  if(!done&&t.includes('mattress')){
+    const b=detectBrand('mattress',t);
+    if(b&&rk){applyMattress(rk,b);syncChips();toast(`✅ ${ROOMS[rk].name} mattress → ${BRANDS.mattress[b].label}`);done=true;}
+  }
+  // Bed colour
+  if(!done&&t.includes('bed')&&!t.includes('mattress')&&!t.includes('size')){
+    const hex=detectColor(t);
+    if(hex&&rk){applyBedColor(rk,hex);toast(`✅ ${ROOMS[rk].name} bed colour applied`);done=true;}
+  }
+  // Lights
+  if(!done&&(t.includes('light')||t.includes('lights'))){
+    const isOff=t.includes('off')||t.includes('turn off');
+    const isOn=t.includes(' on')||t.includes('turn on');
+    if(isOff||isOn){
+      const keys=rk?[rk]:Object.keys(ROOMS);
+      keys.forEach(k=>{ROOMS[k].lightOn=isOn;applyRoomLight(k);});
+      toast(`💡 Lights ${isOn?'on':'off'}${rk?' in '+ROOMS[rk].name:''}`);
+      done=true;
+    }
+  }
+
+  if(!done){
+    document.getElementById('vstatus').textContent='⚠️ Not understood. Try: "set hall wall blue" or "bedroom one switches schneider"';
+  } else {
+    document.getElementById('vstatus').textContent='✅ Done — say another command';
+  }
+}
+
+// ================================================================
+// VOICE API (Web Speech — Free, Browser Built-in)
+// ================================================================
+let recog=null, isListening=false;
+
+function setupVoice(){
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  const micBtn=document.getElementById('mic-btn');
+  if(!SR){
+    document.getElementById('vstatus').textContent='❌ Voice not supported — use Chrome or Edge';
+    micBtn.disabled=true; micBtn.style.opacity='.4'; return;
+  }
+  recog=new SR();
+  recog.lang='en-IN';
+  recog.continuous=false;
+  recog.interimResults=true;
+  recog.maxAlternatives=3;
+
+  recog.onstart=()=>{
+    isListening=true;
+    micBtn.classList.add('on');
+    document.getElementById('vtranscript').textContent='Listening…';
+    document.getElementById('vstatus').textContent='🔴 Speak your command now';
+  };
+  recog.onresult=e=>{
+    const r=e.results[0];
+    document.getElementById('vtranscript').textContent=r[0].transcript;
+    if(r.isFinal){execVoice(r[0].transcript);}
+  };
+  recog.onerror=e=>{
+    document.getElementById('vstatus').textContent=`⚠️ ${e.error==='not-allowed'?'Mic permission denied':'Error: '+e.error}`;
+    isListening=false; micBtn.classList.remove('on');
+  };
+  recog.onend=()=>{
+    isListening=false; micBtn.classList.remove('on');
+    setTimeout(()=>{if(!isListening)document.getElementById('vstatus').textContent='🔴 Click mic to activate voice • Free • No AI cost';},2500);
+  };
+  micBtn.addEventListener('click',()=>{
+    try{isListening?recog.stop():recog.start();}catch(e){console.warn(e);}
+  });
+}
+
+// ================================================================
+// TOAST
+// ================================================================
+let toastT;
+function toast(msg){
+  const el=document.getElementById('toast');
+  el.textContent=msg; el.classList.add('show');
+  clearTimeout(toastT); toastT=setTimeout(()=>el.classList.remove('show'),2800);
+}
+
+// ================================================================
+// RENDER LOOP
+// ================================================================
+const camTarget=new THREE.Vector3(5,1.5,4);
+
+function resize(){
+  const w=document.getElementById('canvas-wrap').clientWidth;
+  const h=document.getElementById('canvas-wrap').clientHeight;
+  renderer.setSize(w,h);
+  camera.aspect=w/h;
+  camera.updateProjectionMatrix();
+}
+window.addEventListener('resize',resize);
+resize();
+
+(function animate(){
+  requestAnimationFrame(animate);
+  controls.target.lerp(camTarget,.06);
+  controls.update();
+  renderer.render(scene,camera);
+})();
+
+// ================================================================
+// INIT
+// ================================================================
+buildUI();
+updateCost();
+setupVoice();
+toast('🏠 Ghar v2 loaded! Use the panels or voice commands to customise.');
+</script>
+</body>
+</html>
