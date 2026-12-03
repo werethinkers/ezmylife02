@@ -435,9 +435,7 @@ function buildRoom(r){
   scene.add(floor);
   floorMeshes[r.key] = floor;
 
-  // Ceiling
-  const ceil = box(r.w, .1, r.d, mat(0xf0ede8,.5), r.x+r.w/2, y0+wh+.05, r.z+r.d/2);
-  ceil.userData.room = r.key;
+  // Ceiling removed — open-top so walk view looks inside
 
   // Inner wall panels (coloured, clickable)
   const wp = [];
