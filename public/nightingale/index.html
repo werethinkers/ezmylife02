@@ -1,0 +1,1721 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Nightingale Studio — Interior Design</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#0F0F0F;--surface:#171717;--panel:#1C1C1C;--border:#282828;--border2:#333;
+  --gold:#C9A44A;--gold2:#E8C87A;--text:#EFEFEF;--muted:#888;--muted2:#555;
+  --btn:#252525;--btn-h:#303030;--red:#E05A5A;--green:#5AE08C;--blue:#5A9AE0;
+  --accent:#C9A44A;
+}
+html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--text);font-family:'Inter',sans-serif;font-size:13px}
+
+/* ── TOP BAR ──────────────────────────────────────────────────── */
+#topbar{
+  display:flex;align-items:center;gap:10px;padding:0 14px;
+  height:46px;background:var(--surface);border-bottom:1px solid var(--border);
+  flex-shrink:0;
+}
+.tb-logo{font-size:15px;font-weight:700;letter-spacing:-0.3px;color:var(--text);display:flex;align-items:center;gap:7px}
+.tb-logo span{color:var(--gold)}
+.tb-proj{background:transparent;border:1px solid var(--border2);border-radius:5px;padding:4px 9px;
+  color:var(--text);font-size:12px;font-family:inherit;width:160px}
+.tb-proj:focus{outline:none;border-color:var(--gold)}
+.tb-sep{flex:1}
+.mode-btns{display:flex;background:var(--btn);border-radius:7px;padding:3px;gap:2px}
+.mode-btn{padding:4px 12px;border:none;border-radius:5px;cursor:pointer;font-size:12px;
+  background:transparent;color:var(--muted);font-family:inherit;transition:.15s}
+.mode-btn.active{background:var(--gold);color:#111;font-weight:600}
+.mode-btn:hover:not(.active){background:var(--btn-h);color:var(--text)}
+.tb-btn{padding:5px 13px;border:1px solid var(--border2);border-radius:6px;cursor:pointer;
+  background:var(--btn);color:var(--text);font-size:12px;font-family:inherit;transition:.15s;display:flex;align-items:center;gap:5px}
+.tb-btn:hover{background:var(--btn-h);border-color:var(--gold)}
+.tb-btn.primary{background:var(--gold);color:#111;border-color:var(--gold);font-weight:600}
+.tb-btn.primary:hover{background:var(--gold2)}
+
+/* ── WORKSPACE ────────────────────────────────────────────────── */
+#workspace{display:flex;flex:1;overflow:hidden;height:calc(100vh - 46px)}
+
+/* ── LEFT PANEL ───────────────────────────────────────────────── */
+#left{
+  width:250px;background:var(--surface);border-right:1px solid var(--border);
+  display:flex;flex-direction:column;overflow:hidden;flex-shrink:0;
+}
+
+/* tools strip */
+#tool-strip{
+  display:flex;flex-wrap:wrap;gap:4px;padding:10px;
+  border-bottom:1px solid var(--border);
+}
+.tool-btn{
+  flex:1 1 calc(25% - 3px);min-width:40px;padding:7px 4px;border:1px solid var(--border2);
+  border-radius:6px;cursor:pointer;background:var(--btn);color:var(--muted);
+  font-size:16px;text-align:center;transition:.15s;
+}
+.tool-btn:hover{background:var(--btn-h);color:var(--text);border-color:var(--muted2)}
+.tool-btn.active{background:#C9A44A22;border-color:var(--gold);color:var(--gold)}
+.tool-label{font-size:9px;display:block;margin-top:1px;line-height:1}
+
+/* library */
+#library{flex:1;overflow-y:auto;overflow-x:hidden}
+#library::-webkit-scrollbar{width:4px}
+#library::-webkit-scrollbar-thumb{background:var(--border2);border-radius:2px}
+
+.lib-search-wrap{padding:8px 10px;border-bottom:1px solid var(--border);position:sticky;top:0;background:var(--surface);z-index:2}
+.merlin-bar{
+  display:flex;align-items:center;gap:6px;background:var(--panel);
+  border:1px solid var(--border2);border-radius:7px;padding:5px 9px;
+}
+.merlin-bar input{background:none;border:none;outline:none;flex:1;color:var(--text);font-size:12px;font-family:inherit}
+.merlin-bar input::placeholder{color:var(--muted2)}
+.merlin-icon{font-size:14px;opacity:.6}
+
+.cat-filter{display:flex;gap:4px;padding:6px 10px;border-bottom:1px solid var(--border);
+  overflow-x:auto;white-space:nowrap;scrollbar-width:none}
+.cat-filter::-webkit-scrollbar{display:none}
+.cat-pill{padding:3px 9px;border-radius:20px;border:1px solid var(--border2);cursor:pointer;
+  font-size:11px;color:var(--muted);background:var(--btn);transition:.15s;white-space:nowrap}
+.cat-pill.active{background:var(--gold);border-color:var(--gold);color:#111;font-weight:600}
+.cat-pill:hover:not(.active){background:var(--btn-h);color:var(--text)}
+
+/* accordion */
+.co-acc{border-bottom:1px solid var(--border)}
+.co-acc-header{
+  display:flex;align-items:center;gap:8px;padding:8px 10px;cursor:pointer;
+  background:var(--panel);transition:.15s;user-select:none;
+}
+.co-acc-header:hover{background:var(--btn-h)}
+.co-acc-name{flex:1;font-weight:500;font-size:12px}
+.co-acc-tier{font-size:10px;color:var(--muted);background:var(--border2);padding:1px 5px;border-radius:3px}
+.co-acc-arrow{color:var(--muted);transition:transform .2s}
+.co-acc.open .co-acc-arrow{transform:rotate(90deg)}
+.co-acc-body{display:none;padding:4px}
+.co-acc.open .co-acc-body{display:block}
+
+.furn-card{
+  display:flex;align-items:center;gap:8px;padding:7px 8px;border-radius:6px;
+  cursor:grab;transition:.15s;border:1px solid transparent;margin-bottom:3px;
+}
+.furn-card:hover{background:var(--btn-h);border-color:var(--border2)}
+.furn-card.placing{background:#C9A44A22;border-color:var(--gold)}
+.furn-icon{
+  width:36px;height:36px;border-radius:5px;background:var(--border2);
+  display:flex;align-items:center;justify-content:center;font-size:17px;flex-shrink:0;
+}
+.furn-info{flex:1;min-width:0}
+.furn-name{font-size:11.5px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.furn-dims{font-size:10px;color:var(--muted);margin-top:1px}
+.furn-price{font-size:10px;color:var(--gold);font-weight:500}
+
+/* ── CANVAS AREA ──────────────────────────────────────────────── */
+#canvas-area{flex:1;position:relative;overflow:hidden;background:#0A0A0A}
+#cvs2d{position:absolute;inset:0;width:100%;height:100%;cursor:crosshair}
+#cvs3d{position:absolute;inset:0;width:100%;height:100%;display:none}
+#cvs3d canvas{width:100%!important;height:100%!important}
+
+#canvas-overlay{
+  position:absolute;bottom:12px;left:50%;transform:translateX(-50%);
+  display:flex;align-items:center;gap:8px;
+  background:rgba(23,23,23,.92);border:1px solid var(--border2);
+  border-radius:9px;padding:5px 10px;backdrop-filter:blur(8px);
+}
+.ov-btn{padding:4px 10px;border:1px solid var(--border2);border-radius:5px;
+  cursor:pointer;background:var(--btn);color:var(--text);font-size:12px;
+  font-family:inherit;transition:.15s}
+.ov-btn:hover{background:var(--btn-h)}
+.ov-sep{width:1px;height:16px;background:var(--border2)}
+.ov-coords{font-size:11px;color:var(--muted);min-width:80px;text-align:center}
+
+#hint-bar{
+  position:absolute;top:10px;left:50%;transform:translateX(-50%);
+  background:rgba(23,23,23,.88);border:1px solid var(--border2);border-radius:7px;
+  padding:5px 14px;font-size:11.5px;color:var(--muted);backdrop-filter:blur(6px);
+  pointer-events:none;transition:opacity .3s;
+}
+
+/* ── RIGHT PANEL ──────────────────────────────────────────────── */
+#right{
+  width:230px;background:var(--surface);border-left:1px solid var(--border);
+  display:flex;flex-direction:column;overflow-y:auto;overflow-x:hidden;flex-shrink:0;
+}
+#right::-webkit-scrollbar{width:4px}
+#right::-webkit-scrollbar-thumb{background:var(--border2);border-radius:2px}
+
+.rp-section{border-bottom:1px solid var(--border)}
+.rp-head{
+  display:flex;align-items:center;gap:7px;padding:9px 11px;cursor:pointer;
+  background:var(--panel);user-select:none;
+}
+.rp-head:hover{background:var(--btn-h)}
+.rp-title{flex:1;font-weight:600;font-size:11.5px;text-transform:uppercase;letter-spacing:.5px;color:var(--muted)}
+.rp-arrow{color:var(--muted);transition:transform .2s;font-size:11px}
+.rp-section.open .rp-arrow{transform:rotate(90deg)}
+.rp-body{display:none;padding:10px 11px}
+.rp-section.open .rp-body{display:block}
+
+.prop-row{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+.prop-label{font-size:11.5px;color:var(--muted)}
+.prop-val{font-size:12px;font-weight:500;color:var(--text)}
+
+.swatch-row{display:flex;gap:5px;flex-wrap:wrap;margin-top:4px}
+.swatch{
+  width:22px;height:22px;border-radius:50%;border:2px solid transparent;
+  cursor:pointer;transition:.15s;
+}
+.swatch:hover,.swatch.active{border-color:var(--gold);transform:scale(1.15)}
+.color-custom{position:relative;overflow:hidden}
+.color-custom input[type=color]{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}
+
+.mat-grid{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-top:5px}
+.mat-btn{
+  padding:7px 5px;border:1px solid var(--border2);border-radius:6px;cursor:pointer;
+  background:var(--btn);text-align:center;transition:.15s;
+}
+.mat-btn:hover{background:var(--btn-h)}
+.mat-btn.active{border-color:var(--gold);background:#C9A44A18}
+.mat-swatch{height:18px;border-radius:3px;margin-bottom:4px}
+.mat-name{font-size:10px;color:var(--muted)}
+
+.dim-row{display:grid;grid-template-columns:1fr 1fr 1fr;gap:4px;margin-bottom:5px}
+.dim-cell{background:var(--panel);border:1px solid var(--border2);border-radius:5px;padding:5px;text-align:center}
+.dim-axis{font-size:9px;color:var(--muted);display:block}
+.dim-num{font-size:12px;font-weight:600;color:var(--gold)}
+
+.rp-action{
+  width:100%;padding:7px;border-radius:6px;border:1px solid;cursor:pointer;
+  font-family:inherit;font-size:12px;transition:.15s;margin-top:5px;
+}
+.rp-action.del{border-color:#E05A5A33;background:#E05A5A18;color:var(--red)}
+.rp-action.del:hover{background:#E05A5A33}
+.rp-action.dup{border-color:var(--border2);background:var(--btn);color:var(--text)}
+.rp-action.dup:hover{background:var(--btn-h)}
+
+.wall-cols{display:flex;flex-wrap:wrap;gap:5px;margin-top:5px}
+.wall-col{width:24px;height:24px;border-radius:50%;cursor:pointer;border:2px solid transparent;transition:.15s}
+.wall-col:hover,.wall-col.active{border-color:var(--gold);transform:scale(1.1)}
+
+.floor-grid{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-top:5px}
+.floor-btn{
+  border:1px solid var(--border2);border-radius:5px;cursor:pointer;
+  background:var(--btn);text-align:center;padding:5px;transition:.15s;overflow:hidden;
+}
+.floor-btn:hover{background:var(--btn-h)}
+.floor-btn.active{border-color:var(--gold)}
+.floor-preview{height:22px;border-radius:3px;margin-bottom:3px}
+.floor-label{font-size:10px;color:var(--muted)}
+
+.rp-empty{padding:20px 11px;text-align:center;color:var(--muted2);font-size:12px;line-height:1.5}
+
+/* ── TOAST ────────────────────────────────────────────────────── */
+#toast{
+  position:fixed;bottom:24px;right:20px;z-index:999;
+  display:flex;flex-direction:column;gap:6px;pointer-events:none;
+}
+.toast-msg{
+  background:var(--surface);border:1px solid var(--border2);border-radius:8px;
+  padding:9px 14px;font-size:12.5px;animation:slideIn .2s ease;
+  box-shadow:0 4px 20px rgba(0,0,0,.5);
+}
+@keyframes slideIn{from{transform:translateX(20px);opacity:0}to{transform:none;opacity:1}}
+
+/* ── ROOM LABEL INPUT ─────────────────────────────────────────── */
+#room-name-overlay{
+  position:absolute;background:var(--surface);border:1px solid var(--gold);
+  border-radius:6px;padding:5px 8px;display:none;z-index:50;
+}
+#room-name-input{
+  background:transparent;border:none;outline:none;color:var(--text);
+  font-family:inherit;font-size:12px;width:120px;
+}
+
+/* scrollbar global */
+::-webkit-scrollbar{width:4px;height:4px}
+::-webkit-scrollbar-thumb{background:var(--border2);border-radius:2px}
+</style>
+</head>
+<body>
+
+<!-- TOP BAR -->
+<div id="topbar">
+  <div class="tb-logo">🏛️ <span>Nightingale</span> Studio</div>
+  <input class="tb-proj" id="projName" value="Untitled Project" title="Click to rename">
+  <div class="tb-sep"></div>
+  <div class="mode-btns">
+    <button class="mode-btn active" onclick="setMode('2d')">2D Plan</button>
+    <button class="mode-btn" onclick="setMode('iso')">Isometric</button>
+    <button class="mode-btn" onclick="setMode('3d')">3D View</button>
+  </div>
+  <button class="tb-btn" onclick="zoomFit()">⊡ Fit</button>
+  <button class="tb-btn" onclick="exportPNG()">📷 PNG</button>
+  <button class="tb-btn primary" onclick="exportDXF()">📐 DXF</button>
+</div>
+
+<!-- WORKSPACE -->
+<div id="workspace">
+
+  <!-- LEFT PANEL -->
+  <div id="left">
+    <!-- Tool strip -->
+    <div id="tool-strip">
+      <div class="tool-btn active" id="t-select" onclick="setTool('select')" title="Select (V)">
+        ⬡<span class="tool-label">Select</span>
+      </div>
+      <div class="tool-btn" id="t-room" onclick="setTool('room')" title="Draw Room (R)">
+        ◻<span class="tool-label">Room</span>
+      </div>
+      <div class="tool-btn" id="t-door" onclick="setTool('door')" title="Door (D)">
+        🚪<span class="tool-label">Door</span>
+      </div>
+      <div class="tool-btn" id="t-window" onclick="setTool('window')" title="Window (W)">
+        🪟<span class="tool-label">Window</span>
+      </div>
+      <div class="tool-btn" id="t-measure" onclick="setTool('measure')" title="Measure (M)">
+        📏<span class="tool-label">Measure</span>
+      </div>
+      <div class="tool-btn" id="t-erase" onclick="setTool('erase')" title="Erase (E)">
+        ✕<span class="tool-label">Erase</span>
+      </div>
+    </div>
+
+    <!-- Library -->
+    <div id="library">
+      <div class="lib-search-wrap">
+        <div class="merlin-bar">
+          <span class="merlin-icon">✦</span>
+          <input id="lib-search" type="text" placeholder="Search furniture…" oninput="filterLibrary()">
+        </div>
+      </div>
+      <div class="cat-filter" id="cat-filter">
+        <div class="cat-pill active" onclick="filterCat('all',this)">All</div>
+        <div class="cat-pill" onclick="filterCat('Living Room',this)">Living</div>
+        <div class="cat-pill" onclick="filterCat('Bedroom',this)">Bedroom</div>
+        <div class="cat-pill" onclick="filterCat('Dining',this)">Dining</div>
+        <div class="cat-pill" onclick="filterCat('Office',this)">Office</div>
+        <div class="cat-pill" onclick="filterCat('Kitchen',this)">Kitchen</div>
+        <div class="cat-pill" onclick="filterCat('Accessories',this)">Extras</div>
+      </div>
+      <div id="lib-list"></div>
+    </div>
+  </div>
+
+  <!-- CANVAS AREA -->
+  <div id="canvas-area">
+    <canvas id="cvs2d"></canvas>
+    <div id="cvs3d"></div>
+    <div id="hint-bar" id="hint">Click to place corners → double-click to close room</div>
+    <div id="canvas-overlay">
+      <button class="ov-btn" onclick="zoom(-1)">−</button>
+      <button class="ov-btn" onclick="zoom(1)">+</button>
+      <div class="ov-sep"></div>
+      <span class="ov-coords" id="coords">0, 0 cm</span>
+      <div class="ov-sep"></div>
+      <button class="ov-btn" onclick="undoAction()">↩ Undo</button>
+    </div>
+  </div>
+
+  <!-- RIGHT PANEL -->
+  <div id="right">
+
+    <!-- Empty state -->
+    <div id="rp-empty" class="rp-empty" style="margin-top:20px">
+      Select a room or furniture<br>to edit its properties
+    </div>
+
+    <!-- Room properties (shown when room selected) -->
+    <div class="rp-section open" id="rp-room" style="display:none">
+      <div class="rp-head" onclick="toggleRpSection('rp-room')">
+        <span class="rp-title">Room</span>
+        <span class="rp-arrow">▶</span>
+      </div>
+      <div class="rp-body">
+        <div class="prop-row"><span class="prop-label">Name</span><span class="prop-val" id="rp-room-name">—</span></div>
+        <div class="prop-row"><span class="prop-label">Area</span><span class="prop-val" id="rp-room-area">—</span></div>
+        <div class="prop-row"><span class="prop-label">Perimeter</span><span class="prop-val" id="rp-room-perim">—</span></div>
+      </div>
+    </div>
+
+    <div class="rp-section open" id="rp-walls" style="display:none">
+      <div class="rp-head" onclick="toggleRpSection('rp-walls')">
+        <span class="rp-title">Wall Color</span>
+        <span class="rp-arrow">▶</span>
+      </div>
+      <div class="rp-body">
+        <div class="wall-cols" id="wall-cols"></div>
+        <div style="margin-top:8px;display:flex;align-items:center;gap:8px">
+          <div class="swatch color-custom" style="width:28px;height:28px;border-radius:6px;border:1px solid var(--border2)">
+            <div id="wall-custom-swatch" style="width:100%;height:100%;background:#F5F0E8;border-radius:5px"></div>
+            <input type="color" id="wall-custom-input" value="#F5F0E8" oninput="applyCustomWallColor(this.value)">
+          </div>
+          <span style="font-size:11px;color:var(--muted)">Custom</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="rp-section open" id="rp-floor" style="display:none">
+      <div class="rp-head" onclick="toggleRpSection('rp-floor')">
+        <span class="rp-title">Floor Material</span>
+        <span class="rp-arrow">▶</span>
+      </div>
+      <div class="rp-body">
+        <div class="floor-grid" id="floor-grid"></div>
+      </div>
+    </div>
+
+    <!-- Furniture properties (shown when furniture selected) -->
+    <div class="rp-section open" id="rp-furn" style="display:none">
+      <div class="rp-head" onclick="toggleRpSection('rp-furn')">
+        <span class="rp-title">Furniture</span>
+        <span class="rp-arrow">▶</span>
+      </div>
+      <div class="rp-body">
+        <div class="prop-row"><span class="prop-label">Name</span></div>
+        <div id="rp-furn-name" style="font-size:12px;font-weight:500;margin-bottom:8px;line-height:1.3"></div>
+        <div class="prop-row"><span class="prop-label">Brand</span><span class="prop-val" id="rp-furn-co" style="color:var(--gold)">—</span></div>
+        <div class="prop-row"><span class="prop-label">Category</span><span class="prop-val" id="rp-furn-cat">—</span></div>
+        <div class="prop-row"><span class="prop-label">Price</span><span class="prop-val" id="rp-furn-price" style="color:var(--gold)">—</span></div>
+        <div class="dim-row" style="margin-top:8px">
+          <div class="dim-cell"><span class="dim-axis">W (cm)</span><span class="dim-num" id="rp-dW">—</span></div>
+          <div class="dim-cell"><span class="dim-axis">D (cm)</span><span class="dim-num" id="rp-dD">—</span></div>
+          <div class="dim-cell"><span class="dim-axis">H (cm)</span><span class="dim-num" id="rp-dH">—</span></div>
+        </div>
+        <div class="prop-row" style="margin-top:5px">
+          <span class="prop-label">Rotation</span>
+          <div style="display:flex;align-items:center;gap:5px">
+            <button class="ov-btn" onclick="rotateSelected(-90)" style="padding:3px 8px">↺</button>
+            <span class="prop-val" id="rp-rot">0°</span>
+            <button class="ov-btn" onclick="rotateSelected(90)" style="padding:3px 8px">↻</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="rp-section open" id="rp-fcolor" style="display:none">
+      <div class="rp-head" onclick="toggleRpSection('rp-fcolor')">
+        <span class="rp-title">Color / Finish</span>
+        <span class="rp-arrow">▶</span>
+      </div>
+      <div class="rp-body">
+        <div class="swatch-row" id="furn-swatches"></div>
+        <div style="margin-top:8px;display:flex;align-items:center;gap:8px">
+          <div class="swatch color-custom" style="width:28px;height:28px;border-radius:6px;border:1px solid var(--border2)">
+            <div id="furn-custom-swatch" style="width:100%;height:100%;background:#D4C4B0;border-radius:5px"></div>
+            <input type="color" id="furn-custom-input" value="#D4C4B0" oninput="applyFurnColor(this.value)">
+          </div>
+          <span style="font-size:11px;color:var(--muted)">Custom color</span>
+        </div>
+        <button class="rp-action dup" onclick="duplicateSelected()">⬛ Duplicate</button>
+        <button class="rp-action del" onclick="deleteSelected()">✕ Remove</button>
+      </div>
+    </div>
+
+    <div style="padding:12px 11px;border-top:1px solid var(--border);margin-top:auto">
+      <button class="rp-action dup" style="width:100%;margin-top:0" onclick="addRoom()">+ Add Room</button>
+    </div>
+
+  </div>
+</div>
+
+<!-- TOAST -->
+<div id="toast"></div>
+
+<script>
+// ════════════════════════════════════════════════════════════════
+// FURNITURE CATALOG
+// ════════════════════════════════════════════════════════════════
+const CATALOG = [
+  // ── IKEA ────────────────────────────────────────────────────
+  {id:'ikea-ektorp',    co:'IKEA',           tier:'Affordable', name:'EKTORP 3-Seat Sofa',       cat:'Living Room', sub:'Sofa',     w:218,d:88, h:88,  shape:'sofa',    mat:'fabric',   colors:['#FFF8F0','#1E1E2E','#8B7355','#C8B89A','#C0392B'], price:39990},
+  {id:'ikea-klippan',  co:'IKEA',           tier:'Affordable', name:'KLIPPAN 2-Seat Sofa',       cat:'Living Room', sub:'Sofa',     w:180,d:88, h:66,  shape:'sofa',    mat:'fabric',   colors:['#FFFFFF','#2C2C3E','#D4C4B0','#4A6DA7'],           price:14990},
+  {id:'ikea-poang',    co:'IKEA',           tier:'Affordable', name:'POÄNG Armchair',            cat:'Living Room', sub:'Chair',    w:68, d:82, h:100, shape:'chair',   mat:'fabric',   colors:['#D4B896','#1A1A1A','#C8A47C','#8B4513'],           price:8990},
+  {id:'ikea-lack',     co:'IKEA',           tier:'Affordable', name:'LACK Coffee Table',         cat:'Living Room', sub:'Table',    w:90, d:55, h:45,  shape:'table',   mat:'wood',     colors:['#FFFFFF','#000000','#8B4513'],                      price:3490},
+  {id:'ikea-besta',    co:'IKEA',           tier:'Affordable', name:'BESTÅ TV Unit 180cm',       cat:'Living Room', sub:'Storage',  w:180,d:42, h:74,  shape:'cabinet', mat:'wood',     colors:['#FFFFFF','#000000','#8B6914'],                      price:19990},
+  {id:'ikea-billy',    co:'IKEA',           tier:'Affordable', name:'BILLY Bookcase',            cat:'Living Room', sub:'Storage',  w:80, d:28, h:202, shape:'cabinet', mat:'wood',     colors:['#FFFFFF','#000000','#8B4513'],                      price:5990},
+  {id:'ikea-malm-k',   co:'IKEA',           tier:'Affordable', name:'MALM King Bed',             cat:'Bedroom',     sub:'Bed',      w:168,d:208,h:38,  shape:'bed',     mat:'wood',     colors:['#FFFFFF','#000000','#8B6914'],                      price:19990},
+  {id:'ikea-malm-d',   co:'IKEA',           tier:'Affordable', name:'MALM Double Bed',           cat:'Bedroom',     sub:'Bed',      w:148,d:200,h:38,  shape:'bed',     mat:'wood',     colors:['#FFFFFF','#000000','#8B6914'],                      price:14990},
+  {id:'ikea-pax',      co:'IKEA',           tier:'Affordable', name:'PAX Wardrobe 150cm',        cat:'Bedroom',     sub:'Wardrobe', w:150,d:60, h:236, shape:'wardrobe',mat:'wood',     colors:['#FFFFFF','#000000'],                                price:24990},
+  {id:'ikea-malm-dr',  co:'IKEA',           tier:'Affordable', name:'MALM 6-Drawer Dresser',     cat:'Bedroom',     sub:'Dresser',  w:160,d:48, h:78,  shape:'cabinet', mat:'wood',     colors:['#FFFFFF','#000000'],                                price:17990},
+  {id:'ikea-ekedalen', co:'IKEA',           tier:'Affordable', name:'EKEDALEN Dining Table',     cat:'Dining',      sub:'Table',    w:120,d:80, h:75,  shape:'table',   mat:'wood',     colors:['#D2AA6D','#FFFFFF'],                                price:17990},
+  {id:'ikea-stefan',   co:'IKEA',           tier:'Affordable', name:'STEFAN Dining Chair',       cat:'Dining',      sub:'Chair',    w:43, d:50, h:88,  shape:'chair',   mat:'wood',     colors:['#8B6914','#000000','#FFFFFF'],                      price:2990},
+  {id:'ikea-bekant',   co:'IKEA',           tier:'Affordable', name:'BEKANT Desk 160cm',         cat:'Office',      sub:'Desk',     w:160,d:80, h:65,  shape:'table',   mat:'laminate', colors:['#FFFFFF','#000000'],                                price:17990},
+  {id:'ikea-markus',   co:'IKEA',           tier:'Affordable', name:'MARKUS Office Chair',       cat:'Office',      sub:'Chair',    w:62, d:60, h:128, shape:'chair',   mat:'fabric',   colors:['#2C2C2C'],                                          price:9990},
+  {id:'ikea-kallax',   co:'IKEA',           tier:'Affordable', name:'KALLAX Shelf 2×4',          cat:'Office',      sub:'Storage',  w:77, d:39, h:147, shape:'cabinet', mat:'wood',     colors:['#FFFFFF','#000000','#8B4513'],                      price:8490},
+
+  // ── PEPPERFRY ───────────────────────────────────────────────
+  {id:'pf-lucid',      co:'Pepperfry',      tier:'Mid-range',  name:'Lucid 3-Seat Sofa',         cat:'Living Room', sub:'Sofa',     w:220,d:85, h:82,  shape:'sofa',    mat:'fabric',   colors:['#8B7355','#2C3E50','#E8E0D8','#C0392B'],           price:34999},
+  {id:'pf-cairo',      co:'Pepperfry',      tier:'Mid-range',  name:'Cairo L-Shape Sofa',        cat:'Living Room', sub:'Sofa',     w:280,d:200,h:85,  shape:'sofa-l',  mat:'fabric',   colors:['#7F8C8D','#2C3E50','#C8B89A'],                     price:62999},
+  {id:'pf-noble',      co:'Pepperfry',      tier:'Mid-range',  name:'Noble Center Table',        cat:'Living Room', sub:'Table',    w:120,d:65, h:42,  shape:'table',   mat:'wood',     colors:['#8B4513','#C8A47C','#FFFFFF'],                      price:12999},
+  {id:'pf-aurora',     co:'Pepperfry',      tier:'Mid-range',  name:'Aurora King Bed',           cat:'Bedroom',     sub:'Bed',      w:190,d:215,h:120, shape:'bed',     mat:'wood',     colors:['#8B4513','#C8A47C','#FFFFFF'],                      price:38999},
+  {id:'pf-glide',      co:'Pepperfry',      tier:'Mid-range',  name:'Glide 3-Door Wardrobe',     cat:'Bedroom',     sub:'Wardrobe', w:180,d:60, h:210, shape:'wardrobe',mat:'wood',     colors:['#FFFFFF','#8B4513'],                                price:28999},
+  {id:'pf-arnold',     co:'Pepperfry',      tier:'Mid-range',  name:'Arnold 6-Seat Dining Set',  cat:'Dining',      sub:'Table',    w:160,d:90, h:75,  shape:'table',   mat:'wood',     colors:['#8B4513','#FFFFFF'],                                price:34999},
+
+  // ── URBAN LADDER ────────────────────────────────────────────
+  {id:'ul-nevada',     co:'Urban Ladder',   tier:'Mid-range',  name:'Nevada 3-Seat Sofa',        cat:'Living Room', sub:'Sofa',     w:230,d:88, h:80,  shape:'sofa',    mat:'fabric',   colors:['#B8A898','#2C2C2C','#E8E0D8','#4A90D9'],           price:42999},
+  {id:'ul-wabi',       co:'Urban Ladder',   tier:'Mid-range',  name:'Wabi Coffee Table',         cat:'Living Room', sub:'Table',    w:120,d:65, h:40,  shape:'table',   mat:'wood',     colors:['#D2AA6D','#000000'],                                price:15999},
+  {id:'ul-sienna',     co:'Urban Ladder',   tier:'Mid-range',  name:'Sienna TV Unit 180cm',      cat:'Living Room', sub:'Storage',  w:180,d:42, h:55,  shape:'cabinet', mat:'wood',     colors:['#8B4513','#FFFFFF','#000000'],                      price:19999},
+  {id:'ul-hendrix',    co:'Urban Ladder',   tier:'Mid-range',  name:'Hendrix King Bed',          cat:'Bedroom',     sub:'Bed',      w:184,d:216,h:118, shape:'bed',     mat:'wood',     colors:['#8B4513','#FFFFFF'],                                price:36999},
+  {id:'ul-barcelona',  co:'Urban Ladder',   tier:'Mid-range',  name:'Barcelona 3-Door Wardrobe', cat:'Bedroom',     sub:'Wardrobe', w:200,d:62, h:210, shape:'wardrobe',mat:'wood',     colors:['#FFFFFF','#4A4A4A'],                                price:46999},
+  {id:'ul-mia',        co:'Urban Ladder',   tier:'Mid-range',  name:'Mia 4-Seat Dining Table',   cat:'Dining',      sub:'Table',    w:140,d:85, h:76,  shape:'table',   mat:'wood',     colors:['#8B4513','#FFFFFF'],                                price:24999},
+
+  // ── GODREJ INTERIO ──────────────────────────────────────────
+  {id:'gi-rhapsody',   co:'Godrej Interio', tier:'Premium',    name:'Rhapsody 3-Seat Sofa',      cat:'Living Room', sub:'Sofa',     w:220,d:90, h:84,  shape:'sofa',    mat:'fabric',   colors:['#8B7355','#2C2C2C','#C4A882'],                     price:52000},
+  {id:'gi-accord',     co:'Godrej Interio', tier:'Premium',    name:'Accord Recliner Chair',     cat:'Living Room', sub:'Chair',    w:88, d:98, h:100, shape:'chair',   mat:'leather',  colors:['#8B4513','#2C2C2C'],                               price:34000},
+  {id:'gi-slimline',   co:'Godrej Interio', tier:'Premium',    name:'Slimline 3-Door Wardrobe',  cat:'Bedroom',     sub:'Wardrobe', w:150,d:55, h:210, shape:'wardrobe',mat:'wood',     colors:['#FFFFFF','#4A4A4A','#8B4513'],                      price:36000},
+  {id:'gi-divine',     co:'Godrej Interio', tier:'Premium',    name:'Divine King Bed',           cat:'Bedroom',     sub:'Bed',      w:182,d:212,h:112, shape:'bed',     mat:'wood',     colors:['#8B4513','#FFFFFF'],                                price:42000},
+  {id:'gi-workstation',co:'Godrej Interio', tier:'Premium',    name:'Interio Office Desk 150cm', cat:'Office',      sub:'Desk',     w:150,d:75, h:75,  shape:'table',   mat:'wood',     colors:['#8B4513','#FFFFFF','#4A4A4A'],                      price:28000},
+  {id:'gi-ergo',       co:'Godrej Interio', tier:'Premium',    name:'Ergo Plus Office Chair',    cat:'Office',      sub:'Chair',    w:65, d:65, h:120, shape:'chair',   mat:'fabric',   colors:['#2C2C2C','#1A1A6E'],                               price:18000},
+
+  // ── DURIAN ──────────────────────────────────────────────────
+  {id:'du-bronte',     co:'Durian',         tier:'Premium',    name:'Bronte 3-Seat Sofa',        cat:'Living Room', sub:'Sofa',     w:225,d:92, h:88,  shape:'sofa',    mat:'fabric',   colors:['#8B7355','#2C3E50','#C8B89A','#FFFFFF'],           price:68000},
+  {id:'du-luxe',       co:'Durian',         tier:'Premium',    name:'Luxe Recliner',             cat:'Living Room', sub:'Chair',    w:95, d:100,h:102, shape:'chair',   mat:'leather',  colors:['#8B4513','#2C2C2C','#D2AA6D'],                     price:38000},
+  {id:'du-florence',   co:'Durian',         tier:'Premium',    name:'Florence King Bed',         cat:'Bedroom',     sub:'Bed',      w:184,d:218,h:128, shape:'bed',     mat:'wood',     colors:['#8B4513','#2C2C2C'],                               price:58000},
+  {id:'du-milan',      co:'Durian',         tier:'Premium',    name:'Milan 4-Door Wardrobe',     cat:'Bedroom',     sub:'Wardrobe', w:200,d:65, h:215, shape:'wardrobe',mat:'wood',     colors:['#FFFFFF','#4A4A4A'],                                price:52000},
+  {id:'du-dining6',    co:'Durian',         tier:'Premium',    name:'Tuscany 6-Seat Dining',     cat:'Dining',      sub:'Table',    w:180,d:95, h:76,  shape:'table',   mat:'wood',     colors:['#8B4513'],                                          price:62000},
+
+  // ── NILKAMAL ────────────────────────────────────────────────
+  {id:'nk-candy',      co:'Nilkamal',       tier:'Value',      name:'Candy 3-Seat Sofa',         cat:'Living Room', sub:'Sofa',     w:200,d:82, h:78,  shape:'sofa',    mat:'fabric',   colors:['#8B7355','#2C2C2C','#E8E0D8'],                     price:22000},
+  {id:'nk-ct',         co:'Nilkamal',       tier:'Value',      name:'Centro Coffee Table',       cat:'Living Room', sub:'Table',    w:100,d:60, h:42,  shape:'table',   mat:'wood',     colors:['#8B4513','#FFFFFF'],                                price:8999},
+  {id:'nk-prissy',     co:'Nilkamal',       tier:'Value',      name:'Prissy Queen Bed',          cat:'Bedroom',     sub:'Bed',      w:168,d:208,h:95,  shape:'bed',     mat:'wood',     colors:['#8B4513','#FFFFFF','#C8A47C'],                      price:19999},
+  {id:'nk-freedom',    co:'Nilkamal',       tier:'Value',      name:'Freedom 3-Door Wardrobe',   cat:'Bedroom',     sub:'Wardrobe', w:150,d:52, h:208, shape:'wardrobe',mat:'engineered',colors:['#FFFFFF','#8B4513'],                               price:16999},
+  {id:'nk-dining4',    co:'Nilkamal',       tier:'Value',      name:'Plastic 4-Seat Dining Set', cat:'Dining',      sub:'Table',    w:120,d:80, h:74,  shape:'table',   mat:'plastic',  colors:['#FFFFFF','#D4C4B0'],                                price:7499},
+
+  // ── HOMETOWN ────────────────────────────────────────────────
+  {id:'ht-biscayne',   co:'HomeTown',       tier:'Mid-range',  name:'Biscayne L-Sofa',           cat:'Living Room', sub:'Sofa',     w:260,d:190,h:84,  shape:'sofa-l',  mat:'fabric',   colors:['#8B7355','#2C2C2C','#C8B89A'],                     price:49990},
+  {id:'ht-ozone',      co:'HomeTown',       tier:'Mid-range',  name:'Ozone TV Unit 160cm',       cat:'Living Room', sub:'Storage',  w:160,d:38, h:60,  shape:'cabinet', mat:'engineered',colors:['#FFFFFF','#8B4513'],                              price:11990},
+  {id:'ht-penta',      co:'HomeTown',       tier:'Mid-range',  name:'Penta King Bed',            cat:'Bedroom',     sub:'Bed',      w:182,d:212,h:105, shape:'bed',     mat:'engineered',colors:['#FFFFFF','#8B4513'],                              price:18990},
+  {id:'ht-kitchen',    co:'HomeTown',       tier:'Mid-range',  name:'Kitchen Island 120cm',      cat:'Kitchen',     sub:'Island',   w:120,d:60, h:92,  shape:'cabinet', mat:'laminate', colors:['#FFFFFF','#4A4A4A'],                                price:22990},
+
+  // ── FEATHERLITE ─────────────────────────────────────────────
+  {id:'fl-modular',    co:'Featherlite',    tier:'Premium',    name:'Opus Sectional Sofa',       cat:'Living Room', sub:'Sofa',     w:300,d:220,h:85,  shape:'sofa-l',  mat:'fabric',   colors:['#8B7355','#2C2C2C','#E8E0D8'],                     price:89000},
+  {id:'fl-workstation',co:'Featherlite',    tier:'Premium',    name:'Smart Workstation 180cm',   cat:'Office',      sub:'Desk',     w:180,d:90, h:75,  shape:'table',   mat:'laminate', colors:['#FFFFFF','#8B4513','#4A4A4A'],                      price:42000},
+  {id:'fl-exec',       co:'Featherlite',    tier:'Premium',    name:'Executive Desk 160cm',      cat:'Office',      sub:'Desk',     w:160,d:80, h:75,  shape:'table',   mat:'wood',     colors:['#8B4513','#FFFFFF'],                                price:36000},
+  {id:'fl-ergo',       co:'Featherlite',    tier:'Premium',    name:'Ergonomic High-Back Chair', cat:'Office',      sub:'Chair',    w:68, d:65, h:130, shape:'chair',   mat:'fabric',   colors:['#2C2C2C','#1A1A6E'],                                price:24000},
+  {id:'fl-conf',       co:'Featherlite',    tier:'Premium',    name:'Conference Table 240cm',    cat:'Office',      sub:'Desk',     w:240,d:100,h:75,  shape:'table',   mat:'wood',     colors:['#8B4513','#FFFFFF'],                                price:68000},
+
+  // ── WEST ELM ────────────────────────────────────────────────
+  {id:'we-andes',      co:'West Elm',       tier:'Luxury',     name:'Andes Sofa 221cm',          cat:'Living Room', sub:'Sofa',     w:221,d:97, h:84,  shape:'sofa',    mat:'fabric',   colors:['#B8A898','#2C2C2C','#C4A882','#4A6DA7'],           price:112000},
+  {id:'we-marble',     co:'West Elm',       tier:'Luxury',     name:'Marble Hex Coffee Table',   cat:'Living Room', sub:'Table',    w:102,d:102,h:46,  shape:'table',   mat:'marble',   colors:['#F5F5F5','#2C2C2C'],                                price:49000},
+  {id:'we-mid-bed',    co:'West Elm',       tier:'Luxury',     name:'Mid-Century Bed Frame',     cat:'Bedroom',     sub:'Bed',      w:168,d:218,h:107, shape:'bed',     mat:'wood',     colors:['#8B4513','#C8A47C','#FFFFFF'],                      price:68000},
+  {id:'we-alexa',      co:'West Elm',       tier:'Luxury',     name:'Alexa 6-Drawer Dresser',    cat:'Bedroom',     sub:'Dresser',  w:152,d:52, h:92,  shape:'cabinet', mat:'wood',     colors:['#FFFFFF','#8B4513'],                                price:56000},
+  {id:'we-dining',     co:'West Elm',       tier:'Luxury',     name:'Anton Dining Table 183cm',  cat:'Dining',      sub:'Table',    w:183,d:91, h:76,  shape:'table',   mat:'wood',     colors:['#8B4513','#000000'],                                price:68000},
+
+  // ── HERMAN MILLER ───────────────────────────────────────────
+  {id:'hm-aeron',      co:'Herman Miller',  tier:'Luxury',     name:'Aeron Chair (Size B)',       cat:'Office',      sub:'Chair',    w:68, d:70, h:103, shape:'chair',   mat:'mesh',     colors:['#2C2C2C','#C8A47C'],                                price:142000},
+  {id:'hm-embody',     co:'Herman Miller',  tier:'Luxury',     name:'Embody Chair',              cat:'Office',      sub:'Chair',    w:65, d:72, h:120, shape:'chair',   mat:'fabric',   colors:['#2C2C2C','#C8B89A'],                                price:168000},
+  {id:'hm-nevi',       co:'Herman Miller',  tier:'Luxury',     name:'Nevi Sit-Stand Desk 152cm', cat:'Office',      sub:'Desk',     w:152,d:76, h:66,  shape:'table',   mat:'laminate', colors:['#FFFFFF','#4A4A4A'],                                price:98000},
+  {id:'hm-bureau',     co:'Herman Miller',  tier:'Luxury',     name:'Locale Bench 183cm',        cat:'Office',      sub:'Desk',     w:183,d:76, h:72,  shape:'table',   mat:'laminate', colors:['#FFFFFF','#8B4513'],                                price:76000},
+
+  // ── ACCESSORIES ─────────────────────────────────────────────
+  {id:'acc-rug-sm',    co:'General',        tier:'Value',      name:'Area Rug 160×240cm',         cat:'Accessories', sub:'Rug',      w:160,d:240,h:1,   shape:'rug',     mat:'fabric',   colors:['#D4C4B0','#8B6914','#2C2C2C','#E8E0D8','#8B4513'],price:8999},
+  {id:'acc-rug-lg',    co:'General',        tier:'Value',      name:'Area Rug 200×300cm',         cat:'Accessories', sub:'Rug',      w:200,d:300,h:1,   shape:'rug',     mat:'fabric',   colors:['#D4C4B0','#8B6914','#2C2C2C','#E8E0D8'],           price:14999},
+  {id:'acc-rug-rnd',   co:'General',        tier:'Value',      name:'Round Rug Ø180cm',           cat:'Accessories', sub:'Rug',      w:180,d:180,h:1,   shape:'rug',     mat:'fabric',   colors:['#D4C4B0','#8B6914','#2C2C2C'],                     price:9999},
+  {id:'acc-flamp',     co:'General',        tier:'Value',      name:'Floor Lamp',                cat:'Accessories', sub:'Lighting', w:40, d:40, h:160, shape:'lamp',    mat:'metal',    colors:['#C8A47C','#2C2C2C','#FFFFFF'],                      price:3999},
+  {id:'acc-tbl-lamp',  co:'General',        tier:'Value',      name:'Table Lamp',                cat:'Accessories', sub:'Lighting', w:30, d:30, h:60,  shape:'lamp',    mat:'ceramic',  colors:['#FFFFFF','#C8A47C','#2C2C2C'],                      price:1999},
+  {id:'acc-plant-sm',  co:'General',        tier:'Value',      name:'Indoor Plant (Small)',       cat:'Accessories', sub:'Plant',    w:30, d:30, h:60,  shape:'plant',   mat:'natural',  colors:['#2D5A27'],                                          price:1500},
+  {id:'acc-plant-lg',  co:'General',        tier:'Value',      name:'Indoor Plant (Large)',       cat:'Accessories', sub:'Plant',    w:50, d:50, h:150, shape:'plant',   mat:'natural',  colors:['#2D5A27'],                                          price:3500},
+  {id:'acc-mirror',    co:'General',        tier:'Value',      name:'Full-Length Mirror',         cat:'Accessories', sub:'Decor',    w:60, d:5,  h:160, shape:'cabinet', mat:'glass',    colors:['#C8A47C','#2C2C2C'],                                price:4999},
+  {id:'acc-kitchen-isle',co:'General',      tier:'Value',      name:'Kitchen Island 90cm',        cat:'Kitchen',     sub:'Island',   w:90, d:60, h:92,  shape:'cabinet', mat:'laminate', colors:['#FFFFFF','#4A4A4A','#8B4513'],                      price:16999},
+  {id:'acc-kitchen-cab',co:'General',       tier:'Value',      name:'Kitchen Cabinet 60cm',       cat:'Kitchen',     sub:'Cabinet',  w:60, d:60, h:85,  shape:'cabinet', mat:'laminate', colors:['#FFFFFF','#4A4A4A'],                                price:5999},
+  {id:'acc-bath-van',  co:'General',        tier:'Value',      name:'Bathroom Vanity 90cm',       cat:'Accessories', sub:'Bath',     w:90, d:50, h:85,  shape:'cabinet', mat:'ceramic',  colors:['#FFFFFF'],                                          price:12999},
+  {id:'acc-bath-tub',  co:'General',        tier:'Value',      name:'Freestanding Bathtub',       cat:'Accessories', sub:'Bath',     w:170,d:75, h:60,  shape:'cabinet', mat:'ceramic',  colors:['#FFFFFF'],                                          price:49999},
+];
+
+// ── Floor materials ────────────────────────────────────────────
+const FLOOR_MATS = [
+  {id:'wood-oak',     name:'Oak Wood',       color:'#C8A47C', stripe:'#B8945A'},
+  {id:'wood-walnut',  name:'Walnut',         color:'#6B3A2A', stripe:'#5A2E1A'},
+  {id:'wood-pine',    name:'Pine',           color:'#E8C87A', stripe:'#D8B86A'},
+  {id:'tile-white',   name:'White Marble',   color:'#F0F0EC', stripe:'#E0E0DC'},
+  {id:'tile-grey',    name:'Grey Stone',     color:'#8A8A82', stripe:'#7A7A72'},
+  {id:'tile-dark',    name:'Dark Slate',     color:'#3A3A3A', stripe:'#2A2A2A'},
+  {id:'carpet-grey',  name:'Grey Carpet',    color:'#9E9E9A', stripe:null},
+  {id:'carpet-beige', name:'Beige Carpet',   color:'#D4C4B0', stripe:null},
+  {id:'carpet-blue',  name:'Blue Carpet',    color:'#5A7A9A', stripe:null},
+  {id:'concrete',     name:'Concrete',       color:'#B0B0A8', stripe:'#A0A098'},
+  {id:'herringbone',  name:'Herringbone',    color:'#C0905A', stripe:'#B0804A'},
+  {id:'terrazzo',     name:'Terrazzo',       color:'#D8D0C0', stripe:null},
+];
+
+// ── Wall preset colors ─────────────────────────────────────────
+const WALL_COLORS = [
+  {name:'Pure White',    hex:'#FAFAFA'},
+  {name:'Off White',     hex:'#F5F0E8'},
+  {name:'Warm Beige',    hex:'#E8DCC8'},
+  {name:'Sage Green',    hex:'#B5C4B1'},
+  {name:'Navy Blue',     hex:'#2C3E6B'},
+  {name:'Charcoal',      hex:'#4A4A4A'},
+  {name:'Terracotta',    hex:'#C87941'},
+  {name:'Dusty Rose',    hex:'#D4A5A5'},
+  {name:'Slate Grey',    hex:'#6B7280'},
+  {name:'Forest Green',  hex:'#2D5A27'},
+  {name:'Deep Teal',     hex:'#1A5F7A'},
+  {name:'Lavender',      hex:'#9B8BB4'},
+];
+
+// Company emoji map
+const CO_EMOJI = {
+  'IKEA':'🛒','Pepperfry':'🛋️','Urban Ladder':'🪵','Godrej Interio':'🏭',
+  'Durian':'✨','Nilkamal':'💡','HomeTown':'🏠','Featherlite':'💼',
+  'West Elm':'🌿','Herman Miller':'🪑','General':'📦',
+};
+
+// ════════════════════════════════════════════════════════════════
+// STATE
+// ════════════════════════════════════════════════════════════════
+let gState = {
+  mode: '2d', tool: 'select',
+  rooms: [
+    {id:'r1',name:'Living Room',   pts:[{x:0,y:0},{x:500,y:0},{x:500,y:420},{x:0,y:420}],   wallColor:'#F5F0E8',floor:'wood-oak'},
+    {id:'r2',name:'Master Bedroom',pts:[{x:510,y:0},{x:910,y:0},{x:910,y:380},{x:510,y:380}],wallColor:'#F0ECE8',floor:'carpet-grey'},
+    {id:'r3',name:'Kitchen',       pts:[{x:0,y:430},{x:280,y:430},{x:280,y:640},{x:0,y:640}],wallColor:'#FFFFFF', floor:'tile-white'},
+    {id:'r4',name:'Dining Area',   pts:[{x:290,y:430},{x:510,y:430},{x:510,y:640},{x:290,y:640}],wallColor:'#F5F0E8',floor:'herringbone'},
+    {id:'r5',name:'Bathroom',      pts:[{x:510,y:390},{x:910,y:390},{x:910,y:540},{x:510,y:540}],wallColor:'#FFFFFF',floor:'tile-grey'},
+  ],
+  furniture: [],
+  selected: null, // {type:'room'|'furn', id}
+  drawing: false, drawPts: [],
+  placingId: null, // catalog id
+  measure: {active:false,p1:null,p2:null},
+  history: [],
+};
+let vp = {x:230,y:180,scale:0.55};
+let mouseW = {x:0,y:0};
+let raf3d = null;
+let scene3d, camera3d, renderer3d, controls3d;
+let activeFilter = 'all';
+
+function getRoom(id){ return gState.rooms.find(r=>r.id===id); }
+function getFurn(id){ return gState.furniture.find(f=>f.id===id); }
+function getCat(cid){ return CATALOG.find(c=>c.id===cid); }
+function getFloor(id){ return FLOOR_MATS.find(m=>m.id===id); }
+
+// ════════════════════════════════════════════════════════════════
+// 2D CANVAS
+// ════════════════════════════════════════════════════════════════
+const canvas = document.getElementById('cvs2d');
+const ctx = canvas.getContext('2d');
+
+function resizeCanvas(){
+  const wrap = document.getElementById('canvas-area');
+  canvas.width = wrap.clientWidth;
+  canvas.height = wrap.clientHeight;
+  render2D();
+}
+
+// world → screen
+function w2s(wx,wy){
+  return {x:(wx-vp.x)*vp.scale+canvas.width/2, y:(wy-vp.y)*vp.scale+canvas.height/2};
+}
+// screen → world
+function s2w(sx,sy){
+  return {x:(sx-canvas.width/2)/vp.scale+vp.x, y:(sy-canvas.height/2)/vp.scale+vp.y};
+}
+function snap(v,g=10){ return Math.round(v/g)*g; }
+
+// ── Render 2D ─────────────────────────────────────────────────
+function render2D(){
+  if(gState.mode!=='2d' && gState.mode!=='iso') return;
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+
+  // Background grid
+  drawGrid();
+
+  // Rooms
+  gState.rooms.forEach(r=>drawRoom(r));
+
+  // Furniture
+  gState.furniture.forEach(f=>drawFurn2D(f));
+
+  // Drawing polygon in progress
+  if(gState.drawing && gState.drawPts.length>0) drawDrawing();
+
+  // Measure overlay
+  if(gState.measure.active && gState.measure.p1 && gState.measure.p2) drawMeasure();
+
+  // Placing ghost
+  if(gState.placingId) drawGhost();
+}
+
+function drawGrid(){
+  const step = 50*vp.scale; // 50cm grid squares
+  const p0 = w2s(0,0);
+  ctx.strokeStyle = '#1E1E1E';
+  ctx.lineWidth = 1;
+  // vertical lines
+  for(let x=p0.x%step-step;x<canvas.width+step;x+=step){
+    ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,canvas.height); ctx.stroke();
+  }
+  // horizontal lines
+  for(let y=p0.y%step-step;y<canvas.height+step;y+=step){
+    ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(canvas.width,y); ctx.stroke();
+  }
+  // Origin cross
+  const o=w2s(0,0);
+  ctx.strokeStyle='#333';ctx.lineWidth=1;
+  ctx.beginPath();ctx.moveTo(o.x-8,o.y);ctx.lineTo(o.x+8,o.y);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(o.x,o.y-8);ctx.lineTo(o.x,o.y+8);ctx.stroke();
+}
+
+function drawRoom(room){
+  if(room.pts.length<2) return;
+  const pts = room.pts.map(p=>w2s(p.x,p.y));
+
+  // Floor fill with pattern
+  const fm = getFloor(room.floor)||FLOOR_MATS[0];
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(pts[0].x,pts[0].y);
+  pts.forEach((p,i)=>{ if(i>0) ctx.lineTo(p.x,p.y); });
+  ctx.closePath();
+  ctx.fillStyle = fm.color;
+  ctx.fill();
+
+  // Floor hatch lines (simulates wood/tile)
+  if(fm.stripe){
+    ctx.clip();
+    ctx.strokeStyle = fm.stripe;
+    ctx.lineWidth = 1.2*vp.scale;
+    const spacing = room.floor.startsWith('tile') ? 60*vp.scale : 20*vp.scale;
+    const xs = room.pts.map(p=>p.x), ys = room.pts.map(p=>p.y);
+    const minX=Math.min(...xs),maxX=Math.max(...xs);
+    const minY=Math.min(...ys),maxY=Math.max(...ys);
+    for(let y=minY;y<maxY+50;y+=room.floor.startsWith('tile')?60:20){
+      const a=w2s(minX-50,y), b=w2s(maxX+50,y);
+      ctx.beginPath(); ctx.moveTo(a.x,a.y); ctx.lineTo(b.x,b.y); ctx.stroke();
+    }
+    if(room.floor.startsWith('tile')){
+      for(let x=minX;x<maxX+50;x+=60){
+        const a=w2s(x,minY-50), b=w2s(x,maxY+50);
+        ctx.beginPath(); ctx.moveTo(a.x,a.y); ctx.lineTo(b.x,b.y); ctx.stroke();
+      }
+    }
+  }
+  ctx.restore();
+
+  // Walls
+  const isSelected = gState.selected?.type==='room' && gState.selected?.id===room.id;
+  ctx.beginPath();
+  ctx.moveTo(pts[0].x,pts[0].y);
+  pts.forEach((p,i)=>{ if(i>0) ctx.lineTo(p.x,p.y); });
+  ctx.closePath();
+  ctx.strokeStyle = isSelected ? '#C9A44A' : '#3A3A3A';
+  ctx.lineWidth = isSelected ? 3 : Math.max(1.5, 12*vp.scale);
+  ctx.lineJoin='round';
+  ctx.stroke();
+
+  // Room name
+  const cx=room.pts.reduce((s,p)=>s+p.x,0)/room.pts.length;
+  const cy=room.pts.reduce((s,p)=>s+p.y,0)/room.pts.length;
+  const c=w2s(cx,cy);
+  ctx.fillStyle='rgba(0,0,0,0.5)';
+  ctx.font=`${Math.max(10,12*vp.scale)}px Inter,sans-serif`;
+  ctx.textAlign='center';
+  ctx.textBaseline='middle';
+  ctx.fillText(room.name,c.x,c.y);
+
+  // Area label
+  const area = polyArea(room.pts)/10000; // cm² → m²
+  ctx.fillStyle='rgba(0,0,0,0.3)';
+  ctx.font=`${Math.max(8,9*vp.scale)}px Inter,sans-serif`;
+  ctx.fillText(`${area.toFixed(1)} m²`,c.x,c.y+Math.max(12,14*vp.scale));
+
+  // Wall dimensions on each edge
+  if(isSelected || vp.scale>0.5){
+    ctx.font=`${Math.max(7,8*vp.scale)}px Inter`;
+    ctx.fillStyle='#666';
+    for(let i=0;i<room.pts.length;i++){
+      const p1=room.pts[i], p2=room.pts[(i+1)%room.pts.length];
+      const len=Math.hypot(p2.x-p1.x,p2.y-p1.y)/100; // cm → m
+      const mp=w2s((p1.x+p2.x)/2,(p1.y+p2.y)/2);
+      const ang=Math.atan2(p2.y-p1.y,p2.x-p1.x);
+      ctx.save();
+      ctx.translate(mp.x,mp.y);
+      ctx.rotate(ang);
+      ctx.textAlign='center';
+      ctx.textBaseline='bottom';
+      ctx.fillText(`${len.toFixed(2)}m`,0,-6);
+      ctx.restore();
+    }
+  }
+}
+
+function drawFurn2D(item){
+  const cat=getCat(item.cid);
+  if(!cat) return;
+  const p=w2s(item.x,item.y);
+  const W=cat.w*vp.scale, D=cat.d*vp.scale;
+  const isSel = gState.selected?.type==='furn' && gState.selected?.id===item.id;
+
+  ctx.save();
+  ctx.translate(p.x,p.y);
+  ctx.rotate((item.rot||0)*Math.PI/180);
+
+  // Shadow
+  ctx.shadowColor='rgba(0,0,0,0.25)';ctx.shadowBlur=6;
+
+  // Body
+  ctx.fillStyle = item.color || cat.colors[0];
+  ctx.strokeStyle = isSel ? '#C9A44A' : '#888';
+  ctx.lineWidth = isSel ? 2 : 1;
+
+  // Shape-specific 2D top-down drawing
+  const hw=W/2, hd=D/2;
+  if(cat.shape==='sofa'||cat.shape==='sofa-l'){
+    // Sofa footprint with back line
+    ctx.fillRect(-hw,-hd,W,D);
+    ctx.strokeRect(-hw,-hd,W,D);
+    ctx.shadowBlur=0;
+    ctx.strokeStyle='#AAA';ctx.lineWidth=1;
+    ctx.beginPath(); ctx.moveTo(-hw,-hd+D*0.25); ctx.lineTo(hw,-hd+D*0.25); ctx.stroke();
+  } else if(cat.shape==='bed'){
+    ctx.fillRect(-hw,-hd,W,D);
+    ctx.strokeRect(-hw,-hd,W,D);
+    ctx.shadowBlur=0;
+    // Headboard
+    ctx.fillStyle = shadeColor(item.color||cat.colors[0],-20);
+    ctx.fillRect(-hw,-hd,W,D*0.18);
+    // Pillow circles
+    ctx.fillStyle='rgba(255,255,255,0.4)';
+    ctx.beginPath();ctx.ellipse(-hw*0.4,-hd+D*0.3,W*0.18,D*0.1,0,0,Math.PI*2);ctx.fill();
+    ctx.beginPath();ctx.ellipse(hw*0.4,-hd+D*0.3,W*0.18,D*0.1,0,0,Math.PI*2);ctx.fill();
+  } else if(cat.shape==='table'){
+    ctx.fillRect(-hw,-hd,W,D);
+    ctx.strokeRect(-hw,-hd,W,D);
+    ctx.shadowBlur=0;
+    // Corner legs
+    const lsz=5; ctx.fillStyle=shadeColor(item.color||cat.colors[0],-30);
+    [[-hw+2,-hd+2],[hw-lsz-2,-hd+2],[-hw+2,hd-lsz-2],[hw-lsz-2,hd-lsz-2]].forEach(([lx,ly])=>{
+      ctx.fillRect(lx,ly,lsz,lsz);
+    });
+  } else if(cat.shape==='wardrobe'){
+    ctx.fillRect(-hw,-hd,W,D);
+    ctx.strokeRect(-hw,-hd,W,D);
+    ctx.shadowBlur=0;
+    // Door lines
+    ctx.strokeStyle='#AAA';ctx.lineWidth=0.8;
+    for(let i=1;i<3;i++){
+      ctx.beginPath();ctx.moveTo(-hw+W/3*i,-hd);ctx.lineTo(-hw+W/3*i,hd);ctx.stroke();
+    }
+    // Handles
+    for(let i=0;i<3;i++){
+      ctx.beginPath();ctx.arc(-hw+W/3*i+W/6,0,2,0,Math.PI*2);ctx.fill();
+    }
+  } else if(cat.shape==='rug'){
+    ctx.fillStyle=(item.color||cat.colors[0])+'88';
+    ctx.strokeStyle=item.color||cat.colors[0];
+    ctx.setLineDash([4,2]);
+    ctx.fillRect(-hw,-hd,W,D);
+    ctx.strokeRect(-hw,-hd,W,D);
+    ctx.setLineDash([]);
+  } else {
+    ctx.fillRect(-hw,-hd,W,D);
+    ctx.strokeRect(-hw,-hd,W,D);
+  }
+
+  // Label
+  ctx.shadowBlur=0;
+  ctx.fillStyle='rgba(0,0,0,0.65)';
+  ctx.font=`${Math.max(7,Math.min(10,W/cat.name.length*0.9))}px Inter`;
+  ctx.textAlign='center';ctx.textBaseline='middle';
+  ctx.fillText(cat.name.length>12?cat.name.substring(0,12)+'…':cat.name,0,0);
+
+  // Selection outline
+  if(isSel){
+    ctx.strokeStyle='#C9A44A';ctx.lineWidth=2;ctx.setLineDash([4,2]);
+    ctx.strokeRect(-hw-3,-hd-3,W+6,D+6);
+    ctx.setLineDash([]);
+  }
+
+  ctx.restore();
+}
+
+function drawDrawing(){
+  const pts=gState.drawPts.map(p=>w2s(p.x,p.y));
+  const cur=w2s(mouseW.x,mouseW.y);
+  ctx.save();
+  ctx.strokeStyle='#C9A44A';ctx.lineWidth=2;ctx.setLineDash([6,3]);
+  ctx.beginPath();
+  pts.forEach((p,i)=>i===0?ctx.moveTo(p.x,p.y):ctx.lineTo(p.x,p.y));
+  ctx.lineTo(cur.x,cur.y);
+  if(pts.length>0){ctx.lineTo(pts[0].x,pts[0].y);} // close preview
+  ctx.stroke();
+  ctx.setLineDash([]);
+  // Corner dots
+  pts.forEach((p,i)=>{
+    ctx.fillStyle=i===0?'#C9A44A':'#E8C87A';
+    ctx.beginPath();ctx.arc(p.x,p.y,5,0,Math.PI*2);ctx.fill();
+  });
+  ctx.restore();
+}
+
+function drawMeasure(){
+  const a=w2s(gState.measure.p1.x,gState.measure.p1.y);
+  const b=w2s(gState.measure.p2.x,gState.measure.p2.y);
+  const len=Math.hypot(gState.measure.p2.x-gState.measure.p1.x,gState.measure.p2.y-gState.measure.p1.y)/100;
+  ctx.save();
+  ctx.strokeStyle='#5AE08C';ctx.lineWidth=1.5;
+  ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();
+  [[a.x,a.y],[b.x,b.y]].forEach(([x,y])=>{
+    ctx.beginPath();ctx.arc(x,y,4,0,Math.PI*2);ctx.fillStyle='#5AE08C';ctx.fill();
+  });
+  const mx=(a.x+b.x)/2, my=(a.y+b.y)/2;
+  ctx.fillStyle='#5AE08C';ctx.font='12px Inter';ctx.textAlign='center';
+  ctx.fillText(`${len.toFixed(2)} m`,mx,my-10);
+  ctx.restore();
+}
+
+function drawGhost(){
+  const cat=getCat(gState.placingId);
+  if(!cat) return;
+  const p=w2s(mouseW.x,mouseW.y);
+  const W=cat.w*vp.scale, D=cat.d*vp.scale;
+  ctx.save();
+  ctx.translate(p.x,p.y);
+  ctx.fillStyle=(cat.colors[0]||'#C8A47C')+'99';
+  ctx.strokeStyle='#C9A44A';ctx.lineWidth=1.5;ctx.setLineDash([4,2]);
+  ctx.fillRect(-W/2,-D/2,W,D);
+  ctx.strokeRect(-W/2,-D/2,W,D);
+  ctx.setLineDash([]);
+  ctx.fillStyle='rgba(0,0,0,0.6)';ctx.font='10px Inter';ctx.textAlign='center';ctx.textBaseline='middle';
+  ctx.fillText(cat.name,0,0);
+  ctx.restore();
+}
+
+// ── 2D Interactions ───────────────────────────────────────────
+let panning=false, lastMouse={x:0,y:0}, dragging=null, dragOffset={x:0,y:0};
+
+canvas.addEventListener('wheel',e=>{
+  e.preventDefault();
+  const before=s2w(e.offsetX,e.offsetY);
+  const factor=e.deltaY<0?1.1:0.9;
+  vp.scale=Math.max(0.08,Math.min(3,vp.scale*factor));
+  const after=s2w(e.offsetX,e.offsetY);
+  vp.x+=before.x-after.x; vp.y+=before.y-after.y;
+  render2D();
+},{passive:false});
+
+canvas.addEventListener('mousemove',e=>{
+  const wx=snap((e.offsetX-canvas.width/2)/vp.scale+vp.x);
+  const wy=snap((e.offsetY-canvas.height/2)/vp.scale+vp.y);
+  mouseW={x:wx,y:wy};
+  document.getElementById('coords').textContent=`${wx}cm, ${wy}cm`;
+
+  if(panning){
+    vp.x-=(e.offsetX-lastMouse.x)/vp.scale;
+    vp.y-=(e.offsetY-lastMouse.y)/vp.scale;
+    lastMouse={x:e.offsetX,y:e.offsetY};
+    render2D(); return;
+  }
+  if(dragging){
+    const f=getFurn(dragging);
+    if(f){ f.x=snap(wx-dragOffset.x); f.y=snap(wy-dragOffset.y); }
+    render2D(); return;
+  }
+  if(gState.drawing || gState.placingId || gState.measure.active){ render2D(); }
+});
+
+canvas.addEventListener('mousedown',e=>{
+  if(e.button===1){panning=true;lastMouse={x:e.offsetX,y:e.offsetY};return;}
+  if(e.altKey){panning=true;lastMouse={x:e.offsetX,y:e.offsetY};return;}
+
+  const wx=snap((e.offsetX-canvas.width/2)/vp.scale+vp.x);
+  const wy=snap((e.offsetY-canvas.height/2)/vp.scale+vp.y);
+
+  if(gState.tool==='select'){
+    // hit test furniture first
+    let hit=null;
+    for(let i=gState.furniture.length-1;i>=0;i--){
+      const f=gState.furniture[i];
+      const cat=getCat(f.cid);
+      if(!cat) continue;
+      const dx=wx-f.x,dy=wy-f.y;
+      const cos=Math.cos(-(f.rot||0)*Math.PI/180), sin=Math.sin(-(f.rot||0)*Math.PI/180);
+      const rx=dx*cos-dy*sin, ry=dx*sin+dy*cos;
+      if(Math.abs(rx)<cat.w/2&&Math.abs(ry)<cat.d/2){hit=f;break;}
+    }
+    if(hit){
+      selectFurn(hit.id);
+      dragging=hit.id;
+      dragOffset={x:wx-hit.x,y:wy-hit.y};
+    } else {
+      // hit test rooms
+      let roomHit=null;
+      gState.rooms.forEach(r=>{if(pointInPoly(wx,wy,r.pts))roomHit=r;});
+      if(roomHit) selectRoom(roomHit.id);
+      else { gState.selected=null; updateRightPanel(); render2D(); }
+    }
+    return;
+  }
+
+  if(gState.tool==='room'){
+    if(!gState.drawing){ gState.drawing=true; gState.drawPts=[]; }
+    // Close if near first point
+    if(gState.drawPts.length>2){
+      const f=gState.drawPts[0];
+      if(Math.hypot(wx-f.x,wy-f.y)<20/vp.scale){ closeRoom(); return; }
+    }
+    gState.drawPts.push({x:wx,y:wy});
+    render2D(); return;
+  }
+
+  if(gState.tool==='erase'){
+    for(let i=gState.furniture.length-1;i>=0;i--){
+      const f=gState.furniture[i];
+      const cat=getCat(f.cid);
+      if(!cat) continue;
+      const dx=wx-f.x,dy=wy-f.y;
+      if(Math.abs(dx)<cat.w/2&&Math.abs(dy)<cat.d/2){
+        gState.furniture.splice(i,1); render2D(); return;
+      }
+    }
+    return;
+  }
+
+  if(gState.tool==='measure'){
+    if(!gState.measure.p1){ gState.measure.p1={x:wx,y:wy}; }
+    else { gState.measure.p2={x:wx,y:wy}; }
+    render2D(); return;
+  }
+
+  if(gState.placingId){
+    gState.furniture.push({
+      id:'f'+Date.now(), cid:gState.placingId,
+      x:wx, y:wy, rot:0,
+      color:getCat(gState.placingId)?.colors[0]||'#C8A47C'
+    });
+    // keep placing on click (hold shift to continue)
+    if(!e.shiftKey){ gState.placingId=null; updateLibrary(); }
+    render2D(); return;
+  }
+});
+
+canvas.addEventListener('mouseup',e=>{
+  if(e.button===1||e.altKey){panning=false;return;}
+  if(dragging){dragging=null;}
+});
+
+canvas.addEventListener('dblclick',e=>{
+  if(gState.tool==='room' && gState.drawing && gState.drawPts.length>2){ closeRoom(); }
+  if(gState.measure.active && gState.measure.p1 && gState.measure.p2){
+    gState.measure.p1=null; gState.measure.p2=null; render2D();
+  }
+});
+
+canvas.addEventListener('contextmenu',e=>{
+  e.preventDefault();
+  if(gState.drawing){ gState.drawing=false;gState.drawPts=[];render2D(); }
+  if(gState.placingId){ gState.placingId=null;updateLibrary();render2D(); }
+  panning=false;
+});
+
+function closeRoom(){
+  if(gState.drawPts.length<3){toast('Need at least 3 points');return;}
+  const id='r'+Date.now();
+  gState.rooms.push({
+    id, name:'Room '+(gState.rooms.length+1),
+    pts:[...gState.drawPts],
+    wallColor:'#F5F0E8', floor:'wood-oak'
+  });
+  gState.drawing=false; gState.drawPts=[];
+  selectRoom(id);
+  render2D();
+}
+
+function pointInPoly(px,py,pts){
+  let inside=false;
+  for(let i=0,j=pts.length-1;i<pts.length;j=i++){
+    const xi=pts[i].x,yi=pts[i].y,xj=pts[j].x,yj=pts[j].y;
+    if(((yi>py)!==(yj>py))&&(px<(xj-xi)*(py-yi)/(yj-yi)+xi)) inside=!inside;
+  }
+  return inside;
+}
+
+function polyArea(pts){
+  let a=0;
+  for(let i=0,j=pts.length-1;i<pts.length;j=i++){
+    a+=(pts[j].x+pts[i].x)*(pts[j].y-pts[i].y);
+  }
+  return Math.abs(a/2);
+}
+
+function polyPerim(pts){
+  let p=0;
+  for(let i=0;i<pts.length;i++){
+    const p1=pts[i],p2=pts[(i+1)%pts.length];
+    p+=Math.hypot(p2.x-p1.x,p2.y-p1.y);
+  }
+  return p;
+}
+
+// ── Keyboard shortcuts ────────────────────────────────────────
+document.addEventListener('keydown',e=>{
+  if(e.target.tagName==='INPUT') return;
+  if(e.key==='v'||e.key==='V') setTool('select');
+  if(e.key==='r'||e.key==='R') setTool('room');
+  if(e.key==='e'||e.key==='E') setTool('erase');
+  if(e.key==='m'||e.key==='M') setTool('measure');
+  if(e.key==='Delete'||e.key==='Backspace') deleteSelected();
+  if(e.key==='Escape'){
+    gState.drawing=false;gState.drawPts=[];
+    gState.placingId=null; updateLibrary();
+    gState.selected=null; updateRightPanel();
+    render2D();
+  }
+  if(e.key==='[') rotateSelected(-15);
+  if(e.key===']') rotateSelected(15);
+  if(e.ctrlKey&&e.key==='z') undoAction();
+});
+
+// ════════════════════════════════════════════════════════════════
+// 3D ENGINE
+// ════════════════════════════════════════════════════════════════
+function init3D(){
+  const wrap=document.getElementById('cvs3d');
+  scene3d=new THREE.Scene();
+  scene3d.background=new THREE.Color(0x0A0A0A);
+  scene3d.fog=new THREE.Fog(0x0A0A0A,15,40);
+
+  camera3d=new THREE.PerspectiveCamera(55,wrap.clientWidth/wrap.clientHeight,0.1,100);
+  camera3d.position.set(5,4,8);
+
+  renderer3d=new THREE.WebGLRenderer({antialias:true});
+  renderer3d.setPixelRatio(window.devicePixelRatio);
+  renderer3d.setSize(wrap.clientWidth,wrap.clientHeight);
+  renderer3d.shadowMap.enabled=true;
+  renderer3d.shadowMap.type=THREE.PCFSoftShadowMap;
+  wrap.appendChild(renderer3d.domElement);
+
+  controls3d=new THREE.OrbitControls(camera3d,renderer3d.domElement);
+  controls3d.enableDamping=true;controls3d.dampingFactor=0.05;
+  controls3d.minDistance=2;controls3d.maxDistance=25;
+
+  // Lights
+  const ambient=new THREE.AmbientLight(0xFFFFFF,0.5);
+  scene3d.add(ambient);
+  const sun=new THREE.DirectionalLight(0xFFF5E0,1.2);
+  sun.position.set(8,10,6);sun.castShadow=true;
+  sun.shadow.mapSize.set(2048,2048);
+  scene3d.add(sun);
+  const fill=new THREE.DirectionalLight(0xE0ECFF,0.3);
+  fill.position.set(-6,4,-4);scene3d.add(fill);
+
+  build3D();
+  animate3D();
+}
+
+function build3D(){
+  // Clear
+  while(scene3d.children.length>3) scene3d.remove(scene3d.children[3]);
+
+  const WALL_H=2.7, WALL_T=0.14;
+
+  gState.rooms.forEach(room=>{
+    const pts=room.pts;
+    const floorM=getFloor(room.floor)||FLOOR_MATS[0];
+
+    // Floor
+    const xs=pts.map(p=>p.x),ys=pts.map(p=>p.y);
+    const minX=Math.min(...xs),maxX=Math.max(...xs),minY=Math.min(...ys),maxY=Math.max(...ys);
+    const fW=(maxX-minX)/100,fD=(maxY-minY)/100;
+    const fcx=(minX+maxX)/2/100,fcz=(minY+maxY)/2/100;
+
+    const floorGeo=new THREE.BoxGeometry(fW,0.03,fD);
+    const floorMat=new THREE.MeshLambertMaterial({color:new THREE.Color(floorM.color)});
+    const floorMesh=new THREE.Mesh(floorGeo,floorMat);
+    floorMesh.position.set(fcx,-0.015,fcz);
+    floorMesh.receiveShadow=true;
+    scene3d.add(floorMesh);
+
+    // Walls per edge
+    const wallMat=new THREE.MeshLambertMaterial({color:new THREE.Color(room.wallColor)});
+    for(let i=0;i<pts.length;i++){
+      const p1=pts[i],p2=pts[(i+1)%pts.length];
+      const mx=(p1.x+p2.x)/2/100, mz=(p1.y+p2.y)/2/100;
+      const len=Math.hypot(p2.x-p1.x,p2.y-p1.y)/100;
+      const ang=Math.atan2(p2.y-p1.y,p2.x-p1.x);
+      const geo=new THREE.BoxGeometry(len+WALL_T,WALL_H,WALL_T);
+      const mesh=new THREE.Mesh(geo,wallMat);
+      mesh.position.set(mx,WALL_H/2,mz);
+      mesh.rotation.y=-ang;
+      mesh.castShadow=true;mesh.receiveShadow=true;
+      scene3d.add(mesh);
+    }
+  });
+
+  // Furniture
+  gState.furniture.forEach(item=>{
+    const cat=getCat(item.cid);
+    if(!cat) return;
+    const color=new THREE.Color(item.color||cat.colors[0]);
+    const W=cat.w/100,D=cat.d/100,H=cat.h/100;
+    let group=new THREE.Group();
+
+    switch(cat.shape){
+      case 'sofa':    group=makeSofa3D(W,D,H,color); break;
+      case 'sofa-l':  group=makeSofaL3D(W,D,H,color); break;
+      case 'bed':     group=makeBed3D(W,D,H,color); break;
+      case 'table':   group=makeTable3D(W,D,H,color); break;
+      case 'chair':   group=makeChair3D(W,D,H,color); break;
+      case 'wardrobe':group=makeWardrobe3D(W,D,H,color); break;
+      case 'cabinet': group=makeCabinet3D(W,D,H,color); break;
+      case 'rug':     group=makeRug3D(W,D,color); break;
+      case 'lamp':    group=makeLamp3D(W,D,H,color); break;
+      case 'plant':   group=makePlant3D(W,D,H); break;
+      default:        group=makeBox3D(W,D,H,color);
+    }
+
+    group.position.set(item.x/100,0,item.y/100);
+    group.rotation.y=-(item.rot||0)*Math.PI/180;
+    group.traverse(m=>{ if(m.isMesh){m.castShadow=true;m.receiveShadow=true;} });
+    scene3d.add(group);
+  });
+}
+
+// 3D furniture shape makers
+function mat3(col){ return new THREE.MeshLambertMaterial({color:col}); }
+function darkMat(col,f=0.7){
+  const c=col.clone(); c.r*=f;c.g*=f;c.b*=f;
+  return new THREE.MeshLambertMaterial({color:c});
+}
+function box(W,H,D,mat){ const m=new THREE.Mesh(new THREE.BoxGeometry(W,H,D),mat);return m; }
+
+function makeSofa3D(W,D,H,color){
+  const g=new THREE.Group();
+  const m=mat3(color), md=darkMat(color,0.75);
+  const seat=box(W*0.9,H*0.45,D*0.55,m); seat.position.set(0,H*0.225,D*0.05); g.add(seat);
+  const back=box(W*0.9,H*0.9,D*0.18,md); back.position.set(0,H*0.45,-D*0.37); g.add(back);
+  const lArm=box(D*0.14,H*0.65,D*0.95,md); lArm.position.set(-W*0.47,H*0.325,0); g.add(lArm);
+  const rArm=box(D*0.14,H*0.65,D*0.95,md); rArm.position.set( W*0.47,H*0.325,0); g.add(rArm);
+  return g;
+}
+function makeSofaL3D(W,D,H,color){
+  const g=new THREE.Group();
+  const m=mat3(color);
+  const s1=box(W*0.6,H*0.45,D*0.45,m); s1.position.set(-W*0.2,H*0.225,D*0.05); g.add(s1);
+  const s2=box(W*0.45,H*0.45,D*0.55,m); s2.position.set(W*0.2,H*0.225,-D*0.1); g.add(s2);
+  return g;
+}
+function makeBed3D(W,D,H,color){
+  const g=new THREE.Group();
+  const m=mat3(color), md=darkMat(color,0.65), ml=mat3(new THREE.Color('#F5F5F0'));
+  // Frame
+  const frame=box(W,H*0.25,D,md); frame.position.set(0,H*0.125,0); g.add(frame);
+  // Mattress
+  const matt=box(W*0.92,H*0.18,D*0.75,m); matt.position.set(0,H*0.34,D*0.07); g.add(matt);
+  // Headboard
+  const head=box(W,H*0.9,D*0.08,md); head.position.set(0,H*0.45,-D*0.46); g.add(head);
+  // Pillows
+  const pillow=box(W*0.3,H*0.08,D*0.12,ml); pillow.position.set(-W*0.22,H*0.47,-D*0.05); g.add(pillow);
+  const pillow2=pillow.clone(); pillow2.position.set(W*0.22,H*0.47,-D*0.05); g.add(pillow2);
+  return g;
+}
+function makeTable3D(W,D,H,color){
+  const g=new THREE.Group();
+  const m=mat3(color), ml=darkMat(color,0.7);
+  const top=box(W,H*0.06,D,m); top.position.set(0,H-H*0.03,0); g.add(top);
+  const th=H-H*0.06, lr=W<0.5?0.03:0.04;
+  const legOff=[[W/2-lr,-W/2+lr],[W/2-lr,W/2-lr],[-W/2+lr,-W/2+lr],[-W/2+lr,W/2-lr]];
+  legOff.forEach(([lx,lz])=>{
+    const leg=box(lr*2,th,D<0.5?lr*2:lr*2,ml); leg.position.set(lx,th/2,lz*(D/W)); g.add(leg);
+  });
+  return g;
+}
+function makeChair3D(W,D,H,color){
+  const g=new THREE.Group();
+  const m=mat3(color), ml=darkMat(color,0.7);
+  const seat=box(W*0.9,H*0.08,D*0.55,m); seat.position.set(0,H*0.46,D*0.08); g.add(seat);
+  const back=box(W*0.85,H*0.5,D*0.1,m); back.position.set(0,H*0.73,-D*0.22); g.add(back);
+  const lr=0.03;
+  [[W/2-lr,-D/4],[W/2-lr,D/2-lr],[-W/2+lr,-D/4],[-W/2+lr,D/2-lr]].forEach(([lx,lz])=>{
+    const leg=box(lr*2,H*0.46,lr*2,ml); leg.position.set(lx,H*0.23,lz); g.add(leg);
+  });
+  return g;
+}
+function makeWardrobe3D(W,D,H,color){
+  const g=new THREE.Group();
+  const m=mat3(color), md=darkMat(color,0.8);
+  const body=box(W,H,D*0.9,m); body.position.set(0,H/2,-D*0.05); g.add(body);
+  // Door lines (inset panels)
+  for(let i=1;i<3;i++){
+    const line=box(0.01,H*0.95,D*0.02,md); line.position.set(-W/2+W/3*i,H/2,D*0.4); g.add(line);
+  }
+  return g;
+}
+function makeCabinet3D(W,D,H,color){
+  const g=new THREE.Group();
+  const m=mat3(color);
+  const body=box(W,H,D,m); body.position.set(0,H/2,0); g.add(body);
+  return g;
+}
+function makeRug3D(W,D,color){
+  const g=new THREE.Group();
+  const m=new THREE.MeshLambertMaterial({color,side:THREE.DoubleSide});
+  const plane=new THREE.Mesh(new THREE.PlaneGeometry(W,D),m);
+  plane.rotation.x=-Math.PI/2; plane.position.y=0.005; g.add(plane);
+  return g;
+}
+function makeLamp3D(W,D,H,color){
+  const g=new THREE.Group();
+  const m=mat3(new THREE.Color(color));
+  const pole=box(0.03,H*0.85,0.03,m); pole.position.set(0,H*0.425,0); g.add(pole);
+  const shade=new THREE.Mesh(new THREE.ConeGeometry(W/2,H*0.18,16),mat3(new THREE.Color('#FFFDF0')));
+  shade.position.set(0,H*0.9,0); g.add(shade);
+  // Point light
+  const pl=new THREE.PointLight(0xFFF5D0,0.6,4); pl.position.set(0,H*0.88,0); g.add(pl);
+  return g;
+}
+function makePlant3D(W,D,H){
+  const g=new THREE.Group();
+  const pot=new THREE.Mesh(new THREE.CylinderGeometry(W*0.3,W*0.22,H*0.3,16),mat3(new THREE.Color('#8B6914')));
+  pot.position.set(0,H*0.15,0); g.add(pot);
+  const trunk=box(W*0.08,H*0.4,W*0.08,mat3(new THREE.Color('#5A3A1A')));
+  trunk.position.set(0,H*0.5,0); g.add(trunk);
+  const foliage=new THREE.Mesh(new THREE.SphereGeometry(W*0.5,12,12),mat3(new THREE.Color('#2D5A27')));
+  foliage.position.set(0,H*0.75,0); g.add(foliage);
+  return g;
+}
+function makeBox3D(W,D,H,color){
+  const g=new THREE.Group();
+  const m=box(W,H,D,mat3(color)); m.position.set(0,H/2,0); g.add(m);
+  return g;
+}
+
+function animate3D(){
+  raf3d=requestAnimationFrame(animate3D);
+  controls3d.update();
+  renderer3d.render(scene3d,camera3d);
+}
+
+// ════════════════════════════════════════════════════════════════
+// TOOL & MODE MANAGEMENT
+// ════════════════════════════════════════════════════════════════
+function setTool(t){
+  gState.tool=t;
+  document.querySelectorAll('.tool-btn').forEach(b=>b.classList.remove('active'));
+  document.getElementById('t-'+t)?.classList.add('active');
+  gState.drawing=false; gState.drawPts=[];
+  gState.placingId=null; updateLibrary();
+  gState.measure={active:t==='measure',p1:null,p2:null};
+
+  const hints={
+    select:'Click to select · Drag to move · Delete to remove',
+    room:'Click to place corners → double-click or click first point to close room',
+    door:'Click on a wall to add a door',
+    window:'Click on a wall to add a window',
+    measure:'Click two points to measure distance',
+    erase:'Click furniture or room to erase',
+  };
+  document.getElementById('hint-bar').textContent=hints[t]||'';
+  render2D();
+}
+
+function setMode(m){
+  gState.mode=m;
+  document.querySelectorAll('.mode-btn').forEach(b=>b.classList.remove('active'));
+  document.querySelectorAll('.mode-btn').forEach(b=>{
+    if(b.textContent.toLowerCase().startsWith(m)) b.classList.add('active');
+  });
+
+  const c2=document.getElementById('cvs2d');
+  const c3=document.getElementById('cvs3d');
+
+  if(m==='3d'||m==='iso'){
+    c2.style.display='none'; c3.style.display='block';
+    if(!renderer3d) init3D(); else build3D();
+    if(m==='iso'){ camera3d.position.set(10,8,10); controls3d.update(); }
+    else { camera3d.position.set(5,4,8); controls3d.update(); }
+  } else {
+    c2.style.display='block'; c3.style.display='none';
+    if(raf3d){ cancelAnimationFrame(raf3d); raf3d=null; }
+    render2D();
+  }
+}
+
+// ════════════════════════════════════════════════════════════════
+// SELECTION & RIGHT PANEL
+// ════════════════════════════════════════════════════════════════
+function selectRoom(id){
+  gState.selected={type:'room',id};
+  updateRightPanel();
+  render2D();
+}
+
+function selectFurn(id){
+  gState.selected={type:'furn',id};
+  updateRightPanel();
+  render2D();
+}
+
+function updateRightPanel(){
+  const sel=gState.selected;
+  const emp=document.getElementById('rp-empty');
+  const rrm=document.getElementById('rp-room');
+  const rwl=document.getElementById('rp-walls');
+  const rfl=document.getElementById('rp-floor');
+  const rfn=document.getElementById('rp-furn');
+  const rfc=document.getElementById('rp-fcolor');
+
+  // Hide all
+  [emp,rrm,rwl,rfl,rfn,rfc].forEach(el=>el.style.display='none');
+
+  if(!sel){ emp.style.display='block'; return; }
+
+  if(sel.type==='room'){
+    const room=getRoom(sel.id);
+    if(!room){ emp.style.display='block'; return; }
+    rrm.style.display='block'; rwl.style.display='block'; rfl.style.display='block';
+    document.getElementById('rp-room-name').textContent=room.name;
+    document.getElementById('rp-room-area').textContent=(polyArea(room.pts)/10000).toFixed(1)+' m²';
+    document.getElementById('rp-room-perim').textContent=(polyPerim(room.pts)/100).toFixed(1)+' m';
+
+    // Wall colors
+    const wc=document.getElementById('wall-cols');
+    wc.innerHTML='';
+    WALL_COLORS.forEach(c=>{
+      const s=document.createElement('div');
+      s.className='wall-col'+(room.wallColor===c.hex?' active':'');
+      s.style.background=c.hex;s.title=c.name;
+      s.onclick=()=>{ room.wallColor=c.hex; wc.querySelectorAll('.wall-col').forEach(x=>x.classList.remove('active')); s.classList.add('active'); render2D(); if(gState.mode!=='2d') build3D(); };
+      wc.appendChild(s);
+    });
+    document.getElementById('wall-custom-swatch').style.background=room.wallColor;
+    document.getElementById('wall-custom-input').value=room.wallColor;
+
+    // Floor grid
+    buildFloorGrid(room);
+
+  } else if(sel.type==='furn'){
+    const f=getFurn(sel.id);
+    if(!f){ emp.style.display='block'; return; }
+    const cat=getCat(f.cid);
+    if(!cat){ emp.style.display='block'; return; }
+    rfn.style.display='block'; rfc.style.display='block';
+    document.getElementById('rp-furn-name').textContent=cat.name;
+    document.getElementById('rp-furn-co').textContent=cat.co;
+    document.getElementById('rp-furn-cat').textContent=cat.cat;
+    document.getElementById('rp-furn-price').textContent='₹'+cat.price.toLocaleString('en-IN');
+    document.getElementById('rp-dW').textContent=cat.w;
+    document.getElementById('rp-dD').textContent=cat.d;
+    document.getElementById('rp-dH').textContent=cat.h;
+    document.getElementById('rp-rot').textContent=(f.rot||0)+'°';
+
+    // Color swatches
+    const sw=document.getElementById('furn-swatches');
+    sw.innerHTML='';
+    cat.colors.forEach(c=>{
+      const s=document.createElement('div');
+      s.className='swatch'+(f.color===c?' active':'');
+      s.style.background=c;s.title=c;
+      s.onclick=()=>{ applyFurnColor(c); sw.querySelectorAll('.swatch').forEach(x=>x.classList.remove('active')); s.classList.add('active'); };
+      sw.appendChild(s);
+    });
+    document.getElementById('furn-custom-swatch').style.background=f.color||cat.colors[0];
+    document.getElementById('furn-custom-input').value=f.color||cat.colors[0];
+  }
+}
+
+function buildFloorGrid(room){
+  const fg=document.getElementById('floor-grid');
+  fg.innerHTML='';
+  FLOOR_MATS.forEach(fm=>{
+    const btn=document.createElement('div');
+    btn.className='floor-btn'+(room.floor===fm.id?' active':'');
+    const prev=document.createElement('div');
+    prev.className='floor-preview';
+    prev.style.background=fm.color;
+    if(fm.stripe){
+      prev.style.backgroundImage=`repeating-linear-gradient(90deg,${fm.stripe} 0,${fm.stripe} 1px,${fm.color} 1px,${fm.color} 10px)`;
+    }
+    const lbl=document.createElement('div');
+    lbl.className='floor-label';lbl.textContent=fm.name;
+    btn.appendChild(prev);btn.appendChild(lbl);
+    btn.onclick=()=>{
+      room.floor=fm.id;
+      fg.querySelectorAll('.floor-btn').forEach(x=>x.classList.remove('active'));
+      btn.classList.add('active');
+      render2D(); if(gState.mode!=='2d') build3D();
+    };
+    fg.appendChild(btn);
+  });
+}
+
+function applyCustomWallColor(hex){
+  if(gState.selected?.type!=='room') return;
+  const room=getRoom(gState.selected.id);
+  if(!room) return;
+  room.wallColor=hex;
+  document.getElementById('wall-custom-swatch').style.background=hex;
+  document.getElementById('wall-cols').querySelectorAll('.wall-col').forEach(x=>x.classList.remove('active'));
+  render2D(); if(gState.mode!=='2d') build3D();
+}
+
+function applyFurnColor(hex){
+  if(gState.selected?.type!=='furn') return;
+  const f=getFurn(gState.selected.id);
+  if(!f) return;
+  f.color=hex;
+  document.getElementById('furn-custom-swatch').style.background=hex;
+  document.getElementById('furn-custom-input').value=hex;
+  render2D(); if(gState.mode!=='2d') build3D();
+}
+
+function rotateSelected(deg){
+  if(gState.selected?.type!=='furn') return;
+  const f=getFurn(gState.selected.id);
+  if(!f) return;
+  f.rot=((f.rot||0)+deg+360)%360;
+  document.getElementById('rp-rot').textContent=f.rot+'°';
+  render2D(); if(gState.mode!=='2d') build3D();
+}
+
+function deleteSelected(){
+  if(!gState.selected) return;
+  if(gState.selected.type==='furn'){
+    const idx=gState.furniture.findIndex(f=>f.id===gState.selected.id);
+    if(idx>=0) gState.furniture.splice(idx,1);
+  } else if(gState.selected.type==='room'){
+    if(gState.rooms.length<=1){toast('Cannot delete last room');return;}
+    const idx=gState.rooms.findIndex(r=>r.id===gState.selected.id);
+    if(idx>=0) gState.rooms.splice(idx,1);
+  }
+  gState.selected=null; updateRightPanel();
+  render2D(); if(gState.mode!=='2d') build3D();
+}
+
+function duplicateSelected(){
+  if(gState.selected?.type!=='furn') return;
+  const f=getFurn(gState.selected.id);
+  if(!f) return;
+  const nf={...f,id:'f'+Date.now(),x:f.x+30,y:f.y+30};
+  gState.furniture.push(nf);
+  gState.selected={type:'furn',id:nf.id};
+  updateRightPanel(); render2D();
+}
+
+function toggleRpSection(id){
+  const sec=document.getElementById(id);
+  if(!sec) return;
+  sec.classList.toggle('open');
+  sec.querySelector('.rp-arrow').style.transform=sec.classList.contains('open')?'rotate(90deg)':'';
+}
+
+// ════════════════════════════════════════════════════════════════
+// LIBRARY UI
+// ════════════════════════════════════════════════════════════════
+let currentCatFilter='all';
+let searchQuery='';
+
+function filterCat(cat,el){
+  currentCatFilter=cat;
+  document.querySelectorAll('.cat-pill').forEach(p=>p.classList.remove('active'));
+  el.classList.add('active');
+  updateLibrary();
+}
+
+function filterLibrary(){
+  searchQuery=document.getElementById('lib-search').value.toLowerCase();
+  updateLibrary();
+}
+
+function updateLibrary(){
+  const list=document.getElementById('lib-list');
+  list.innerHTML='';
+
+  // Group by company
+  const companies=[...new Set(CATALOG.map(c=>c.co))];
+
+  companies.forEach(co=>{
+    const items=CATALOG.filter(c=>{
+      if(c.co!==co) return false;
+      if(currentCatFilter!=='all'&&c.cat!==currentCatFilter) return false;
+      if(searchQuery&&!c.name.toLowerCase().includes(searchQuery)&&!c.sub.toLowerCase().includes(searchQuery)) return false;
+      return true;
+    });
+    if(items.length===0) return;
+
+    const acc=document.createElement('div');
+    acc.className='co-acc';
+    const header=document.createElement('div');
+    header.className='co-acc-header';
+    header.innerHTML=`
+      <span>${CO_EMOJI[co]||'📦'}</span>
+      <span class="co-acc-name">${co}</span>
+      <span class="co-acc-tier">${items[0].tier}</span>
+      <span class="co-acc-arrow">▶</span>
+    `;
+    const body=document.createElement('div');
+    body.className='co-acc-body';
+
+    items.forEach(cat=>{
+      const card=document.createElement('div');
+      card.className='furn-card'+(gState.placingId===cat.id?' placing':'');
+      card.dataset.cid=cat.id;
+      card.innerHTML=`
+        <div class="furn-icon" style="background:${cat.colors[0]}22">${shapeEmoji(cat.shape)}</div>
+        <div class="furn-info">
+          <div class="furn-name">${cat.name}</div>
+          <div class="furn-dims">${cat.w}×${cat.d}×${cat.h}cm · ${cat.sub}</div>
+          <div class="furn-price">₹${cat.price.toLocaleString('en-IN')}</div>
+        </div>
+      `;
+      card.onclick=()=>{
+        if(gState.mode==='3d'||gState.mode==='iso'){
+          toast('Switch to 2D to place furniture'); return;
+        }
+        gState.placingId=gState.placingId===cat.id?null:cat.id;
+        setTool('select');
+        updateLibrary(); render2D();
+        if(gState.placingId) toast(`Click canvas to place ${cat.name}  ·  Shift+click to place multiple`);
+      };
+      body.appendChild(card);
+    });
+
+    header.onclick=()=>{
+      // close others
+      document.querySelectorAll('.co-acc.open').forEach(a=>{ if(a!==acc){a.classList.remove('open'); a.querySelector('.co-acc-arrow').style.transform='';} });
+      acc.classList.toggle('open');
+      header.querySelector('.co-acc-arrow').style.transform=acc.classList.contains('open')?'rotate(90deg)':'';
+    };
+    acc.appendChild(header);
+    acc.appendChild(body);
+    list.appendChild(acc);
+  });
+}
+
+function shapeEmoji(s){
+  const m={sofa:'🛋️','sofa-l':'🛋️',bed:'🛏️',table:'🪑',chair:'🪑',wardrobe:'🗃️',
+           cabinet:'📦',rug:'🟫',lamp:'💡',plant:'🌿',default:'📦'};
+  return m[s]||m.default;
+}
+
+// ════════════════════════════════════════════════════════════════
+// HELPERS
+// ════════════════════════════════════════════════════════════════
+function shadeColor(hex,pct){
+  const num=parseInt(hex.replace('#',''),16);
+  const r=Math.min(255,Math.max(0,(num>>16)+(pct*2.55)|0));
+  const g=Math.min(255,Math.max(0,((num>>8)&0xFF)+(pct*2.55)|0));
+  const b=Math.min(255,Math.max(0,(num&0xFF)+(pct*2.55)|0));
+  return `rgb(${r},${g},${b})`;
+}
+
+function zoom(dir){ vp.scale=Math.max(0.08,Math.min(3,vp.scale*(dir>0?1.2:0.8))); render2D(); }
+
+function zoomFit(){
+  const xs=gState.rooms.flatMap(r=>r.pts.map(p=>p.x));
+  const ys=gState.rooms.flatMap(r=>r.pts.map(p=>p.y));
+  if(!xs.length) return;
+  const minX=Math.min(...xs),maxX=Math.max(...xs),minY=Math.min(...ys),maxY=Math.max(...ys);
+  const W=maxX-minX+100, H=maxY-minY+100;
+  vp.x=(minX+maxX)/2; vp.y=(minY+maxY)/2;
+  vp.scale=Math.min((canvas.width/W)*0.85,(canvas.height/H)*0.85);
+  render2D();
+}
+
+function addRoom(){
+  // Add a default room offset from the last room
+  const last=gState.rooms[gState.rooms.length-1];
+  const xs=last.pts.map(p=>p.x),ys=last.pts.map(p=>p.y);
+  const maxX=Math.max(...xs),minY=Math.min(...ys);
+  const id='r'+Date.now();
+  gState.rooms.push({
+    id, name:'New Room',
+    pts:[{x:maxX+20,y:minY},{x:maxX+320,y:minY},{x:maxX+320,y:minY+280},{x:maxX+20,y:minY+280}],
+    wallColor:'#F5F0E8', floor:'wood-oak'
+  });
+  selectRoom(id); render2D();
+  toast('New room added — drag to reposition, or use the Draw Room tool for custom shapes');
+}
+
+function undoAction(){ toast('Undo coming soon'); }
+
+function toast(msg,ms=2500){
+  const t=document.getElementById('toast');
+  const el=document.createElement('div');
+  el.className='toast-msg';el.textContent=msg;
+  t.appendChild(el);
+  setTimeout(()=>el.remove(),ms);
+}
+
+// ════════════════════════════════════════════════════════════════
+// EXPORT
+// ════════════════════════════════════════════════════════════════
+function exportPNG(){
+  if(gState.mode!=='2d'){ toast('Switch to 2D for PNG export'); return; }
+  const link=document.createElement('a');
+  link.download=document.getElementById('projName').value+'.png';
+  link.href=canvas.toDataURL('image/png');
+  link.click();
+  toast('PNG exported ✓');
+}
+
+function exportDXF(){
+  // Minimal DXF skeleton
+  const name=document.getElementById('projName').value;
+  let dxf='0\nSECTION\n2\nHEADER\n0\nENDSEC\n0\nSECTION\n2\nENTITIES\n';
+
+  gState.rooms.forEach(room=>{
+    // Output room as LWPOLYLINE
+    dxf+=`0\nLWPOLYLINE\n8\nROOM_${room.name.replace(/\s/g,'_')}\n70\n1\n90\n${room.pts.length}\n`;
+    room.pts.forEach(p=>{
+      dxf+=`10\n${(p.x/100).toFixed(4)}\n20\n${(p.y/100).toFixed(4)}\n`;
+    });
+  });
+
+  gState.furniture.forEach(f=>{
+    const cat=getCat(f.cid);
+    if(!cat) return;
+    dxf+=`0\nINSERT\n8\nFURNITURE\n2\n${cat.name.replace(/\s/g,'_')}\n10\n${(f.x/100).toFixed(4)}\n20\n${(f.y/100).toFixed(4)}\n50\n${f.rot||0}\n`;
+  });
+
+  dxf+='0\nENDSEC\n0\nEOF\n';
+
+  const blob=new Blob([dxf],{type:'application/dxf'});
+  const url=URL.createObjectURL(blob);
+  const link=document.createElement('a');
+  link.download=name+'.dxf';
+  link.href=url;link.click();
+  URL.revokeObjectURL(url);
+  toast('DXF exported ✓ (import in AutoCAD/LibreCAD)');
+}
+
+// ════════════════════════════════════════════════════════════════
+// INIT
+// ════════════════════════════════════════════════════════════════
+function init(){
+  resizeCanvas();
+  window.addEventListener('resize',()=>{
+    resizeCanvas();
+    if(renderer3d){
+      const wrap=document.getElementById('cvs3d');
+      renderer3d.setSize(wrap.clientWidth,wrap.clientHeight);
+      camera3d.aspect=wrap.clientWidth/wrap.clientHeight;
+      camera3d.updateProjectionMatrix();
+    }
+  });
+
+  updateLibrary();
+  updateRightPanel();
+  zoomFit();
+  setTool('select');
+
+  // Open IKEA accordion by default
+  setTimeout(()=>{
+    const first=document.querySelector('.co-acc');
+    if(first){ first.classList.add('open'); first.querySelector('.co-acc-arrow').style.transform='rotate(90deg)'; }
+  },100);
+
+  // Welcome hint
+  setTimeout(()=>{ document.getElementById('hint-bar').textContent='Select a room or furniture · V=Select R=Draw Room M=Measure'; },3000);
+}
+
+init();
+</script>
+</body>
+</html>
