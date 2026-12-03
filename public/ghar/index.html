@@ -135,6 +135,8 @@ canvas{display:block;position:fixed;inset:0;z-index:0}
 #tip{position:fixed;bottom:90px;right:16px;z-index:40;font-size:10px;
   color:rgba(255,248,240,.35);text-align:right;line-height:1.6}
 </style>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
 </head>
 <body>
 
@@ -189,9 +191,7 @@ canvas{display:block;position:fixed;inset:0;z-index:0}
 <!-- HELP TIP -->
 <div id="tip">Space = mic<br>click room to select</div>
 
-<script type="module">
-import * as THREE from 'https://unpkg.com/three@0.128.0/build/three.module.js';
-import { OrbitControls } from 'https://unpkg.com/three@0.128.0/examples/jsm/controls/OrbitControls.js';
+<script>
 
 // ══════════════════════════════════════════════════
 //  DATA
@@ -320,7 +320,7 @@ scene.fog = new THREE.Fog(0x0a0908, 28, 55);
 const camera = new THREE.PerspectiveCamera(55, window.innerWidth/window.innerHeight, 0.1, 100);
 camera.position.set(10, 12, 18);
 
-const controls = new OrbitControls(camera, renderer.domElement);
+const controls = new THREE.OrbitControls(camera, renderer.domElement);
 controls.target.set(5, 1, 3);
 controls.enableDamping = true;
 controls.dampingFactor = 0.07;
