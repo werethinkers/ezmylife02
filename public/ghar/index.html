@@ -572,7 +572,7 @@ function buildMandir(r){
 const CAM_PRESETS = {
   iso:  {pos:[12,13,18],  tgt:[5.5,0,4]},
   top:  {pos:[5.5,20,4],  tgt:[5.5,0,4]},
-  walk: {pos:[3,1.7,7],   tgt:[8,1.7,4]},
+  walk: {pos:[2,1.7,2],   tgt:[6,1.7,2.5]},
   front:{pos:[5.5,5,-6],  tgt:[5.5,2,4]},
 };
 function setCam(mode){
@@ -969,11 +969,21 @@ function setupVoice(){
   recog.maxAlternatives = 3;
   recog.continuous = false;
 
-  recog.onstart  = ()=>{ micActive=true; document.getElementById('mic').classList.add('listening');
+  recog.onstart  = ()=>{ document.getElementById('mic').classList.add('listening');
     document.getElementById('vov').classList.add('show'); setActText('🎤 Listening…'); };
-  recog.onend    = ()=>{ micActive=false; document.getElementById('mic').classList.remove('listening'); };
-  recog.onerror  = ()=>{ micActive=false; document.getElementById('mic').classList.remove('listening');
-    document.getElementById('vov').classList.remove('show'); };
+  recog.onend    = ()=>{
+    // Auto-restart so user can give commands one after another without tapping mic again
+    if(micActive){
+      try{ recog.start(); } catch(e){ micActive=false; document.getElementById('mic').classList.remove('listening'); }
+    } else {
+      document.getElementById('mic').classList.remove('listening');
+    }
+  };
+  recog.onerror  = e=>{
+    if(e.error==='aborted'){ return; } // just restarting — not a real error
+    micActive=false; document.getElementById('mic').classList.remove('listening');
+    document.getElementById('vov').classList.remove('show');
+  };
 
   recog.onresult = e=>{
     let interim='', final='';
@@ -997,8 +1007,9 @@ function setupVoice(){
 }
 function triggerMic(){
   if(!recog){toast('Voice: Chrome/Edge only'); return;}
-  if(micActive){ recog.stop(); return; }
-  try{ recog.start(); } catch(err){}
+  if(micActive){ micActive=false; recog.stop(); return; }  // set false FIRST so onend won't restart
+  micActive=true; // set true before start so onend knows to restart
+  try{ recog.start(); } catch(err){ micActive=false; }
 }
 function setActText(html){ document.getElementById('act-t').innerHTML = html; }
 
