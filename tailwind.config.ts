@@ -148,6 +148,10 @@ export default {
           "0%, 100%": { transform: "translateY(0)" },
           "50%": { transform: "translateY(-4px)" },
         },
+        "hero-gold-sweep": {
+          "0%": { backgroundPosition: "100% 50%" },
+          "100%": { backgroundPosition: "0% 50%" },
+        },
       },
       animation: {
         "accordion-down": "accordion-down 0.2s ease-out",
@@ -156,6 +160,7 @@ export default {
         marquee: "marquee 70s linear infinite",
         "ep-bob": "ep-bob 3.4s ease-in-out infinite",
         "float-slow": "float-slow 4.5s ease-in-out infinite",
+        "hero-gold-sweep": "hero-gold-sweep 3.6s ease-in-out infinite",
       },
     },
   },

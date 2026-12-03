@@ -16,6 +16,7 @@ import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
+import { LogoMark } from "@/components/brand/Logo";
 import { BusinessProvider, useBusiness } from "@/business/useBusiness";
 import type { ModuleId } from "@/business/types";
 import { list } from "@/business/engine";
@@ -153,9 +154,10 @@ function BizHeader() {
   return (
     <header className="sticky top-0 z-50 h-14 border-b border-black/10 bg-[#FAF7F2]/90 backdrop-blur dark:border-white/10 dark:bg-[#0D0D0F]/90">
       <div className={cn(CONTAINER, "flex h-14 items-center justify-between gap-4")}>
-        <Link to="/" aria-label="EZYOURLIFE home" className="flex items-center gap-2">
-          <span aria-hidden style={UNBOUNDED} className="flex h-8 w-8 items-center justify-center rounded-lg border-[1.5px] border-[#111111] bg-[#F472D0] text-sm font-bold text-[#111111]">EZ</span>
-          <span className="hidden text-sm font-semibold text-foreground/70 sm:inline">My business</span>
+        <Link to="/" aria-label="EZYOURLIFE home" className="flex items-center gap-2.5">
+          <LogoMark className="h-8 w-8" />
+          <span className="font-display text-sm font-extrabold tracking-tight">EZYOURLIFE</span>
+          <span className="hidden text-xs font-semibold text-foreground/60 sm:inline">· My business</span>
         </Link>
         <div className="flex items-center gap-2">
           <button

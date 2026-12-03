@@ -25,7 +25,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { handleCreditError, emitCreditPrompt } from '@/lib/creditPrompt';
 import { toast } from 'sonner';
 import { useAuth } from '@/contexts/AuthContext';
-import logo from '@/assets/logo.png';
+import { Logo } from '@/components/brand/Logo';
 import { useWorkspace } from '@/apps/lib/workspace';
 import { docFromBlocks } from '@/apps/output/buildDoc';
 import { blocksFromElement, blocksToMarkdown } from '@/apps/output/fromElement';
@@ -1059,7 +1059,7 @@ const SpeedyNotebook: React.FC = () => {
                      <BackIcon className="w-5 h-5" />
                  </button>
                  <a href="https://www.ezmy.life" target="_blank" rel="noopener noreferrer" className="flex items-center transition-opacity hover:opacity-80">
-                     <img src={logo} alt="EzMyLife Logo" className="h-10 w-auto" />
+                     <Logo />
                  </a>
                  <div className="flex flex-col">
                     <h1 className="text-xl font-bold text-sky-600 hidden md:block leading-none">EzMyLife Speedy NoteBook</h1>

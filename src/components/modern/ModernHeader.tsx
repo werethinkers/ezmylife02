@@ -11,20 +11,14 @@ import { useAppCountLabel } from "@/lib/appCount";
 import { isIosApp } from "@/lib/nativeApp";
 import { STUDIO_IDS } from "@/data/studios";
 import { ACCOUNT_LINKS, EARN_LINKS, NAV_SECTIONS, sectionOf, type SectionId } from "@/components/brand/nav";
+import { Logo } from "@/components/brand/Logo";
 import { cn } from "@/lib/utils";
 import { useModernTheme } from "./theme";
 import { BTN_INK, CONTAINER, FOCUS_RING, roundedLabel } from "./styles";
 
-/** The modern mark: "EZ" on an orange square, and the name. */
+/** Site logo shared across modern headers, footers, and auth pages. */
 export function ModernLogo({ className }: { className?: string }) {
-  return (
-    <span className={cn("flex items-center gap-2.5", className)}>
-      <span aria-hidden className="flex h-9 w-9 items-center justify-center rounded-xl border-[1.5px] border-foreground bg-primary font-display text-lg font-bold text-primary-foreground shadow-soft-sm">
-        EZ
-      </span>
-      <span className="font-display text-lg font-bold tracking-tight">EZYOURLIFE</span>
-    </span>
-  );
+  return <Logo className={className} />;
 }
 
 /**

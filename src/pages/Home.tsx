@@ -303,9 +303,25 @@ const Home = () => {
                   <span className="text-zinc-600 dark:text-zinc-300">For small businesses · Pay only for results</span>
                 </div>
 
-                <h1 className="font-display text-4xl font-bold leading-[1.06] tracking-tight sm:text-5xl lg:text-[54px]">
-                  Run your whole business{" "}
-                  <span className="bg-gradient-to-r from-orange-600 via-amber-500 to-rose-500 bg-clip-text text-transparent">from one place.</span>
+                <h1 className="font-['Unbounded',sans-serif] text-3xl font-extrabold leading-[1.12] tracking-tight sm:text-5xl lg:text-[54px]">
+                  <span className="block">
+                    <span className="inline-block bg-[linear-gradient(110deg,#111111_0%,#111111_40%,#CA8A04_45%,#EAB308_50%,#FACC15_54%,#111111_60%,#111111_100%)] bg-[length:250%_100%] bg-[position:50%_50%] bg-clip-text text-transparent motion-safe:animate-hero-gold-sweep dark:bg-[linear-gradient(110deg,#ffffff_0%,#ffffff_40%,#EAB308_45%,#FACC15_50%,#FDE047_54%,#ffffff_60%,#ffffff_100%)]">
+                      Run your
+                    </span>
+                  </span>
+                  <span className="block">
+                    <span className="my-1 inline-block max-w-full cursor-default rounded-2xl border border-[#111111]/15 bg-[#FFD426] px-4 py-0.5 text-[#111111] shadow-[0_8px_24px_rgba(255,212,38,0.35)] transition-all duration-200 ease-out hover:-translate-y-0.5 hover:scale-[1.02] hover:shadow-[0_12px_30px_rgba(255,212,38,0.5)]">
+                      whole business
+                    </span>
+                  </span>
+                  <span className="block">
+                    <span className="text-[#111111] dark:text-white">from </span>
+                    <span className="relative inline-block after:absolute after:-bottom-1 after:left-0 after:right-0 after:h-[4px] after:rounded-full after:bg-gradient-to-r after:from-[#F472D0] after:to-[#FFD426] after:content-['']">
+                      <span className="bg-gradient-to-r from-[#EC4899] via-[#F472D0] to-[#F59E0B] bg-clip-text text-transparent">
+                        one place.
+                      </span>
+                    </span>
+                  </span>
                 </h1>
 
                 <p className="max-w-xl text-base leading-relaxed text-zinc-600 sm:text-lg dark:text-zinc-400">
