@@ -23,12 +23,14 @@ const ImageBlur = lazy(() => import("./ImageBlur").then((m) => ({ default: m.Ima
 const ImagePixelate = lazy(() => import("./ImagePixelate").then((m) => ({ default: m.ImagePixelate })));
 const ImageGrayscale = lazy(() => import("./ImageGrayscale").then((m) => ({ default: m.ImageGrayscale })));
 const ImageBeautify = lazy(() => import("./ImageBeautify").then((m) => ({ default: m.ImageBeautify })));
+const AIFaceGenerator = lazy(() => import("./AIFaceGenerator").then((m) => ({ default: m.AIFaceGenerator })));
 const ImageTextOverlay = lazy(() => import("./ImageTextOverlay").then((m) => ({ default: m.ImageTextOverlay })));
 const DpiConverter = lazy(() => import("./DpiConverter").then((m) => ({ default: m.DpiConverter })));
 const MetadataViewer = lazy(() => import("./MetadataViewer").then((m) => ({ default: m.MetadataViewer })));
 const ImageSplitter = lazy(() => import("./ImageSplitter").then((m) => ({ default: m.ImageSplitter })));
 const AddLogoToImage = lazy(() => import("./AddLogoToImage").then((m) => ({ default: m.AddLogoToImage })));
 const InvoiceGenerator = lazy(() => import("./InvoiceGenerator").then((m) => ({ default: m.InvoiceGenerator })));
+const InvoiceGeneratorRefined = lazy(() => import("./InvoiceGeneratorRefined").then((m) => ({ default: m.InvoiceGeneratorRefined })));
 const ExpenseTracker = lazy(() => import("./ExpenseTracker").then((m) => ({ default: m.ExpenseTracker })));
 const ContractDrafter = lazy(() => import("./ContractDrafter").then((m) => ({ default: m.ContractDrafter })));
 const SalaryCalculator = lazy(() => import("./SalaryCalculator").then((m) => ({ default: m.SalaryCalculator })));
@@ -68,7 +70,7 @@ const nativeTools: Record<string, React.ComponentType> = {
   "resize-image-3-5x4-5": ImageResizer,
 
   // AI image (mapped to closest native impl until dedicated UIs ship)
-  "ai-face-generator": ImageBeautify,
+  "ai-face-generator": AIFaceGenerator,
   "remove-object-photo": BackgroundRemover,
   "resize-35x45mm": ImageResizer,
   "resize-2x2-inch": ImageResizer,
@@ -167,7 +169,8 @@ const nativeTools: Record<string, React.ComponentType> = {
   // Finance & Accounting
   "invoice-generator": InvoiceGenerator,
   "ai-invoice-generator": InvoiceGenerator,
-  "tool-1": InvoiceGenerator,
+  // "tool-1" gets the refined neo-brutalist redesign; the other two ids above keep the plain look.
+  "tool-1": InvoiceGeneratorRefined,
   "expense-tracker": ExpenseTracker,
   "tool-2": ExpenseTracker,
   "profit-calculator": ProfitCalculator,

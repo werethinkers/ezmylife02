@@ -1,15 +1,31 @@
 import { cn } from "@/lib/utils";
 
-/** The EZYOURLIFE wordmark: a sun dot and the name, with the "Think it → done" line under it. */
+/** Concentric sun-and-pink circular brand mark for EZYOURLIFE. */
+export function LogoMark({ className }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 100 100"
+      aria-hidden="true"
+      className={cn("h-9 w-9 shrink-0", className)}
+    >
+      <circle cx="50" cy="50" r="44" fill="#FFC200" stroke="#111111" strokeWidth="4.5" />
+      <circle cx="50" cy="50" r="19.5" fill="#FF7AEF" stroke="#111111" strokeWidth="4.5" />
+    </svg>
+  );
+}
+
+/** The EZYOURLIFE logo: concentric sun/pink mark, bold name, and "THINK IT → DONE" tagline. */
 export function Logo({ className, compact = false }: { className?: string; compact?: boolean }) {
   return (
-    <span className={cn("inline-flex items-center gap-2 text-ink", className)}>
-      <span aria-hidden className="relative h-7 w-7 shrink-0 rounded-full border-2 border-ink bg-sun shadow-[2px_2px_0_0_hsl(var(--ink))]">
-        <span className="absolute inset-[5px] rounded-full border-2 border-ink bg-pink" />
-      </span>
+    <span className={cn("inline-flex items-center gap-2.5 text-foreground", className)}>
+      <LogoMark className={compact ? "h-7 w-7" : "h-9 w-9"} />
       <span className="flex flex-col leading-none">
         <span className="font-display text-[17px] font-extrabold tracking-tight">EZYOURLIFE</span>
-        {!compact && <span className="mt-0.5 text-[10px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">Think it → done</span>}
+        {!compact && (
+          <span className="mt-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+            THINK IT → DONE
+          </span>
+        )}
       </span>
     </span>
   );

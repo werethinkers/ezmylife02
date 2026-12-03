@@ -1,15 +1,16 @@
 import { useEffect, useMemo, useState } from "react";
-import { Loader2, RotateCcw, Sparkles, Wand2 } from "lucide-react";
+import { Loader2, RotateCcw, ShieldCheck, Sparkles, Wand2 } from "lucide-react";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToolsCatalog } from "@/hooks/useToolsCatalog";
-import { AppShell } from "../shell/AppShell";
+import { useToolPricing } from "@/hooks/useToolPricing";
+import { useModernTheme } from "@/components/modern/theme";
+import { cn } from "@/lib/utils";
+import { AmbientGlow, SyncChip, UNBOUNDED, WorksWellWith } from "../flagship/studioUi";
 import { OutputPanel } from "../shell/OutputPanel";
 import { OutputChoice } from "../output/OutputChoice";
 import { FieldInput, serializeValues } from "../shell/Fields";
 import { WorkspaceCard } from "../shell/WorkspaceCard";
-import { ResultPlaceholder, StepLabel } from "../shell/StepLabel";
 import { HistoryList, addHistory, type HistoryItem } from "../shell/HistoryList";
 import { useAppStore, uid } from "../lib/store";
 import { useWorkspace, type WorkspaceProfile } from "../lib/workspace";
@@ -28,11 +29,21 @@ function initialValues(def: DocAppDef, profile: WorkspaceProfile): FormValues {
   return v;
 }
 
+// The eyebrow pill's short kind word, from the tool's category — "Finance & Accounting" becomes
+// "FINANCE TOOL", "HR & Staffing" becomes "HR TOOL", and so on for every doc-engine category.
+const kindWord = (category?: string) => `${(category ? category.split(/\s*&\s*/)[0] : "Business").toUpperCase()} TOOL`;
+
+const CARD = "rounded-3xl border border-black/[0.08] bg-white p-6 shadow-[0_10px_35px_rgba(0,0,0,0.04)] dark:border-white/10 dark:bg-[#16161A] sm:p-7";
+const GHOST_PILL = "inline-flex items-center gap-1.5 rounded-full px-3 py-2 text-sm font-semibold text-[#111111] transition hover:bg-black/5 dark:text-white dark:hover:bg-white/10";
+
 /** Form → AI document, with revise, save, share and history. Used by most business apps. */
 export default function DocApp({ toolId, def }: { toolId: string; def: DocAppDef }) {
   const ws = useWorkspace();
   const { data: catalog = [] } = useToolsCatalog();
-  const appName = catalog.find((t) => t.id === toolId)?.name ?? "Result";
+  const tool = catalog.find((t) => t.id === toolId);
+  const appName = tool?.name ?? "Result";
+  const { dark } = useModernTheme();
+  const { creditCost } = useToolPricing(toolId);
   const store = useAppStore<{ history: HistoryItem[]; savedAt?: number }>(toolId, { history: [] });
   const [values, setValues] = useState<FormValues>(() => initialValues(def, ws.profile));
   const [output, setOutput] = useState("");
@@ -127,110 +138,146 @@ export default function DocApp({ toolId, def }: { toolId: string; def: DocAppDef
   const hasProfileFields = def.fields.some((f) => f.profile);
 
   return (
-    <AppShell toolId={toolId} intro={def.intro} steps={def.steps} related={def.related} syncState={store.syncState}>
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
-        <div className="space-y-4">
-          <form
-            className="rounded-2xl border-2 border-ink bg-card p-4 shadow-block sm:p-5"
-            onSubmit={(e) => {
-              e.preventDefault();
-              void generate();
-            }}
-          >
-            <StepLabel n={2}>Fill in your details</StepLabel>
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              {def.fields.map((f) => (
-                <FieldInput
-                  key={f.key}
-                  field={f}
-                  idPrefix={toolId}
-                  value={values[f.key]}
-                  onChange={(v) => setValues((prev) => ({ ...prev, [f.key]: v }))}
-                />
-              ))}
+    <div className={cn("ez-modern", dark && "dark")}>
+      <div className="relative overflow-hidden bg-[#FAF7F2] dark:bg-[#0D0D0F]">
+        <AmbientGlow />
+        <div className="relative mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
+          {/* Hero */}
+          <header>
+            <span className="inline-flex items-center rounded-full border border-black/15 bg-[#C8E967] px-3 py-1 text-xs font-bold uppercase text-[#111111]">
+              {kindWord(tool?.category)} · {creditCost === 0 ? "FREE" : `${creditCost} CREDIT${creditCost === 1 ? "" : "S"}`}
+            </span>
+            <h1 className="mt-3 text-2xl font-extrabold leading-tight tracking-tight text-[#111111] dark:text-white sm:text-3xl" style={UNBOUNDED}>
+              {appName}
+            </h1>
+            <p className="mt-1.5 max-w-2xl text-[16px] text-black/60 dark:text-white/60">{def.intro}</p>
+            <div className="mt-2 flex flex-wrap items-center gap-3 text-xs text-black/50 dark:text-white/50">
+              <SyncChip state={store.syncState} />
+              <span className="flex items-center gap-1.5">
+                <ShieldCheck className="h-3.5 w-3.5 text-emerald-500" /> Credits only when it works
+              </span>
             </div>
-            {def.preview && <div className="mt-4">{def.preview(values)}</div>}
-            <OutputChoice toolId={toolId} className="mt-5" />
-            <div className="mt-5 flex flex-wrap items-center gap-2">
-              <Button type="submit" className="gap-2" disabled={!!busy}>
-                {busy === "generate" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
-                {def.cta}
-              </Button>
-              {def.sample && (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  className="gap-1.5"
-                  onClick={() => setValues((v) => ({ ...v, ...def.sample }))}
-                  disabled={!!busy}
-                >
-                  <Wand2 className="h-3.5 w-3.5" /> Fill in an example
-                </Button>
-              )}
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                className="gap-1.5"
-                onClick={() => setValues(initialValues(def, ws.profile))}
-                disabled={!!busy}
-              >
-                <RotateCcw className="h-3.5 w-3.5" /> Clear
-              </Button>
-            </div>
-          </form>
-          {hasProfileFields && <WorkspaceCard onApply={applyProfile} />}
-          <HistoryList
-            items={store.data.history ?? []}
-            activeId={activeId}
-            onOpen={(h) => {
-              setOutput(h.output);
-              setActiveId(h.id);
-              if (h.inputs) setValues({ ...initialValues(def, ws.profile), ...h.inputs });
-            }}
-            onDelete={(id) => {
-              store.update((d) => ({ history: (d.history ?? []).filter((h) => h.id !== id) }));
-              if (id === activeId) {
-                setOutput("");
-                setActiveId(null);
-              }
-            }}
-          />
-        </div>
+          </header>
 
-        <div id={`${toolId}-output`} className="min-w-0 scroll-mt-24">
-          {busy === "generate" ? (
-            <div className="space-y-3 rounded-2xl border-2 border-ink bg-card p-6" aria-busy="true" aria-live="polite">
-              <p className="flex items-center gap-2 text-sm text-muted-foreground">
-                <Loader2 className="h-4 w-4 animate-spin" /> Writing — usually 5–20 seconds…
-              </p>
-              <Skeleton className="h-6 w-2/3" />
-              <Skeleton className="h-4 w-full" />
-              <Skeleton className="h-4 w-11/12" />
-              <Skeleton className="h-4 w-4/5" />
-              <Skeleton className="h-24 w-full" />
+          {/* Workspace */}
+          <div className="mt-6 grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
+            <div className="flex flex-col gap-4 lg:col-span-7">
+              <form
+                className={CARD}
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void generate();
+                }}
+              >
+                <p className="text-xs font-semibold uppercase tracking-wide text-black/55 dark:text-white/50">Fill in your details</p>
+                <div className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  {def.fields.map((f) => (
+                    <FieldInput key={f.key} field={f} idPrefix={toolId} value={values[f.key]} onChange={(v) => setValues((prev) => ({ ...prev, [f.key]: v }))} variant="soft" />
+                  ))}
+                </div>
+                {def.preview && <div className="mt-4">{def.preview(values)}</div>}
+                <OutputChoice toolId={toolId} className="mt-5" tone="soft" />
+                <div className="mt-5 flex flex-wrap items-center gap-2">
+                  <button
+                    type="submit"
+                    disabled={!!busy}
+                    className="inline-flex items-center gap-2 rounded-full bg-[#F472D0] px-6 py-3 text-sm font-semibold text-[#111111] transition hover:brightness-95 disabled:opacity-60"
+                  >
+                    {busy === "generate" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
+                    {def.cta}
+                  </button>
+                  {def.sample && (
+                    <button type="button" className={GHOST_PILL} disabled={!!busy} onClick={() => setValues((v) => ({ ...v, ...def.sample }))}>
+                      <Wand2 className="h-3.5 w-3.5" /> Fill in an example
+                    </button>
+                  )}
+                  <button type="button" className={GHOST_PILL} disabled={!!busy} onClick={() => setValues(initialValues(def, ws.profile))}>
+                    <RotateCcw className="h-3.5 w-3.5" /> Clear
+                  </button>
+                </div>
+              </form>
+              {hasProfileFields && (
+                <WorkspaceCard
+                  pill
+                  className="border border-black/[0.08] bg-white shadow-none dark:border-white/10 dark:bg-[#16161A]"
+                  onApply={applyProfile}
+                />
+              )}
+              <HistoryList
+                items={store.data.history ?? []}
+                activeId={activeId}
+                onOpen={(h) => {
+                  setOutput(h.output);
+                  setActiveId(h.id);
+                  if (h.inputs) setValues({ ...initialValues(def, ws.profile), ...h.inputs });
+                }}
+                onDelete={(id) => {
+                  store.update((d) => ({ history: (d.history ?? []).filter((h) => h.id !== id) }));
+                  if (id === activeId) {
+                    setOutput("");
+                    setActiveId(null);
+                  }
+                }}
+              />
             </div>
-          ) : output ? (
-            <OutputPanel
-              toolId={toolId}
-              text={output}
-              title={appName}
-              fileName={`${def.fileName}-${slug(titleFor())}`}
-              onRefine={refine}
-              refining={busy === "refine"}
-              refineChips={def.refineChips ?? ["Make it shorter", "More formal", "Translate to Hindi", "Add more detail"]}
-              sendTo={def.related}
-              editable
-              onEdit={setOutput}
-            />
-          ) : (
-            <ResultPlaceholder>
-                Fill in what you know — anything you leave out is marked as a [placeholder] for you to complete. Nothing is invented about your business.
-              </ResultPlaceholder>
-          )}
+
+            <div id={`${toolId}-output`} className="min-w-0 lg:col-span-5 lg:sticky lg:top-24 lg:self-start" aria-live="polite">
+              {output ? (
+                <OutputPanel
+                  toolId={toolId}
+                  text={output}
+                  title={appName}
+                  fileName={`${def.fileName}-${slug(titleFor())}`}
+                  onRefine={refine}
+                  refining={busy === "refine"}
+                  refineChips={def.refineChips ?? ["Make it shorter", "More formal", "Translate to Hindi", "Add more detail"]}
+                  sendTo={def.related}
+                  editable
+                  onEdit={setOutput}
+                />
+              ) : (
+                <div className="overflow-hidden rounded-3xl border border-black/[0.08] bg-white shadow-[0_10px_35px_rgba(0,0,0,0.04)] dark:border-white/10 dark:bg-[#16161A]">
+                  <div className="flex items-center gap-2 border-b border-black/[0.06] bg-[#FAF7F2] px-4 py-2.5 dark:border-white/10 dark:bg-white/5">
+                    <span className="flex gap-1" aria-hidden>
+                      <span className="h-2.5 w-2.5 rounded-full bg-[#F472D0]" />
+                      <span className="h-2.5 w-2.5 rounded-full bg-[#FACC15]" />
+                      <span className="h-2.5 w-2.5 rounded-full bg-[#C8E967]" />
+                    </span>
+                    <span className="truncate text-xs font-semibold text-black/50 dark:text-white/50">{appName} preview</span>
+                  </div>
+                  {busy === "generate" ? (
+                    <div className="space-y-3 p-6" aria-busy="true">
+                      <p className="flex items-center gap-2 text-sm text-black/50 dark:text-white/50">
+                        <Loader2 className="h-4 w-4 animate-spin" /> Writing — usually 5–20 seconds…
+                      </p>
+                      <Skeleton className="h-6 w-2/3" />
+                      <Skeleton className="h-4 w-full" />
+                      <Skeleton className="h-4 w-11/12" />
+                      <Skeleton className="h-4 w-4/5" />
+                      <Skeleton className="h-24 w-full" />
+                    </div>
+                  ) : (
+                    <div className="relative flex min-h-[260px] flex-col items-center justify-center gap-2 overflow-hidden p-8 text-center">
+                      <div className="pointer-events-none absolute inset-6 space-y-2.5 opacity-[0.06]" aria-hidden>
+                        <div className="h-3 w-3/4 rounded bg-[#111111] dark:bg-white" />
+                        <div className="h-3 w-full rounded bg-[#111111] dark:bg-white" />
+                        <div className="h-3 w-5/6 rounded bg-[#111111] dark:bg-white" />
+                        <div className="h-3 w-2/3 rounded bg-[#111111] dark:bg-white" />
+                      </div>
+                      <Sparkles className="relative h-6 w-6 text-black/30 dark:text-white/30" />
+                      <p className="relative text-sm text-black/50 dark:text-white/50">
+                        Fill in what you know — anything you leave out is marked as a [placeholder] for you to complete. Nothing is invented about your business.
+                      </p>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          </div>
+
+          {def.related && def.related.length > 0 && <WorksWellWith ids={def.related} />}
         </div>
       </div>
-    </AppShell>
+    </div>
   );
 }

@@ -40,45 +40,49 @@ html {
  */
 @layer base {
   :root {
-    --background: 39 100% 96%;          /* cream page */
-    --foreground: 0 0% 7%;              /* ink */
+    --background: 42 50% 96.1%;         /* #FAF7F0 warm cream page */
+    --foreground: 0 0% 6.7%;            /* #111111 ink */
 
-    --card: 0 0% 100%;
-    --card-foreground: 0 0% 7%;
+    --card: 0 0% 100%;                  /* #FFFFFF */
+    --card-foreground: 0 0% 6.7%;
     --popover: 0 0% 100%;
-    --popover-foreground: 0 0% 7%;
+    --popover-foreground: 0 0% 6.7%;
 
-    --primary: 326 78% 38%;             /* deep pink: links, highlights, small accents */
-    --primary-foreground: 0 0% 100%;
+    --primary: 317 85.5% 70.2%;         /* #F472D0 primary CTA pink */
+    --primary-foreground: 0 0% 6.7%;    /* #111111 — never white text on the pink */
 
-    --secondary: 37 52% 91%;            /* sand */
-    --secondary-foreground: 0 0% 7%;
+    --secondary: 42 35.1% 92.7%;        /* #F3EFE6 muted surface */
+    --secondary-foreground: 0 0% 6.7%;
 
-    --muted: 37 52% 91%;
-    --muted-foreground: 0 0% 24%;          /* darker grey so small print stays easy to read */
+    --muted: 42 35.1% 92.7%;            /* #F3EFE6 */
+    --muted-foreground: 0 0% 29.4%;     /* #4B4B4B */
 
-    --accent: 47 100% 50%;              /* sun: hover and selected surfaces */
-    --accent-foreground: 0 0% 7%;
+    --accent: 48 95.8% 53.1%;           /* #FACC15 highlight yellow: hover and selected surfaces */
+    --accent-foreground: 0 0% 6.7%;
 
     --destructive: 4 76% 48%;
     --destructive-foreground: 0 0% 100%;
 
-    --border: 0 0% 7%;
-    --input: 0 0% 7%;
-    --ring: 221 100% 55%;
+    --border: 0 0% 6.7%;                /* #111111 */
+    --input: 0 0% 6.7%;
+    --ring: 317 85.5% 70.2%;            /* #F472D0 focus ring */
 
     --radius: 0.875rem;
 
     /* Brand palette */
-    --ink: 0 0% 7%;
-    --cream: 39 100% 96%;
-    --sand: 37 52% 91%;
-    --pink: 312 100% 78%;
-    --sun: 47 100% 50%;
+    --ink: 0 0% 6.7%;                   /* #111111 */
+    --cream: 42 50% 96.1%;              /* #FAF7F0 */
+    --sand: 42 35.1% 92.7%;             /* #F3EFE6 */
+    --pink: 317 85.5% 70.2%;            /* #F472D0 */
+    --pink-hover: 317 75.4% 63.3%;      /* #E85BC1 */
+    --sun: 48 95.8% 53.1%;              /* #FACC15 */
     --teal: 169 70% 45%;
     --sky: 220 100% 78%;
-    --lime: 77 90% 58%;
+    --lime: 75 74.7% 65.9%;             /* #C8E967 */
     --coral: 15 100% 67%;
+    /* Aliases matching the task's own token names, same values as --sun / --lime above. */
+    --accent-yellow: 48 95.8% 53.1%;
+    --accent-lime: 75 74.7% 65.9%;
 
     --font-display: 'Unbounded', 'Hind', system-ui, sans-serif;
     --font-body: 'Hind', system-ui, -apple-system, 'Segoe UI', sans-serif;
@@ -108,6 +112,79 @@ html {
     --sidebar-ring: 221 100% 55%;
 
     color-scheme: light;
+  }
+
+  /*
+   * The modern look: Home, Business apps, Websites & cards and Studios (src/components/modern/).
+   * Same neo-brutalist brand palette as the base theme above — warm cream page, white cards, thick
+   * ink borders and hard offset shadows, pink CTAs, yellow highlights — just with Space Grotesk /
+   * Inter type instead of Unbounded / Hind. ModernPage puts these classes on its wrapper.
+   */
+  .ez-modern {
+    --background: 42 50% 96.1%;         /* #FAF7F0 */
+    --foreground: 0 0% 6.7%;            /* #111111 */
+    --card: 0 0% 100%;                  /* #FFFFFF */
+    --card-foreground: 0 0% 6.7%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 0 0% 6.7%;
+    --primary: 317 85.5% 70.2%;         /* #F472D0 */
+    --primary-foreground: 0 0% 6.7%;
+    --secondary: 42 35.1% 92.7%;        /* #F3EFE6 */
+    --secondary-foreground: 0 0% 6.7%;
+    --muted: 42 35.1% 92.7%;            /* #F3EFE6 */
+    --muted-foreground: 0 0% 29.4%;     /* #4B4B4B */
+    --accent: 48 95.8% 53.1%;           /* #FACC15 */
+    --accent-foreground: 0 0% 6.7%;
+    --border: 0 0% 6.7%;                /* #111111 */
+    --input: 0 0% 6.7%;
+    --ring: 317 85.5% 70.2%;            /* #F472D0 */
+
+    --font-display: 'Space Grotesk', 'Inter', 'Hind', system-ui, sans-serif;
+    --font-body: 'Inter', 'Hind', system-ui, -apple-system, 'Segoe UI', sans-serif;
+
+    --shadow-block-sm: 2px 2px 0 0 #111111;
+    --shadow-block: 3px 3px 0 0 #111111;
+    --shadow-block-lg: 5px 5px 0 0 #111111;
+
+    background-color: hsl(var(--background));
+    color: hsl(var(--foreground));
+    font-family: var(--font-body);
+    color-scheme: light;
+  }
+
+  .ez-modern.dark {
+    --background: 30 21.1% 7.5%;        /* #17130F dark warm near-black page */
+    --foreground: 44 42.9% 93.1%;       /* #F5F1E6 cream text */
+    --card: 30 21.4% 11%;               /* #221C16 */
+    --card-foreground: 44 42.9% 93.1%;
+    --popover: 30 21.4% 11%;
+    --popover-foreground: 44 42.9% 93.1%;
+    --secondary: 30 20% 13.7%;          /* #2A231C */
+    --secondary-foreground: 44 42.9% 93.1%;
+    --muted: 30 20% 13.7%;
+    --muted-foreground: 38 14.5% 67.5%; /* #B8AFA0 */
+    --accent: 48 95.8% 53.1%;           /* same yellow as light mode */
+    --accent-foreground: 0 0% 6.7%;
+    --border: 44 42.9% 93.1%;           /* white-ish border, swapped for black on dark */
+    --input: 44 42.9% 93.1%;
+    /* A black offset shadow would vanish against a dark page, so dark mode gets a light one instead. */
+    --shadow-block-sm: 2px 2px 0 0 #f5f1e6;
+    --shadow-block: 3px 3px 0 0 #f5f1e6;
+    --shadow-block-lg: 5px 5px 0 0 #f5f1e6;
+    color-scheme: dark;
+  }
+
+  .ez-modern ::selection {
+    background: hsl(var(--accent));
+    color: hsl(var(--accent-foreground));
+  }
+
+  /* My Business (/business/app): wrapped in .ez-modern for its dark-mode toggle, but its own
+     refined neo-brutalist look keeps the brand's Unbounded display font rather than ez-modern's
+     Space Grotesk, so every existing `font-display` class in src/pages/business/ still resolves
+     to Unbounded. */
+  .ez-modern.biz-app {
+    --font-display: 'Unbounded', 'Hind', system-ui, sans-serif;
   }
 }
 
@@ -214,6 +291,15 @@ html {
   [aria-hidden].blur-2xl,
   [aria-hidden].blur-xl {
     display: none;
+  }
+
+  /* Modern look: a card that rises a little on hover (the prototype's "bento" lift). */
+  .ez-lift {
+    transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.2s ease, border-color 0.2s ease;
+  }
+
+  .ez-lift:hover {
+    transform: translateY(-3px);
   }
 
   .no-scrollbar {

@@ -3,7 +3,7 @@ import { useSearchParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Loader2 } from "lucide-react";
-import logo from "@/assets/logo.png";
+import { Logo } from "@/components/brand/Logo";
 
 type OAuthResult = {
   data?: { redirect_url?: string; redirect_to?: string; client?: { name?: string; redirect_uris?: string[] }; scope?: string } | null;
@@ -132,7 +132,9 @@ export default function OAuthConsent() {
     <main className="min-h-screen flex items-center justify-center p-6 bg-background">
       <div className="w-full max-w-md space-y-6 border border-border rounded-2xl p-8 bg-card/50 backdrop-blur">
         <div className="text-center space-y-3">
-          <img src={logo} alt="EZYOURLIFE" className="h-12 mx-auto" />
+          <div className="flex justify-center">
+            <Logo />
+          </div>
           <h1 className="font-display text-2xl font-semibold">Connect {clientName} to EZYOURLIFE</h1>
           {userEmail && <p className="text-sm text-muted-foreground">Signed in as {userEmail}</p>}
         </div>
