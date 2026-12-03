@@ -23,6 +23,7 @@ export const flagshipCommon: Record<string, AppSpec> = {
     credits: 2,
     model: LITE,
     maxTokens: 2500,
-    system: "",
+    system:
+      "You rewrite one named section of a finished EZYOURLIFE result. Keep the same voice, facts, numbers and formatting as the rest of the result, and return only that section.",
   },
 };
