@@ -954,11 +954,18 @@ function execVoice(raw){
 }
 
 // ── Web Speech API ────────────────────────────────
-let recog = null, micActive = false;
+// ── Voice: EzMe session-token pattern ─────────────────────────────────────
+// Each recognition cycle gets a unique sessionId (sid). Every callback
+// checks "if (sid !== sessionId) return" so stale events from old instances
+// are silently dropped. This prevents the "stuck on previous command" loop
+// on iOS Safari where onend can fire multiple times or a new instance
+// returns the same transcript as the previous one.
+let recog = null, micActive = false, sessionId = 0;
+let lastFinalText = '', lastFinalTime = 0;
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 
-function makeRecog(){
-  // iOS Safari requires a FRESH instance on every start — reusing the same object silently fails
+function makeRecog(sid){
+  // iOS Safari: fresh instance per cycle (reusing a spent object silently fails)
   if(!SR) return null;
   const r = new SR();
   r.lang = 'en-IN';
@@ -967,26 +974,31 @@ function makeRecog(){
   r.continuous = false;
 
   r.onstart = ()=>{
+    if(sid !== sessionId) return;              // stale instance
     document.getElementById('mic').classList.add('listening');
     document.getElementById('vov').classList.add('show');
     setActText('🎤 Listening…');
   };
 
   r.onend = ()=>{
-    // Auto-restart: create fresh instance every time (iOS Safari requirement)
+    if(sid !== sessionId) return;              // stale — newer session already took over
     if(micActive){
       setTimeout(()=>{
-        if(!micActive) return;
-        recog = makeRecog();
+        if(!micActive || sid !== sessionId) return;
+        // Bump sessionId BEFORE creating new instance so this onend can't
+        // fire twice and spawn two parallel listeners.
+        const nextSid = ++sessionId;
+        recog = makeRecog(nextSid);
         if(recog){ try{ recog.start(); } catch(e){ micActive=false; document.getElementById('mic').classList.remove('listening'); } }
-      }, 450);
+      }, 500);
     } else {
       document.getElementById('mic').classList.remove('listening');
     }
   };
 
   r.onerror = e=>{
-    // 'aborted' and 'no-speech' are normal — onend will restart
+    if(sid !== sessionId) return;
+    // 'aborted' and 'no-speech' are normal — onend fires next and restarts
     if(e.error==='aborted' || e.error==='no-speech') return;
     micActive=false;
     document.getElementById('mic').classList.remove('listening');
@@ -994,6 +1006,7 @@ function makeRecog(){
   };
 
   r.onresult = e=>{
+    if(sid !== sessionId) return;
     let interim='', final='';
     for(let i=e.resultIndex;i<e.results.length;i++){
       const t=e.results[i][0].transcript;
@@ -1008,6 +1021,12 @@ function makeRecog(){
       }
     }
     if(final){
+      // EzMe dedup: same phrase within 2 s = heard twice, skip it
+      const now = Date.now();
+      const trimmed = final.trim().toLowerCase();
+      if(trimmed === lastFinalText && now - lastFinalTime < 2000) return;
+      lastFinalText = trimmed;
+      lastFinalTime = now;
       document.getElementById('vov').classList.remove('show');
       execVoice(final);
     }
@@ -1021,15 +1040,26 @@ function setupVoice(){
     document.getElementById('tip').innerHTML += '<br><span style="color:#FF4D7D">Voice: Chrome only</span>';
     return;
   }
-  recog = makeRecog();
+  sessionId = 1;
+  recog = makeRecog(sessionId);
 }
 
 function triggerMic(){
   if(!SR){ toast('Voice: Chrome/Edge only'); return; }
-  if(micActive){ micActive=false; if(recog) recog.stop(); return; }
-  micActive=true;
-  recog = makeRecog(); // always fresh on first tap too
-  try{ recog.start(); } catch(err){ micActive=false; }
+  if(micActive){
+    micActive = false;
+    // Bump sessionId BEFORE stop() so the resulting onend sees a stale sid
+    // and does NOT restart — it just lets cleanup happen naturally.
+    sessionId++;
+    if(recog){ try{ recog.stop(); } catch(e){} }
+    document.getElementById('mic').classList.remove('listening');
+    document.getElementById('vov').classList.remove('show');
+    return;
+  }
+  micActive = true;
+  sessionId++;
+  recog = makeRecog(sessionId);
+  if(recog){ try{ recog.start(); } catch(err){ micActive=false; } }
 }
 function setActText(html){ document.getElementById('act-t').innerHTML = html; }
 
