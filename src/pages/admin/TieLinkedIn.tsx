@@ -24,7 +24,7 @@ type Row = {
   member_type: string | null; ticket: string | null; city: string | null; interests: string | null; purchaser_name: string | null;
   candidate_url: string | null; candidate_name: string | null; candidate_headline: string | null; candidate_location: string | null;
   candidate_source: string | null; other_candidates: Alt[] | null; match_confidence: "high" | "medium" | "low" | null;
-  searched_at: string | null; status: Status; linkedin_url: string | null; notes: string | null; reviewed_at: string | null;
+  searched_at: string | null; booked_by_other: boolean; status: Status; linkedin_url: string | null; notes: string | null; reviewed_at: string | null;
 };
 type Status = "pending" | "candidate" | "approved" | "rejected" | "not_found";
 
@@ -33,16 +33,16 @@ const TABLE = "tie_attendees";
 const db = () => supabase.from(TABLE as never) as any;
 
 const STATUS_LABEL: Record<Status, string> = {
-  candidate: "To approve", pending: "Not searched yet", approved: "Approved", rejected: "Wrong, needs a new match", not_found: "Not on LinkedIn",
+  candidate: "To approve", pending: "No match yet", approved: "Approved", rejected: "Wrong, needs a new match", not_found: "Not on LinkedIn",
 };
 const STATUS_STYLE: Record<Status, string> = {
   candidate: "bg-sky", pending: "bg-card", approved: "bg-lime", rejected: "bg-coral", not_found: "bg-secondary",
 };
 const TABS: { id: "all" | Status; label: string }[] = [
-  { id: "candidate", label: "To approve" }, { id: "rejected", label: "Wrong" }, { id: "pending", label: "Not searched" },
+  { id: "candidate", label: "To approve" }, { id: "rejected", label: "Wrong" }, { id: "pending", label: "No match yet" },
   { id: "approved", label: "Approved" }, { id: "not_found", label: "Not on LinkedIn" }, { id: "all", label: "All" },
 ];
-const ROSTER_COLS = ["id", "sort_order", "source_row", "duplicate_of", "name", "first_name", "last_name", "email", "phone", "company", "designation", "email_domain", "chapter", "member_type", "ticket", "city", "interests", "purchaser_name"];
+const ROSTER_COLS = ["id", "sort_order", "source_row", "duplicate_of", "name", "first_name", "last_name", "email", "phone", "company", "designation", "email_domain", "chapter", "member_type", "ticket", "city", "interests", "purchaser_name", "search_clues", "booked_by_other"];
 
 function liUrl(u: string | null | undefined): string {
   const m = (u || "").trim().match(/linkedin\.com\/in\/([^/?#\s]+)/i);
@@ -57,6 +57,71 @@ function choices(r: Row): Alt[] {
   if (r.candidate_url) list.push({ url: r.candidate_url, name: r.candidate_name ?? undefined, headline: r.candidate_headline ?? undefined, location: r.candidate_location ?? undefined });
   for (const a of r.other_candidates ?? []) if (a?.url && !list.some((x) => liUrl(x.url) === liUrl(a.url))) list.push(a);
   return list;
+}
+
+/*
+ * Sync with the LinkedIn search tab. The search runs in a linkedin.com tab (its script is added by
+ * Claude in Chrome) and opens this page with ?sync=1. The two pages talk with postMessage only:
+ * this page sends the next people to search (A to Z) and saves the profiles the tab found.
+ */
+const LINKEDIN_ORIGIN = "https://www.linkedin.com";
+type Found = { u: string; n?: string; h?: string; l?: string; s?: number; why?: string };
+type SearchResult = { id: string; q?: string[]; conf?: Row["match_confidence"]; best?: Found | null; alts?: Found[] };
+
+function useLinkedInSync(enabled: boolean, onSaved: () => void) {
+  const [state, setState] = useState({ linked: false, saved: 0, sent: 0, last: "" });
+  const sentIds = useRef(new Set<string>());
+  useEffect(() => {
+    const opener = window.opener as Window | null;
+    if (!enabled || !opener) return;
+    let busy = false;
+    const sendQueue = async (need: number) => {
+      if (need > 15) return;
+      const { data } = await db().select("id, search_clues").is("searched_at", null).is("duplicate_of", null).eq("status", "pending")
+        .not("search_clues", "is", null).order("sort_order").limit(60);
+      const items = ((data ?? []) as { id: string; search_clues: Record<string, unknown> }[])
+        .filter((r) => !sentIds.current.has(r.id)).slice(0, 40).map((r) => ({ ...r.search_clues, id: r.id }));
+      items.forEach((i) => sentIds.current.add(i.id as string));
+      if (items.length) opener.postMessage({ type: "tgs-queue", items }, LINKEDIN_ORIGIN);
+      setState((s) => ({ ...s, sent: s.sent + items.length }));
+    };
+    const save = async (results: SearchResult[]) => {
+      const ok: string[] = [];
+      for (const r of results) {
+        if (!/^TGS\d{3,4}$/.test(r.id)) continue;
+        const b = r.best && liUrl(r.best.u) ? r.best : null;
+        const alts = (r.alts ?? []).filter((a) => liUrl(a.u)).slice(0, 4)
+          .map((a) => ({ url: liUrl(a.u), name: a.n, headline: a.h, location: a.l, score: a.s, why: a.why }));
+        const patch = {
+          candidate_url: b ? liUrl(b.u) : null, candidate_name: b?.n ?? null, candidate_headline: b?.h ?? null, candidate_location: b?.l ?? null,
+          candidate_source: b ? `LinkedIn search, matched on ${b.why ?? "name"} (searched: ${(r.q ?? []).join(" / ")})` : `LinkedIn search found no one who fits (searched: ${(r.q ?? []).join(" / ")})`,
+          other_candidates: b ? alts : [], match_confidence: b ? r.conf ?? "low" : null, searched_at: new Date().toISOString(),
+          status: b ? "candidate" : "pending",
+        };
+        // never touch a row an admin already decided
+        const { error } = await db().update(patch).or(`id.eq.${r.id},duplicate_of.eq.${r.id}`).in("status", ["pending", "candidate", "rejected"]).is("reviewed_at", null);
+        if (!error) ok.push(r.id);
+      }
+      return ok;
+    };
+    const onMsg = async (e: MessageEvent) => {
+      if (e.origin !== LINKEDIN_ORIGIN || e.source !== opener || busy) return;
+      const m = e.data as { type?: string; results?: SearchResult[]; need?: number };
+      if (m?.type !== "tgs-results") return;
+      busy = true;
+      try {
+        const ok = await save(Array.isArray(m.results) ? m.results.slice(0, 200) : []);
+        opener.postMessage({ type: "tgs-saved", ids: ok }, LINKEDIN_ORIGIN);
+        setState((s) => ({ linked: true, saved: s.saved + ok.length, sent: s.sent, last: new Date().toLocaleTimeString() }));
+        if (ok.length) onSaved();
+        await sendQueue(typeof m.need === "number" ? m.need : 0);
+      } finally { busy = false; }
+    };
+    window.addEventListener("message", onMsg);
+    opener.postMessage({ type: "tgs-hello" }, LINKEDIN_ORIGIN);
+    return () => window.removeEventListener("message", onMsg);
+  }, [enabled, onSaved]);
+  return state;
 }
 
 export default function TieLinkedIn() {
@@ -87,6 +152,10 @@ export default function TieLinkedIn() {
     setLoading(false);
   }, []);
   useEffect(() => { if (admin.data === true) load(); }, [admin.data, load]);
+  const syncMode = typeof window !== "undefined" && new URLSearchParams(window.location.search).get("sync") === "1";
+  const reloadSoon = useRef<number>();
+  const onSaved = useCallback(() => { window.clearTimeout(reloadSoon.current); reloadSoon.current = window.setTimeout(load, 4000); }, [load]);
+  const sync = useLinkedInSync(admin.data === true && syncMode, onSaved);
 
   const counts = useMemo(() => {
     const c: Record<string, number> = { all: rows.length };
@@ -233,13 +302,19 @@ export default function TieLinkedIn() {
                 <span><b className="text-lg">{counts.approved || 0}</b> approved</span>
                 <span><b className="text-lg">{counts.candidate || 0}</b> to approve</span>
                 <span><b className="text-lg">{counts.rejected || 0}</b> wrong</span>
-                <span><b className="text-lg">{counts.pending || 0}</b> not searched yet</span>
+                <span><b className="text-lg">{counts.pending || 0}</b> no match yet</span>
                 <span><b className="text-lg">{counts.not_found || 0}</b> not on LinkedIn</span>
               </div>
               <div className="mt-3 h-3 overflow-hidden rounded-full border-2 border-ink bg-background" role="progressbar" aria-valuenow={done} aria-valuemax={counts.all || 0} aria-label="Checked">
                 <div className="h-full bg-lime transition-all" style={{ width: `${counts.all ? (done / counts.all) * 100 : 0}%` }} />
               </div>
             </div>
+
+            {syncMode && (
+              <p role="status" className="mt-3 rounded-xl border-2 border-ink bg-sky px-4 py-2 text-sm font-semibold">
+                {sync.linked ? `Linked to the LinkedIn search tab · ${sync.saved} results saved · ${sync.sent} people sent to search · last update ${sync.last}` : "Waiting for the LinkedIn search tab…"} Keep this tab open while the search runs.
+              </p>
+            )}
 
             {loading ? (
               <p className="flex items-center gap-2 p-8"><Loader2 className="h-4 w-4 animate-spin" /> Loading attendees…</p>
@@ -299,6 +374,7 @@ export default function TieLinkedIn() {
                         <h2 className="font-display text-2xl font-bold">{cur.name}</h2>
                         <p className="text-muted-foreground">{[cur.designation, cur.company || cur.email_domain, cur.city].filter(Boolean).join(" · ") || "No company given"}</p>
                         {dupOf && <p className="mt-1 text-sm">Second ticket for the same person as <button type="button" className="underline" onClick={() => setCurId(dupOf.id)}>{dupOf.id}</button>. A decision here applies to both.</p>}
+                        {cur.booked_by_other && <p className="mt-1 text-sm">Ticket booked by {cur.purchaser_name}. Chapter and member details belong to the booker, so they are not used for this person.</p>}
                         {!dupOf && repeats > 0 && <p className="mt-1 text-sm">This person has {repeats + 1} tickets. A decision here applies to all of them.</p>}
                       </div>
                       <span className={cn("rounded-full border-2 border-ink px-3 py-1 text-xs font-bold", STATUS_STYLE[cur.status])}>{STATUS_LABEL[cur.status]}</span>
@@ -310,7 +386,7 @@ export default function TieLinkedIn() {
 
                     <dl className="grid grid-cols-2 gap-x-6 gap-y-3 border-b-2 border-ink p-5 text-sm md:grid-cols-3">
                       {([["Email", cur.email], ["Phone", cur.phone], ["Company / billing name", cur.company], ["Email domain", cur.email_domain || "personal email"],
-                        ["Chapter", cur.chapter], ["Member type", cur.member_type], ["City", cur.city], ["Booked by", cur.purchaser_name], ["Wants", cur.interests?.replace(/;/g, ", ")]] as const).map(([k, v]) => (
+                        ["Chapter", cur.chapter], ["Member type", cur.member_type], ["City", cur.city], ["Booked by", cur.booked_by_other ? cur.purchaser_name : "Self"], ["Wants", cur.interests?.replace(/;/g, ", ")]] as const).map(([k, v]) => (
                         <div key={k}><dt className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{k}</dt><dd className="break-words">{v || "—"}</dd></div>
                       ))}
                     </dl>
