@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Check, Copy, Download, FileText, FileType2, Loader2, Mail, Send, Share2, Wand2 } from "lucide-react";
+import { Archive, Check, Copy, Download, FileText, FileType2, Loader2, Mail, MoreHorizontal, Send, Share2, Wand2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -12,7 +12,10 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Markdown } from "@/components/common/Markdown";
+import { BilingualMarkdown } from "../output/bilingual";
+import { buildBrandAssetsZip } from "../output/assetPack";
+import { markdownToBlocks } from "../output/markdown";
+import { extractPalette } from "../output/palette";
 import { useToolsCatalog } from "@/hooks/useToolsCatalog";
 import { downloadText, downloadWord } from "../lib/files";
 import { useWorkspace } from "../lib/workspace";
@@ -20,9 +23,10 @@ import { useOutputChoice } from "../output/choice";
 import { docFromText } from "../output/buildDoc";
 import { usePreparedPdf } from "../output/usePreparedPdf";
 import { PdfView } from "../output/PdfView";
+import { SectionEditor } from "../output/sectionEditor";
 import { saveFile } from "../output/save";
 import type { PdfDoc } from "../output/types";
-import { sendHandoff } from "../lib/handoff";
+import { sendHandoff, type BrandContext } from "../lib/handoff";
 import { useWorkContext } from "../lib/context";
 import { cn } from "@/lib/utils";
 
@@ -60,6 +64,8 @@ export function OutputPanel({
   editable,
   onEdit,
   pdfDoc,
+  brand,
+  logoUrls,
 }: {
   toolId: string;
   text: string;
@@ -74,6 +80,10 @@ export function OutputPanel({
   onEdit?: (t: string) => void;
   /** A ready-made PDF document (calculators build theirs from numbers). Default: made from `text`. */
   pdfDoc?: PdfDoc;
+  /** Carried to the destination app alongside the text, for "Use in…" (see ../lib/handoff). */
+  brand?: BrandContext;
+  /** Ready logo concept images (if any), included in the "Download Brand Assets" .zip's logos/ folder. */
+  logoUrls?: string[];
 }) {
   const [copied, setCopied] = useState(false);
   const [instruction, setInstruction] = useState("");
@@ -109,6 +119,22 @@ export function OutputPanel({
       setTimeout(() => setCopied(false), 1500);
     } catch {
       toast.error("Copy failed — select the text and copy it manually.");
+    }
+  };
+
+  // Only offered once there's a real colour palette to pack (any result with one gets it, not
+  // just the Brand Identity Kit) — everything else in the .zip is built from that same palette.
+  const hasPalette = useMemo(() => extractPalette(markdownToBlocks(text).blocks).palette.length >= 2, [text]);
+  const [packing, setPacking] = useState(false);
+  const downloadAssets = async () => {
+    setPacking(true);
+    try {
+      const blob = await buildBrandAssetsZip({ text, brandName: title, logoUrls });
+      await saveFile(blob, `${fileName}-brand-assets.zip`, title);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Could not build the assets pack.");
+    } finally {
+      setPacking(false);
     }
   };
 
@@ -158,101 +184,189 @@ export function OutputPanel({
           <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 border-ink bg-sun text-xs" aria-hidden>3</span>
           <span className="truncate">Your result · {title}</span>
         </p>
-        <div className="flex flex-wrap items-center gap-1" aria-label="Save or share">
+        <div className="flex flex-wrap items-center gap-1.5" aria-label="Save or share">
           <span className="mr-1 hidden items-center gap-1.5 text-xs font-bold lg:inline-flex"><span className="flex h-5 w-5 items-center justify-center rounded-full border-2 border-ink bg-card text-[10px]" aria-hidden>4</span>Save or share:</span>
+
+          {/* Always visible, on every screen size: the two most-used actions. */}
           {offersPdf && (
             <Button
               size="sm"
               variant={choice === "pdf" ? "default" : "ghost"}
-              className="h-8 gap-1.5"
+              className="min-h-[44px] min-w-[44px] gap-1.5"
               onClick={savePdf}
-              aria-label="Download PDF"
+              aria-label="Download as PDF"
+              title="Download as PDF"
             >
               {prepared.state === "making" && !prepared.previous ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <FileText className="h-3.5 w-3.5" />}
-              <span className="hidden sm:inline">PDF</span>
+              <span>PDF</span>
             </Button>
           )}
-          {choice === "word" && (
-            <Button size="sm" className="h-8 gap-1.5" onClick={() => downloadWord(text, fileName, title)}>
-              <FileType2 className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">Word</span>
-            </Button>
-          )}
-          <Button size="sm" variant="ghost" className="h-8 gap-1.5" onClick={copy}>
+          <Button size="sm" variant="ghost" className="min-h-[44px] min-w-[44px] gap-1.5" onClick={copy} aria-label={copied ? "Copied to clipboard" : "Copy result to clipboard"} title="Copy">
             {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
-            <span className="hidden sm:inline">{copied ? "Copied" : "Copy"}</span>
+            <span>{copied ? "Copied" : "Copy"}</span>
           </Button>
-          {editable && onEdit && (
-            <Button size="sm" variant={editing ? "secondary" : "ghost"} className="h-8 gap-1.5" onClick={() => setEditing((e) => !e)}>
-              <FileText className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">{editing ? "Done" : "Edit"}</span>
-            </Button>
-          )}
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button size="sm" variant="ghost" className="h-8 gap-1.5">
-                <Download className="h-3.5 w-3.5" />
-                <span className="hidden sm:inline">Save</span>
+
+          {/* sm and up: every other action, each labelled and with a 44px target. On narrow phones
+              these move into the single "More" menu below instead, so nothing is icon-only guesswork. */}
+          <div className="hidden items-center gap-1.5 sm:flex">
+            {choice === "word" && (
+              <Button size="sm" className="min-h-[44px] min-w-[44px] gap-1.5" onClick={() => downloadWord(text, fileName, title)} aria-label="Download as Word document" title="Download as Word document">
+                <FileType2 className="h-3.5 w-3.5" />
+                <span>Word</span>
               </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuItem onClick={() => downloadWord(text, fileName, title)}>Word document (.doc)</DropdownMenuItem>
-              {offersPdf && (
-                <DropdownMenuItem onClick={savePdf}>
-                  <FileText className="mr-2 h-3.5 w-3.5" /> PDF document
-                </DropdownMenuItem>
-              )}
-              <DropdownMenuItem onClick={() => downloadText(text, `${fileName}.md`, "text/markdown")}>Markdown (.md)</DropdownMenuItem>
-              <DropdownMenuItem onClick={() => downloadText(text.replace(/[*#`]/g, ""), `${fileName}.txt`)}>Plain text (.txt)</DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-          <Button size="sm" variant={choice === "whatsapp" ? "default" : "ghost"} className="h-8 gap-1.5" onClick={whatsapp}>
-            <Share2 className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">WhatsApp</span>
-          </Button>
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button size="sm" variant="ghost" className="h-8 gap-1.5">
-                <Mail className="h-3.5 w-3.5" />
-                <span className="hidden sm:inline">Email</span>
+            )}
+            {editable && onEdit && (
+              <Button
+                size="sm"
+                variant={editing ? "secondary" : "ghost"}
+                className="min-h-[44px] min-w-[44px] gap-1.5"
+                onClick={() => setEditing((e) => !e)}
+                aria-label={editing ? "Finish editing the result" : "Edit the result as text"}
+                title={editing ? "Done editing" : "Edit"}
+              >
+                <FileText className="h-3.5 w-3.5" />
+                <span>{editing ? "Done" : "Edit"}</span>
               </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              {clientEmail && (
-                <>
-                  <DropdownMenuItem onClick={() => void email(clientEmail)}>Email to {clientEmail}</DropdownMenuItem>
-                  <DropdownMenuSeparator />
-                </>
-              )}
-              <DropdownMenuItem onClick={() => void email()}>Email in the message body</DropdownMenuItem>
-              <DropdownMenuItem onClick={emailAsAttachment}>Email as a Word attachment</DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-          {targets.length > 0 && (
+            )}
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button size="sm" variant="ghost" className="h-8 gap-1.5">
-                  <Send className="h-3.5 w-3.5" />
-                  <span className="hidden sm:inline">Use in…</span>
+                <Button size="sm" variant="ghost" className="min-h-[44px] min-w-[44px] gap-1.5" aria-label="Save as a file" title="Save as a file">
+                  <Download className="h-3.5 w-3.5" />
+                  <span>Save</span>
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
-                <DropdownMenuLabel className="text-xs">Open another app with this result</DropdownMenuLabel>
-                <DropdownMenuSeparator />
-                {targets.map((t) => (
-                  <DropdownMenuItem
-                    key={t.id}
-                    onClick={() => {
-                      sendHandoff({ from: toolId, fromName, to: t.id, text });
-                      navigate(`/tool/${t.id}`);
-                    }}
-                  >
-                    {t.name}
+                <DropdownMenuItem onClick={() => downloadWord(text, fileName, title)}>Word document (.doc)</DropdownMenuItem>
+                {offersPdf && (
+                  <DropdownMenuItem onClick={savePdf}>
+                    <FileText className="mr-2 h-3.5 w-3.5" /> PDF document
                   </DropdownMenuItem>
-                ))}
+                )}
+                <DropdownMenuItem onClick={() => downloadText(text, `${fileName}.md`, "text/markdown")}>Markdown (.md)</DropdownMenuItem>
+                <DropdownMenuItem onClick={() => downloadText(text.replace(/[*#`]/g, ""), `${fileName}.txt`)}>Plain text (.txt)</DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
-          )}
+            <Button
+              size="sm"
+              variant={choice === "whatsapp" ? "default" : "ghost"}
+              className="min-h-[44px] min-w-[44px] gap-1.5"
+              onClick={whatsapp}
+              aria-label="Share on WhatsApp"
+              title="Share on WhatsApp"
+            >
+              <Share2 className="h-3.5 w-3.5" />
+              <span>WhatsApp</span>
+            </Button>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button size="sm" variant="ghost" className="min-h-[44px] min-w-[44px] gap-1.5" aria-label="Email this result" title="Email">
+                  <Mail className="h-3.5 w-3.5" />
+                  <span>Email</span>
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                {clientEmail && (
+                  <>
+                    <DropdownMenuItem onClick={() => void email(clientEmail)}>Email to {clientEmail}</DropdownMenuItem>
+                    <DropdownMenuSeparator />
+                  </>
+                )}
+                <DropdownMenuItem onClick={() => void email()}>Email in the message body</DropdownMenuItem>
+                <DropdownMenuItem onClick={emailAsAttachment}>Email as a Word attachment</DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+            {targets.length > 0 && (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button size="sm" variant="ghost" className="min-h-[44px] min-w-[44px] gap-1.5" aria-label="Use this result in another app" title="Use in…">
+                    <Send className="h-3.5 w-3.5" />
+                    <span>Use in…</span>
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuLabel className="text-xs">Open another app with this result</DropdownMenuLabel>
+                  <DropdownMenuSeparator />
+                  {targets.map((t) => (
+                    <DropdownMenuItem
+                      key={t.id}
+                      onClick={() => {
+                        sendHandoff({ from: toolId, fromName, to: t.id, text, brand });
+                        navigate(`/tool/${t.id}`);
+                      }}
+                    >
+                      {t.name}
+                    </DropdownMenuItem>
+                  ))}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )}
+            {hasPalette && (
+              <Button
+                size="sm"
+                variant="ghost"
+                className="min-h-[44px] min-w-[44px] gap-1.5"
+                onClick={downloadAssets}
+                disabled={packing}
+                aria-label="Download brand assets as a zip file"
+                title="Download Brand Assets (.zip)"
+              >
+                {packing ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Archive className="h-3.5 w-3.5" />}
+                <span>Assets (.zip)</span>
+              </Button>
+            )}
+          </div>
+
+          {/* Below sm: the rest collapse into one labelled, 44px overflow menu instead of a row of bare icons. */}
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button size="sm" variant="ghost" className="min-h-[44px] min-w-[44px] gap-1.5 sm:hidden" aria-label="More save and share options" title="More">
+                <MoreHorizontal className="h-3.5 w-3.5" />
+                <span>More</span>
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="sm:hidden">
+              {choice === "word" && <DropdownMenuItem onClick={() => downloadWord(text, fileName, title)}>Download as Word document</DropdownMenuItem>}
+              {editable && onEdit && <DropdownMenuItem onClick={() => setEditing((e) => !e)}>{editing ? "Done editing" : "Edit the result as text"}</DropdownMenuItem>}
+              <DropdownMenuSeparator />
+              <DropdownMenuLabel className="text-xs">Save as a file</DropdownMenuLabel>
+              <DropdownMenuItem onClick={() => downloadWord(text, fileName, title)}>Word document (.doc)</DropdownMenuItem>
+              {offersPdf && <DropdownMenuItem onClick={savePdf}>PDF document</DropdownMenuItem>}
+              <DropdownMenuItem onClick={() => downloadText(text, `${fileName}.md`, "text/markdown")}>Markdown (.md)</DropdownMenuItem>
+              <DropdownMenuItem onClick={() => downloadText(text.replace(/[*#`]/g, ""), `${fileName}.txt`)}>Plain text (.txt)</DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onClick={whatsapp}>Share on WhatsApp</DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuLabel className="text-xs">Email</DropdownMenuLabel>
+              {clientEmail && <DropdownMenuItem onClick={() => void email(clientEmail)}>Email to {clientEmail}</DropdownMenuItem>}
+              <DropdownMenuItem onClick={() => void email()}>Email in the message body</DropdownMenuItem>
+              <DropdownMenuItem onClick={emailAsAttachment}>Email as a Word attachment</DropdownMenuItem>
+              {targets.length > 0 && (
+                <>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuLabel className="text-xs">Use this result in</DropdownMenuLabel>
+                  {targets.map((t) => (
+                    <DropdownMenuItem
+                      key={t.id}
+                      onClick={() => {
+                        sendHandoff({ from: toolId, fromName, to: t.id, text, brand });
+                        navigate(`/tool/${t.id}`);
+                      }}
+                    >
+                      {t.name}
+                    </DropdownMenuItem>
+                  ))}
+                </>
+              )}
+              {hasPalette && (
+                <>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem onClick={downloadAssets} disabled={packing}>
+                    Download Brand Assets (.zip)
+                  </DropdownMenuItem>
+                </>
+              )}
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
       </div>
 
@@ -275,18 +389,16 @@ export function OutputPanel({
           ))}
         </div>
       )}
-      <div className="max-h-[70vh] overflow-y-auto px-4 py-4 sm:px-6">
+      {/* No inner scrollbox on mobile — the result flows in the page's own scroll there; on
+          larger screens, where this sits beside the form instead of below it, it keeps its own
+          scroll so a long result doesn't stretch the page past the form. */}
+      <div className="px-4 py-4 sm:max-h-[70vh] sm:overflow-y-auto sm:px-6">
         {showPdf ? (
           <PdfView prepared={prepared} fileName={fileName} title={title} />
         ) : editing && onEdit ? (
-          <textarea
-            className="min-h-[50vh] w-full resize-y rounded-xl border-2 border-ink bg-background p-3 font-mono text-xs leading-relaxed"
-            value={text}
-            onChange={(e) => onEdit(e.target.value)}
-            aria-label="Edit result"
-          />
+          <SectionEditor text={text} onChange={onEdit} />
         ) : (
-          <Markdown>{text}</Markdown>
+          <BilingualMarkdown text={text} />
         )}
       </div>
 
@@ -327,7 +439,7 @@ export function OutputPanel({
               Revise
             </Button>
           </form>
-          <p className="text-xs text-muted-foreground">Each change is one more run at the app's price.</p>
+          <p className="text-xs text-muted-foreground">Each change rewrites the whole result and costs the app's price again, same as the first run.</p>
         </div>
       )}
     </div>

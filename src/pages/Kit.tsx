@@ -17,6 +17,7 @@ import AppStoreBuyNotice from "@/components/wallet/AppStoreBuyNotice";
 import { canBuyInThisApp } from "@/lib/nativeApp";
 import { PhoneMockup } from "@/components/ui/phone-mockup";
 import { ScrollRow } from "@/components/ui/scroll-row";
+import { Logo } from "@/components/brand/Logo";
 
 /*
  * The one paid offer, at /kit. Every paid channel (influencer links, ads) lands here.
@@ -255,11 +256,8 @@ export default function Kit() {
 
       <header className="border-b-2 border-[#121212]">
         <div className={`${wrap} flex items-center justify-between gap-3 py-2.5`}>
-          <Link to="/" className="flex items-center gap-2 no-underline" style={{ color: INK }}>
-            <span aria-hidden="true" className="relative block h-7 w-7 rounded-full border-2 border-[#121212] bg-[#FFC800] shadow-[2px_2px_0_#121212]">
-              <span className="absolute inset-[5px] block rounded-full border-2 border-[#121212] bg-[#FF8FE9]" />
-            </span>
-            <span className="text-[17px] font-extrabold tracking-[-0.02em]" style={display}>EZYOURLIFE</span>
+          <Link to="/" aria-label="EZYOURLIFE home" className="no-underline" style={{ color: INK }}>
+            <Logo />
           </Link>
           <button type="button" onClick={pay} disabled={busy || blocked}
                   className="flex h-11 items-center justify-center rounded-xl border-2 border-[#121212] bg-[#FF8FE9] px-4 text-[15.5px] font-bold shadow-[3px_3px_0_#121212] disabled:opacity-60">
@@ -519,7 +517,9 @@ export default function Kit() {
 
       <footer className="flex-1" style={{ background: INK, color: CREAM }}>
         <div className={`${wrap} flex flex-wrap items-center justify-between gap-x-6 gap-y-1.5 py-[22px] text-sm`}>
-          <span className="text-[15px] font-extrabold" style={display}>EZYOURLIFE</span>
+          <span className="inline-flex rounded-xl bg-[#FAF7F0] px-2.5 py-1.5 text-[#121212]">
+            <Logo compact />
+          </span>
           <span>Need help? Write to support@ezyourlife.com</span>
           <Link to="/refund-policy" className="underline underline-offset-4" style={{ color: "#FFC800" }}>Refund policy</Link>
         </div>

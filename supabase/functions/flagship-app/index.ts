@@ -6,13 +6,15 @@
 //   start   – opens a coaching session: the app's price, per session.
 //   ask     – a follow-up question on a finished result: "flagship-followup" (2 credits).
 //   image   – an AI picture made from a result: "flagship-image" (30 credits).
+//   section – regenerates one named ## section of a finished result, patched back in by the
+//             client: "flagship-section" (2 credits), never the app's own (usually much higher) price.
 // Free steps, capped so they stay cheap: "next" (the next interview question, Flash-Lite, short),
 // and "turn" / "wrap" inside a paid coaching session (a signed session ticket is required).
 import { billed } from "../_shared/billing.ts";
 import { json } from "../_shared/http.ts";
 import { chat, image, ModelError, type ChatMessage, type Part } from "../_shared/llm.ts";
 import { APP_SPECS, COMMON_RULES } from "../_shared/appSpecs.ts";
-import { FOLLOWUP_ID, IMAGE_ID, LITE, type FlagshipSpec } from "../_shared/appSpecs/flagship-base.ts";
+import { FOLLOWUP_ID, IMAGE_ID, LITE, SECTION_ID, type FlagshipSpec } from "../_shared/appSpecs/flagship-base.ts";
 
 const SERVICE_ROLE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
 const MAX_FIELD = 6000;
@@ -24,7 +26,7 @@ const MAX_IMAGE_CHARS = 9_000_000;
 const MAX_AUDIO_CHARS = 14_000_000; // ~10 MB recording
 const SESSION_HOURS = 6;
 
-type Action = "next" | "final" | "variant" | "start" | "turn" | "wrap" | "ask" | "image";
+type Action = "next" | "final" | "variant" | "start" | "turn" | "wrap" | "ask" | "image" | "section";
 type Msg = { role: "user" | "assistant"; content: string };
 
 interface Body {
@@ -41,6 +43,8 @@ interface Body {
   ticket?: string;
   instruction?: string;
   previous?: string;
+  /** "section" only: the exact heading text of the one section to regenerate. */
+  section?: string;
 }
 
 const specOf = (id: unknown): FlagshipSpec | null => {
@@ -63,6 +67,8 @@ function chargeFor(b: Body | null): string | null {
       return FOLLOWUP_ID;
     case "image":
       return IMAGE_ID;
+    case "section":
+      return ["interview", "analyse", "plan", "pack"].includes(spec.flagship.shell) ? SECTION_ID : null;
     default:
       return null;
   }
@@ -98,6 +104,41 @@ function cleanImages(images: unknown, max = MAX_IMAGES): string[] {
 
 const cleanAudio = (a: unknown): string | null =>
   typeof a === "string" && /^data:audio\/[\w.+-]+;base64,/.test(a) && a.length < MAX_AUDIO_CHARS ? a : null;
+
+/** An unfinished `[Your Business Name]`-style placeholder — not a markdown link, not a `[1]` footnote. */
+function hasPlaceholder(s: string): boolean {
+  const spans = s.match(/\[[^\]\n]{2,80}\](?!\()/g) ?? [];
+  return spans.some((m) => !/^\[\d+\]$/.test(m));
+}
+
+/**
+ * Cuts a markdown section's text down to `max` words if the model ran over, so the Brand Identity
+ * Kit's "100 words" promise holds even on the rare generation that doesn't stick to it itself.
+ * A no-op when the heading isn't found or the section is already short enough.
+ */
+function clampSectionWords(markdown: string, heading: RegExp, max: number): string {
+  const m = markdown.match(heading);
+  if (!m || m.index === undefined) return markdown;
+  const start = m.index + m[0].length;
+  const rest = markdown.slice(start);
+  const nextHeading = rest.search(/\n#{1,6}\s/);
+  const sectionEnd = nextHeading === -1 ? rest.length : nextHeading;
+  const section = rest.slice(0, sectionEnd).trim();
+  const words = section.split(/\s+/).filter(Boolean);
+  if (words.length <= max) return markdown;
+  const clamped = `${words.slice(0, max).join(" ").replace(/[,;:—-]+$/, "")}.`;
+  return `${markdown.slice(0, start)}\n\n${clamped}\n${rest.slice(sectionEnd)}`;
+}
+
+/** Field labels whose value is longer than the form's own maxLength for them — the server-side
+ *  half of that limit, so a request that bypasses the form can't send something long enough to
+ *  waste tokens or time out. */
+function overLimitFields(inputs: Record<string, unknown> | undefined, limits: Record<string, number> | undefined): string[] {
+  if (!inputs || !limits) return [];
+  return Object.entries(limits)
+    .filter(([label, max]) => typeof inputs[label] === "string" && (inputs[label] as string).length > max)
+    .map(([label]) => label);
+}
 
 // ---- Coaching session tickets: HMAC-signed { user, app, expiry }, so free turns need a paid start.
 const enc = new TextEncoder();
@@ -135,6 +176,8 @@ Deno.serve(
       const spec = specOf(toolId);
       if (!spec) return json({ error: "unknown_app" }, 400);
       const f = spec.flagship;
+      const tooLong = overLimitFields(body.inputs, f.fieldLimits);
+      if (tooLong.length) return json({ error: `Too long: ${tooLong.join(", ")}. Please shorten and try again.` }, 400);
       const system = `${spec.system}\n\n${COMMON_RULES}`;
       const inputs = renderInputs(body.inputs);
       // The public API (keyboard, Siri) calls with the service key and names the person it already checked and charged.
@@ -196,7 +239,65 @@ Deno.serve(
               messages.push({ role: "user", content: `Revise the result: ${String(body.instruction).slice(0, 1000)}. Return the full revised result in the same format.` });
             }
             const out = await chat(messages, { model: spec.model, maxTokens: spec.maxTokens });
-            return json({ ok: true, output: out });
+            // An empty or blank reply is a failure, not a result: answer with an error status so the
+            // billing wrapper (billed(), which only charges a 2xx response) never charges for it.
+            if (!out || !out.trim()) {
+              return json({ error: "No result came back. Please try again. You were not charged." }, 502);
+            }
+            let finalOut = out;
+            // The Brand Identity Kit must never ship with unfinished template placeholders (the prompt
+            // already says so — this is the safety net for the rare case one slips through): ask once
+            // for a clean rewrite with a committed name and real detail everywhere, instead of returning it as is.
+            if (toolId === "brand-identity-studio" && hasPlaceholder(finalOut)) {
+              try {
+                const retry = await chat(
+                  [
+                    ...messages,
+                    { role: "assistant", content: finalOut.slice(0, 40_000) },
+                    {
+                      role: "user",
+                      content:
+                        "That still has unfinished placeholder text in square brackets (like [Your Business Name] or [.com]). Rewrite the whole kit with no placeholders anywhere: commit to one real, concrete business name (your own top recommendation, if one wasn't given) and real details throughout, and drop any 'To complete' section. Return the full kit in the same format.",
+                    },
+                  ],
+                  { model: spec.model, maxTokens: spec.maxTokens },
+                );
+                if (retry?.trim() && !hasPlaceholder(retry)) finalOut = retry;
+              } catch {
+                // Keep the first result rather than fail the whole request over the retry.
+              }
+            }
+            // The brand story is promised at 100 words or fewer; the prompt already asks for that,
+            // this just guarantees it on the rare run that goes over instead of trusting the model.
+            if (toolId === "brand-identity-studio") {
+              finalOut = clampSectionWords(finalOut, /^#{1,6}\s*brand story\b.*$/im, 100);
+            }
+            return json({ ok: true, output: finalOut });
+          }
+
+          // 2 credits flat (never the app's own price): redo one named section of an existing
+          // result. The client patches the returned section back into its saved copy — this
+          // only ever sees and returns that one section, never the whole kit.
+          case "section": {
+            if (!["interview", "analyse", "plan", "pack"].includes(f.shell)) return json({ error: "bad_action" }, 400);
+            const sectionName = String(body.section ?? "").trim().slice(0, 120);
+            const previous = typeof body.previous === "string" ? body.previous.slice(0, 40_000) : "";
+            if (!sectionName) return json({ error: "Pick a section to regenerate." }, 400);
+            if (!previous.trim()) return json({ error: "Make the result once first." }, 400);
+            const shape = f.sections?.find((s) => s.toLowerCase().startsWith(sectionName.toLowerCase())) ?? sectionName;
+            const instruction = typeof body.instruction === "string" ? body.instruction.trim().slice(0, 300) : "";
+            const prompt = [
+              `Here is the result already made, in full, for context:\n${previous}`,
+              `Task: rewrite ONLY the "${sectionName}" section (the "## ${sectionName}" heading and what follows it), matching this shape: ${shape}.`,
+              instruction ? `Specific change the customer asked for in this section: ${instruction}` : "",
+              "Stay exactly consistent with the rest of the result above — same name, numbers, colours and voice; do not change what any other section says.",
+              `Return ONLY that one section — start with its own "## ${sectionName}" heading line and nothing before it, and write nothing after the section ends. No preamble, no other sections.`,
+            ]
+              .filter(Boolean)
+              .join("\n\n");
+            const out = await chat([{ role: "system", content: system }, { role: "user", content: prompt }], { model: spec.model, maxTokens: 2500 });
+            if (!out || !out.trim()) return json({ error: "No result came back. Please try again. You were not charged." }, 502);
+            return json({ ok: true, output: out.trim() });
           }
 
           // Paid per picture: one photo studio option.

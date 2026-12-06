@@ -2,4 +2,5 @@
 export const flagshipCommon: Record<string, number> = {
   "flagship-followup": 2,
   "flagship-image": 30,
+  "flagship-section": 2,
 };

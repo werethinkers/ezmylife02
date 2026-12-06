@@ -37,4 +37,5 @@ export const featureRoutes: FeatureRoute[] = [
   { path: "/admin/components", page: lazy(() => import("./pages/admin/ComponentGallery")), signedIn: true },
   { path: "/admin/design-ideas", page: lazy(() => import("./pages/admin/DesignIdeas")), signedIn: true },
   { path: "/admin/design-ideas/:id", page: lazy(() => import("./pages/admin/DesignIdeaView")), signedIn: true },
+  { path: "/admin/tie-linkedin", page: lazy(() => import("./pages/admin/TieLinkedIn")), signedIn: true },
 ];
