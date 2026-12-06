@@ -2,6 +2,7 @@
 
 How code for ezyourlife.com is organised, how to give a developer their own branch and preview
 site, how to make and test a change, and how to release it with the database and Vercel steps.
+A designed PDF copy is in `docs/admin-runbook.pdf` (regenerate it when this file changes).
 Written so that an admin, a developer or another Claude can follow it from start to finish with
 nothing else to go on.
 
