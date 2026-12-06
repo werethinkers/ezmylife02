@@ -117,7 +117,7 @@ function useLinkedInSync(enabled: boolean, onSaved: () => void) {
     const send = (msg: unknown) => SEARCH_ORIGINS.forEach((o) => opener.postMessage(msg, o));
     const sendQueue = async (need: number) => {
       if (need > 15) return;
-      const { data } = await db().select("id, search_clues, email_domain, chapter").is("searched_at", null).is("duplicate_of", null).eq("status", "pending")
+      const { data } = await db().select("id, search_clues, email_domain, chapter").is("searched_at", null).is("duplicate_of", null).in("status", ["pending", "candidate"]).is("reviewed_at", null)
         .not("search_clues", "is", null).order("sort_order").limit(60);
       // the full email domain (e.g. in.gt.com) goes into the Google query, as a person would type it
       const items = ((data ?? []) as { id: string; search_clues: Record<string, unknown>; email_domain: string | null; chapter: string | null }[])
@@ -127,20 +127,35 @@ function useLinkedInSync(enabled: boolean, onSaved: () => void) {
       if (items.length) send({ type: "tgs-queue", items });
       setState((s) => ({ ...s, sent: s.sent + items.length }));
     };
+    const RANK: Record<string, number> = { high: 3, medium: 2, low: 1 };
     const save = async (results: SearchResult[]) => {
       const ok: string[] = [];
       for (const r of results) {
         if (!/^TGS\d{3,4}$/.test(r.id)) continue;
+        const via = r.src === "google" ? "Google" : "LinkedIn";
+        const tried = (r.q ?? []).join(" / ");
         const b = r.best && liUrl(r.best.u) ? r.best : null;
-        const alts = (r.alts ?? []).filter((a) => liUrl(a.u)).slice(0, 4)
-          .map((a) => ({ url: liUrl(a.u), name: a.n, headline: a.h, location: a.l, score: a.s, why: a.why }));
-        const patch = {
-          candidate_url: b ? liUrl(b.u) : null, candidate_name: b?.n ?? null, candidate_headline: b?.h ?? null, candidate_location: b?.l ?? null,
-          candidate_source: b ? `${r.src === "google" ? "Google" : "LinkedIn"} search, matched on ${b.why ?? "name"} (searched: ${(r.q ?? []).join(" / ")})` : `${r.src === "google" ? "Google" : "LinkedIn"} search found no one who fits (searched: ${(r.q ?? []).join(" / ")})`,
-          other_candidates: b ? alts : [], match_confidence: b ? r.conf ?? "low" : null, searched_at: new Date().toISOString(),
-          status: b ? "candidate" : "pending",
+        const toAlt = (a: Found): Alt => ({ url: liUrl(a.u), name: a.n, headline: a.h, location: a.l, score: a.s, why: a.why });
+        const found = [...(b ? [b] : []), ...(r.alts ?? [])].filter((a) => liUrl(a.u)).map(toAlt);
+        // what the row already has: a new search only replaces it when it is stronger
+        const { data: cur } = await db().select("candidate_url, candidate_name, candidate_headline, candidate_location, candidate_source, other_candidates, match_confidence, status, reviewed_at").eq("id", r.id).maybeSingle();
+        if (cur?.reviewed_at) { ok.push(r.id); continue; } // an admin already decided: never touch it
+        const had: Alt[] = cur?.candidate_url ? [{ url: liUrl(cur.candidate_url), name: cur.candidate_name ?? undefined, headline: cur.candidate_headline ?? undefined, location: cur.candidate_location ?? undefined }, ...((cur.other_candidates as Alt[] | null) ?? [])] : [];
+        const newRank = b ? RANK[r.conf ?? "low"] ?? 1 : 0;
+        const oldRank = cur?.candidate_url ? RANK[cur.match_confidence ?? "low"] ?? 1 : 0;
+        const better = newRank > oldRank;
+        const ordered = better ? [...found, ...had] : [...had, ...found];
+        const seen = new Set<string>();
+        const merged = ordered.filter((a) => a.url && !seen.has(a.url) && (seen.add(a.url), true));
+        const [first, ...rest] = merged;
+        const patch = first ? {
+          candidate_url: first.url, candidate_name: first.name ?? null, candidate_headline: first.headline ?? null, candidate_location: first.location ?? null,
+          candidate_source: better ? `${via} search, matched on ${b?.why ?? "name"} (searched: ${tried})` : `${cur?.candidate_source ?? ""} · also checked on ${via}`.replace(/^ · /, ""),
+          other_candidates: rest.slice(0, 5), match_confidence: better ? r.conf ?? "low" : cur?.match_confidence ?? null,
+          searched_at: new Date().toISOString(), status: "candidate",
+        } : {
+          candidate_source: `${via} search found no one who fits (searched: ${tried})`, searched_at: new Date().toISOString(), status: "pending",
         };
-        // never touch a row an admin already decided
         const { error } = await db().update(patch).or(`id.eq.${r.id},duplicate_of.eq.${r.id}`).in("status", ["pending", "candidate", "rejected"]).is("reviewed_at", null);
         if (!error) ok.push(r.id);
       }
