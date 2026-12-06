@@ -101,9 +101,10 @@ function highlight(text: string | undefined, cl: Clue): ReactNode {
  * Claude in Chrome) and opens this page with ?sync=1. The two pages talk with postMessage only:
  * this page sends the next people to search (A to Z) and saves the profiles the tab found.
  */
-const LINKEDIN_ORIGIN = "https://www.linkedin.com";
+// The search can run from a LinkedIn tab or a Google tab (Google first: it has no LinkedIn search limit).
+const SEARCH_ORIGINS = ["https://www.linkedin.com", "https://www.google.com"];
 type Found = { u: string; n?: string; h?: string; l?: string; s?: number; why?: string };
-type SearchResult = { id: string; q?: string[]; conf?: Row["match_confidence"]; best?: Found | null; alts?: Found[] };
+type SearchResult = { id: string; src?: string; q?: string[]; conf?: Row["match_confidence"]; best?: Found | null; alts?: Found[] };
 
 function useLinkedInSync(enabled: boolean, onSaved: () => void) {
   const [state, setState] = useState({ linked: false, saved: 0, sent: 0, last: "" });
@@ -112,6 +113,8 @@ function useLinkedInSync(enabled: boolean, onSaved: () => void) {
     const opener = window.opener as Window | null;
     if (!enabled || !opener) return;
     let busy = false;
+    // postMessage drops a message whose target origin does not match, so only the real opener receives it
+    const send = (msg: unknown) => SEARCH_ORIGINS.forEach((o) => opener.postMessage(msg, o));
     const sendQueue = async (need: number) => {
       if (need > 15) return;
       const { data } = await db().select("id, search_clues").is("searched_at", null).is("duplicate_of", null).eq("status", "pending")
@@ -119,7 +122,7 @@ function useLinkedInSync(enabled: boolean, onSaved: () => void) {
       const items = ((data ?? []) as { id: string; search_clues: Record<string, unknown> }[])
         .filter((r) => !sentIds.current.has(r.id)).slice(0, 40).map((r) => ({ ...r.search_clues, id: r.id }));
       items.forEach((i) => sentIds.current.add(i.id as string));
-      if (items.length) opener.postMessage({ type: "tgs-queue", items }, LINKEDIN_ORIGIN);
+      if (items.length) send({ type: "tgs-queue", items });
       setState((s) => ({ ...s, sent: s.sent + items.length }));
     };
     const save = async (results: SearchResult[]) => {
@@ -131,7 +134,7 @@ function useLinkedInSync(enabled: boolean, onSaved: () => void) {
           .map((a) => ({ url: liUrl(a.u), name: a.n, headline: a.h, location: a.l, score: a.s, why: a.why }));
         const patch = {
           candidate_url: b ? liUrl(b.u) : null, candidate_name: b?.n ?? null, candidate_headline: b?.h ?? null, candidate_location: b?.l ?? null,
-          candidate_source: b ? `LinkedIn search, matched on ${b.why ?? "name"} (searched: ${(r.q ?? []).join(" / ")})` : `LinkedIn search found no one who fits (searched: ${(r.q ?? []).join(" / ")})`,
+          candidate_source: b ? `${r.src === "google" ? "Google" : "LinkedIn"} search, matched on ${b.why ?? "name"} (searched: ${(r.q ?? []).join(" / ")})` : `${r.src === "google" ? "Google" : "LinkedIn"} search found no one who fits (searched: ${(r.q ?? []).join(" / ")})`,
           other_candidates: b ? alts : [], match_confidence: b ? r.conf ?? "low" : null, searched_at: new Date().toISOString(),
           status: b ? "candidate" : "pending",
         };
@@ -142,20 +145,20 @@ function useLinkedInSync(enabled: boolean, onSaved: () => void) {
       return ok;
     };
     const onMsg = async (e: MessageEvent) => {
-      if (e.origin !== LINKEDIN_ORIGIN || e.source !== opener || busy) return;
+      if (!SEARCH_ORIGINS.includes(e.origin) || e.source !== opener || busy) return;
       const m = e.data as { type?: string; results?: SearchResult[]; need?: number };
       if (m?.type !== "tgs-results") return;
       busy = true;
       try {
         const ok = await save(Array.isArray(m.results) ? m.results.slice(0, 200) : []);
-        opener.postMessage({ type: "tgs-saved", ids: ok }, LINKEDIN_ORIGIN);
+        send({ type: "tgs-saved", ids: ok });
         setState((s) => ({ linked: true, saved: s.saved + ok.length, sent: s.sent, last: new Date().toLocaleTimeString() }));
         if (ok.length) onSaved();
         await sendQueue(typeof m.need === "number" ? m.need : 0);
       } finally { busy = false; }
     };
     window.addEventListener("message", onMsg);
-    opener.postMessage({ type: "tgs-hello" }, LINKEDIN_ORIGIN);
+    send({ type: "tgs-hello" });
     return () => window.removeEventListener("message", onMsg);
   }, [enabled, onSaved]);
   return state;
