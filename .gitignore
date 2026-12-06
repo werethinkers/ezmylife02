@@ -22,3 +22,6 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Supabase CLI cache (machine-specific, written by `supabase link`)
+supabase/.temp/

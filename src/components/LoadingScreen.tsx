@@ -1,6 +1,6 @@
 import { motion } from "framer-motion";
 import { createPortal } from "react-dom";
-import logo from "@/assets/logo.png";
+import { Logo } from "@/components/brand/Logo";
 
 export const LoadingScreen = () => {
   return createPortal(
@@ -10,10 +10,9 @@ export const LoadingScreen = () => {
         animate={{ opacity: 1, scale: 1 }}
         className="flex flex-col items-center gap-6"
       >
-        <motion.img
-          src={logo}
-          alt="Loading"
-          className="h-16 w-auto"
+        <motion.div
+          role="img"
+          aria-label="Loading EZYOURLIFE"
           animate={{
             scale: [1, 1.05, 1],
             opacity: [0.7, 1, 0.7],
@@ -23,7 +22,9 @@ export const LoadingScreen = () => {
             repeat: Infinity,
             ease: "easeInOut",
           }}
-        />
+        >
+          <Logo />
+        </motion.div>
         <div className="flex gap-1.5">
           {[0, 1, 2].map((i) => (
             <motion.div

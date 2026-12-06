@@ -773,7 +773,7 @@ Deno.serve(
           // malformed, repair it; failing that, ask once more before giving up.
           let spec: Record<string, unknown> | null = null;
           for (let attempt = 0; attempt < 2 && !spec; attempt++) {
-            const text = await chat([{ role: "user", content }], { model: "google/gemini-2.5-flash", json: true, maxTokens: 16000, temperature: 0.3 });
+            const text = await chat([{ role: "user", content }], { model: "google/gemini-2.5-flash-lite", json: true, maxTokens: 16000, temperature: 0.3 });
             spec = readSpec(text);
           }
           if (!spec) throw new ModelError(502, "The photo could not be read. You were not charged.");
@@ -787,7 +787,7 @@ Deno.serve(
           let last: unknown = null;
           for (const model of models) {
             try {
-              const url = await image(prompt, [photo], model, true /* skipGateway — go straight to Gemini */);
+              const url = await image(prompt, [photo], model, undefined, true /* skipGateway — go straight to Gemini */);
               return json({ ok: true, image: url, model, hybrid: hybrid && !!BOARD_TYPES[String(body.sheetType)] });
             } catch (e) {
               last = e;
@@ -801,7 +801,7 @@ Deno.serve(
         // action === "image"
         const prompt = imagePrompt(body);
         if (!prompt) return bad("Unknown picture type.");
-        const url = await image(prompt, [photo], IMAGE_MODEL, true /* skipGateway */);
+        const url = await image(prompt, [photo], IMAGE_MODEL, undefined, true /* skipGateway */);
         return json({ ok: true, image: url });
       } catch (e) {
         if (e instanceof ModelError) return json({ error: e.message, message: e.message }, e.status);
