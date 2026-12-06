@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { CheckCircle2, ChevronLeft, ChevronRight, Download, ExternalLink, Loader2, Search, Upload, UserX, XCircle } from "lucide-react";
+import { Check, CheckCircle2, ChevronLeft, ChevronRight, Download, ExternalLink, Loader2, Pencil, Search, Upload, UserX, XCircle } from "lucide-react";
+import type { ReactNode } from "react";
 import { toast } from "sonner";
 import { Navbar } from "@/components/Navbar";
 import { PageSeo } from "@/components/seo/PageSeo";
@@ -19,13 +20,14 @@ import { cn } from "@/lib/utils";
 
 type Alt = { url: string; name?: string; headline?: string; location?: string; score?: number; why?: string };
 type Row = {
-  id: string; sort_order: number; duplicate_of: string | null; name: string; email: string | null; phone: string | null;
+  id: string; sort_order: number; duplicate_of: string | null; name: string; first_name: string | null; last_name: string | null; email: string | null; phone: string | null;
   company: string | null; designation: string | null; email_domain: string | null; chapter: string | null;
   member_type: string | null; ticket: string | null; city: string | null; interests: string | null; purchaser_name: string | null;
   candidate_url: string | null; candidate_name: string | null; candidate_headline: string | null; candidate_location: string | null;
   candidate_source: string | null; other_candidates: Alt[] | null; match_confidence: "high" | "medium" | "low" | null;
-  searched_at: string | null; booked_by_other: boolean; status: Status; linkedin_url: string | null; notes: string | null; reviewed_at: string | null;
+  searched_at: string | null; booked_by_other: boolean; search_clues: Clues | null; status: Status; linkedin_url: string | null; notes: string | null; reviewed_at: string | null;
 };
+type Clues = { first?: string; last?: string; comp?: string[]; stem?: string; loc?: string[] };
 type Status = "pending" | "candidate" | "approved" | "rejected" | "not_found";
 
 const TABLE = "tie_attendees";
@@ -57,6 +59,41 @@ function choices(r: Row): Alt[] {
   if (r.candidate_url) list.push({ url: r.candidate_url, name: r.candidate_name ?? undefined, headline: r.candidate_headline ?? undefined, location: r.candidate_location ?? undefined });
   for (const a of r.other_candidates ?? []) if (a?.url && !list.some((x) => liUrl(x.url) === liUrl(a.url))) list.push(a);
   return list;
+}
+
+
+/* What this attendee and a profile have in common: name, company (billing name or email domain),
+   location (city or TiE chapter) and TiE itself. Shown as ticks and as highlighted words. */
+const GENERIC = new Set("private pvt ltd limited llp inc co company corp india group the and of services solutions technologies technology tech global consulting ventures capital partners".split(" "));
+const fold = (t: string) => t.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+function cluesFor(r: Row) {
+  const c = r.search_clues ?? {};
+  const words = (t?: string | null) => fold(t ?? "").split(/[^a-z0-9]+/).filter((w) => w.length >= 3 && !GENERIC.has(w));
+  const nameWords = words(r.name);
+  const comp = [...new Set([...(c.comp ?? []), ...words(r.company)])].filter((w) => !nameWords.includes(w));
+  const stem = c.stem || fold((r.email_domain ?? "").split(".")[0]);
+  const loc = [...new Set([...(c.loc ?? []), r.city ?? "", (r.chapter ?? "").replace(/^TiE\s+/i, "")].map((x) => x.trim()).filter((x) => x.length >= 3))];
+  return { first: c.first || fold(r.first_name ?? r.name.split(" ")[0] ?? ""), last: c.last || fold(r.last_name ?? ""), comp, stem: stem.length >= 4 ? stem : "", loc };
+}
+type Clue = ReturnType<typeof cluesFor>;
+function commonPoints(cl: Clue, o: Alt) {
+  const nameT = fold(o.name ?? "").split(/[^a-z]+/);
+  const text = fold([o.name, o.headline, o.location].join(" | "));
+  const squashed = text.replace(/[^a-z0-9]/g, "");
+  const tokens = text.split(/[^a-z0-9]+/);
+  const pts: string[] = [];
+  if (nameT.includes(cl.first) && (!cl.last || nameT.includes(cl.last))) pts.push("Name");
+  if (cl.comp.some((w) => text.includes(w)) || (cl.stem && (squashed.includes(cl.stem) || tokens.some((t) => t.length >= 5 && (cl.stem.startsWith(t) || t.startsWith(cl.stem)) && t !== cl.first && t !== cl.last)))) pts.push("Company");
+  if (cl.loc.some((l) => text.includes(fold(l)))) pts.push("Location");
+  if (/\btie\b/.test(text)) pts.push("TiE");
+  return pts;
+}
+function highlight(text: string | undefined, cl: Clue): ReactNode {
+  if (!text) return null;
+  const terms = [...cl.comp, ...cl.loc, cl.stem, "TiE"].filter((t) => t && t.length >= 3).map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  if (!terms.length) return text;
+  const re = new RegExp(`(${terms.join("|")})`, "ig");
+  return text.split(re).map((part, i) => (i % 2 ? <mark key={i} className="rounded bg-sun px-0.5 text-ink">{part}</mark> : part));
 }
 
 /*
@@ -137,6 +174,7 @@ export default function TieLinkedIn() {
   const [paste, setPaste] = useState("");
   const [notes, setNotes] = useState("");
   const [busy, setBusy] = useState(false);
+  const [editing, setEditing] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
   const load = useCallback(async () => {
@@ -171,11 +209,12 @@ export default function TieLinkedIn() {
   }, [rows, tab, q, chapter, conf]);
   const cur = useMemo(() => rows.find((r) => r.id === curId) ?? view[0] ?? null, [rows, curId, view]);
   const opts = useMemo(() => (cur ? choices(cur) : []), [cur]);
+  const clue = useMemo(() => (cur ? cluesFor(cur) : null), [cur]);
 
   useEffect(() => {
     if (!cur) return;
     setPicked(liUrl(cur.linkedin_url) || liUrl(opts[0]?.url) || "");
-    setPaste(""); setNotes(cur.notes ?? "");
+    setPaste(""); setNotes(cur.notes ?? ""); setEditing(false);
   }, [cur?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const goNext = (from: Row) => {
@@ -269,96 +308,86 @@ export default function TieLinkedIn() {
   const dupOf = cur?.duplicate_of ? rows.find((r) => r.id === cur.duplicate_of) : null;
   const repeats = cur ? rows.filter((r) => r.duplicate_of === (cur.duplicate_of ?? cur.id) && r.id !== cur.id).length : 0;
 
+  const showOnlyApproved = cur?.status === "approved" && !!safe(cur.linkedin_url) && !editing;
+  const statsLine = `${counts.approved || 0} approved · ${counts.candidate || 0} to approve · ${counts.pending || 0} no match yet · ${counts.not_found || 0} not on LinkedIn · ${counts.all || 0} attendees`;
+
   return (
-    <div className="min-h-screen bg-background">
+    <div className="flex h-dvh flex-col overflow-hidden bg-background">
       <PageSeo title="TiE attendees LinkedIn | EZYOURLIFE" description="Private admin page." path="/admin/tie-linkedin" noindex />
       <Navbar />
-      <main className="container mx-auto max-w-7xl px-4 py-6">
+      <main className="mx-auto flex min-h-0 w-full max-w-[1500px] flex-1 flex-col gap-3 px-4 py-3">
         {admin.isLoading && <p className="p-8">Checking your access…</p>}
         {!admin.isLoading && admin.data !== true && <p className="p-8">This page is for admins only.</p>}
         {admin.data === true && (
           <>
-            <div className="flex flex-wrap items-end justify-between gap-4">
-              <div>
-                <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Private · admins only</p>
-                <h1 className="mt-1 font-display text-2xl font-bold md:text-3xl">TiE Global Summit 2026 · LinkedIn check</h1>
-                <p className="mt-1 text-muted-foreground">Indore, 13–15 Dec. Every attendee, A to Z. Open the profile, check it is the right person, approve.</p>
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+              <h1 className="font-display text-lg font-bold">TiE Global Summit 2026 · LinkedIn check</h1>
+              <div className="flex min-w-[220px] flex-1 items-center gap-3">
+                <div className="h-2.5 flex-1 overflow-hidden rounded-full border-2 border-ink bg-background" role="progressbar" aria-valuenow={done} aria-valuemax={counts.all || 0} aria-label="Checked">
+                  <div className="h-full bg-lime transition-all" style={{ width: `${counts.all ? (done / counts.all) * 100 : 0}%` }} />
+                </div>
+                <span className="whitespace-nowrap text-xs text-muted-foreground">{statsLine}</span>
               </div>
-              <div className="flex gap-2">
-                <input ref={fileRef} type="file" accept="application/json,.json" className="hidden" aria-label="Import attendee list"
-                  onChange={(e) => { const f = e.target.files?.[0]; if (f) importFile(f); e.target.value = ""; }} />
-                <button type="button" onClick={() => fileRef.current?.click()} className="inline-flex items-center gap-1.5 rounded-full border-2 border-ink bg-card px-4 py-1.5 text-sm font-bold hover:bg-secondary">
-                  <Upload className="h-4 w-4" aria-hidden /> Import list
-                </button>
-                <button type="button" onClick={exportCsv} disabled={!rows.length} className="inline-flex items-center gap-1.5 rounded-full border-2 border-ink bg-card px-4 py-1.5 text-sm font-bold hover:bg-secondary disabled:opacity-50">
-                  <Download className="h-4 w-4" aria-hidden /> Export CSV
-                </button>
-              </div>
+              <input ref={fileRef} type="file" accept="application/json,.json" className="hidden" aria-label="Import attendee list"
+                onChange={(e) => { const f = e.target.files?.[0]; if (f) importFile(f); e.target.value = ""; }} />
+              <button type="button" onClick={() => fileRef.current?.click()} className="inline-flex items-center gap-1 rounded-full border-2 border-ink bg-card px-3 py-1 text-xs font-bold hover:bg-secondary">
+                <Upload className="h-3.5 w-3.5" aria-hidden /> Import
+              </button>
+              <button type="button" onClick={exportCsv} disabled={!rows.length} className="inline-flex items-center gap-1 rounded-full border-2 border-ink bg-card px-3 py-1 text-xs font-bold hover:bg-secondary disabled:opacity-50">
+                <Download className="h-3.5 w-3.5" aria-hidden /> Export CSV
+              </button>
             </div>
-
-            <div className="mt-5 block-card bg-card p-4">
-              <div className="flex flex-wrap gap-x-6 gap-y-1 text-sm">
-                <span><b className="text-lg">{counts.all || 0}</b> attendees</span>
-                <span><b className="text-lg">{counts.approved || 0}</b> approved</span>
-                <span><b className="text-lg">{counts.candidate || 0}</b> to approve</span>
-                <span><b className="text-lg">{counts.rejected || 0}</b> wrong</span>
-                <span><b className="text-lg">{counts.pending || 0}</b> no match yet</span>
-                <span><b className="text-lg">{counts.not_found || 0}</b> not on LinkedIn</span>
-              </div>
-              <div className="mt-3 h-3 overflow-hidden rounded-full border-2 border-ink bg-background" role="progressbar" aria-valuenow={done} aria-valuemax={counts.all || 0} aria-label="Checked">
-                <div className="h-full bg-lime transition-all" style={{ width: `${counts.all ? (done / counts.all) * 100 : 0}%` }} />
-              </div>
-            </div>
-
             {syncMode && (
-              <p role="status" className="mt-3 rounded-xl border-2 border-ink bg-sky px-4 py-2 text-sm font-semibold">
-                {sync.linked ? `Linked to the LinkedIn search tab · ${sync.saved} results saved · ${sync.sent} people sent to search · last update ${sync.last}` : "Waiting for the LinkedIn search tab…"} Keep this tab open while the search runs.
+              <p role="status" className="rounded-lg border-2 border-ink bg-sky px-3 py-1 text-xs font-semibold">
+                {sync.linked ? `Linked to the LinkedIn search tab · ${sync.saved} saved · ${sync.sent} sent · ${sync.last}` : "Waiting for the LinkedIn search tab…"}
               </p>
             )}
 
             {loading ? (
               <p className="flex items-center gap-2 p-8"><Loader2 className="h-4 w-4 animate-spin" /> Loading attendees…</p>
             ) : !rows.length ? (
-              <div className="mt-6 block-card bg-card p-6">
+              <div className="block-card bg-card p-6">
                 <h2 className="font-display text-lg font-bold">No attendees yet</h2>
-                <p className="mt-1 text-muted-foreground">Use Import list with the attendee file (JSON) to load all 959 rows.</p>
+                <p className="mt-1 text-muted-foreground">Use Import with the attendee file (JSON) to load all 959 rows.</p>
               </div>
             ) : (
-              <div className="mt-5 grid gap-5 lg:grid-cols-[360px_1fr]">
-                <section aria-label="Attendees" className="block-card flex max-h-[78vh] flex-col overflow-hidden bg-card">
-                  <div className="space-y-2 border-b-2 border-ink p-3">
-                    <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Status">
+              <div className="grid min-h-0 flex-1 gap-3 lg:grid-cols-[280px_minmax(0,1fr)]">
+                {/* list */}
+                <section aria-label="Attendees" className="block-card flex min-h-0 flex-col overflow-hidden bg-card">
+                  <div className="space-y-2 border-b-2 border-ink p-2.5">
+                    <div className="flex flex-wrap gap-1" role="tablist" aria-label="Status">
                       {TABS.map((t) => (
                         <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} onClick={() => { setTab(t.id); setCurId(null); }}
-                          className={cn("rounded-full border-2 border-ink px-2.5 py-0.5 text-xs font-bold", tab === t.id ? "bg-sun" : "bg-card hover:bg-secondary")}>
+                          className={cn("rounded-full border-2 border-ink px-2 py-0.5 text-[11px] font-bold", tab === t.id ? "bg-sun" : "bg-card hover:bg-secondary")}>
                           {t.label} {counts[t.id] || 0}
                         </button>
                       ))}
                     </div>
                     <label className="flex items-center gap-2 rounded-lg border-2 border-ink bg-background px-2">
-                      <Search className="h-4 w-4 text-muted-foreground" aria-hidden />
-                      <input value={q} onChange={(e) => { setQ(e.target.value); setCurId(null); }} placeholder="Name, company, email, chapter" aria-label="Search attendees" className="w-full bg-transparent py-1.5 text-sm outline-none" />
+                      <Search className="h-3.5 w-3.5 text-muted-foreground" aria-hidden />
+                      <input value={q} onChange={(e) => { setQ(e.target.value); setCurId(null); }} placeholder="Name, company, chapter" aria-label="Search attendees" className="w-full bg-transparent py-1 text-sm outline-none" />
                     </label>
-                    <div className="flex gap-2">
-                      <select value={chapter} onChange={(e) => { setChapter(e.target.value); setCurId(null); }} aria-label="Chapter" className="w-full rounded-lg border-2 border-ink bg-background px-2 py-1 text-sm">
+                    <div className="flex gap-1.5">
+                      <select value={chapter} onChange={(e) => { setChapter(e.target.value); setCurId(null); }} aria-label="Chapter" className="min-w-0 flex-1 rounded-lg border-2 border-ink bg-background px-1.5 py-0.5 text-xs">
                         <option value="">All chapters</option>
                         {chapters.map((c) => <option key={c} value={c}>{c}</option>)}
                       </select>
-                      <select value={conf} onChange={(e) => { setConf(e.target.value); setCurId(null); }} aria-label="Match strength" className="rounded-lg border-2 border-ink bg-background px-2 py-1 text-sm">
+                      <select value={conf} onChange={(e) => { setConf(e.target.value); setCurId(null); }} aria-label="Match strength" className="rounded-lg border-2 border-ink bg-background px-1.5 py-0.5 text-xs">
                         <option value="">Any match</option><option value="high">Strong</option><option value="medium">Medium</option><option value="low">Weak</option>
                       </select>
                     </div>
                   </div>
-                  <ul className="flex-1 overflow-y-auto">
+                  <ul className="min-h-0 flex-1 overflow-y-auto">
                     {view.map((r) => (
                       <li key={r.id}>
                         <button type="button" onClick={() => setCurId(r.id)} aria-current={cur?.id === r.id}
-                          className={cn("flex w-full items-center gap-2 border-b border-border px-3 py-2 text-left hover:bg-secondary", cur?.id === r.id && "bg-secondary shadow-[inset_4px_0_0_hsl(var(--ink))]")}>
+                          className={cn("flex w-full items-center gap-2 border-b border-border px-2.5 py-1.5 text-left hover:bg-secondary", cur?.id === r.id && "bg-secondary shadow-[inset_4px_0_0_hsl(var(--ink))]")}>
                           <span className="min-w-0 flex-1">
-                            <span className="block truncate font-semibold">{r.name}</span>
-                            <span className="block truncate text-xs text-muted-foreground">{[r.company || r.email_domain, r.chapter].filter(Boolean).join(" · ") || r.email}</span>
+                            <span className="block truncate text-sm font-semibold">{r.name}</span>
+                            <span className="block truncate text-[11px] text-muted-foreground">{[r.company || r.email_domain, r.chapter].filter(Boolean).join(" · ") || r.email}</span>
                           </span>
-                          <span className={cn("shrink-0 rounded-full border-2 border-ink px-2 py-0.5 text-[11px] font-bold", STATUS_STYLE[r.status])}>{STATUS_LABEL[r.status]}</span>
+                          {r.status === "approved" ? <Check className="h-4 w-4 shrink-0" aria-label="Approved" />
+                            : r.match_confidence ? <span className={cn("h-2.5 w-2.5 shrink-0 rounded-full border border-ink", r.match_confidence === "high" ? "bg-lime" : r.match_confidence === "medium" ? "bg-sun" : "bg-coral")} aria-label={`${r.match_confidence} match`} /> : null}
                         </button>
                       </li>
                     ))}
@@ -366,94 +395,133 @@ export default function TieLinkedIn() {
                   </ul>
                 </section>
 
-                {cur ? (
-                  <section aria-label={`Attendee ${cur.name}`} className="block-card bg-card">
-                    <div className="flex flex-wrap items-start gap-3 border-b-2 border-ink p-5">
-                      <div className="min-w-0 flex-1">
-                        <p className="text-xs text-muted-foreground">{cur.id} · {cur.ticket}</p>
-                        <h2 className="font-display text-2xl font-bold">{cur.name}</h2>
-                        <p className="text-muted-foreground">{[cur.designation, cur.company || cur.email_domain, cur.city].filter(Boolean).join(" · ") || "No company given"}</p>
-                        {dupOf && <p className="mt-1 text-sm">Second ticket for the same person as <button type="button" className="underline" onClick={() => setCurId(dupOf.id)}>{dupOf.id}</button>. A decision here applies to both.</p>}
-                        {cur.booked_by_other && <p className="mt-1 text-sm">Ticket booked by {cur.purchaser_name}. Chapter and member details belong to the booker, so they are not used for this person.</p>}
-                        {!dupOf && repeats > 0 && <p className="mt-1 text-sm">This person has {repeats + 1} tickets. A decision here applies to all of them.</p>}
-                      </div>
-                      <span className={cn("rounded-full border-2 border-ink px-3 py-1 text-xs font-bold", STATUS_STYLE[cur.status])}>{STATUS_LABEL[cur.status]}</span>
-                      <div className="flex gap-1">
+                {cur && clue ? (
+                  <section aria-label={`Attendee ${cur.name}`} className="block-card grid min-h-0 overflow-hidden bg-card md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+                    {/* attendee */}
+                    <div className="flex min-h-0 flex-col border-b-2 border-ink p-4 md:border-b-0 md:border-r-2">
+                      <div className="flex items-start gap-2">
+                        <div className="min-w-0 flex-1">
+                          <p className="text-[11px] text-muted-foreground">{cur.id} · {cur.ticket}</p>
+                          <h2 className="font-display text-2xl font-bold leading-tight">{cur.name}</h2>
+                          <p className="text-sm text-muted-foreground">{[cur.designation, cur.company || cur.email_domain].filter(Boolean).join(" · ") || "No company given"}</p>
+                        </div>
                         <button type="button" onClick={() => step(-1)} aria-label="Previous attendee" className="rounded-full border-2 border-ink p-1 hover:bg-secondary"><ChevronLeft className="h-4 w-4" /></button>
                         <button type="button" onClick={() => step(1)} aria-label="Next attendee" className="rounded-full border-2 border-ink p-1 hover:bg-secondary"><ChevronRight className="h-4 w-4" /></button>
                       </div>
+                      <p className="mt-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Clues we match on</p>
+                      <dl className="mt-1 grid grid-cols-2 gap-x-4 gap-y-1.5 text-sm">
+                        {([["Company", cur.company || "—"], ["Email domain", cur.email_domain || "personal email"], ["Chapter", cur.chapter || "—"], ["City", cur.city || "—"]] as const).map(([k, v]) => (
+                          <div key={k} className="min-w-0"><dt className="text-[11px] text-muted-foreground">{k}</dt><dd className="truncate font-semibold" title={v}>{v}</dd></div>
+                        ))}
+                      </dl>
+                      <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1.5 border-t border-border pt-2 text-xs">
+                        {([["Email", cur.email], ["Phone", cur.phone], ["Member type", cur.member_type], ["Booked by", cur.booked_by_other ? cur.purchaser_name : "Self"], ["Wants", cur.interests?.replace(/;/g, ", ")]] as const).map(([k, v]) => (
+                          <div key={k} className={cn("min-w-0", k === "Wants" && "col-span-2")}><dt className="text-[11px] text-muted-foreground">{k}</dt><dd className="truncate" title={v ?? ""}>{v || "—"}</dd></div>
+                        ))}
+                      </dl>
+                      {(dupOf || repeats > 0) && (
+                        <p className="mt-2 text-xs">{dupOf ? <>Second ticket of <button type="button" className="underline" onClick={() => setCurId(dupOf.id)}>{dupOf.id}</button>. One decision covers both.</> : `${repeats + 1} tickets. One decision covers all.`}</p>
+                      )}
+                      <label htmlFor="tie-notes" className="mt-auto pt-3 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Notes for the meeting</label>
+                      <textarea id="tie-notes" value={notes} onChange={(e) => setNotes(e.target.value)} rows={2} placeholder="e.g. Fintech founder, meet on day 2"
+                        className="mt-1 w-full resize-none rounded-lg border-2 border-ink bg-background px-2.5 py-1.5 text-sm" />
                     </div>
 
-                    <dl className="grid grid-cols-2 gap-x-6 gap-y-3 border-b-2 border-ink p-5 text-sm md:grid-cols-3">
-                      {([["Email", cur.email], ["Phone", cur.phone], ["Company / billing name", cur.company], ["Email domain", cur.email_domain || "personal email"],
-                        ["Chapter", cur.chapter], ["Member type", cur.member_type], ["City", cur.city], ["Booked by", cur.booked_by_other ? cur.purchaser_name : "Self"], ["Wants", cur.interests?.replace(/;/g, ", ")]] as const).map(([k, v]) => (
-                        <div key={k}><dt className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{k}</dt><dd className="break-words">{v || "—"}</dd></div>
-                      ))}
-                    </dl>
-
-                    <div className="border-b-2 border-ink p-5">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Profiles found</h3>
-                        {cur.match_confidence && (
-                          <span className={cn("rounded-full border-2 border-ink px-2 py-0.5 text-xs font-bold", cur.match_confidence === "high" ? "bg-lime" : cur.match_confidence === "medium" ? "bg-sun" : "bg-coral")}>
+                    {/* profiles */}
+                    <div className="flex min-h-0 flex-col p-4">
+                      <div className="flex items-center justify-between gap-2">
+                        <h3 className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{showOnlyApproved ? "Approved LinkedIn profile" : "LinkedIn profiles found"}</h3>
+                        {!showOnlyApproved && cur.match_confidence && (
+                          <span className={cn("rounded-full border-2 border-ink px-2 py-0.5 text-[11px] font-bold", cur.match_confidence === "high" ? "bg-lime" : cur.match_confidence === "medium" ? "bg-sun" : "bg-coral")}>
                             {cur.match_confidence === "high" ? "Strong match" : cur.match_confidence === "medium" ? "Medium match" : "Weak match"}
                           </span>
                         )}
                       </div>
-                      {opts.length ? (
-                        <ul className="mt-3 space-y-2">
-                          {opts.map((o, i) => {
-                            const u = liUrl(o.url);
+
+                      {showOnlyApproved ? (
+                        <div className="mt-2 rounded-xl border-2 border-ink bg-lime/30 p-4 shadow-block-sm">
+                          <p className="flex items-center gap-2 font-bold"><CheckCircle2 className="h-5 w-5" aria-hidden /> Approved</p>
+                          <a href={safe(cur.linkedin_url)} target="tgs-linkedin" rel="noopener noreferrer" className="mt-1 block break-all text-lg font-semibold underline">{cur.linkedin_url!.replace("https://www.", "")}</a>
+                          {(() => {
+                            const a = opts.find((o) => liUrl(o.url) === liUrl(cur.linkedin_url));
+                            if (!a) return null;
+                            const pts = commonPoints(clue, a);
                             return (
-                              <li key={u}>
-                                <div className={cn("flex items-center gap-3 rounded-xl border-2 border-ink p-3", picked === u ? "bg-sky/40 shadow-block-sm" : "bg-background")}>
-                                  <input type="radio" name="pick" checked={picked === u} onChange={() => setPicked(u)} aria-label={`Pick ${o.name || u}`} className="h-4 w-4 accent-current" />
-                                  <button type="button" onClick={() => setPicked(u)} className="min-w-0 flex-1 text-left">
-                                    <span className="block font-semibold">{o.name || u.replace("https://www.linkedin.com", "")}{o.why ? <span className="ml-2 text-xs font-normal text-muted-foreground">matched on {o.why}</span> : null}</span>
-                                    {o.headline && <span className="block truncate text-sm text-muted-foreground">{o.headline}</span>}
-                                    {o.location && <span className="block text-xs text-muted-foreground">{o.location}</span>}
-                                  </button>
-                                  <kbd className="hidden rounded border border-ink px-1.5 text-xs md:inline">{i + 1}</kbd>
-                                  <a href={safe(u)} target="tgs-linkedin" rel="noopener noreferrer" onClick={() => setPicked(u)} className="inline-flex items-center gap-1 rounded-full border-2 border-ink bg-card px-3 py-1 text-xs font-bold hover:bg-secondary">
-                                    Open <ExternalLink className="h-3.5 w-3.5" aria-hidden />
-                                  </a>
-                                </div>
-                              </li>
+                              <div className="mt-2 text-sm">
+                                <p className="font-semibold">{a.name}</p>
+                                {a.headline && <p className="text-muted-foreground">{highlight(a.headline, clue)}</p>}
+                                {a.location && <p className="text-xs text-muted-foreground">{highlight(a.location, clue)}</p>}
+                                {pts.length > 0 && <p className="mt-1.5 flex flex-wrap gap-1">{pts.map((p) => <span key={p} className="inline-flex items-center gap-0.5 rounded-full border border-ink bg-card px-2 py-0.5 text-[11px] font-bold"><Check className="h-3 w-3" aria-hidden />{p}</span>)}</p>}
+                              </div>
                             );
-                          })}
-                        </ul>
+                          })()}
+                          <button type="button" onClick={() => setEditing(true)} className="mt-3 inline-flex items-center gap-1 rounded-full border-2 border-ink bg-card px-3 py-1 text-xs font-bold hover:bg-secondary">
+                            <Pencil className="h-3.5 w-3.5" aria-hidden /> Change
+                          </button>
+                        </div>
                       ) : (
-                        <p className="mt-2 text-sm text-muted-foreground">{cur.searched_at ? "The search found no one who fits. Search yourself and paste the link." : "Not searched yet."}</p>
+                        <>
+                          <ul className="mt-2 min-h-0 flex-1 space-y-2 overflow-y-auto pr-1">
+                            {opts.map((o, i) => {
+                              const u = liUrl(o.url);
+                              const pts = commonPoints(clue, o);
+                              return (
+                                <li key={u}>
+                                  <div role="radio" aria-checked={picked === u} tabIndex={0} onClick={() => setPicked(u)} onKeyDown={(e) => { if (e.key === " ") { e.preventDefault(); setPicked(u); } }}
+                                    className={cn("flex cursor-pointer gap-3 rounded-xl border-2 border-ink p-2.5", picked === u ? "bg-sky/40 shadow-block-sm" : "bg-background hover:bg-secondary")}>
+                                    <span className={cn("mt-1 h-4 w-4 shrink-0 rounded-full border-2 border-ink", picked === u && "bg-ink shadow-[inset_0_0_0_3px_hsl(var(--background))]")} aria-hidden />
+                                    <div className="min-w-0 flex-1">
+                                      <p className="flex items-center gap-2 font-semibold">
+                                        <span className="truncate">{o.name || u.replace("https://www.linkedin.com", "")}</span>
+                                        <kbd className="hidden rounded border border-ink px-1 text-[10px] font-normal md:inline">{i + 1}</kbd>
+                                      </p>
+                                      {o.headline && <p className="line-clamp-2 text-sm text-muted-foreground">{highlight(o.headline, clue)}</p>}
+                                      {o.location && <p className="text-xs text-muted-foreground">{highlight(o.location, clue)}</p>}
+                                      <p className="mt-1 flex flex-wrap gap-1">
+                                        {pts.length ? pts.map((p) => <span key={p} className="inline-flex items-center gap-0.5 rounded-full border border-ink bg-lime px-1.5 py-0.5 text-[10px] font-bold"><Check className="h-3 w-3" aria-hidden />{p}</span>)
+                                          : <span className="text-[11px] text-muted-foreground">Name only, nothing else in common</span>}
+                                      </p>
+                                    </div>
+                                    <a href={safe(u)} target="tgs-linkedin" rel="noopener noreferrer" onClick={(e) => { e.stopPropagation(); setPicked(u); }}
+                                      className="self-start inline-flex items-center gap-1 rounded-full border-2 border-ink bg-card px-2.5 py-0.5 text-xs font-bold hover:bg-secondary">
+                                      Open <ExternalLink className="h-3 w-3" aria-hidden />
+                                    </a>
+                                  </div>
+                                </li>
+                              );
+                            })}
+                            {!opts.length && <li className="text-sm text-muted-foreground">{cur.searched_at ? "The search found no one who fits. Search yourself and paste the link." : "Not searched yet. Search yourself and paste the link."}</li>}
+                          </ul>
+                          <div className="mt-2 flex gap-2">
+                            <a href={searchUrl(cur)} target="tgs-linkedin" rel="noopener noreferrer" className="inline-flex shrink-0 items-center gap-1 rounded-full border-2 border-ink bg-card px-3 py-1 text-xs font-bold hover:bg-secondary">
+                              Search LinkedIn <ExternalLink className="h-3 w-3" aria-hidden />
+                            </a>
+                            <input value={paste} onChange={(e) => { setPaste(e.target.value); const u = liUrl(e.target.value); if (u) setPicked(u); }}
+                              placeholder="Or paste the right linkedin.com/in/… link" aria-label="LinkedIn link" className="min-w-0 flex-1 rounded-lg border-2 border-ink bg-background px-2.5 py-1 text-sm" />
+                          </div>
+                        </>
                       )}
-                      {cur.candidate_source && <p className="mt-2 text-xs text-muted-foreground">Found by: {cur.candidate_source}</p>}
-                      <div className="mt-3 flex flex-wrap gap-2">
-                        <a href={searchUrl(cur)} target="tgs-linkedin" rel="noopener noreferrer" className="inline-flex items-center gap-1 rounded-full border-2 border-ink bg-card px-3 py-1 text-sm font-bold hover:bg-secondary">
-                          Search LinkedIn <ExternalLink className="h-3.5 w-3.5" aria-hidden />
-                        </a>
-                        <input value={paste} onChange={(e) => { setPaste(e.target.value); const u = liUrl(e.target.value); if (u) setPicked(u); }}
-                          placeholder="Or paste the right linkedin.com/in/… link" aria-label="LinkedIn link" className="min-w-[240px] flex-1 rounded-lg border-2 border-ink bg-background px-3 py-1 text-sm" />
+
+                      <div className="mt-3 flex flex-wrap items-center gap-2 border-t-2 border-ink pt-3">
+                        {!showOnlyApproved && (
+                          <>
+                            <button type="button" onClick={approve} disabled={busy || !(liUrl(paste) || picked)} className="inline-flex items-center gap-1.5 rounded-full border-2 border-ink bg-lime px-5 py-2 font-bold shadow-block-sm disabled:opacity-50">
+                              <CheckCircle2 className="h-4 w-4" aria-hidden /> Approve <kbd className="text-xs">A</kbd>
+                            </button>
+                            <button type="button" onClick={wrong} disabled={busy || !opts.length} className="inline-flex items-center gap-1.5 rounded-full border-2 border-ink bg-coral px-4 py-2 font-bold disabled:opacity-50">
+                              <XCircle className="h-4 w-4" aria-hidden /> Wrong person <kbd className="text-xs">R</kbd>
+                            </button>
+                          </>
+                        )}
+                        <button type="button" onClick={notFound} disabled={busy} className="inline-flex items-center gap-1.5 rounded-full border-2 border-ink bg-card px-4 py-2 font-bold hover:bg-secondary disabled:opacity-50">
+                          <UserX className="h-4 w-4" aria-hidden /> Not on LinkedIn <kbd className="text-xs">N</kbd>
+                        </button>
+                        {showOnlyApproved && (
+                          <button type="button" onClick={() => step(1)} className="ml-auto inline-flex items-center gap-1.5 rounded-full border-2 border-ink bg-sun px-4 py-2 font-bold">
+                            Next <ChevronRight className="h-4 w-4" aria-hidden />
+                          </button>
+                        )}
                       </div>
-                    </div>
-
-                    <div className="border-b-2 border-ink p-5">
-                      <label htmlFor="tie-notes" className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Notes for the meeting (optional)</label>
-                      <textarea id="tie-notes" value={notes} onChange={(e) => setNotes(e.target.value)} rows={2} placeholder="e.g. Founder in fintech, worth meeting on day 2"
-                        className="mt-1 w-full rounded-lg border-2 border-ink bg-background px-3 py-2 text-sm" />
-                    </div>
-
-                    <div className="flex flex-wrap items-center gap-2 p-5">
-                      <button type="button" onClick={approve} disabled={busy || !(liUrl(paste) || picked)} className="inline-flex items-center gap-1.5 rounded-full border-2 border-ink bg-lime px-5 py-2 font-bold shadow-block-sm disabled:opacity-50">
-                        <CheckCircle2 className="h-4 w-4" aria-hidden /> Right person, approve <kbd className="ml-1 text-xs">A</kbd>
-                      </button>
-                      <button type="button" onClick={wrong} disabled={busy || !opts.length} className="inline-flex items-center gap-1.5 rounded-full border-2 border-ink bg-coral px-4 py-2 font-bold disabled:opacity-50">
-                        <XCircle className="h-4 w-4" aria-hidden /> Wrong person <kbd className="ml-1 text-xs">R</kbd>
-                      </button>
-                      <button type="button" onClick={notFound} disabled={busy} className="inline-flex items-center gap-1.5 rounded-full border-2 border-ink bg-card px-4 py-2 font-bold hover:bg-secondary disabled:opacity-50">
-                        <UserX className="h-4 w-4" aria-hidden /> Not on LinkedIn <kbd className="ml-1 text-xs">N</kbd>
-                      </button>
-                      {cur.status === "approved" && safe(cur.linkedin_url) && (
-                        <a href={safe(cur.linkedin_url)} target="tgs-linkedin" rel="noopener noreferrer" className="ml-auto text-sm font-semibold underline">Approved: {cur.linkedin_url!.replace("https://www.", "")}</a>
-                      )}
                     </div>
                   </section>
                 ) : (
