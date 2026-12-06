@@ -8,8 +8,9 @@
 // app flagged for abuse — all of that is avoided by keeping a human in the loop on the send step.
 //
 // Two callers:
-//   - Supabase Cron, every few minutes, with the service-role key: runs every active task for
-//     every user (see supabase/migrations for the cron.schedule statement to run once, manually).
+//   - Supabase Cron, every few minutes: runs every active task for every user. It sends the
+//     random token stored in Vault as 'mail_brain_cron_token' (made inside the database, so no key
+//     is copied around), which mail_brain_cron_token_ok() checks; the service-role key also works.
 //   - The "Run Now" button on the page, with the signed-in user's own token: runs only that user's
 //     own active tasks, for trying the automation out without waiting for the schedule.
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
@@ -28,6 +29,14 @@ const fail = (status: number, error: string, extra: Row = {}) => json({ error, m
 
 const MAX_PER_ACCOUNT = 25; // bounds one run's Gmail calls and AI spend, whether cron or "Run Now"
 const AUTO_REPLY_TOOL = "mail-brain-auto-reply";
+
+/** True when the bearer token is the cron token kept in Vault (see 20261207000000_mail_brain_cron_token.sql). */
+async function isCronToken(req: Request): Promise<boolean> {
+  const token = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "").trim();
+  if (!token || token.split(".").length === 3) return false; // empty, or a user's JWT
+  const { data, error } = await db.rpc("mail_brain_cron_token_ok", { _token: token });
+  return !error && data === true;
+}
 
 const hdr = (h: Row[], n: string) => h.find((x: Row) => String(x.name).toLowerCase() === n)?.value ?? "";
 
@@ -131,6 +140,7 @@ async function runTasks(onlyUserId: string | null) {
 serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
   try {
+    if (await isCronToken(req)) return json({ ok: true, ...(await runTasks(null)) });
     const caller = await identify(req);
     if (!caller) return fail(401, "sign_in_required", { message: "Please sign in." });
     const summary = await runTasks(caller.internal ? null : caller.userId);
