@@ -207,7 +207,7 @@ npm install --no-package-lock
 # 5. Build and test (the same as the PR checks, plus the extra checks)
 npm run build
 npm run check:apps
-npm run check:seo           # blocks repeated page titles and internal labels in public text
+npm run check:seo           # checks every public page has its static HTML and SEO entry
 npm run test:business       # when touching src/business/
 npm run lint                # optional; fix what your change introduced
 
@@ -265,7 +265,9 @@ results in the database and function logs through the Supabase connector.
    to your own branch, or to `abhijay` when Abhi asks.
 3. **Internal labels never appear on the website.** Words like "complex", "flagship" and "hero"
    are for us only. They must not appear on app pages, badges, section names, URLs or SEO text.
-   `npm run check:seo` blocks them in public text; code names and file names may still use them.
+   No script checks this today, so search your change before pushing, for example
+   `git diff origin/main -- src public index.html | grep -iE '^\+.*\b(complex|flagship|hero)\b'`,
+   and make sure any hit is a code name, not text a visitor can see.
 4. Database SQL is applied to the live database separately, through the Supabase connector, and
    only with Abhi's go-ahead.
 5. Do not use Lovable or anything that spends Lovable credits.
