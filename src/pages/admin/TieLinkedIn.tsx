@@ -117,10 +117,12 @@ function useLinkedInSync(enabled: boolean, onSaved: () => void) {
     const send = (msg: unknown) => SEARCH_ORIGINS.forEach((o) => opener.postMessage(msg, o));
     const sendQueue = async (need: number) => {
       if (need > 15) return;
-      const { data } = await db().select("id, search_clues").is("searched_at", null).is("duplicate_of", null).eq("status", "pending")
+      const { data } = await db().select("id, search_clues, email_domain, chapter").is("searched_at", null).is("duplicate_of", null).eq("status", "pending")
         .not("search_clues", "is", null).order("sort_order").limit(60);
-      const items = ((data ?? []) as { id: string; search_clues: Record<string, unknown> }[])
-        .filter((r) => !sentIds.current.has(r.id)).slice(0, 40).map((r) => ({ ...r.search_clues, id: r.id }));
+      // the full email domain (e.g. in.gt.com) goes into the Google query, as a person would type it
+      const items = ((data ?? []) as { id: string; search_clues: Record<string, unknown>; email_domain: string | null; chapter: string | null }[])
+        .filter((r) => !sentIds.current.has(r.id)).slice(0, 40)
+        .map((r) => ({ ...r.search_clues, id: r.id, domain: r.email_domain ?? "", chapter: r.chapter ?? "" }));
       items.forEach((i) => sentIds.current.add(i.id as string));
       if (items.length) send({ type: "tgs-queue", items });
       setState((s) => ({ ...s, sent: s.sent + items.length }));
