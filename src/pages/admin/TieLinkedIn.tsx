@@ -195,9 +195,9 @@ function TieAccessCodeGate({ onGranted }: { onGranted: () => void }) {
   return (
     <div className="mx-auto max-w-sm space-y-4 p-8">
       <h2 className="font-display text-lg font-bold">TiE Global Summit 2026</h2>
-      <p className="text-sm text-muted-foreground">Enter your access code to view attendee LinkedIn profiles.</p>
+      <p className="text-sm text-muted-foreground">Enter your personal member ID (e.g. TIE-A3K9) or the shared access code to view attendee LinkedIn profiles.</p>
       <input value={code} onChange={(e) => setCode(e.target.value)} onKeyDown={(e) => e.key === "Enter" && submit()}
-        placeholder="Access code" className="w-full rounded-lg border-2 border-ink bg-background px-3 py-2 text-sm" autoFocus />
+        placeholder="Member ID or access code" className="w-full rounded-lg border-2 border-ink bg-background px-3 py-2 text-sm" autoFocus />
       {err && <p className="text-sm font-semibold text-destructive">{err}</p>}
       <button type="button" onClick={submit} disabled={busy || !code.trim()}
         className="inline-flex items-center gap-2 rounded-full border-2 border-ink bg-sun px-5 py-2 font-bold shadow-block-sm disabled:opacity-50">
