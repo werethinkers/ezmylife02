@@ -238,11 +238,11 @@ export default function TieLinkedIn() {
     setRows(all);
     setLoading(false);
   }, []);
-  useEffect(() => { if (admin.data === true) load(); }, [admin.data, load]);
+  useEffect(() => { if (hasAccess) load(); }, [hasAccess, load]);
   const syncMode = typeof window !== "undefined" && new URLSearchParams(window.location.search).get("sync") === "1";
   const reloadSoon = useRef<number>();
   const onSaved = useCallback(() => { window.clearTimeout(reloadSoon.current); reloadSoon.current = window.setTimeout(load, 4000); }, [load]);
-  const sync = useLinkedInSync(admin.data === true && syncMode, onSaved);
+  const sync = useLinkedInSync(isAdminUser && syncMode, onSaved);
 
   const counts = useMemo(() => {
     const c: Record<string, number> = { all: rows.length };
