@@ -51,6 +51,13 @@ Calm paper page, hairline borders, soft shadows, one orange accent, and a dark m
 - **Emphasis:** gradient text (orange → amber → rose) is allowed in this look, for one phrase in a hero heading.
 - **Same words rules:** everything under "Words" below still applies: sentence case, real numbers only, true prices.
 
+## 21st.dev pieces (December 2026)
+
+The header (a floating pill with a sliding highlight), the footer (folding columns and a big fading
+name), the dot grid at the top of every page, the shimmer on section labels and the glowing edges on
+big cards come from 21st.dev components adapted to our tokens. The list, with links, is in
+`docs/21st-components.md`; the files are in `src/components/ui/fx/`.
+
 ## Words
 
 Plain words a shop owner understands at first look.

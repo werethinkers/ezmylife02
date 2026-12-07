@@ -1,6 +1,20 @@
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { BTN_PRIMARY, EYEBROW } from "./styles";
+import { TextShimmer } from "@/components/ui/fx/text-shimmer";
+import { DotPattern } from "@/components/ui/fx/dot-pattern";
+import { GlowingEffect } from "@/components/ui/fx/glowing-effect";
+
+/** A small label over a title; plain text gets the 21st.dev Text Shimmer sweep. */
+function Eyebrow({ children }: { children: ReactNode }) {
+  return typeof children === "string" ? (
+    <TextShimmer as="span" className={cn(EYEBROW, "[--base-color:hsl(var(--ink)/0.6)]")} duration={3}>
+      {children}
+    </TextShimmer>
+  ) : (
+    <span className={EYEBROW}>{children}</span>
+  );
+}
 
 /** Eyebrow, title, one plain line, and an optional action on the right (the prototype's section heads). */
 export function SectionHead({
@@ -21,7 +35,7 @@ export function SectionHead({
   return (
     <div className={cn("mb-8 flex flex-col justify-between gap-4 md:flex-row md:items-end", className)}>
       <div className="min-w-0">
-        {eyebrow && <span className={EYEBROW}>{eyebrow}</span>}
+        {eyebrow && <Eyebrow>{eyebrow}</Eyebrow>}
         <h2 id={id} className="mt-1 font-display text-2xl font-bold tracking-tight sm:text-3xl">
           {title}
         </h2>
@@ -52,7 +66,7 @@ export function PageHeader({
   return (
     <div className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
       <div className="min-w-0">
-        {eyebrow && <span className={EYEBROW}>{eyebrow}</span>}
+        {eyebrow && <Eyebrow>{eyebrow}</Eyebrow>}
         <h1 className="mt-1 font-display text-3xl font-bold tracking-tight sm:text-4xl">{title}</h1>
         {line && <p className="mt-1 max-w-2xl text-sm text-muted-foreground">{line}</p>}
         {children}
@@ -76,21 +90,25 @@ export function EmptyState({ message, action, onAction }: { message: ReactNode; 
   );
 }
 
-/** The dark strip with a chip, a big line and buttons (the prototype's credits strip). */
+/** The dark strip with a chip, a big line and buttons, a dot grid and a glowing edge (21st.dev Glowing Effect). */
 export function CtaBand({ chip, title, line, children, className }: { chip?: string; title: ReactNode; line?: ReactNode; children?: ReactNode; className?: string }) {
   return (
     <div
       className={cn(
-        "flex flex-col items-start justify-between gap-6 rounded-2xl border-2 border-ink bg-ink p-8 text-cream shadow-block sm:p-10 md:flex-row md:items-center",
+        "relative flex flex-col items-start justify-between gap-6 rounded-2xl border-2 border-ink bg-ink p-8 text-cream shadow-block sm:p-10 md:flex-row md:items-center",
         className,
       )}
     >
-      <div className="max-w-xl space-y-2">
+      <GlowingEffect borderWidth={2} />
+      <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden rounded-[inherit]">
+        <DotPattern width={18} height={18} className="fill-cream/15 [mask-image:radial-gradient(360px_circle_at_85%_50%,white,transparent)]" />
+      </div>
+      <div className="relative max-w-xl space-y-2">
         {chip && <span className="inline-block rounded-full border border-cream/30 bg-sun px-2.5 py-0.5 text-[11px] font-bold uppercase text-ink">{chip}</span>}
         <h2 className="font-display text-2xl font-bold sm:text-3xl">{title}</h2>
         {line && <p className="text-sm text-cream/70">{line}</p>}
       </div>
-      {children && <div className="flex shrink-0 flex-wrap gap-3">{children}</div>}
+      {children && <div className="relative flex shrink-0 flex-wrap gap-3">{children}</div>}
     </div>
   );
 }

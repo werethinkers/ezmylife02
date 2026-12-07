@@ -1,6 +1,6 @@
-import { Suspense, lazy, useMemo, useState, type FormEvent } from "react";
-import { Link, useNavigate } from "react-router-dom";
-import { ArrowRight, Search, X } from "lucide-react";
+import { Suspense, lazy, useMemo, useState } from "react";
+import { Link } from "react-router-dom";
+import { ArrowRight } from "lucide-react";
 import { SEOHead } from "@/components/SEOHead";
 import RequestToolSection from "@/components/RequestToolSection";
 import { useQuickLook } from "@/components/store/QuickLook";
@@ -28,11 +28,14 @@ import { BTN_INK, BTN_OUTLINE, BTN_PRIMARY, CONTAINER, EYEBROW, FOCUS_RING, cred
 import { ScrollRow } from "@/components/ui/scroll-row";
 import { NumberTicker } from "@/components/ui/number-ticker";
 import { AppShowcaseRow, type ShowcaseApp } from "@/components/AppShowcaseCard";
+import { ProblemRouter } from "@/components/modern/home/ProblemRouter";
+import { GlowingEffect } from "@/components/ui/fx/glowing-effect";
+import { ShimmerLink } from "@/components/ui/fx/shimmer-button";
+import { TextShimmer } from "@/components/ui/fx/text-shimmer";
 
 // The website and card designs are a large catalogue: load them after the first screen is up.
 const DesignFeed = lazy(() => import("@/components/modern/home/DesignFeed"));
 
-const POPULAR_SEARCHES = ["invoice", "passport photo", "salary", "remove background", "caption", "contract"];
 
 /** Featured apps shown in the showcase row. Images live in /public/app-previews/<id>.jpg */
 const FEATURED_SHOWCASE_APPS: ShowcaseApp[] = [
@@ -157,6 +160,9 @@ const uniqueTools = (lists: CatalogTool[][]) => {
 /** Two items for a spotlight tab, with a picture first. */
 const twoWithPicture = <T,>(xs: T[], hasPicture: (x: T) => boolean) => [...xs.filter(hasPicture), ...xs.filter((x) => !hasPicture(x))].slice(0, 2);
 
+/** Bento spans for the "four ways in" cards (4 cards; the last 3 when there are no studios). */
+const BENTO_AREAS = ["md:col-span-7", "md:col-span-5", "md:col-span-5", "md:col-span-7", "md:col-span-6", "md:col-span-6", "md:col-span-12"];
+
 const PILLAR_TONES = {
   orange: { box: "border-2 border-ink bg-sun text-ink shadow-block", chip: "bg-ink/15 text-ink", line: "text-ink/80", steps: "text-ink/60", go: "text-ink" },
   ink: { box: "border-2 border-ink bg-ink text-cream shadow-block", chip: "bg-cream/20 text-cream", line: "text-cream/80", steps: "text-cream/60", go: "text-cream" },
@@ -190,7 +196,6 @@ function Stat({ value, label }: { value: string; label: string }) {
 }
 
 const Home = () => {
-  const navigate = useNavigate();
   const { user } = useAuth();
   const { openQuickLook } = useQuickLook();
   const { data: catalog = [], isLoading: catalogLoading } = useToolsCatalog();
@@ -354,10 +359,6 @@ const Home = () => {
     { to: "/ai-apps", chip: `${countLabel} apps`, title: "Use a business app", line: "Make a bill, write to customers, fix a photo, track staff and stock.", flow: "app", go: "Browse apps", tone: "paper" },
   ];
 
-  const onSearch = (e: FormEvent) => {
-    e.preventDefault();
-    if (query) navigate(`/ai-apps?q=${encodeURIComponent(search.trim())}`);
-  };
 
 
   return (
@@ -384,22 +385,27 @@ const Home = () => {
           </div>
         )}
 
-        {/* ───────── Hero ───────── */}
+        {/* ───────── Hero: the problem router ───────── */}
         <section id="hero" className="relative overflow-hidden pb-14 pt-10 sm:pb-20 sm:pt-14">
-          <div className="pointer-events-none absolute -top-24 left-1/2 h-[360px] w-[720px] -translate-x-1/2 rounded-full bg-sun/10 blur-3xl" />
           <div className={cn(CONTAINER, "relative")}>
-            <div className="grid items-center gap-8 lg:grid-cols-12 lg:gap-10">
-              <div className="min-w-0 space-y-6 lg:col-span-6">
+            <div className="grid items-center gap-x-10 gap-y-8 lg:grid-cols-12">
+              <div className="min-w-0 space-y-6 lg:col-span-5 lg:row-start-1 lg:self-end">
                 <div className="inline-flex items-center gap-2 rounded-full border-2 border-ink bg-card px-3 py-1 text-xs font-semibold shadow-block-sm">
-                  <span className="rounded-full bg-pink px-1.5 py-0.5 text-[10px] uppercase tracking-wider text-ink">India</span>
-                  <span className="text-muted-foreground">For small businesses · Pay only for results</span>
+                  <span className="rounded-full bg-pink px-1.5 py-0.5 text-[10px] uppercase tracking-wider text-ink">New</span>
+                  <TextShimmer as="span" className="font-semibold">Type a problem, watch it find its app</TextShimmer>
                 </div>
 
-                <h1 className="font-display text-4xl font-bold leading-[1.06] tracking-tight sm:text-5xl lg:text-[54px]">
-                  Run your whole business{" "}
-                  <span className="text-gradient-amber">from one place.</span>
+                <h1 className="font-display text-4xl font-bold leading-[1.06] tracking-tight sm:text-5xl lg:text-[52px]">
+                  Run your whole business <span className="marker">from one place.</span>
                 </h1>
 
+              </div>
+
+              <div className="min-w-0 lg:col-span-7 lg:col-start-6 lg:row-span-2 lg:row-start-1">
+                <ProblemRouter tools={live} loading={loadingApps} />
+              </div>
+
+              <div className="min-w-0 space-y-6 lg:col-span-5 lg:row-start-2 lg:self-start">
                 <p className="max-w-xl text-base leading-relaxed text-muted-foreground sm:text-lg">
                   {countLabel} ready apps for <strong className="text-ink">bills, customers, staff and photos</strong>, plus{" "}
                   <strong className="text-ink">websites and cards</strong> you make in minutes.
@@ -409,46 +415,25 @@ const Home = () => {
                       Plus {studioLabel} <strong className="text-ink">studios</strong> that finish big jobs for you.
                     </>
                   )}{" "}
-                  Pay only when an app gives you a result. Start with 100 free credits.
+                  Say what you need in your own words, and we show you the app. Pay only when an app gives you a result.
                 </p>
 
-                <form onSubmit={onSearch} role="search" className="max-w-xl">
-                  <div className="flex items-center gap-2 rounded-2xl border-2 border-ink bg-card p-1.5 shadow-block transition focus-within:ring-2 focus-within:ring-ring">
-                    <Search className="ml-3 h-5 w-5 shrink-0 text-muted-foreground" aria-hidden />
-                    <input
-                      value={search}
-                      onChange={(e) => setSearch(e.target.value)}
-                      placeholder="What do you need? GST bill, passport photo…"
-                      aria-label="Search apps"
-                      className="min-w-0 flex-1 bg-transparent px-2 py-2.5 text-base placeholder:text-muted-foreground focus:outline-none sm:text-sm"
-                    />
-                    {search && (
-                      <button type="button" onClick={() => setSearch("")} aria-label="Clear search" className={cn("shrink-0 rounded-lg p-1.5 text-muted-foreground hover:bg-sand", FOCUS_RING)}>
-                        <X className="h-4 w-4" aria-hidden />
-                      </button>
-                    )}
-                    <button type="submit" className={cn("shrink-0 rounded-xl border-2 border-ink bg-ink px-4 py-2.5 text-sm font-semibold text-cream shadow-block-sm transition hover:opacity-90", FOCUS_RING)}>
-                      Find
-                    </button>
-                  </div>
-                  <div className="ez-chips mt-3">
-                    <span className="text-xs font-medium text-muted-foreground">People search:</span>
-                    {POPULAR_SEARCHES.map((q) => (
-                      <Link
-                        key={q}
-                        to={`/ai-apps?q=${encodeURIComponent(q)}`}
-                        className={cn(
-                          "rounded-full border-2 border-ink/30 bg-sand px-3 py-1 text-xs font-medium transition hover:border-ink hover:bg-sun",
-                          FOCUS_RING,
-                        )}
-                      >
-                        {q}
-                      </Link>
-                    ))}
-                  </div>
-                </form>
+                <div className="flex flex-wrap items-center gap-3">
+                  {user ? (
+                    <ShimmerLink to="/ai-apps">
+                      Open the app store <ArrowRight className="h-4 w-4" aria-hidden />
+                    </ShimmerLink>
+                  ) : (
+                    <ShimmerLink to="/auth?mode=signup">
+                      Start with 100 free credits <ArrowRight className="h-4 w-4" aria-hidden />
+                    </ShimmerLink>
+                  )}
+                  <Link to="/ai-apps" className={cn(BTN_OUTLINE, "rounded-full px-5 py-3")}>
+                    Browse all apps
+                  </Link>
+                </div>
 
-                <div className="ez-chips gap-6 pt-2 text-xs text-muted-foreground">
+                <div className="ez-chips gap-6 pt-1 text-xs text-muted-foreground">
                   <Stat value={countLabel} label="Business apps" />
                   {hasStudios && (
                     <>
@@ -461,10 +446,15 @@ const Home = () => {
                 </div>
               </div>
 
-              <div className="min-w-0 lg:col-span-6">
-                <HeroSpotlight tabs={spotTabs} />
-              </div>
             </div>
+          </div>
+        </section>
+
+        {/* ───────── Websites, cards, studios and apps: our picks ───────── */}
+        <section id="picks" className="border-t-2 border-ink/15 py-14">
+          <div className={CONTAINER}>
+            <SectionHead eyebrow="Our picks" title="Or start from what we would open first" line="Websites, cards and invites, studios and quick business apps." />
+            <HeroSpotlight tabs={spotTabs} />
           </div>
         </section>
 
@@ -558,31 +548,34 @@ const Home = () => {
           </div>
         </section>
 
-        {/* ───────── Four ways in ───────── */}
+        {/* ───────── Four ways in (bento with a glowing edge) ───────── */}
         <section id="pillars" className="py-14">
           <div className={CONTAINER}>
-            <div className="mb-8">
-              <span className={EYEBROW}>Everything in one place</span>
-              <h2 className="mt-1 font-display text-2xl font-bold tracking-tight sm:text-3xl">What do you want to do today?</h2>
-            </div>
-            <ScrollRow size="wide" label="Ways to start">
-              {pillars.map((p) => {
+            <SectionHead eyebrow="Everything in one place" title="What do you want to do today?" />
+            <ul className="grid grid-cols-1 gap-4 md:grid-cols-12">
+              {pillars.map((p, i) => {
                 const tone = PILLAR_TONES[p.tone];
+                const area = BENTO_AREAS[pillars.length === 4 ? i : i + 4] ?? "md:col-span-6";
                 return (
-                  <Link key={p.to} to={p.to} className={cn("block-lift flex min-h-[210px] flex-col justify-between rounded-2xl p-6", tone.box, FOCUS_RING)}>
-                    <div>
-                      <span className={cn("rounded-full px-2.5 py-1 text-[11px] font-semibold", tone.chip)}>{p.chip}</span>
-                      <h3 className="mt-4 font-display text-xl font-bold">{p.title}</h3>
-                      <p className={cn("mt-1.5 text-xs leading-relaxed", tone.line)}>{p.line}</p>
-                      <p className={cn("mt-3 text-[11px] font-medium", tone.steps)}>{FLOW_STEPS[p.flow].join(" → ")}</p>
+                  <li key={p.to} className={cn("list-none", area)}>
+                    <div className="relative h-full rounded-[22px] border-2 border-ink/20 p-1.5">
+                      <GlowingEffect />
+                      <Link to={p.to} className={cn("relative flex h-full min-h-[210px] flex-col justify-between rounded-2xl p-6 transition hover:-translate-y-0.5", tone.box, FOCUS_RING)}>
+                        <div>
+                          <span className={cn("rounded-full px-2.5 py-1 text-[11px] font-semibold", tone.chip)}>{p.chip}</span>
+                          <h3 className="mt-4 font-display text-xl font-bold sm:text-2xl">{p.title}</h3>
+                          <p className={cn("mt-1.5 max-w-md text-sm leading-relaxed", tone.line)}>{p.line}</p>
+                          <p className={cn("mt-3 text-[11px] font-medium", tone.steps)}>{FLOW_STEPS[p.flow].join(" → ")}</p>
+                        </div>
+                        <span className={cn("mt-4 inline-flex items-center gap-1 text-sm font-bold underline underline-offset-4", tone.go)}>
+                          {p.go} <ArrowRight className="h-3.5 w-3.5" aria-hidden />
+                        </span>
+                      </Link>
                     </div>
-                    <span className={cn("mt-4 inline-flex items-center gap-1 text-xs font-bold underline underline-offset-4", tone.go)}>
-                      {p.go} <ArrowRight className="h-3.5 w-3.5" aria-hidden />
-                    </span>
-                  </Link>
+                  </li>
                 );
               })}
-            </ScrollRow>
+            </ul>
           </div>
         </section>
 
