@@ -581,6 +581,25 @@ export async function isAdmin(): Promise<boolean> {
   return data === true;
 }
 
+/** True when the user is admin OR has the tie_viewer role (read-only TiE access). */
+export async function hasTieAccess(): Promise<"admin" | "viewer" | false> {
+  const { data: u } = await supabase.auth.getUser();
+  if (!u.user) return false;
+  const { data: adm } = await supabase.rpc("has_role", { _user_id: u.user.id, _role: "admin" });
+  if (adm === true) return "admin";
+  const { data: tv } = await supabase.rpc("has_role", { _user_id: u.user.id, _role: "tie_viewer" });
+  if (tv === true) return "viewer";
+  return false;
+}
+
+/** Claim a TiE access code – returns the role granted or an error string. */
+export async function claimTieAccessCode(code: string): Promise<{ ok: boolean; error?: string }> {
+  const { data, error } = await supabase.rpc("tie_claim_access", { _code: code });
+  if (error) return { ok: false, error: error.message };
+  if (data === "granted" || data === "already_has_role") return { ok: true };
+  return { ok: false, error: data as string };
+}
+
 // ----- published apps -----
 
 export async function getHostedApp(toolId: string): Promise<{ tool_id: string; name: string; html: string; version_no: number; has_ai?: boolean } | null> {
