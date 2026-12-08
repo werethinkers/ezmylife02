@@ -200,7 +200,7 @@ export default function Creators() {
       <section className="border-y border-zinc-200 bg-zinc-50 py-12 dark:border-zinc-800 dark:bg-zinc-950/40 md:py-16">
         <div className={CONTAINER}>
           <SectionHead title="What your followers get" line={`One payment of ₹${KIT.inr}, made for each kind of business.`} />
-          <div className="flex flex-col gap-6 rounded-3xl border-[1.5px] border-foreground bg-primary p-5 text-primary-foreground md:flex-row md:items-center md:justify-between md:p-8">
+          <div className="flex flex-col gap-6 rounded-3xl ez-on-dark ez-lit border border-white/10 p-5 text-white md:flex-row md:items-center md:justify-between md:p-8">
             <ul className="space-y-2 text-[16px]">
               {KIT.items.map((i) => (
                 <li key={i.name} className="flex gap-2">

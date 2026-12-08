@@ -22,6 +22,10 @@ export interface Handoff {
   text: string;
   at: number;
   brand?: BrandContext;
+  /** From the website guide's agent: form values by field key, filled from the person's request. */
+  values?: Record<string, string>;
+  /** From the agent, after the person tapped "Run it": run once as soon as nothing required is missing. */
+  autorun?: boolean;
 }
 
 const KEY = "ez.handoff";

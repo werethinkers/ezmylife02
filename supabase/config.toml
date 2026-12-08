@@ -143,3 +143,6 @@ verify_jwt = false
 
 [functions.furniture-studio]
 verify_jwt = false
+
+[functions.app-agent]
+verify_jwt = false

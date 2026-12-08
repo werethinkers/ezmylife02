@@ -1,14 +1,18 @@
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import type { SectionId } from "@/components/brand/nav";
 import { cn } from "@/lib/utils";
-import { DotPattern } from "@/components/ui/fx/dot-pattern";
-import { Navbar } from "@/components/Navbar";
-import SEOFooter from "@/components/SEOFooter";
+import { ModernHeader } from "./ModernHeader";
+import { ModernFooter } from "./ModernFooter";
+import { useModernTheme } from "./theme";
+
+const PAGE_BG = { light: "#0A0A0C", dark: "#0A0A0C" } as const;
 
 /**
- * Page wrapper for the new catalogue pages: brand Navbar, content, and SEOFooter.
- * Uses the EZ brand theme (cream bg, ink borders, Unbounded/Hind fonts, block shadows).
- * `chrome={false}` drops the header and footer for focused pages like sign in/up.
+ * A page in the modern look: header, content and footer inside the `.ez-modern` scope (tokens and
+ * fonts in src/index.css), light or dark as the visitor chose. While it is on screen it also tints
+ * the browser bar and the page behind the scroll edge to match, and puts them back when it leaves.
+ * A new modern page also needs its path in MODERN_PATHS (./theme.ts) so the phone tab bar matches.
+ * `chrome={false}` drops the header and footer (a focused page like sign in/up draws its own).
  */
 export function ModernPage({
   section,
@@ -21,15 +25,28 @@ export function ModernPage({
   className?: string;
   chrome?: boolean;
 }) {
+  const { dark } = useModernTheme();
+
+  useEffect(() => {
+    const root = document.documentElement;
+    const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+    const before = { bg: root.style.backgroundColor, scheme: root.style.colorScheme, themeColor: meta?.content };
+    const bg = dark ? PAGE_BG.dark : PAGE_BG.light;
+    root.style.backgroundColor = bg;
+    root.style.colorScheme = dark ? "dark" : "light";
+    if (meta) meta.content = bg;
+    return () => {
+      root.style.backgroundColor = before.bg;
+      root.style.colorScheme = before.scheme;
+      if (meta && before.themeColor != null) meta.content = before.themeColor;
+    };
+  }, [dark]);
+
   return (
-    <div className={cn("relative min-h-screen bg-background text-foreground antialiased", className)}>
-      {/* 21st.dev Dot Pattern (Magic UI), fading out under the top of every page */}
-      <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-[560px] overflow-hidden">
-        <DotPattern width={22} height={22} cr={1.1} className="fill-ink/15 [mask-image:radial-gradient(1000px_480px_at_50%_0%,white,transparent)]" />
-      </div>
-      {chrome && <Navbar section={section} />}
-      <div className="relative">{children}</div>
-      {chrome && <SEOFooter />}
+    <div className={cn("ez-modern min-h-screen antialiased transition-colors duration-200", dark && "dark", className)}>
+      {chrome && <ModernHeader section={section} />}
+      {children}
+      {chrome && <ModernFooter />}
     </div>
   );
 }

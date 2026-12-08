@@ -8,6 +8,8 @@ import { Input } from "@/components/ui/input";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { Markdown } from "@/components/common/Markdown";
+import { isModernPath, useModernTheme } from "@/components/modern/theme";
+import { cn } from "@/lib/utils";
 
 interface Message {
   role: "user" | "assistant";
@@ -35,6 +37,9 @@ export const SmartAssistantChatbot = () => {
   const [open, setOpen] = useState(false);
   // The small sheet with the two ways to get help (WhatsApp, or ask the assistant).
   const [menu, setMenu] = useState(false);
+  // On modern pages the help button and its panels take the modern look (and its light/dark choice).
+  const modern = isModernPath(location.pathname);
+  const { dark } = useModernTheme();
   const [messages, setMessages] = useState<Message[]>([
     {
       role: "assistant",
@@ -146,8 +151,10 @@ export const SmartAssistantChatbot = () => {
     }
   };
 
+  const m = (modernCls: string, blockCls: string) => (modern ? modernCls : blockCls);
+
   return (
-    <>
+    <div className={modern ? cn("ez-modern !bg-transparent", dark && "dark") : "contents"}>
       {/* One help button: opens a small sheet with WhatsApp and the assistant. */}
       {menu && <button type="button" aria-label="Close help" className="fixed inset-0 z-[58] cursor-default" onClick={() => setMenu(false)} />}
       <AnimatePresence>
@@ -157,7 +164,10 @@ export const SmartAssistantChatbot = () => {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 10, scale: 0.97 }}
             transition={{ duration: 0.15 }}
-            className="fixed bottom-[140px] right-3 z-[60] w-[min(300px,calc(100vw-1.5rem))] overflow-hidden rounded-2xl border-2 border-ink bg-card shadow-[5px_5px_0_0_hsl(var(--ink))] md:bottom-24 md:right-6"
+            className={cn(
+              "fixed right-3 z-[60] w-[min(300px,calc(100vw-1.5rem))] overflow-hidden rounded-2xl md:bottom-24 md:right-6",
+              m("bottom-[160px] border border-border bg-popover p-1.5 text-foreground shadow-soft-xl", "bottom-[140px] border-2 border-ink bg-card shadow-[5px_5px_0_0_hsl(var(--ink))]"),
+            )}
             role="menu"
             aria-label="Get help"
           >
@@ -167,14 +177,17 @@ export const SmartAssistantChatbot = () => {
               target="_blank"
               rel="noopener noreferrer"
               onClick={() => setMenu(false)}
-              className="flex items-center gap-3 border-b-2 border-ink bg-teal px-4 py-3 text-ink hover:brightness-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className={cn(
+                "flex items-center gap-3 px-4 py-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                m("rounded-xl hover:bg-secondary", "border-b-2 border-ink bg-teal text-ink hover:brightness-95"),
+              )}
             >
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-2 border-ink bg-card">
+              <span className={cn("flex h-10 w-10 shrink-0 items-center justify-center rounded-full", m("border border-border bg-secondary", "border-2 border-ink bg-card"))}>
                 <MessageCircle className="h-5 w-5" aria-hidden />
               </span>
               <span className="min-w-0 flex-1 leading-tight">
-                <span className="block font-display text-[15px] font-extrabold">Chat on WhatsApp</span>
-                <span className="block text-[13px] font-bold">{HELP_WHATSAPP_LABEL}</span>
+                <span className={cn("block font-display text-[15px]", m("font-semibold", "font-extrabold"))}>Chat on WhatsApp</span>
+                <span className={cn("block text-[13px]", m("text-muted-foreground", "font-bold"))}>{HELP_WHATSAPP_LABEL}</span>
               </span>
               <ArrowUpRight className="h-4 w-4 shrink-0" aria-hidden />
             </a>
@@ -185,14 +198,17 @@ export const SmartAssistantChatbot = () => {
                 setMenu(false);
                 setOpen(true);
               }}
-              className="flex w-full items-center gap-3 bg-sun px-4 py-3 text-left text-ink hover:brightness-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className={cn(
+                "flex w-full items-center gap-3 px-4 py-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                m("rounded-xl hover:bg-secondary", "bg-sun text-ink hover:brightness-95"),
+              )}
             >
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-2 border-ink bg-card">
+              <span className={cn("flex h-10 w-10 shrink-0 items-center justify-center rounded-full", m("border border-border bg-secondary", "border-2 border-ink bg-card"))}>
                 <Sparkles className="h-5 w-5" aria-hidden />
               </span>
               <span className="min-w-0 flex-1 leading-tight">
-                <span className="block font-display text-[15px] font-extrabold">Ask the assistant</span>
-                <span className="block text-[13px] font-semibold">Tell it what you need, get the right app</span>
+                <span className={cn("block font-display text-[15px]", m("font-semibold", "font-extrabold"))}>Ask the assistant</span>
+                <span className={cn("block text-[13px]", m("text-muted-foreground", "font-semibold"))}>Tell it what you need, get the right app</span>
               </span>
             </button>
           </motion.div>
@@ -206,12 +222,18 @@ export const SmartAssistantChatbot = () => {
         whileTap={{ scale: 0.94 }}
         onClick={() => (open ? setOpen(false) : setMenu((v) => !v))}
         aria-expanded={open || menu}
-        className="fixed bottom-20 right-4 md:bottom-6 md:right-6 z-[60] h-12 w-12 md:h-14 md:w-14 rounded-full border-2 border-ink bg-sun shadow-[3px_3px_0_0_hsl(var(--ink))]"
+        className={cn(
+          "fixed right-4 z-[60] h-12 w-12 rounded-full md:bottom-6 md:right-6 md:h-14 md:w-14",
+          m(
+            "bottom-[100px] border border-border bg-card/80 text-foreground shadow-[0_10px_40px_-10px_hsl(var(--ember)/0.6)] backdrop-blur-xl",
+            "bottom-20 border-2 border-ink bg-sun shadow-[3px_3px_0_0_hsl(var(--ink))]",
+          ),
+        )}
         aria-label={open || menu ? "Close help" : "Get help: WhatsApp or the assistant"}
       >
-        {!open && !menu && <span className="help-ring" aria-hidden />}
+        {!open && !menu && !modern && <span className="help-ring" aria-hidden />}
         <span className="flex h-full w-full items-center justify-center rounded-full">
-          {open || menu ? <X className="h-6 w-6 text-foreground" /> : <MessageCircle className="h-6 w-6 text-ink" />}
+          {open || menu ? <X className="h-6 w-6 text-foreground" /> : <MessageCircle className={cn("h-6 w-6", m("text-foreground", "text-ink"))} />}
         </span>
       </motion.button>
 
@@ -222,16 +244,19 @@ export const SmartAssistantChatbot = () => {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 20, scale: 0.96 }}
             transition={{ duration: 0.2 }}
-            className="fixed bottom-36 md:bottom-24 right-3 sm:right-6 z-[60] w-[calc(100vw-1.5rem)] sm:w-[400px] h-[560px] max-h-[70vh] md:max-h-[78vh] rounded-2xl border-2 border-ink bg-card shadow-[6px_6px_0_0_hsl(var(--ink))]"
+            className={cn(
+              "fixed bottom-36 md:bottom-24 right-3 sm:right-6 z-[60] w-[calc(100vw-1.5rem)] sm:w-[400px] h-[560px] max-h-[70vh] md:max-h-[78vh] rounded-2xl text-foreground",
+              m("border border-border bg-card shadow-soft-xl", "border-2 border-ink bg-card shadow-[6px_6px_0_0_hsl(var(--ink))]"),
+            )}
           >
             <div className="flex h-full flex-col rounded-[14px] bg-card overflow-hidden">
               {/* Header */}
-              <div className="flex items-center gap-3 px-4 py-3 border-b-2 border-ink bg-sun">
-                <div className="h-9 w-9 rounded-xl border-2 border-ink bg-card flex items-center justify-center">
-                  <Bot className="h-5 w-5 text-ink" />
+              <div className={cn("flex items-center gap-3 px-4 py-3", m("border-b border-border bg-secondary", "border-b-2 border-ink bg-sun"))}>
+                <div className={cn("h-9 w-9 rounded-xl flex items-center justify-center", m("border border-border bg-card", "border-2 border-ink bg-card"))}>
+                  <Bot className={cn("h-5 w-5", m("text-foreground", "text-ink"))} />
                 </div>
                 <div className="flex-1 min-w-0">
-                  <p className="font-bold text-sm leading-none">EZYOURLIFE Assistant</p>
+                  <p className="font-bold text-sm leading-none">{modern ? "ezyourlife assistant" : "EZYOURLIFE Assistant"}</p>
                   <p className="text-[11px] text-muted-foreground mt-0.5">
                     Always free · No signup
                   </p>
@@ -287,15 +312,26 @@ export const SmartAssistantChatbot = () => {
                   disabled={busy}
                   className="flex-1"
                 />
-                <Button type="submit" size="icon" disabled={busy || !input.trim()}>
-                  {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
-                </Button>
+                {modern ? (
+                  <button
+                    type="submit"
+                    aria-label="Send"
+                    disabled={busy || !input.trim()}
+                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground transition hover:bg-pink-hover disabled:opacity-50"
+                  >
+                    {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+                  </button>
+                ) : (
+                  <Button type="submit" size="icon" disabled={busy || !input.trim()}>
+                    {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+                  </Button>
+                )}
               </form>
             </div>
           </motion.div>
         )}
       </AnimatePresence>
-    </>
+    </div>
   );
 };
 

@@ -1,44 +1,59 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { useQuery } from "@tanstack/react-query";
-import { ArrowRight, ChevronDown, Globe, Heart, Loader2, Mail, Play, Share2, ShieldCheck, Wallet, Zap } from "lucide-react";
+import { motion, AnimatePresence, MotionConfig } from "framer-motion";
+import {
+  Loader2,
+  Zap,
+  ShieldCheck,
+  Globe,
+  Wallet,
+  Mail,
+  ArrowRight,
+  ChevronLeft,
+  ChevronRight,
+  Check,
+  Heart,
+} from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
-import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { useToast } from "@/hooks/use-toast";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { useToolPricing } from "@/hooks/useToolPricing";
 import { useToolsCatalog, type CatalogTool } from "@/hooks/useToolsCatalog";
-import { RUPEES_PER_CREDIT_MAX, formatRupees } from "@/hooks/usePricingMap";
+import { useFavorites, useToggleFavorite } from "@/hooks/useFavorites";
 import { resolveToolMedia } from "@/lib/toolMedia";
-import { appPagePath, promoSlug } from "@/lib/appLink";
 import { CREDIT_PACKS } from "@/data/creditPacks";
 import LoginPromptDialog from "@/components/auth/LoginPromptDialog";
-import { Navbar } from "@/components/Navbar";
 import { SEOHead } from "@/components/SEOHead";
 import { AppIcon } from "@/components/store/AppIcon";
-import { Shelf } from "@/components/store/Shelf";
-import { GiveGet } from "@/components/brand/GiveGet";
-import { NumberTicker } from "@/components/ui/number-ticker";
-import { ImageLightbox } from "@/components/ui/image-lightbox";
-import { useFavorites, useToggleFavorite } from "@/hooks/useFavorites";
-import { appDemo, appExtraPreviews, appScreenshots } from "@/data/screenshotManifest";
-import { categoriesOf, categoryInfo, goalOf, inCategory, KIND_TEXT } from "@/data/goals";
+import { ToolCard } from "@/components/modern/ToolCard";
+import { ModernPage } from "@/components/modern/ModernPage";
+import { ModernSteps } from "@/components/modern/ModernSteps";
+import { ShareButton } from "@/components/modern/ShareButton";
+import { MetricsStrip } from "@/components/modern/MetricsStrip";
+import { AboutCard } from "@/components/modern/AboutCard";
+import { Dialog, DialogContent } from "@/components/ui/dialog";
+import { BTN_PRIMARY, BTN_OUTLINE, CARD, CONTAINER, FOCUS_RING } from "@/components/modern/styles";
+import { categoryInfo, goalOf, inCategory, KIND_TEXT } from "@/data/goals";
 import { appIntroOf, appKindOf, appStepsOf } from "@/data/appKind";
-import SEOFooter from "@/components/SEOFooter";
+import { STUDIO_IDS } from "@/data/studios";
+import { OUTPUT_FORMAT } from "@/data/outputFormat";
+import { formatSummary } from "@/apps/output/choice";
+import { CATALOG, getProduct } from "@/instant/catalog";
+import ProductPromo from "@/pages/instant/ProductPromo";
 import { cn } from "@/lib/utils";
-import { AppReviews } from "@/components/reviews/AppReviews";
 
 /*
- * An app's store page, at /promo/:slug, laid out like a Google Play listing in the brand's look.
- * Apps with a trailer (public/app-demos or a video in tool_media) get the dark trailer header;
- * the rest get the plain header with the big icon, and the screenshots lead the page.
+ * Promo (landing) page for one item, at /promo/:slug — a tool/business app, a studio, a website
+ * design or a card/invite design:
+ *  - A tool/studio slug: if an admin has published a curated page in `tool_promo_pages`, its copy
+ *    is used; otherwise the page is built from the public `tools_catalog` entry. Every live app
+ *    and studio gets a page the moment it goes live, with no separate action needed.
+ *  - A website/card slug: there is no curated-page table for designs, so this renders the same
+ *    page as /make/:id (ProductPromo) — the one real landing page for that design — at the
+ *    /promo/:slug address, with its canonical tag pointing to /make/:id.
  *
- * Every live app gets a page automatically: an admin-published row in `tool_promo_pages` supplies
- * the copy when there is one, otherwise the page is built from the `tools_catalog` entry.
- *
- * Ratings, review counts and testimonials stored on promo rows were AI-generated, not collected
- * from customers, so they are never rendered. The stats strip shows only facts.
+ * Ratings, review counts, "loved by" lines and testimonials stored on promo rows were
+ * AI-generated, not collected from customers, so they are deliberately never rendered.
  */
 
 interface GalleryImage {
@@ -73,20 +88,31 @@ interface Step {
   body: string;
 }
 
-const SAFETY = [
-  { Icon: Globe, title: "Opens in your browser", body: "Nothing to install on your phone or computer." },
-  { Icon: Wallet, title: "Pay only for results", body: "Credits are used only when the app gives you a result. Failed runs are free." },
-  { Icon: ShieldCheck, title: "Secure payments", body: "Packs from ₹10 through Razorpay, by UPI or card. We never see your card." },
-  { Icon: Mail, title: "Help when you need it", body: "Write to support@ezyourlife.com." },
+const promoSlug = (name: string) =>
+  name.toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+
+const GUARANTEES = [
+  { Icon: Wallet, title: "Pay per use", body: "Buy credits from ₹10. No lock-in." },
+  { Icon: Globe, title: "Nothing to install", body: "Runs right in your browser." },
+  { Icon: ShieldCheck, title: "Secure checkout", body: "Payments handled by Razorpay." },
+  { Icon: Mail, title: "Need help?", body: "Write to support@ezyourlife.com" },
 ];
 
-const dateLabel = (iso?: string | null) =>
-  iso ? new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) : null;
+// Below md: a single-row snap-scroll strip so cards peek in from the right; at md+ this is a plain grid.
+const ROW_CLASS = "flex overflow-x-auto snap-x snap-mandatory items-stretch gap-3.5 pb-3 -mx-4 px-4 scroll-px-4 no-scrollbar md:grid md:gap-4 md:pb-0 md:mx-0 md:px-0";
+// A width (not just a min-width) so the card's own text wraps instead of stretching the card to fit it unwrapped.
+const CARD_ITEM = "w-[82vw] max-w-[320px] shrink-0 snap-start whitespace-normal break-words md:w-auto md:max-w-none md:min-w-0 self-stretch";
+
+const fadeUp = {
+  initial: { opacity: 0, y: 20 },
+  whileInView: { opacity: 1, y: 0 },
+  viewport: { once: true, margin: "-60px" },
+  transition: { duration: 0.5, ease: [0.22, 1, 0.36, 1] },
+} as const;
 
 export default function PromoPage() {
   const { slug = "" } = useParams<{ slug: string }>();
   const navigate = useNavigate();
-  const { toast } = useToast();
   const { user, loading: authLoading } = useAuth();
   const [searchParams] = useSearchParams();
   const { data: catalog = [], isLoading: catalogLoading } = useToolsCatalog();
@@ -94,15 +120,7 @@ export default function PromoPage() {
   const [row, setRow] = useState<PromoRow | null>(null);
   const [rowLoaded, setRowLoaded] = useState(false);
   const [loginOpen, setLoginOpen] = useState(false);
-  const [aboutOpen, setAboutOpen] = useState(false);
-  const [trailerOpen, setTrailerOpen] = useState(false);
-  const [shot, setShot] = useState<number | null>(null);
-  const { favorites } = useFavorites();
-  const { toggle } = useToggleFavorite();
-
-  useEffect(() => {
-    window.scrollTo(0, 0);
-  }, [slug]);
+  const howRef = useRef<HTMLElement | null>(null);
 
   // Curated page, if an admin has published one (RLS only returns published rows to visitors).
   useEffect(() => {
@@ -124,20 +142,20 @@ export default function PromoPage() {
     return catalog.find((t) => t.is_live && (promoSlug(t.name) === slug || t.id === slug));
   }, [row, catalog, slug]);
 
+  // Not a tool and not a curated row: a website or card slug, if the store has one by this id or name.
+  const product = useMemo(() => {
+    if (tool || row) return undefined;
+    return getProduct(slug) ?? CATALOG.find((p) => promoSlug(p.name) === slug);
+  }, [tool, row, slug]);
+
   const toolId = row?.tool_id ?? tool?.id;
   const pageSlug = row?.slug ?? slug;
+  const isStudio = !!toolId && STUDIO_IDS.has(toolId);
   const { creditCost } = useToolPricing(toolId);
-
-  // A real video saved for the app beats the generated trailer.
-  const { data: savedVideo = null } = useQuery({
-    queryKey: ["tool-media-video", toolId],
-    enabled: !!toolId,
-    staleTime: 10 * 60 * 1000,
-    queryFn: async () => {
-      const { data } = await supabase.from("tool_media").select("url, poster_url").eq("tool_id", toolId!).eq("kind", "video").order("sort_order").limit(1);
-      return data?.[0]?.url ? { url: data[0].url as string, poster: (data[0].poster_url as string | null) ?? null } : null;
-    },
-  });
+  const creditLabel = `${creditCost} credit${creditCost === 1 ? "" : "s"}`;
+  const { favorites } = useFavorites();
+  const { toggle: toggleFavorite, loginOpen: favLoginOpen, setLoginOpen: setFavLoginOpen } = useToggleFavorite();
+  const isFav = !!toolId && favorites.has(toolId);
 
   // Auto-launch after login if ?launch=1 is present.
   useEffect(() => {
@@ -146,76 +164,7 @@ export default function PromoPage() {
     }
   }, [authLoading, user, toolId, searchParams, navigate]);
 
-  const gallery = useMemo(() => (row?.gallery_images ?? []).filter((g) => g?.url), [row]);
-  const category = tool?.category ?? "";
-  const media = resolveToolMedia(toolId ?? "", category, tool ?? null);
-  const shots = useMemo(() => {
-    if (!toolId) return [];
-    const all = [...appScreenshots(toolId), ...gallery.map((g) => g.url), media.previewImageUrl, ...appExtraPreviews(toolId)].filter(Boolean) as string[];
-    return Array.from(new Set(all)).slice(0, 10);
-  }, [toolId, gallery, media.previewImageUrl]);
-
-  if (!rowLoaded || (catalogLoading && !row)) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-background">
-        <Loader2 className="h-8 w-8 animate-spin text-primary" aria-label="Loading" />
-      </div>
-    );
-  }
-
-  if (!row && !tool) {
-    return (
-      <div className="min-h-screen bg-background">
-        <SEOHead title="App not found — EZYOURLIFE" description="This app page could not be found." path={`/promo/${slug}`} noindex />
-        <Navbar />
-        <div className="container mx-auto flex flex-col items-center px-4 py-24 text-center">
-          <h1 className="text-3xl font-bold">We couldn't find that app</h1>
-          <p className="mt-3 max-w-md text-muted-foreground">It may have been renamed. Browse the store to find it.</p>
-          <Button asChild className="mt-6 rounded-xl">
-            <Link to="/ai-apps">Browse AI apps</Link>
-          </Button>
-        </div>
-      </div>
-    );
-  }
-
-  const id = toolId ?? "";
-  const name = tool?.name ?? row?.hero_title ?? "AI App";
-  const tagline = row?.hero_title ? [row.hero_title, row.hero_title_accent].filter(Boolean).join(" ") : null;
-  const subtitle = row?.hero_subtitle ?? tool?.description ?? "";
-  const chips = (row?.hero_chips ?? []).map((c) => c?.label).filter(Boolean) as string[];
-  const features = (row?.features ?? []).filter((f) => f?.title);
-  const goal = goalOf(category);
-  const info = categoryInfo(category);
-  const kind = KIND_TEXT[appKindOf(id, category)];
-  const intro = row?.hero_subtitle ?? appIntroOf(id) ?? tool?.description ?? "";
-  const engineSteps = appStepsOf(id);
-  const howSteps: Step[] =
-    row?.how_it_works && row.how_it_works.length >= 3
-      ? row.how_it_works.slice(0, 3)
-      : engineSteps && engineSteps.length >= 3
-        ? engineSteps.slice(0, 3).map((t, i) => ({ title: t, body: [`Give ${info.give}.`, "The app does the work in seconds.", `Get ${info.get}.`][i] }))
-        : [
-            { title: "Open the app", body: `${name} opens in your browser. Nothing to install.` },
-            { title: `Give ${info.give}`, body: "Type it in or upload a file. Examples are filled in for you." },
-            { title: `Get ${info.get}`, body: "Check it, then copy, download or send it on WhatsApp." },
-          ];
-  const tags = Array.from(new Set([...(tool ? categoriesOf(tool) : [category]), ...(tool?.tool_types ?? []), ...chips])).filter(Boolean).slice(0, 10);
-  const isFav = favorites.has(id);
-  const perResult = formatRupees(Math.max(1, creditCost) * RUPEES_PER_CREDIT_MAX);
-  const updated = dateLabel(tool?.updated_at ?? tool?.created_at);
-
-  const demo = appDemo(id);
-  const trailer = savedVideo
-    ? { kind: "video" as const, src: savedVideo.url, poster: savedVideo.poster ?? demo?.poster ?? media.previewImageUrl ?? shots[0] ?? null }
-    : demo
-      ? { kind: "image" as const, src: demo.src, poster: demo.poster }
-      : null;
-
-  const related = catalog.filter((t) => t.is_live && inCategory(t, category) && t.id !== id).slice(0, 8);
-  const sameGoal = catalog.filter((t) => t.is_live && t.id !== id && !inCategory(t, category) && goalOf(t.category).id === goal.id).slice(0, 8);
-
-  const handleUseIt = () => {
+  const handleUseIt = async () => {
     if (!toolId) return;
     if (!user) {
       try {
@@ -230,451 +179,567 @@ export default function PromoPage() {
     navigate(`/tool/${toolId}`);
   };
 
-  const share = async () => {
-    const url = `${window.location.origin}/promo/${pageSlug}`;
-    try {
-      if (navigator.share) {
-        await navigator.share({ title: name, text: subtitle.slice(0, 120), url });
-        return;
-      }
-      await navigator.clipboard.writeText(url);
-      toast({ title: "Link copied", description: "Paste it anywhere to share this app." });
-    } catch {
-      /* the person closed the share sheet */
-    }
-  };
-
-  /* ───────── Header pieces, shared by both header styles ───────── */
-  const dark = !!trailer;
-  const stats = (
-    <ul
-      className={cn(
-        "-mx-4 flex items-stretch overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:px-0 [&::-webkit-scrollbar]:hidden",
-        dark ? "divide-x divide-cream/20" : "divide-x divide-ink/15",
-      )}
-    >
-      <li className="hidden shrink-0 items-center pr-5 lg:flex">
-        <AppIcon toolId={id} category={category} name={name} size="sm" className={cn(dark && "border-cream/60")} />
-      </li>
-      {[
-        { top: <span>{Math.max(1, creditCost)}</span>, icon: <Zap className="h-3.5 w-3.5" />, label: creditCost === 1 ? "credit / result" : "credits / result" },
-        { top: <span>{perResult}</span>, label: "about, per result" },
-        { top: <span>₹0</span>, label: "if it fails" },
-        { top: <span className="max-w-[9rem] truncate">{goal.name}</span>, label: "category" },
-        { top: <Globe className="h-5 w-5" />, label: "in your browser" },
-      ].map((s, i) => (
-        <li key={i} className={cn("flex min-w-[96px] shrink-0 flex-col items-center justify-center px-4 py-1 text-center first:pl-0 lg:first:pl-5", i === 0 && "pl-0")}>
-          <span className="flex items-center gap-1 font-display text-[15px] font-bold leading-tight">
-            {s.top}
-            {s.icon}
-          </span>
-          <span className={cn("mt-0.5 whitespace-nowrap text-[11px] font-semibold", dark ? "text-cream/70" : "text-muted-foreground")}>{s.label}</span>
-        </li>
-      ))}
-    </ul>
-  );
-
-  const actions = (
-    <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:gap-3">
-      <Button size="lg" onClick={handleUseIt} className="h-12 w-full px-8 text-base sm:w-auto">
-        Open the app <ArrowRight className="h-4 w-4" />
-      </Button>
-      <Button
-        size="lg"
-        variant="outline"
-        onClick={() => toggle(id, isFav)}
-        aria-pressed={isFav}
-        className={cn("h-12 w-full sm:w-auto", dark && "border-cream bg-transparent text-cream hover:bg-cream/10")}
-      >
-        <Heart className={cn("h-4 w-4", isFav && "fill-coral text-coral")} /> {isFav ? "Saved to my apps" : "Save to my apps"}
-      </Button>
-      <button
-        type="button"
-        onClick={share}
-        className={cn("inline-flex h-11 items-center justify-center gap-2 rounded-xl px-3 font-bold underline-offset-4 hover:underline", dark ? "text-sun" : "text-ink")}
-      >
-        <Share2 className="h-4 w-4" /> Share
-      </button>
-    </div>
-  );
-
-  const titleBlock = (
-    <div className="flex items-start gap-4">
-      <AppIcon toolId={id} category={category} name={name} size="lg" className={cn("shadow-block-sm lg:hidden", dark && "border-cream/70")} />
-      <div className="min-w-0">
-        <nav aria-label="Breadcrumb" className={cn("mb-1.5 hidden flex-wrap items-center gap-1 text-xs font-semibold sm:flex", dark ? "text-cream/60" : "text-muted-foreground")}>
-          <Link to="/ai-apps" className="hover:underline">
-            Apps
-          </Link>
-          <span aria-hidden>›</span>
-          <Link to={`/ai-apps?goal=${goal.id}`} className="hover:underline">
-            {goal.name}
-          </Link>
-        </nav>
-        <h1 className="font-display text-[26px] font-extrabold leading-[1.1] sm:text-4xl lg:text-5xl">{name}</h1>
-        <p className={cn("mt-1.5 font-bold", dark ? "text-sun" : "text-teal-700 dark:text-teal")}>EZYOURLIFE</p>
-        <p className={cn("text-xs font-medium", dark ? "text-cream/70" : "text-muted-foreground")}>Pay per result · No subscription</p>
+  if (!rowLoaded || (catalogLoading && !row)) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[#FAF7F0] dark:bg-[#17130F]">
+        <Loader2 className="h-8 w-8 animate-spin text-orange-600 dark:text-orange-400" aria-label="Loading" />
       </div>
-    </div>
+    );
+  }
+
+  if (!row && !tool) {
+    // A website or card: the one real landing page for it already exists at /make/:id — show that,
+    // at this address, rather than a second copy of it.
+    if (product) return <ProductPromo productIdOverride={product.id} pathOverride={`/promo/${slug}`} />;
+
+    return (
+      <ModernPage>
+        <SEOHead title="Not found — EZYOURLIFE" description="This page could not be found." path={`/promo/${slug}`} noindex />
+        <div className={cn(CONTAINER, "flex flex-col items-center py-24 text-center")}>
+          <h1 className="font-display text-3xl font-bold">We couldn't find that</h1>
+          <p className="mt-3 max-w-md text-zinc-600 dark:text-zinc-400">It may have been renamed. Browse the store to find it.</p>
+          <Link to="/ai-apps" className={cn(BTN_PRIMARY, "mt-6")}>
+            Browse AI apps
+          </Link>
+        </div>
+      </ModernPage>
+    );
+  }
+
+  const name = tool?.name ?? row?.hero_title ?? "AI App";
+  const category = tool?.category ?? "";
+  const media = resolveToolMedia(toolId ?? "", category, tool ?? null);
+
+  const title = row?.hero_title ?? name;
+  const titleAccent = row?.hero_title_accent ?? null;
+  const subtitle = row?.hero_subtitle ?? tool?.description ?? "";
+  const customEyebrow = row?.hero_eyebrow ?? null;
+  const chips = (row?.hero_chips ?? []).map((c) => c?.label).filter(Boolean) as string[];
+  const typeLabel = isStudio ? "Studio" : "Business app";
+  const ctaLabel = row?.cta_label ?? (isStudio ? "Launch Studio" : `Open ${name}`);
+  const features = (row?.features ?? []).filter((f) => f?.title);
+  const steps: Step[] =
+    row?.how_it_works && row.how_it_works.length >= 3
+      ? row.how_it_works.slice(0, 3)
+      : [
+          { title: "Open the app", body: `Sign in and open ${name} in your browser. Nothing to install.` },
+          { title: "Add your input", body: "Type your details or upload your file." },
+          { title: "Get your result", body: "Review it, then copy or download the output." },
+        ];
+  const trustLogos = (row?.trust_logos ?? []).filter((l) => l?.name);
+
+  // Gallery: catalog preview → app UI → output → promotional, then any leftovers (max 4).
+  const gallery = (row?.gallery_images ?? []).filter((g) => g?.url);
+  const byKind = (kinds: string[]) => gallery.find((g) => kinds.includes((g.kind ?? "").toLowerCase()));
+  const ordered: Array<GalleryImage | null> = [
+    media.previewImageUrl ? { url: media.previewImageUrl, caption: "Preview" } : null,
+    byKind(["screenshot", "input", "app", "interface"]) ?? null,
+    byKind(["output", "result", "results"]) ?? null,
+    byKind(["promotional", "promo", "hero", "compare"]) ??
+      (row?.hero_image_url ? { url: row.hero_image_url, caption: "In action" } : null),
+  ];
+  const used = new Set(ordered.filter(Boolean).map((s) => s!.url));
+  const leftovers = gallery.filter((g) => !used.has(g.url));
+  const slides = ordered.map((s) => s ?? leftovers.shift() ?? null).filter(Boolean).slice(0, 4) as GalleryImage[];
+
+  const related = catalog
+    .filter((t) => t.is_live && inCategory(t, category) && t.id !== toolId)
+    .slice(0, 6);
+
+  const minPack = CREDIT_PACKS[0];
+  const scrollToHow = () => howRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+
+  const tryButton = (className = "") => (
+    <button type="button" onClick={handleUseIt} className={cn(BTN_PRIMARY, "h-auto min-h-12 px-6 py-2.5 text-base", className)}>
+      <Zap className="mr-2 h-5 w-5" aria-hidden />
+      <span className="text-left leading-tight">
+        <span className="block font-semibold">{ctaLabel}</span>
+        <span className="block text-xs font-semibold opacity-80">{creditCost > 0 ? `${creditLabel} per result` : "Free to use"}</span>
+      </span>
+    </button>
   );
 
-  /* ───────── Screenshots ───────── */
-  const lightboxImages = [
-    ...(trailer && trailer.kind === "image" ? [{ src: trailer.src, alt: `${name} trailer` }] : []),
-    ...shots.map((src, i) => ({ src, alt: `${name} screenshot ${i + 1}` })),
-  ];
-  const shotOffset = trailer && trailer.kind === "image" ? 1 : 0;
+  const goal = goalOf(category);
+  const info = categoryInfo(category);
+  const kind = KIND_TEXT[appKindOf(toolId, category)];
+  const intro = row?.hero_subtitle ?? appIntroOf(toolId) ?? tool?.description ?? "";
+  const engineSteps = appStepsOf(toolId);
+  const howSteps: Step[] =
+    row?.how_it_works && row.how_it_works.length >= 3
+      ? steps
+      : engineSteps && engineSteps.length >= 3
+        ? engineSteps.slice(0, 3).map((t, i) => ({ title: t, body: [`Give ${info.give}.`, "The app does the work in seconds.", `Get ${info.get}.`][i] }))
+        : [
+            { title: "Open the app", body: `${name} opens in your browser. Nothing to install.` },
+            { title: `Give ${info.give}`, body: "Type it in or upload a file. Examples are filled in for you." },
+            { title: `Get ${info.get}`, body: "Check it, then copy, download or send it on WhatsApp." },
+          ];
 
   return (
-    <div className="min-h-screen bg-background">
-      <SEOHead
-        title={row?.seo_title ?? `${name} — AI app on EZYOURLIFE`}
-        description={row?.seo_description ?? subtitle.slice(0, 160)}
-        image={row?.og_image_url ?? row?.hero_image_url ?? media.previewImageUrl ?? undefined}
-        path={`/promo/${pageSlug}`}
-        canonicalPath={toolId ? `/tool/${toolId}` : undefined}
-      />
-      <Navbar />
+    <MotionConfig reducedMotion="user">
+      <ModernPage section={isStudio ? "studios" : "apps"}>
+        <SEOHead
+          title={row?.seo_title ?? `${name} — ${typeLabel} on EZYOURLIFE`}
+          description={row?.seo_description ?? subtitle.slice(0, 160)}
+          image={row?.og_image_url ?? row?.hero_image_url ?? media.previewImageUrl ?? undefined}
+          path={`/promo/${pageSlug}`}
+          canonicalPath={toolId ? `/tool/${toolId}` : undefined}
+        />
 
-      <main>
-        {trailer ? (
-          /* ───────── Trailer header (apps with a video) ───────── */
-          <section className="relative overflow-hidden border-b-2 border-ink bg-ink text-cream">
-            <div className="relative aspect-video w-full lg:absolute lg:inset-0 lg:aspect-auto">
-              {trailer.poster && <img src={trailer.poster} alt="" className="h-full w-full object-cover lg:ml-auto lg:w-[68%]" />}
-              <div className="absolute inset-0 bg-gradient-to-t from-ink via-ink/20 to-transparent lg:bg-gradient-to-r lg:from-ink lg:via-ink/85 lg:to-ink/0" />
-              <button
-                type="button"
-                onClick={() => setTrailerOpen(true)}
-                className="absolute left-1/2 top-1/2 inline-flex -translate-x-1/2 -translate-y-1/2 items-center gap-2 rounded-full border-2 border-cream/80 bg-ink/70 px-5 py-2.5 font-bold text-cream backdrop-blur transition hover:bg-sun hover:text-ink lg:bottom-10 lg:left-auto lg:right-10 lg:top-auto lg:translate-x-0 lg:translate-y-0"
-              >
-                <Play className="h-4 w-4 fill-current" /> Trailer
-              </button>
-            </div>
-            <div className="relative mx-auto flex max-w-7xl flex-col gap-5 px-4 pb-7 pt-2 lg:min-h-[500px] lg:justify-end lg:pb-12">
-              <div className="lg:max-w-[52%]">{titleBlock}</div>
-              <div className="lg:max-w-[60%]">{stats}</div>
-              {actions}
-            </div>
-          </section>
-        ) : (
-          /* ───────── Plain header (apps without a video) ───────── */
-          <section className="border-b-2 border-ink/10 bg-background">
-            <div className="mx-auto grid max-w-7xl items-center gap-6 px-4 py-7 lg:grid-cols-[minmax(0,1fr)_auto] lg:py-12">
-              <div className="flex min-w-0 flex-col gap-5">
-                {titleBlock}
-                {stats}
-                {actions}
+        {/* ───────── Hero ───────── */}
+        <section className={cn(CONTAINER, "pb-10 pt-6 md:pt-8")}>
+          <nav aria-label="Breadcrumb" className="mb-4 flex flex-wrap items-center gap-1.5 text-sm font-medium text-zinc-500 dark:text-zinc-400">
+            <Link to={isStudio ? "/studios" : "/ai-apps"} className={cn("underline underline-offset-4 hover:text-zinc-900 dark:hover:text-white", FOCUS_RING)}>
+              {isStudio ? "Studios" : "Business apps"}
+            </Link>
+            {category && !isStudio && (
+              <>
+                <span aria-hidden>›</span>
+                <Link to={`/ai-apps?goal=${goal.id}`} className={cn("underline underline-offset-4 hover:text-zinc-900 dark:hover:text-white", FOCUS_RING)}>{goal.name}</Link>
+                <span aria-hidden>›</span>
+                <Link to={`/ai-apps?category=${encodeURIComponent(category)}`} className={cn("underline underline-offset-4 hover:text-zinc-900 dark:hover:text-white", FOCUS_RING)}>{category}</Link>
+              </>
+            )}
+          </nav>
+          <ModernSteps flow="app" step={1} className="mb-8 max-w-3xl" />
+
+          <div className="flex flex-col gap-8 md:flex-row md:items-start md:justify-between md:gap-10">
+            <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4 }} className="min-w-0 flex-1 space-y-5 md:max-w-2xl">
+              <div className="flex items-center gap-4">
+                <AppIcon toolId={toolId ?? ""} category={category} name={name} size="lg" className="border-zinc-200 shadow-soft-sm dark:border-zinc-800 md:h-24 md:w-24" />
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="inline-flex items-center whitespace-nowrap rounded-full bg-ember px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-zinc-950">
+                      {typeLabel}
+                    </span>
+                    <span className="text-xs font-semibold text-zinc-400 dark:text-zinc-500">By EZYOURLIFE</span>
+                  </div>
+                  {customEyebrow && <p className="mt-1 text-sm font-semibold text-zinc-500 dark:text-zinc-400">{customEyebrow}</p>}
+                </div>
               </div>
-              <AppIcon toolId={id} category={category} name={name} size="xl" className="hidden !h-52 !w-52 rounded-[2rem] shadow-block lg:block [&>div]:text-5xl" />
+
+              <h1 className="font-display text-[2rem] font-extrabold leading-[1.08] sm:text-5xl md:text-4xl md:leading-tight xl:text-[3.4rem]">
+                {title}
+                {titleAccent && (
+                  <>
+                    {" "}
+                    <span className="text-transparent bg-clip-text bg-gradient-to-r from-orange-600 via-amber-500 to-rose-500">{titleAccent}</span>
+                  </>
+                )}
+              </h1>
+
+              {intro && <p className="max-w-xl whitespace-pre-line text-lg leading-relaxed text-zinc-600 dark:text-zinc-400">{intro}</p>}
+
+              <MetricsStrip
+                className="max-w-lg"
+                cells={[
+                  { value: creditCost > 0 ? creditLabel : "Free", label: creditCost > 0 ? "Pay per result" : "No cost" },
+                  { value: formatSummary(toolId) ?? OUTPUT_FORMAT[appKindOf(toolId, category)], label: "Format" },
+                  { value: "100 Free", label: "Starter credits", accent: true },
+                ]}
+              />
+            </motion.div>
+
+            <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, delay: 0.05 }} className="flex shrink-0 flex-col items-stretch gap-3 md:items-end">
+              <div className="flex flex-col gap-2.5 sm:flex-row md:gap-4">
+                {tryButton("w-full sm:w-auto")}
+                <button
+                  type="button"
+                  onClick={() => document.getElementById("preview-carousel")?.scrollIntoView({ behavior: "smooth", block: "start" })}
+                  className={cn(BTN_OUTLINE, "h-12 px-5")}
+                >
+                  Preview sample
+                </button>
+              </div>
+              <div className="flex items-center gap-3 md:self-end">
+                <button
+                  type="button"
+                  onClick={() => toolId && toggleFavorite(toolId, isFav)}
+                  aria-pressed={isFav}
+                  aria-label={isFav ? "Remove from saved" : "Save for later"}
+                  className="flex h-10 w-10 items-center justify-center rounded-full border border-zinc-200 bg-white text-zinc-600 transition hover:bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300"
+                >
+                  <Heart className={cn("h-4 w-4", isFav && "fill-rose-500 text-rose-500")} aria-hidden />
+                </button>
+                <ShareButton path={`/promo/${pageSlug}`} />
+              </div>
+              <p className="max-w-[280px] text-sm text-zinc-500 dark:text-zinc-400 md:text-right">
+                {user
+                  ? `Opening ${isStudio ? "a studio" : "an app"} is free. Credits are used only when it gives you a result.`
+                  : "Try with 100 free credits — no card needed."}
+              </p>
+            </motion.div>
+          </div>
+
+          <motion.div
+            id="preview-carousel"
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.45, delay: 0.1 }}
+            className="mt-10 min-w-0 scroll-mt-20"
+          >
+            <h2 className="mb-4 font-display text-xl font-bold md:text-2xl">Preview &amp; sample outputs</h2>
+            {slides.length > 0 ? (
+              <PreviewGallery slides={slides} altBase={name} />
+            ) : (
+              <IconHero name={name} toolId={toolId ?? ""} category={category} get={info.get} />
+            )}
+          </motion.div>
+        </section>
+
+        {/* ───────── About this app/studio ───────── */}
+        <section className={cn(CONTAINER, "pb-12 md:pb-16")}>
+          <AboutCard
+            title={`About this ${isStudio ? "studio" : "app"}`}
+            description={intro}
+            giveItems={[info.give]}
+            getItems={[info.get, kind.line, creditCost > 0 ? `${creditLabel} each time it gives you a result — nothing charged if it fails` : "Free to use, every time"]}
+            tags={[category, goal.name, isStudio ? "Guided studio" : "No install needed", ...chips].filter(Boolean).slice(0, 6)}
+          />
+        </section>
+
+        {/* ───────── Trust logos (only when real logos are added in admin) ───────── */}
+        {trustLogos.length > 0 && (
+          <section className={cn(CONTAINER, "pt-4")}>
+            <p className="mb-4 text-center text-xs font-bold uppercase tracking-[0.18em] text-zinc-500 dark:text-zinc-400">Used by</p>
+            <div className="flex flex-wrap items-center justify-center gap-x-10 gap-y-4">
+              {trustLogos.map((l) => <TrustLogo key={l.name} name={l.name} url={l.url} />)}
             </div>
           </section>
         )}
 
-        <div className="mx-auto max-w-7xl px-4 py-6 lg:grid lg:grid-cols-[minmax(0,1fr)_320px] lg:gap-14 lg:py-10">
-          <div className="min-w-0 space-y-10">
-            {/* Screenshots: one row that scrolls sideways, trailer first */}
-            {(shots.length > 0 || trailer) && (
-              <Shelf className="-mt-2">
-                {trailer && (
-                  <button
-                    type="button"
-                    onClick={() => setTrailerOpen(true)}
-                    className="relative h-56 shrink-0 snap-start overflow-hidden rounded-2xl border-2 border-ink bg-ink shadow-block-sm sm:h-64 lg:h-72"
-                    aria-label={`Play the ${name} trailer`}
-                  >
-                    {trailer.poster && <img src={trailer.poster} alt="" className="h-full w-auto object-cover" />}
-                    <span className="absolute inset-0 flex items-center justify-center bg-ink/30">
-                      <span className="flex h-14 w-14 items-center justify-center rounded-full border-2 border-ink bg-sun shadow-block-sm">
-                        <Play className="ml-0.5 h-6 w-6 fill-ink text-ink" />
-                      </span>
-                    </span>
-                  </button>
-                )}
-                {shots.map((src, i) => (
-                  <button
-                    key={src}
-                    type="button"
-                    onClick={() => setShot(i + shotOffset)}
-                    className="h-56 shrink-0 snap-start overflow-hidden rounded-2xl border-2 border-ink bg-sand shadow-block-sm transition hover:-translate-y-0.5 sm:h-64 lg:h-72"
-                    aria-label={`Open screenshot ${i + 1}`}
-                  >
-                    <img src={src} alt={`${name} screenshot ${i + 1}`} loading={i < 2 ? "eager" : "lazy"} className="h-full w-auto object-cover" />
-                  </button>
-                ))}
-              </Shelf>
-            )}
-
-            {/* About this app */}
-            <section>
-              <button type="button" onClick={() => setAboutOpen(true)} className="group flex w-full items-center justify-between gap-3 text-left">
-                <h2 className="font-display text-xl font-bold sm:text-2xl">About this app</h2>
-                <span className="flex h-10 w-10 items-center justify-center rounded-full border-2 border-ink bg-card transition group-hover:bg-sun">
-                  <ArrowRight className="h-4 w-4" />
-                </span>
-              </button>
-              {tagline && <p className="mt-3 font-display text-lg font-bold leading-snug">{tagline}</p>}
-              <p className="mt-2 line-clamp-4 whitespace-pre-line text-[15px] leading-relaxed text-foreground/85">{intro}</p>
-              {updated && (
-                <div className="mt-5">
-                  <p className="text-sm font-bold">Updated on</p>
-                  <p className="text-sm text-muted-foreground">{updated}</p>
+        {/* ───────── Features (curated pages) ───────── */}
+        {features.length > 0 && (
+          <section className={cn(CONTAINER, "py-12 md:py-16")}>
+            <h2 className="mb-6 font-display text-2xl font-bold md:text-[2rem]">What you get</h2>
+            <div className={cn(ROW_CLASS, "md:grid-cols-3 md:gap-5")}>
+              {features.slice(0, 8).map((f) => (
+                <div key={f.title} className={cn("flex flex-col gap-2 p-5", CARD, CARD_ITEM)}>
+                  <div className="mb-1 flex h-12 w-12 items-center justify-center rounded-2xl bg-orange-100 dark:bg-orange-950">
+                    <Check className="h-5 w-5 text-orange-700 dark:text-orange-300" aria-hidden />
+                  </div>
+                  <h3 className="text-[18px] font-bold leading-snug">{f.title}</h3>
+                  <p className="text-[15px] leading-relaxed text-zinc-600 dark:text-zinc-400">{f.body}</p>
                 </div>
-              )}
-              {tags.length > 0 && (
-                <ul className="mt-5 flex flex-wrap gap-2">
-                  {tags.map((c) => (
-                    <li key={c}>
-                      <Link
-                        to={`/ai-apps?q=${encodeURIComponent(c)}`}
-                        className="inline-flex rounded-full border-2 border-ink bg-card px-3.5 py-1.5 text-sm font-semibold transition hover:bg-sun"
-                      >
-                        {c}
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </section>
+              ))}
+            </div>
+          </section>
+        )}
 
-            {/* What you give and get (the brand's own block) */}
-            <section className="space-y-4">
-              <GiveGet give={info.give} get={info.get} />
-              <div className="border-l-[6px] border-ink pl-3">
-                <p className="text-[15px] font-bold">{kind.title}</p>
-                <p className="text-sm text-muted-foreground">{kind.line}</p>
-              </div>
-            </section>
-
-            {/* Curated feature cards */}
-            {features.length > 0 && (
-              <section>
-                <h2 className="mb-4 font-display text-xl font-bold sm:text-2xl">What you get</h2>
-                <Shelf>
-                  {features.slice(0, 8).map((f) => (
-                    <div key={f.title} className="block-card flex w-[78%] shrink-0 snap-start flex-col gap-2 p-5 sm:w-[46%] xl:w-[31%]" style={{ background: `color-mix(in srgb, ${goal.color} 38%, hsl(var(--card)))` }}>
-                      <h3 className="font-body text-[17px] font-bold leading-snug">{f.title}</h3>
-                      <p className="text-[15px] leading-relaxed text-ink/85">{f.body}</p>
-                    </div>
-                  ))}
-                </Shelf>
-              </section>
-            )}
-
-            {/* Safety and payments (where Play shows "Data safety") */}
-            <section>
-              <h2 className="font-display text-xl font-bold sm:text-2xl">Safety and payments</h2>
-              <p className="mt-2 text-[15px] text-muted-foreground">How {name} handles your work and your money.</p>
-              <ul className="mt-4 divide-y-2 divide-ink/10 rounded-2xl border-2 border-ink bg-card p-2 shadow-block-sm">
-                {SAFETY.map(({ Icon, title: t, body }) => (
-                  <li key={t} className="flex items-start gap-3 p-3">
-                    <Icon className="mt-0.5 h-5 w-5 shrink-0" />
-                    <div>
-                      <p className="font-bold">{t}</p>
-                      <p className="text-sm text-muted-foreground">{body}</p>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            </section>
-
-            {/* Price (where Play shows ratings): the real cost, and what each pack buys */}
-            <section>
-              <div className="flex items-center justify-between gap-3">
-                <h2 className="font-display text-xl font-bold sm:text-2xl">Price and packs</h2>
-                <Link to="/credits" className="flex h-10 w-10 items-center justify-center rounded-full border-2 border-ink bg-card transition hover:bg-sun" aria-label="See credit packs">
-                  <ArrowRight className="h-4 w-4" />
-                </Link>
-              </div>
-              <div className="mt-4 grid gap-6 rounded-2xl border-2 border-ink bg-card p-5 shadow-block-sm sm:grid-cols-[auto_minmax(0,1fr)] sm:items-center">
-                <div>
-                  <p className="font-display text-6xl font-extrabold leading-none">
-                    <NumberTicker value={Math.max(1, creditCost)} />
-                  </p>
-                  <p className="mt-2 font-bold">{creditCost === 1 ? "credit" : "credits"} per result</p>
-                  <p className="text-sm text-muted-foreground">About {perResult}. New accounts get 100 free credits.</p>
-                </div>
-                <ul className="space-y-1.5">
-                  {CREDIT_PACKS.map((p) => {
-                    const runs = Math.floor(p.credits / Math.max(1, creditCost));
-                    const max = Math.floor(CREDIT_PACKS[CREDIT_PACKS.length - 1].credits / Math.max(1, creditCost));
-                    return (
-                      <li key={p.id} className="grid grid-cols-[3.5rem_minmax(0,1fr)_5.5rem] items-center gap-2 text-sm">
-                        <span className="font-bold">₹{p.inr}</span>
-                        <span className="h-2.5 overflow-hidden rounded-full border border-ink/30 bg-sand">
-                          <span className="block h-full rounded-full bg-ink" style={{ width: `${Math.max(4, (runs / Math.max(1, max)) * 100)}%` }} />
-                        </span>
-                        <span className="text-right text-muted-foreground">{runs.toLocaleString("en-IN")} results</span>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </div>
-            </section>
-
-            {/* How it works: one row of steps */}
-            <section>
-              <h2 className="mb-4 font-display text-xl font-bold sm:text-2xl">How it works</h2>
-              <Shelf>
+        {/* ───────── How it works + price ───────── */}
+        <section ref={howRef} id="how-it-works" className="scroll-mt-20 py-12 md:py-16">
+          <div className={cn(CONTAINER, "grid gap-6 lg:grid-cols-3")}>
+            <div className={cn("min-w-0 p-6 md:p-8 lg:col-span-2", CARD)}>
+              <h2 className="font-display text-2xl font-bold md:text-3xl">How it works</h2>
+              <div className={cn(ROW_CLASS, "mt-5 md:grid-cols-3 md:gap-5")}>
                 {howSteps.map((s, i) => (
-                  <div
-                    key={s.title + i}
-                    className="flex w-[78%] shrink-0 snap-start flex-col gap-2.5 rounded-2xl border-2 border-ink p-5 shadow-block-sm sm:w-[44%] xl:w-[31%]"
-                    style={{ background: `color-mix(in srgb, ${goal.color} 38%, hsl(var(--card)))` }}
-                  >
-                    <span className="flex h-10 w-10 items-center justify-center rounded-full border-2 border-ink bg-sun font-display font-extrabold">{i + 1}</span>
+                  <div key={s.title + i} className={cn("flex flex-col gap-2.5 rounded-2xl border border-zinc-200 p-5 dark:border-zinc-800", CARD_ITEM)}>
+                    <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-orange-100 font-display text-lg font-extrabold text-orange-700 dark:bg-orange-950 dark:text-orange-300">{i + 1}</span>
                     <h3 className="text-[17px] font-bold leading-snug">{s.title}</h3>
-                    <p className="text-[15px] leading-relaxed text-ink/85">{s.body}</p>
+                    <p className="text-[15px] leading-relaxed text-zinc-600 dark:text-zinc-400">{s.body}</p>
                   </div>
                 ))}
-              </Shelf>
-            </section>
-          </div>
+              </div>
+            </div>
 
-          {/* ───────── Side column: support and similar apps ───────── */}
-          <aside className="mt-10 min-w-0 space-y-9 lg:mt-0">
-            <details className="group rounded-2xl border-2 border-ink bg-card p-4 shadow-block-sm">
-              <summary className="flex cursor-pointer list-none items-center justify-between font-display text-lg font-bold">
-                App support <ChevronDown className="h-5 w-5 transition group-open:rotate-180" />
-              </summary>
-              <ul className="mt-3 space-y-3 text-sm">
-                <li>
-                  <a href="mailto:support@ezyourlife.com" className="flex items-center gap-2 font-semibold hover:underline">
-                    <Mail className="h-4 w-4" /> support@ezyourlife.com
-                  </a>
-                </li>
-                <li>
-                  <Link to="/#request-tool" className="font-semibold hover:underline">
-                    Ask us for a new app
-                  </Link>
-                </li>
-                <li>
-                  <Link to="/credits" className="font-semibold hover:underline">
-                    Credit packs and prices
-                  </Link>
-                </li>
-              </ul>
-            </details>
-            <AppList title="Similar apps" to={`/ai-apps?category=${encodeURIComponent(category)}`} apps={related} />
-            <AppList title={`More in ${goal.name}`} to={`/ai-apps?goal=${goal.id}`} apps={sameGoal} />
-          </aside>
+            <div className="flex min-w-0 flex-col rounded-2xl bg-zinc-950 p-6 text-white shadow-soft-lg dark:bg-zinc-900 md:p-8">
+              <p className="text-xs font-bold uppercase tracking-[0.18em] text-amber-400">Price</p>
+              <p className="mt-3 font-display text-5xl font-extrabold tracking-tight">
+                {creditCost}
+                <span className="ml-2 text-xl font-bold text-white/85">credit{creditCost === 1 ? "" : "s"}</span>
+              </p>
+              <p className="mt-2 text-[15px] text-white/90">each time {name} gives you a result. If it fails, you are not charged.</p>
+              <p className="mt-3 text-[15px] text-white/90">
+                Credit packs start at ₹{minPack.inr} for {minPack.credits} credits. New accounts get 100 free credits.
+              </p>
+              <div className="mt-6 space-y-2.5 lg:mt-auto lg:pt-6">
+                <button type="button" onClick={handleUseIt} className={cn(BTN_PRIMARY, "h-12 w-full")}>
+                  Try it now <ArrowRight className="h-4 w-4" aria-hidden />
+                </button>
+                <Link to="/credits" className={cn(BTN_OUTLINE, "h-12 w-full border-white/25 bg-transparent text-white hover:bg-white/10")}>
+                  See credit packs
+                </Link>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* ───────── Related ───────── */}
+        {related.length > 0 && (
+          <section className="border-y border-zinc-200 bg-zinc-50 py-12 dark:border-zinc-800 dark:bg-zinc-950/40 md:py-16">
+            <div className={CONTAINER}>
+              <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
+                <div>
+                  <h2 className="font-display text-2xl font-bold md:text-3xl">Use it with</h2>
+                  <p className="mt-1 text-[15px] text-zinc-600 dark:text-zinc-400">More {category} {isStudio ? "studios" : "apps"} people use alongside this one.</p>
+                </div>
+                <Link to={isStudio ? "/studios" : `/ai-apps?category=${encodeURIComponent(category)}`} className={cn(BTN_OUTLINE, "h-9 px-3 text-sm")}>
+                  See all <ArrowRight className="h-4 w-4" aria-hidden />
+                </Link>
+              </div>
+              <div className={cn(ROW_CLASS, "md:grid-cols-3 lg:grid-cols-6")}>
+                {related.map((t) => (
+                  <ToolCard key={t.id} tool={t} size="md" className={CARD_ITEM} />
+                ))}
+              </div>
+            </div>
+          </section>
+        )}
+
+        {/* ───────── Final CTA + guarantees ───────── */}
+        <section className="py-12 md:py-16">
+          <div className={CONTAINER}>
+            <div className="flex flex-col items-start justify-between gap-6 rounded-3xl ez-on-dark ez-lit border border-white/10 p-6 text-white shadow-soft-lg md:flex-row md:items-center md:p-10">
+              <div className="min-w-0">
+                <h2 className="font-display text-2xl font-extrabold md:text-3xl">{row?.final_cta_title ?? `Ready to try ${name}?`}</h2>
+                <p className="mt-2 text-foreground/80">
+                  {row?.final_cta_subtitle ?? (creditCost > 0 ? `Pay only for results: ${creditLabel} each. Failed runs are never charged.` : "Free to use.")}
+                </p>
+              </div>
+              {tryButton("w-full border-foreground bg-foreground text-background hover:opacity-90 md:w-auto")}
+            </div>
+
+            <div className={cn(ROW_CLASS, "mt-10 md:grid-cols-4 md:gap-5")}>
+              {GUARANTEES.map(({ Icon, title: t, body }) => (
+                <div key={t} className={cn("flex items-start gap-3 p-4", CARD, CARD_ITEM)}>
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-orange-100 dark:bg-orange-950">
+                    <Icon className="h-5 w-5 text-orange-700 dark:text-orange-300" aria-hidden />
+                  </div>
+                  <div>
+                    <p className="font-bold">{t}</p>
+                    <p className="text-[15px] text-zinc-600 dark:text-zinc-400">{body}</p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        {/* Phone: keep the main action in reach, offset above the modern tab bar */}
+        <div className="sticky bottom-[76px] z-30 mx-4 mb-4 flex items-center justify-between gap-3 rounded-2xl border border-zinc-200 bg-[#FAF7F0]/95 p-2.5 pl-4 shadow-soft backdrop-blur-[14px] dark:border-zinc-800 dark:bg-[#17130F]/95 md:hidden">
+          <span className="min-w-0 truncate font-bold">{name}</span>
+          <button type="button" onClick={handleUseIt} className={cn(BTN_PRIMARY, "h-10 shrink-0 px-4 text-sm")}>
+            {isStudio ? "Launch" : "Try it"} <ArrowRight className="h-4 w-4" aria-hidden />
+          </button>
         </div>
 
-        {/* ───────── Ratings & Reviews ───────── */}
-        {toolId && (
-          <div className="mx-auto max-w-7xl border-t-2 border-ink/10 px-4 py-10">
-            <AppReviews toolId={toolId} />
-          </div>
-        )}
-      </main>
+        <LoginPromptDialog open={loginOpen} onOpenChange={setLoginOpen} returnTo={`/promo/${pageSlug}?launch=1`} />
+        <LoginPromptDialog open={favLoginOpen} onOpenChange={setFavLoginOpen} returnTo={`/promo/${pageSlug}`} />
+      </ModernPage>
+    </MotionConfig>
+  );
+}
 
-      {/* Phone: keep the main action in reach */}
-      <div className="sticky bottom-[76px] z-30 mb-4 ml-4 mr-[72px] flex items-center justify-between gap-3 rounded-2xl border-2 border-ink bg-card p-2.5 pl-4 shadow-block md:hidden">
-        <span className="min-w-0 truncate font-bold">{name}</span>
-        <Button size="sm" onClick={handleUseIt} className="h-10 shrink-0">
-          Open <ArrowRight className="h-4 w-4" />
-        </Button>
-      </div>
+// A trust-logo image that falls back to the company's name if its URL 404s.
+function TrustLogo({ name, url }: { name: string; url?: string }) {
+  const [broken, setBroken] = useState(false);
+  if (!url || broken) {
+    return <span className="font-semibold text-zinc-500 dark:text-zinc-400">{name}</span>;
+  }
+  return <img src={url} alt={name} className="h-7 object-contain" loading="lazy" onError={() => setBroken(true)} />;
+}
 
-      <SEOFooter />
-
-      <Dialog open={aboutOpen} onOpenChange={setAboutOpen}>
-        <DialogContent className="max-h-[85dvh] overflow-y-auto border-2 border-ink sm:max-w-xl">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-3 text-left">
-              <AppIcon toolId={id} category={category} name={name} size="sm" />
-              <span>
-                <span className="block font-display text-lg">{name}</span>
-                <span className="block text-sm font-normal text-muted-foreground">About this app</span>
-              </span>
-            </DialogTitle>
-            <DialogDescription className="sr-only">Everything about {name}</DialogDescription>
-          </DialogHeader>
-          <p className="whitespace-pre-line text-[15px] leading-relaxed">{intro}</p>
-          {subtitle && subtitle !== intro && <p className="text-[15px] leading-relaxed text-muted-foreground">{subtitle}</p>}
-          <ol className="list-decimal space-y-1 pl-5 text-[15px]">
-            {howSteps.map((s) => (
-              <li key={s.title}>
-                <span className="font-bold">{s.title}.</span> {s.body}
-              </li>
-            ))}
-          </ol>
-          <dl className="grid grid-cols-2 gap-3 rounded-xl border-2 border-ink/15 p-3 text-sm">
-            <div>
-              <dt className="font-bold">Price</dt>
-              <dd className="text-muted-foreground">
-                {Math.max(1, creditCost)} {creditCost === 1 ? "credit" : "credits"} per result
-              </dd>
-            </div>
-            <div>
-              <dt className="font-bold">Category</dt>
-              <dd className="text-muted-foreground">{category || goal.name}</dd>
-            </div>
-            {updated && (
-              <div>
-                <dt className="font-bold">Updated on</dt>
-                <dd className="text-muted-foreground">{updated}</dd>
-              </div>
-            )}
-            <div>
-              <dt className="font-bold">Made by</dt>
-              <dd className="text-muted-foreground">EZYOURLIFE</dd>
-            </div>
-          </dl>
-          <Button size="lg" onClick={handleUseIt} className="h-12 w-full">
-            Open the app <ArrowRight className="h-4 w-4" />
-          </Button>
-        </DialogContent>
-      </Dialog>
-
-      <Dialog open={trailerOpen} onOpenChange={setTrailerOpen}>
-        <DialogContent className="max-w-4xl overflow-hidden border-2 border-ink bg-ink p-0">
-          <DialogHeader className="sr-only">
-            <DialogTitle>{name} trailer</DialogTitle>
-            <DialogDescription>A short look at {name}</DialogDescription>
-          </DialogHeader>
-          {trailerOpen && trailer && (
-            <div className="aspect-video w-full bg-ink">
-              {trailer.kind === "video" ? (
-                <video src={trailer.src} poster={trailer.poster ?? undefined} controls autoPlay playsInline className="h-full w-full" />
-              ) : (
-                <img src={trailer.src} alt={`${name} trailer`} className="h-full w-full object-contain" />
-              )}
-            </div>
-          )}
-        </DialogContent>
-      </Dialog>
-
-      <ImageLightbox images={lightboxImages} index={shot} onIndexChange={setShot} onClose={() => setShot(null)} label={`${name} screenshots`} />
-      <LoginPromptDialog open={loginOpen} onOpenChange={setLoginOpen} returnTo={`/promo/${pageSlug}?launch=1`} />
+// Shown when an app has no screenshots yet: its icon on the colour of its goal.
+function IconHero({ name, toolId, category, get }: { name: string; toolId: string; category: string; get: string }) {
+  return (
+    <div className="relative mx-auto flex aspect-[4/3] w-full max-w-xl flex-col items-center justify-center overflow-hidden rounded-3xl border border-zinc-200 bg-white p-8 text-center shadow-soft-lg dark:border-zinc-800 dark:bg-zinc-900">
+      <div aria-hidden className="absolute -right-10 -top-10 h-40 w-40 rounded-full bg-orange-100 dark:bg-orange-950/60" />
+      <div aria-hidden className="absolute -bottom-12 -left-8 h-36 w-36 rounded-full bg-amber-100 dark:bg-amber-950/40" />
+      <AppIcon toolId={toolId} category={category} name={name} size="xl" className="relative border-zinc-200 shadow-soft-sm dark:border-zinc-800" />
+      <p className="relative mt-6 font-display text-2xl font-extrabold md:text-3xl">{name}</p>
+      <p className={cn("relative mt-2 rounded-full px-3 py-1 text-sm font-bold", CARD)}>You get {get}</p>
     </div>
   );
 }
 
-/** Play's side list on wide screens; one sideways row of app tiles on phones. */
-function AppList({ title, to, apps }: { title: string; to: string; apps: CatalogTool[] }) {
-  if (!apps.length) return null;
+// A sample/preview image that falls back to a gradient card instead of a broken <img> if its URL 404s.
+function SafePreviewImage({ src, alt, className }: { src: string; alt: string; className?: string }) {
+  const [broken, setBroken] = useState(false);
+  if (broken) {
+    return (
+      <div className={cn("flex items-center justify-center bg-gradient-to-br from-orange-100 to-amber-100 p-4 text-center text-sm font-bold text-orange-700 dark:from-orange-950 dark:to-amber-950 dark:text-orange-300", className)}>
+        {alt}
+      </div>
+    );
+  }
+  return <img src={src} alt={alt} loading="lazy" onError={() => setBroken(true)} className={className} />;
+}
+
+// Phones keep the single-image swipe carousel; desktop shows every sample at once in a grid —
+// the full Play Store "Preview & sample outputs" section, not one image at a time.
+function PreviewGallery({ slides, altBase }: { slides: GalleryImage[]; altBase: string }) {
+  const isMobile = useIsMobile();
+  return isMobile ? <HeroCarousel slides={slides} altBase={altBase} /> : <PreviewGrid slides={slides} altBase={altBase} />;
+}
+
+function PreviewGrid({ slides, altBase }: { slides: GalleryImage[]; altBase: string }) {
+  const [zoomIdx, setZoomIdx] = useState<number | null>(null);
+  const zoomed = zoomIdx !== null ? slides[zoomIdx] : null;
   return (
-    <section>
-      <Link to={to} className="group mb-3 flex items-center justify-between gap-3">
-        <h2 className="font-display text-lg font-bold">{title}</h2>
-        <span className="flex h-9 w-9 items-center justify-center rounded-full border-2 border-ink bg-card transition group-hover:bg-sun">
-          <ArrowRight className="h-4 w-4" />
-        </span>
-      </Link>
-      <ul className="-mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-2 [scrollbar-width:none] lg:mx-0 lg:block lg:space-y-1 lg:overflow-visible lg:px-0 [&::-webkit-scrollbar]:hidden">
-        {apps.map((t) => (
-          <li key={t.id} className="w-[132px] shrink-0 snap-start lg:w-auto">
-            <Link to={appPagePath(t)} className="flex flex-col gap-2 rounded-xl p-1 transition hover:bg-sand lg:flex-row lg:items-center lg:gap-3 lg:p-2">
-              <AppIcon toolId={t.id} category={t.category} name={t.name} size="md" className="!h-[124px] !w-[124px] lg:!h-14 lg:!w-14" />
-              <span className="min-w-0">
-                <span className="line-clamp-2 text-sm font-bold leading-snug">{t.name}</span>
-                <span className="block truncate text-xs text-muted-foreground">{t.category}</span>
-              </span>
-            </Link>
-          </li>
+    <>
+      <div className="grid gap-5 md:grid-cols-3">
+        {slides.map((s, i) => (
+          <button
+            key={s.url + i}
+            type="button"
+            onClick={() => setZoomIdx(i)}
+            className="group relative overflow-hidden rounded-2xl border border-zinc-200 bg-white p-2 text-left shadow-soft-sm transition hover:shadow-soft-lg dark:border-zinc-800 dark:bg-zinc-900 md:min-h-[240px]"
+          >
+            <div className="relative aspect-[4/3] w-full overflow-hidden rounded-xl bg-zinc-100 dark:bg-zinc-800">
+              <SafePreviewImage
+                src={s.url}
+                alt={s.caption ? `${altBase} — ${s.caption}` : `${altBase} — sample ${i + 1}`}
+                className="absolute inset-0 h-full w-full cursor-zoom-in object-cover transition group-hover:scale-[1.03]"
+              />
+            </div>
+            {s.caption && (
+              <span className={cn("absolute bottom-3 left-3 z-10 rounded-full px-3 py-1 text-xs font-bold", CARD)}>{s.caption}</span>
+            )}
+          </button>
         ))}
-      </ul>
-    </section>
+      </div>
+
+      <Dialog open={!!zoomed} onOpenChange={(v) => !v && setZoomIdx(null)}>
+        <DialogContent className="max-w-2xl border-zinc-200 bg-white p-2 dark:border-zinc-800 dark:bg-zinc-900">
+          {zoomed && (
+            <>
+              <SafePreviewImage
+                src={zoomed.url}
+                alt={zoomed.caption ? `${altBase} — ${zoomed.caption}` : `${altBase} — sample ${(zoomIdx ?? 0) + 1}`}
+                className="max-h-[75vh] w-full rounded-2xl object-contain"
+              />
+              {zoomed.caption && <p className="px-1 pb-1 text-sm font-semibold text-zinc-600 dark:text-zinc-400">{zoomed.caption}</p>}
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}
+
+// App Store-style carousel: auto-advances, arrows, dots and swipe.
+function HeroCarousel({ slides, altBase }: { slides: GalleryImage[]; altBase: string }) {
+  const [idx, setIdx] = useState(0);
+  const [paused, setPaused] = useState(false);
+  const [zoomed, setZoomed] = useState(false);
+  const [brokenUrls, setBrokenUrls] = useState<Set<string>>(new Set());
+  const touchX = useRef<number | null>(null);
+  const count = slides.length;
+
+  useEffect(() => {
+    if (count <= 1 || paused) return;
+    const t = setInterval(() => setIdx((i) => (i + 1) % count), 4500);
+    return () => clearInterval(t);
+  }, [count, paused]);
+
+  const go = (next: number) => setIdx(((next % count) + count) % count);
+  const current = slides[idx];
+  const markBroken = (url: string) => setBrokenUrls((prev) => new Set(prev).add(url));
+  const currentAlt = current.caption ? `${altBase} — ${current.caption}` : `${altBase} — image ${idx + 1}`;
+
+  return (
+    <div
+      className="relative"
+      onMouseEnter={() => setPaused(true)}
+      onMouseLeave={() => setPaused(false)}
+      onTouchStart={(e) => {
+        touchX.current = e.touches[0].clientX;
+        setPaused(true);
+      }}
+      onTouchEnd={(e) => {
+        if (touchX.current == null) return;
+        const dx = e.changedTouches[0].clientX - touchX.current;
+        if (Math.abs(dx) > 40) go(idx + (dx < 0 ? 1 : -1));
+        touchX.current = null;
+      }}
+    >
+      <div className="overflow-hidden rounded-3xl border border-zinc-200 bg-white p-2.5 shadow-soft-lg dark:border-zinc-800 dark:bg-zinc-900">
+        <div className="relative aspect-[4/3] w-full overflow-hidden rounded-2xl border border-zinc-200 bg-zinc-100 dark:border-zinc-800 dark:bg-zinc-800">
+          <AnimatePresence mode="wait" initial={false}>
+            {brokenUrls.has(current.url) ? (
+              <motion.div
+                key={current.url + idx}
+                className="absolute inset-0 flex items-center justify-center bg-gradient-to-br from-orange-100 to-amber-100 p-4 text-center text-sm font-bold text-orange-700 dark:from-orange-950 dark:to-amber-950 dark:text-orange-300"
+                initial={{ opacity: 0, x: 30 }}
+                animate={{ opacity: 1, x: 0 }}
+                exit={{ opacity: 0, x: -30 }}
+                transition={{ duration: 0.45, ease: [0.25, 0.46, 0.45, 0.94] }}
+              >
+                {currentAlt}
+              </motion.div>
+            ) : (
+              <motion.img
+                key={current.url + idx}
+                src={current.url}
+                alt={currentAlt}
+                onClick={() => setZoomed(true)}
+                onError={() => markBroken(current.url)}
+                className="absolute inset-0 h-full w-full cursor-zoom-in object-cover"
+                initial={{ opacity: 0, x: 30 }}
+                animate={{ opacity: 1, x: 0 }}
+                exit={{ opacity: 0, x: -30 }}
+                transition={{ duration: 0.45, ease: [0.25, 0.46, 0.45, 0.94] }}
+              />
+            )}
+          </AnimatePresence>
+
+          {current.caption && (
+            <div className={cn("absolute bottom-3 left-3 z-10 rounded-full px-3 py-1 text-xs font-bold", CARD)}>
+              {current.caption}
+            </div>
+          )}
+
+          <Dialog open={zoomed} onOpenChange={setZoomed}>
+            <DialogContent className="max-w-2xl border-zinc-200 bg-white p-2 dark:border-zinc-800 dark:bg-zinc-900">
+              <SafePreviewImage src={current.url} alt={currentAlt} className="max-h-[75vh] w-full rounded-2xl object-contain" />
+              {current.caption && <p className="px-1 pb-1 text-sm font-semibold text-zinc-600 dark:text-zinc-400">{current.caption}</p>}
+            </DialogContent>
+          </Dialog>
+
+          {count > 1 && (
+            <>
+              <button
+                type="button"
+                aria-label="Previous image"
+                onClick={() => go(idx - 1)}
+                className={cn("absolute left-2 top-1/2 z-10 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full transition hover:bg-orange-100 dark:hover:bg-orange-950", CARD)}
+              >
+                <ChevronLeft className="h-5 w-5" aria-hidden />
+              </button>
+              <button
+                type="button"
+                aria-label="Next image"
+                onClick={() => go(idx + 1)}
+                className={cn("absolute right-2 top-1/2 z-10 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full transition hover:bg-orange-100 dark:hover:bg-orange-950", CARD)}
+              >
+                <ChevronRight className="h-5 w-5" aria-hidden />
+              </button>
+            </>
+          )}
+        </div>
+
+        {count > 1 && (
+          <div className="mt-2.5 flex items-center justify-center gap-1">
+            {slides.map((s, i) => (
+              <button
+                key={s.url + i}
+                type="button"
+                aria-label={`Show image ${i + 1}`}
+                aria-current={i === idx}
+                onClick={() => setIdx(i)}
+                className="flex h-6 items-center px-1"
+              >
+                <span
+                  className={cn(
+                    "block h-1.5 rounded-full transition-all",
+                    i === idx ? "w-6 bg-orange-600" : "w-1.5 bg-zinc-300 hover:bg-zinc-400 dark:bg-zinc-700 dark:hover:bg-zinc-600",
+                  )}
+                />
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
   );
 }

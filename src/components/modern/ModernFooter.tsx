@@ -1,16 +1,19 @@
 import { Link } from "react-router-dom";
 import { useAppCountLabel } from "@/lib/appCount";
 import { GOALS } from "@/data/goals";
-import { FOOTER_COMPANY_LINKS, FOOTER_EARN_LINKS, FOOTER_MAKE_LINKS, FOOTER_SPECIAL_LINKS, NAV_SECTIONS } from "@/components/brand/nav";
+import { FOOTER_COMPANY_LINKS, FOOTER_EARN_LINKS, FOOTER_MAKE_LINKS, FOOTER_SPECIAL_LINKS } from "@/components/brand/nav";
 import { cn } from "@/lib/utils";
 import { ModernLogo } from "./ModernHeader";
 import { CONTAINER, FOCUS_RING } from "./styles";
 
-/** Footer of the modern pages: the same link columns as the site footer, in the quiet modern style. */
+/**
+ * Footer of the modern pages: the brand and its promise, five link columns (the same links as the
+ * site footer, from src/components/brand/nav.ts), and the name set very large along the bottom.
+ */
 export function ModernFooter() {
   const countLabel = useAppCountLabel();
-  const head = "font-display text-xs font-bold uppercase tracking-wider text-ink";
-  const link = cn("block rounded py-0.5 text-sm text-ink/60 transition hover:text-ink", FOCUS_RING);
+  const head = "text-[11px] font-semibold uppercase tracking-[0.16em] text-foreground";
+  const link = cn("inline-block rounded py-1 text-[13.5px] text-muted-foreground transition hover:text-foreground", FOCUS_RING);
   const columns = [
     { title: "Business apps", links: [...GOALS.filter((g) => g.id !== "more").map((g) => ({ to: `/ai-apps?goal=${g.id}`, label: g.name })), { to: "/ai-apps", label: `All ${countLabel} apps` }] },
     { title: "Websites and cards", links: FOOTER_MAKE_LINKS },
@@ -19,38 +22,51 @@ export function ModernFooter() {
     { title: "Company", links: FOOTER_COMPANY_LINKS },
   ];
   return (
-    <footer className="border-t-2 border-ink py-10 text-xs text-ink/60">
-      <div className={CONTAINER}>
-        <div className="grid grid-cols-2 gap-x-6 gap-y-8 md:grid-cols-3 lg:grid-cols-5">
-          {columns.map((c) => (
-            <div key={c.title} className="space-y-3">
-              <h3 className={head}>{c.title}</h3>
-              <ul>
-                {c.links.map((l) => (
-                  <li key={l.to}>
-                    <Link to={l.to} className={link}>
-                      {l.label}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ))}
+    <footer className="relative mt-10 overflow-hidden border-t border-border">
+      <div className={cn(CONTAINER, "pt-16")}>
+        <div className="grid gap-12 lg:grid-cols-[1.1fr_3fr]">
+          <div className="max-w-xs space-y-5">
+            <ModernLogo />
+            <p className="text-[14px] leading-relaxed text-muted-foreground">
+              Business apps, websites and cards for small businesses in India. Pay only when an app gives you a result.
+            </p>
+            <Link
+              to="/auth?mode=signup"
+              className={cn("inline-flex items-center gap-2 rounded-full border border-border px-4 py-2 text-[13px] font-semibold transition hover:bg-secondary", FOCUS_RING)}
+            >
+              <span className="h-1.5 w-1.5 rounded-full bg-ember" aria-hidden />
+              100 free credits to start
+            </Link>
+          </div>
+          <div className="grid grid-cols-2 gap-x-6 gap-y-10 sm:grid-cols-3 lg:grid-cols-5">
+            {columns.map((c) => (
+              <nav key={c.title} aria-label={c.title} className="space-y-3">
+                <h3 className={head}>{c.title}</h3>
+                <ul>
+                  {c.links.map((l) => (
+                    <li key={l.to}>
+                      <Link to={l.to} className={link}>
+                        {l.label}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </nav>
+            ))}
+          </div>
         </div>
 
-        <div className="mt-10 flex flex-col items-center justify-between gap-4 border-t-2 border-ink/20 pt-6 sm:flex-row">
-          <div className="flex flex-col items-center gap-3 text-center sm:flex-row sm:text-left">
-            <ModernLogo className="text-zinc-900 dark:text-white" />
-            <p className="max-w-md">Business apps, websites and cards for small businesses in India — pay only for what you use. &copy; 2026 EZYOURLIFE.</p>
-          </div>
-          <nav aria-label="Footer" className="flex flex-wrap items-center justify-center gap-5 pr-20">
-            {NAV_SECTIONS.filter((s) => s.id !== "earn").map((s) => (
-              <Link key={s.id} to={s.to} className={cn("rounded transition hover:text-ink", FOCUS_RING)}>
-                {s.label}
-              </Link>
-            ))}
-          </nav>
+        <div className="mt-16 flex flex-col items-start justify-between gap-3 border-t border-border py-6 text-xs text-muted-foreground sm:flex-row sm:items-center">
+          <p>&copy; {new Date().getFullYear()} EZYOURLIFE · Think it → Done</p>
+          <p>Made in India for the people who run it.</p>
         </div>
+      </div>
+
+      {/* The name, very large, sinking into the page edge. Decorative: the logo above carries the name. */}
+      <div aria-hidden className="pointer-events-none relative -mb-[3.5vw] flex select-none items-end justify-center gap-[2vw] px-4">
+        <span className="bg-gradient-to-b from-[#8B5CF6]/40 via-foreground/[0.10] to-transparent bg-clip-text font-display text-[15vw] font-extrabold leading-[0.8] tracking-[-0.05em] text-transparent xl:text-[210px]">
+          EZYOURLIFE
+        </span>
       </div>
     </footer>
   );

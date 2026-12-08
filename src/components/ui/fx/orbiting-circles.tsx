@@ -20,7 +20,7 @@ export function OrbitingCircles({ className, children, reverse, duration = 20, d
     <>
       {path && (
         <svg xmlns="http://www.w3.org/2000/svg" version="1.1" className="pointer-events-none absolute inset-0 size-full" aria-hidden>
-          <circle className="stroke-ink/15 stroke-1" strokeDasharray="4 6" cx="50%" cy="50%" r={radius} fill="none" />
+          <circle className="stroke-current stroke-1 opacity-20" strokeDasharray="4 6" cx="50%" cy="50%" r={radius} fill="none" />
         </svg>
       )}
       <div

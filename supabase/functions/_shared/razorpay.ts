@@ -23,15 +23,16 @@ export async function verifyHmac(secret: string, message: string, signature: str
   return timingSafeEqual(await hmacSha256Hex(secret, message), signature.toLowerCase());
 }
 
-type Purchase = { razorpay_order_id: string | null; inr_amount: number };
+// currency/amount_minor are set on USD credit purchases; INR rows (and ip_orders) leave them empty.
+type Purchase = { razorpay_order_id: string | null; inr_amount: number; currency?: string | null; amount_minor?: number | null };
 type SettleResult = { ok: true; payment: any } | { ok: false; reason: string };
 
 function authHeader(keyId: string, keySecret: string) {
   return "Basic " + btoa(`${keyId}:${keySecret}`);
 }
 
-// Confirms with Razorpay that `paymentId` is a captured INR payment for this
-// purchase's order and amount. Captures it first if it is only authorized.
+// Confirms with Razorpay that `paymentId` is a captured payment for this purchase's
+// order, amount and currency (INR unless the row says otherwise). Captures it first if it is only authorized.
 export async function settlePayment(
   paymentId: string,
   purchase: Purchase,
@@ -45,11 +46,12 @@ export async function settlePayment(
   if (!res.ok) throw new Error(`Razorpay payment lookup failed (${res.status})`);
   let payment = await res.json();
 
-  const expectedAmount = purchase.inr_amount * 100;
+  const expectedCurrency = purchase.currency || "INR";
+  const expectedAmount = purchase.amount_minor ?? purchase.inr_amount * 100;
   if (!purchase.razorpay_order_id || payment.order_id !== purchase.razorpay_order_id) {
     return { ok: false, reason: "order_mismatch" };
   }
-  if (payment.amount !== expectedAmount || payment.currency !== "INR") {
+  if (payment.amount !== expectedAmount || payment.currency !== expectedCurrency) {
     return { ok: false, reason: "amount_mismatch" };
   }
 
@@ -57,7 +59,7 @@ export async function settlePayment(
     const cap = await fetch(`https://api.razorpay.com/v1/payments/${encodeURIComponent(paymentId)}/capture`, {
       method: "POST",
       headers: { Authorization: auth, "Content-Type": "application/json" },
-      body: JSON.stringify({ amount: expectedAmount, currency: "INR" }),
+      body: JSON.stringify({ amount: expectedAmount, currency: expectedCurrency }),
     });
     if (!cap.ok) {
       // A concurrent capture (webhook vs client verify) can race; re-read the payment.

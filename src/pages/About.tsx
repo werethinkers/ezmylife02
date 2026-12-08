@@ -27,7 +27,6 @@ import { seoFor } from "@/lib/seo/pages";
 import { ModernPage } from "@/components/modern/ModernPage";
 import { BTN_OUTLINE, BTN_PRIMARY, CARD, CONTAINER, EYEBROW, FOCUS_RING } from "@/components/modern/styles";
 import { cn } from "@/lib/utils";
-import { ScrollRow } from "@/components/ui/scroll-row";
 
 const SUPPORT_EMAIL = "support@ezyourlife.com";
 
@@ -68,6 +67,13 @@ const STEPS = [
     text: "Can't find what you need? Ask for a custom AI app and we'll build it.",
   },
 ];
+
+// Below md: a single-row snap-scroll strip so cards peek in from the right; at md+ this is the same grid the page used before.
+// Cards get an actual width (w-[85vw] max-w-[340px]), not just a min-width: a flex item with only a
+// min-width and no width/basis sizes itself to its content's unwrapped (max-content) width, which is
+// wider than the screen for the long "Our vision" copy — that's what was clipping its text before.
+const PILLARS_CAROUSEL = "flex overflow-x-auto snap-x snap-mandatory items-stretch gap-4 pb-3 -mx-4 px-4 scroll-px-4 no-scrollbar md:grid md:gap-5 md:pb-0 md:mx-0 md:px-0 md:grid-cols-3";
+const PILLAR_CARD = "w-[85vw] max-w-[340px] shrink-0 snap-start whitespace-normal break-words md:w-auto md:max-w-none md:min-w-0 h-auto self-stretch";
 
 const FOUNDERS = [
   {
@@ -117,7 +123,7 @@ const About = () => {
 
   return (
     <MotionConfig reducedMotion="user">
-      <ModernPage section="about">
+      <ModernPage section="about" className="overflow-x-hidden">
         <SEOHead
           {...seoFor("/about", countLabel)}
           keywords="what is ezyourlife, about ezyourlife, ezyourlife ai platform, ai app store mission, ezyourlife story, ezyourlife founders"
@@ -238,7 +244,7 @@ const About = () => {
                   </p>
                 </motion.div>
 
-                <ScrollRow as="ol" size="step">
+                <ol className="grid gap-4 sm:grid-cols-3">
                   {STEPS.map((step, i) => (
                     <motion.li
                       key={step.title}
@@ -256,7 +262,7 @@ const About = () => {
                       <p className="mt-1.5 text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">{step.text}</p>
                     </motion.li>
                   ))}
-                </ScrollRow>
+                </ol>
               </div>
             </div>
           </div>
@@ -273,7 +279,7 @@ const About = () => {
               </p>
             </motion.div>
 
-            <div className="mx-auto max-w-5xl"><ScrollRow size="wide">
+            <div className="mx-auto grid max-w-5xl gap-8 md:grid-cols-2">
               {FOUNDERS.map((f, i) => (
                 <motion.article
                   key={f.name}
@@ -312,7 +318,7 @@ const About = () => {
                   </div>
                 </motion.article>
               ))}
-            </ScrollRow></div>
+            </div>
           </div>
         </section>
 
@@ -324,11 +330,11 @@ const About = () => {
               <h2 className="mt-4 font-display text-3xl font-bold md:text-5xl">Built different, on purpose.</h2>
             </motion.div>
 
-            <div className="mx-auto max-w-6xl"><ScrollRow size="card">
+            <div className={cn("mx-auto max-w-6xl", PILLARS_CAROUSEL)}>
               {/* Vision */}
               <motion.div
                 {...fadeUp}
-                className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-orange-600 to-amber-600 p-8 text-white shadow-soft-xl md:col-span-2 md:p-10"
+                className={cn("relative overflow-hidden rounded-3xl ez-on-dark ez-lit border border-white/10 p-8 text-white shadow-soft-xl md:col-span-2 md:p-10", PILLAR_CARD)}
               >
                 <div aria-hidden className="absolute -right-16 -top-16 h-64 w-64 rounded-full bg-white/15 blur-3xl" />
                 <div className="relative">
@@ -351,7 +357,7 @@ const About = () => {
               <motion.div
                 {...fadeUp}
                 transition={{ ...fadeUp.transition, delay: 0.08 }}
-                className={cn("flex flex-col p-8", CARD)}
+                className={cn("flex flex-col p-8", CARD, PILLAR_CARD)}
               >
                 <Clock className="h-6 w-6 text-orange-600 dark:text-orange-400" aria-hidden />
                 <p className="mt-6 font-display text-5xl font-bold tracking-tight md:mt-auto md:pt-6">
@@ -365,7 +371,7 @@ const About = () => {
               </motion.div>
 
               {/* Purpose-built */}
-              <motion.div {...fadeUp} className={cn("p-8", CARD)}>
+              <motion.div {...fadeUp} className={cn("p-8", CARD, PILLAR_CARD)}>
                 <div className="mb-5 flex h-11 w-11 items-center justify-center rounded-xl bg-orange-100 dark:bg-orange-950">
                   <Target className="h-5 w-5 text-orange-600 dark:text-orange-400" aria-hidden />
                 </div>
@@ -379,7 +385,7 @@ const About = () => {
               <motion.div
                 {...fadeUp}
                 transition={{ ...fadeUp.transition, delay: 0.08 }}
-                className={cn("p-8", CARD)}
+                className={cn("p-8", CARD, PILLAR_CARD)}
               >
                 <div className="mb-5 flex h-11 w-11 items-center justify-center rounded-xl bg-orange-100 dark:bg-orange-950">
                   <Users className="h-5 w-5 text-orange-600 dark:text-orange-400" aria-hidden />
@@ -392,7 +398,7 @@ const About = () => {
               </motion.div>
 
               {/* CTA */}
-              <motion.div {...fadeUp} transition={{ ...fadeUp.transition, delay: 0.16 }}>
+              <motion.div {...fadeUp} transition={{ ...fadeUp.transition, delay: 0.16 }} className={PILLAR_CARD}>
                 <Link
                   to="/ai-apps"
                   className={cn("group flex h-full flex-col justify-between rounded-3xl border border-orange-200 p-8 shadow-soft-sm transition-all hover:border-orange-400 hover:shadow-soft-lg dark:border-orange-900 dark:hover:border-orange-700", FOCUS_RING)}
@@ -407,7 +413,7 @@ const About = () => {
                   </div>
                 </Link>
               </motion.div>
-            </ScrollRow></div>
+            </div>
           </div>
         </section>
 
@@ -418,7 +424,7 @@ const About = () => {
               {...fadeUp}
               className={cn("mx-auto grid max-w-6xl overflow-hidden shadow-soft-xl lg:grid-cols-5", CARD)}
             >
-              <div className="relative overflow-hidden bg-gradient-to-br from-orange-600 to-amber-600 p-8 text-white md:p-10 lg:col-span-2">
+              <div className="relative overflow-hidden ez-on-dark ez-lit border border-white/10 p-8 text-white md:p-10 lg:col-span-2">
                 <div aria-hidden className="absolute -bottom-20 -left-20 h-72 w-72 rounded-full bg-white/10 blur-3xl" />
                 <div className="relative flex h-full flex-col">
                   <p className="text-xs font-semibold uppercase tracking-[0.18em] text-white/85">Get in touch</p>

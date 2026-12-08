@@ -31,7 +31,7 @@ function AppIcon({ tool, className }: { tool: CatalogTool; className?: string })
   const media = useMemo(() => resolveToolMedia(tool.id, tool.category, tool), [tool]);
   const [failed, setFailed] = useState(false);
   return (
-    <span className={cn("flex shrink-0 items-center justify-center overflow-hidden rounded-xl border-2 border-ink bg-sun font-display text-xs font-bold text-ink", className)}>
+    <span className={cn("flex shrink-0 items-center justify-center overflow-hidden rounded-xl border border-border bg-secondary font-display text-xs font-bold text-foreground", className)}>
       {media.iconUrl && !failed ? (
         <img src={media.iconUrl} alt="" loading="lazy" onError={() => setFailed(true)} className="h-full w-full bg-white object-cover" />
       ) : (
@@ -93,22 +93,22 @@ export function ProblemRouter({ tools, loading }: { tools: CatalogTool[]; loadin
   };
 
   return (
-    <div className="relative rounded-[28px] border-2 border-ink bg-card p-2 shadow-block-lg">
+    <div className="relative rounded-[28px] border border-border bg-card/60 p-2 shadow-[0_30px_90px_-30px_hsl(var(--ember)/0.55)] backdrop-blur-xl">
       <GlowingEffect />
-      <div ref={containerRef} className="relative overflow-hidden rounded-[22px] bg-cream/60 px-4 py-6 sm:px-6 sm:py-8">
-        <DotPattern width={18} height={18} className="fill-ink/20 [mask-image:radial-gradient(420px_circle_at_center,white,transparent)]" />
+      <div ref={containerRef} className="relative overflow-hidden rounded-[22px] bg-background/70 px-4 py-6 sm:px-6 sm:py-8">
+        <DotPattern width={18} height={18} className="fill-foreground/15 [mask-image:radial-gradient(420px_circle_at_center,white,transparent)]" />
 
         <div className="relative grid items-center gap-8 md:grid-cols-[minmax(0,1.15fr)_auto_minmax(0,1fr)] md:gap-6">
           {/* 1. The problem: a search box that is also the first node of the diagram */}
           <div ref={problemRef} className="relative z-10 min-w-0">
-            <p className="mb-2 flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-widest text-ink/60">
+            <p className="mb-2 flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-widest text-muted-foreground">
               <span className="relative flex h-2 w-2">
-                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-pink opacity-75 motion-reduce:animate-none" />
-                <span className="relative inline-flex h-2 w-2 rounded-full bg-pink" />
+                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-ember opacity-75 motion-reduce:animate-none" />
+                <span className="relative inline-flex h-2 w-2 rounded-full bg-ember" />
               </span>
               Your problem
             </p>
-            <form onSubmit={submit} role="search" className="rounded-2xl border-2 border-ink bg-card p-3 shadow-block-sm focus-within:ring-2 focus-within:ring-ring">
+            <form onSubmit={submit} role="search" className="rounded-2xl border border-border bg-card p-3 focus-within:border-[hsl(var(--ember))] focus-within:ring-2 focus-within:ring-ring">
               <label htmlFor="problem-input" className="sr-only">
                 Type your problem in your own words
               </label>
@@ -123,19 +123,19 @@ export function ProblemRouter({ tools, loading }: { tools: CatalogTool[]; loadin
                   onKeyDown={(e) => {
                     if (e.key === "Enter" && !e.shiftKey) submit(e);
                   }}
-                  className="peer block w-full resize-none bg-transparent font-display text-base font-semibold leading-snug text-ink placeholder:text-transparent focus:outline-none sm:text-lg"
+                  className="peer block w-full resize-none bg-transparent font-display text-base font-semibold leading-snug text-foreground placeholder:text-transparent focus:outline-none sm:text-lg"
                   placeholder="Type your problem"
                 />
                 {!typing && (
-                  <span aria-hidden className="pointer-events-none absolute inset-0 font-display text-base font-semibold leading-snug text-ink/45 sm:text-lg">
+                  <span aria-hidden className="pointer-events-none absolute inset-0 font-display text-base font-semibold leading-snug text-muted-foreground sm:text-lg">
                     {focused ? "Type it in your own words…" : typed}
-                    {!focused && <span className="ml-0.5 inline-block h-[1.1em] w-[2px] translate-y-[3px] animate-pulse bg-pink motion-reduce:animate-none" />}
+                    {!focused && <span className="ml-0.5 inline-block h-[1.1em] w-[2px] translate-y-[3px] animate-pulse bg-ember motion-reduce:animate-none" />}
                   </span>
                 )}
               </div>
-              <div className="mt-2 flex items-center justify-between gap-2 border-t-2 border-dashed border-ink/15 pt-2">
+              <div className="mt-2 flex items-center justify-between gap-2 border-t border-dashed border-border pt-2">
                 <span className="text-[11px] font-medium text-muted-foreground">English or Hinglish, both work</span>
-                <button type="submit" className="inline-flex items-center gap-1 rounded-lg border-2 border-ink bg-ink px-2.5 py-1 text-xs font-bold text-cream transition hover:-translate-y-px focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                <button type="submit" className="inline-flex items-center gap-1 rounded-full bg-primary px-3 py-1 text-xs font-bold text-primary-foreground transition hover:-translate-y-px focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
                   All matches <CornerDownLeft className="h-3 w-3" aria-hidden />
                 </button>
               </div>
@@ -149,18 +149,18 @@ export function ProblemRouter({ tools, loading }: { tools: CatalogTool[]; loadin
             </OrbitingCircles>
             {orbit.map((t, i) => (
               <OrbitingCircles key={t.id} radius={64} duration={26} delay={(26 / orbit.length) * i} path={false} className="size-7">
-                <AppIcon tool={t} className="size-7 rounded-lg border-[1.5px]" />
+                <AppIcon tool={t} className="size-7 rounded-lg" />
               </OrbitingCircles>
             ))}
-            <div ref={hubRef} className="relative z-10 flex h-16 w-16 items-center justify-center rounded-full border-2 border-ink bg-card shadow-block-sm">
+            <div ref={hubRef} className="relative z-10 flex h-16 w-16 items-center justify-center rounded-full border border-border bg-card shadow-[0_0_40px_-6px_hsl(var(--ember)/0.8)]">
               <LogoMark className="h-11 w-11" />
             </div>
           </div>
 
           {/* 3. Where it goes: the apps that solve it */}
           <div className="relative z-10 min-w-0">
-            <p className="mb-2 flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-widest text-ink/60">
-              <Sparkles className="h-3.5 w-3.5 text-pink" aria-hidden /> {typing ? "Routed to" : "For example"}
+            <p className="mb-2 flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-widest text-muted-foreground">
+              <Sparkles className="h-3.5 w-3.5 text-[hsl(var(--ember-ink))]" aria-hidden /> {typing ? "Routed to" : "For example"}
             </p>
             <ul className="grid min-w-0 gap-2.5" aria-live="polite">
               {[0, 1, 2].map((i) => {
@@ -176,7 +176,7 @@ export function ProblemRouter({ tools, loading }: { tools: CatalogTool[]; loadin
                           initial={{ opacity: 0, x: 12 }}
                           animate={{ opacity: 1, x: 0 }}
                           transition={{ duration: 0.25, delay: i * 0.06 }}
-                          className="group flex w-full items-center gap-3 rounded-2xl border-2 border-ink bg-card p-2.5 text-left shadow-block-sm transition hover:-translate-y-0.5 hover:bg-sun/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                          className="group flex w-full items-center gap-3 rounded-2xl border border-border bg-card p-2.5 text-left transition hover:-translate-y-0.5 hover:border-[hsl(var(--ember))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                         >
                           <AppIcon tool={t} className="size-10" />
                           <span className="min-w-0 flex-1">
@@ -191,7 +191,7 @@ export function ProblemRouter({ tools, loading }: { tools: CatalogTool[]; loadin
                           ref={appRefs[i] as unknown as RefObject<HTMLDivElement>}
                           initial={{ opacity: 0 }}
                           animate={{ opacity: 1 }}
-                          className="flex h-[64px] items-center gap-3 rounded-2xl border-2 border-dashed border-ink/25 p-2.5 text-sm text-muted-foreground"
+                          className="flex h-[64px] items-center gap-3 rounded-2xl border border-dashed border-border p-2.5 text-sm text-muted-foreground"
                         >
                           {i === 0 && !loading && typing ? "No exact match yet. Press Enter to search every app." : loading && i === 0 ? "Loading apps…" : ""}
                         </motion.div>
@@ -204,18 +204,19 @@ export function ProblemRouter({ tools, loading }: { tools: CatalogTool[]; loadin
         </div>
 
         {/* The light: problem → hub → each app */}
-        <AnimatedBeam key={`p-${problem}`} containerRef={containerRef} fromRef={problemRef} toRef={hubRef} duration={2.6} />
+        <AnimatedBeam key={`p-${problem}`} containerRef={containerRef} fromRef={problemRef} toRef={hubRef} duration={2.6} pathColor="hsl(var(--foreground))" gradientStartColor="#C4B5FD" gradientStopColor="hsl(var(--ember))" />
         {matches.map((t, i) => (
           <AnimatedBeam
             key={`${t.id}-${i}`}
             containerRef={containerRef}
             fromRef={hubRef}
             toRef={appRefs[i] as unknown as RefObject<HTMLElement>}
+            pathColor="hsl(var(--foreground))"
             curvature={(1 - i) * 30}
             delay={0.3 + i * 0.15}
             duration={2.6}
-            gradientStartColor="hsl(var(--pink))"
-            gradientStopColor="hsl(var(--teal))"
+            gradientStartColor="hsl(var(--ember))"
+            gradientStopColor="#D946EF"
           />
         ))}
       </div>

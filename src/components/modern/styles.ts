@@ -3,80 +3,68 @@ import type { CatalogTool } from "@/hooks/useToolsCatalog";
 import { cn } from "@/lib/utils";
 
 /*
- * Shared class names for the EZ brand look (src/components/modern/).
- * Colours use brand tokens: cream bg, ink borders, block shadows, Unbounded/Hind fonts.
+ * Shared class names for the modern look (src/components/modern/), premium finish (Dec 2026):
+ * cream page, hairline borders (border-border), real soft shadows, pink buttons
+ * (brand pink, ink text) and yellow highlights; `ember` is the pink accent colour.
+ * `zinc` stays the neutral scale for text and structure.
  */
 
 /** Page width and side padding. */
 export const CONTAINER = "mx-auto max-w-7xl px-4 sm:px-6 lg:px-8";
 
-export const FOCUS_RING =
-  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2";
+export const FOCUS_RING = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ember focus-visible:ring-offset-2 focus-visible:ring-offset-background";
 
-/** Small label over a section title. */
-export const EYEBROW = "text-xs font-bold uppercase tracking-widest text-ink/60";
+/** Small label over a section title: an ember dot and quiet caps. */
+export const EYEBROW =
+  "inline-flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground before:h-1.5 before:w-1.5 before:rounded-full before:bg-ember before:content-['']";
 
-export const BTN_BASE = cn("inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg border-2 border-ink font-bold shadow-block-sm transition", FOCUS_RING);
-/** Primary action button: sun yellow fill. */
-export const BTN_PRIMARY = cn(BTN_BASE, "bg-sun px-5 py-2.5 text-sm text-ink hover:opacity-90");
-/** Ink button: solid ink fill, cream text. */
-export const BTN_INK = cn(BTN_BASE, "bg-ink px-4 py-2 text-sm text-cream hover:opacity-90");
-export const BTN_OUTLINE = cn(
-  BTN_BASE,
-  "border-2 border-ink bg-background px-4 py-2 text-sm text-ink hover:bg-sand",
+export const BTN_BASE = cn(
+  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-full font-semibold transition duration-200 active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50",
+  FOCUS_RING,
 );
+/** Main action: brand pink with ink text and a soft pink glow. */
+export const BTN_PRIMARY = cn(BTN_BASE, "bg-primary px-5 py-2.5 text-sm text-primary-foreground shadow-[0_8px_24px_-10px_hsl(var(--ember)/0.9)] hover:bg-pink-hover hover:shadow-[0_10px_30px_-8px_hsl(var(--ember)/0.9)]");
+/** Ink action: black on cream (white on dark panels). */
+export const BTN_INK = cn(BTN_BASE, "bg-foreground px-4 py-2 text-sm text-background hover:opacity-90");
+export const BTN_OUTLINE = cn(BTN_BASE, "border border-border bg-card/40 px-4 py-2 text-sm text-foreground backdrop-blur hover:border-zinc-400 hover:bg-secondary dark:hover:border-zinc-600");
 
-/** Rounded filter pill: ink when on, cream/ink when off. */
+/** Rounded filter pill: solid when on, hairline when off. */
 export const pillClass = (on: boolean) =>
   cn(
-    "inline-flex shrink-0 items-center gap-1.5 rounded-full border-2 border-ink px-3.5 py-1.5 text-xs font-semibold transition",
+    "inline-flex shrink-0 whitespace-nowrap items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition",
     FOCUS_RING,
-    on
-      ? "bg-ink text-cream"
-      : "bg-background text-ink hover:bg-sand",
+    on ? "border-transparent bg-foreground text-background" : "border-border bg-card/40 text-muted-foreground hover:border-zinc-400 hover:text-foreground dark:hover:border-zinc-600",
   );
 
-/** Smaller outlined pill for a second row of filters (categories, types, groups). */
+/** Smaller pill for a second row of filters (categories, types, groups): ember tint when on. */
 export const subPillClass = (on: boolean) =>
   cn(
-    "inline-flex shrink-0 items-center gap-1.5 rounded-full border-2 px-3 py-1 text-xs font-medium transition",
+    "inline-flex shrink-0 whitespace-nowrap items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition",
     FOCUS_RING,
-    on
-      ? "border-ink bg-sun text-ink"
-      : "border-ink/40 bg-background text-ink hover:border-ink hover:bg-sand",
+    on ? "border-orange-400/60 bg-orange-100 text-foreground dark:bg-orange-500/15" : "border-border text-muted-foreground hover:text-foreground",
   );
 
-/** White card with thick ink border and block shadow. */
-export const CARD = "rounded-2xl border-2 border-ink bg-card shadow-block";
+/** Card surface with a hairline border. */
+export const CARD = "rounded-3xl border border-border bg-card";
 
-/** One solid brand colour per business goal (from docs/design.md). */
-export const GOAL_COLOR: Record<GoalId, string> = {
-  customers: "bg-pink",
-  business: "bg-sun",
-  content: "bg-teal",
-  helpers: "bg-sky",
-  learn: "bg-lime",
-  more: "bg-sand",
-};
-
-/** Used as a fallback gradient string — kept for compat but renders as solid brand colour. */
+/** One gradient per business goal (same order as the brand colours in docs/design.md). */
 export const GOAL_GRADIENT: Record<GoalId, string> = {
-  customers: "bg-pink",
-  business: "bg-sun",
-  content: "bg-teal",
-  helpers: "bg-sky",
-  learn: "bg-lime",
-  more: "bg-sand",
+  customers: "from-[#1E0A24] via-[#701A75] to-[#C026D3]",
+  business: "from-[#140A2A] via-[#4C1D95] to-[#8B5CF6]",
+  content: "from-[#0E0B2A] via-[#3730A3] to-[#6366F1]",
+  helpers: "from-[#100B2A] via-[#4338CA] to-[#818CF8]",
+  learn: "from-[#160E30] via-[#5B21B6] to-[#A78BFA]",
+  more: "from-zinc-950 via-zinc-800 to-zinc-600",
 };
 
-/** Brand colours for the things that are not apps. */
+/** Gradients for the things that are not apps. */
 export const KIND_GRADIENT = {
-  website: "bg-teal",
-  card: "bg-sun",
+  website: "from-[#0E0B2A] via-[#3B2280] to-[#7C3AED]",
+  card: "from-[#1E0A24] via-[#6B1E7A] to-[#D946EF]",
 } as const;
 
-/** Solid brand colour for an app or studio: its goal's colour. */
-export const toolGradient = (tool: Pick<CatalogTool, "category">) => GOAL_COLOR[goalOf(tool.category).id];
+/** Badge and no-picture gradient for an app or studio: its goal's colour (studios span several goals). */
+export const toolGradient = (tool: Pick<CatalogTool, "category">) => GOAL_GRADIENT[goalOf(tool.category).id];
 
 /** "440+" style label for a count, like the app count. */
 export const roundedLabel = (n: number) => (n >= 10 ? `${Math.floor(n / 10) * 10}+` : String(n));
