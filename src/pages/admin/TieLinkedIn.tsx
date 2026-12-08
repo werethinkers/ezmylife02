@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { Navbar } from "@/components/Navbar";
 import { PageSeo } from "@/components/seo/PageSeo";
 import { supabase } from "@/integrations/supabase/client";
-import { isAdmin } from "@/lib/devApps";
+import { isAdmin, hasTieAccess, claimTieAccessCode } from "@/lib/devApps";
 import { cn } from "@/lib/utils";
 
 /*
@@ -181,8 +181,37 @@ function useLinkedInSync(enabled: boolean, onSaved: () => void) {
   return state;
 }
 
+function TieAccessCodeGate({ onGranted }: { onGranted: () => void }) {
+  const [code, setCode] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const submit = async () => {
+    if (!code.trim()) return;
+    setBusy(true); setErr("");
+    const r = await claimTieAccessCode(code.trim());
+    setBusy(false);
+    if (r.ok) onGranted(); else setErr(r.error || "Invalid code");
+  };
+  return (
+    <div className="mx-auto max-w-sm space-y-4 p-8">
+      <h2 className="font-display text-lg font-bold">TiE Global Summit 2026</h2>
+      <p className="text-sm text-muted-foreground">Enter your personal member ID (e.g. TIE-A3K9) or the shared access code to view attendee LinkedIn profiles.</p>
+      <input value={code} onChange={(e) => setCode(e.target.value)} onKeyDown={(e) => e.key === "Enter" && submit()}
+        placeholder="Member ID or access code" className="w-full rounded-lg border-2 border-ink bg-background px-3 py-2 text-sm" autoFocus />
+      {err && <p className="text-sm font-semibold text-destructive">{err}</p>}
+      <button type="button" onClick={submit} disabled={busy || !code.trim()}
+        className="inline-flex items-center gap-2 rounded-full border-2 border-ink bg-sun px-5 py-2 font-bold shadow-block-sm disabled:opacity-50">
+        {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null} Access
+      </button>
+    </div>
+  );
+}
+
 export default function TieLinkedIn() {
-  const admin = useQuery({ queryKey: ["dev-is-admin"], queryFn: isAdmin, staleTime: 10 * 60 * 1000 });
+  const access = useQuery({ queryKey: ["tie-access"], queryFn: hasTieAccess, staleTime: 10 * 60 * 1000 });
+  const isAdminUser = access.data === "admin";
+  const isViewer = access.data === "viewer";
+  const hasAccess = isAdminUser || isViewer;
   const [rows, setRows] = useState<Row[]>([]);
   const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState<"all" | Status>("candidate");
@@ -209,11 +238,11 @@ export default function TieLinkedIn() {
     setRows(all);
     setLoading(false);
   }, []);
-  useEffect(() => { if (admin.data === true) load(); }, [admin.data, load]);
+  useEffect(() => { if (hasAccess) load(); }, [hasAccess, load]);
   const syncMode = typeof window !== "undefined" && new URLSearchParams(window.location.search).get("sync") === "1";
   const reloadSoon = useRef<number>();
   const onSaved = useCallback(() => { window.clearTimeout(reloadSoon.current); reloadSoon.current = window.setTimeout(load, 4000); }, [load]);
-  const sync = useLinkedInSync(admin.data === true && syncMode, onSaved);
+  const sync = useLinkedInSync(isAdminUser && syncMode, onSaved);
 
   const counts = useMemo(() => {
     const c: Record<string, number> = { all: rows.length };
@@ -289,7 +318,7 @@ export default function TieLinkedIn() {
       const t = e.target as HTMLElement;
       if (t.matches("input, textarea, select") || e.metaKey || e.ctrlKey || e.altKey || busy) return;
       const k = e.key.toLowerCase();
-      if (k === "a") approve(); else if (k === "r") wrong(); else if (k === "n") notFound();
+      if (isAdminUser && k === "a") approve(); else if (isAdminUser && k === "r") wrong(); else if (isAdminUser && k === "n") notFound();
       else if (k === "o") open(picked); else if (k === "j" || k === "arrowdown") step(1); else if (k === "k" || k === "arrowup") step(-1);
       else if (/^[1-4]$/.test(k) && opts[+k - 1]) { setPicked(liUrl(opts[+k - 1].url)); open(opts[+k - 1].url); }
       else return;
@@ -336,9 +365,9 @@ export default function TieLinkedIn() {
       <PageSeo title="TiE attendees LinkedIn | EZYOURLIFE" description="Private admin page." path="/admin/tie-linkedin" noindex />
       <Navbar />
       <main className="mx-auto flex min-h-0 w-full max-w-[1500px] flex-1 flex-col gap-3 px-4 py-3">
-        {admin.isLoading && <p className="p-8">Checking your access…</p>}
-        {!admin.isLoading && admin.data !== true && <p className="p-8">This page is for admins only.</p>}
-        {admin.data === true && (
+        {access.isLoading && <p className="p-8">Checking your access…</p>}
+        {!access.isLoading && !hasAccess && <TieAccessCodeGate onGranted={() => access.refetch()} />}
+        {hasAccess && (
           <>
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
               <h1 className="font-display text-lg font-bold">TiE Global Summit 2026 · LinkedIn check</h1>
@@ -348,16 +377,20 @@ export default function TieLinkedIn() {
                 </div>
                 <span className="whitespace-nowrap text-xs text-muted-foreground">{statsLine}</span>
               </div>
-              <input ref={fileRef} type="file" accept="application/json,.json" className="hidden" aria-label="Import attendee list"
-                onChange={(e) => { const f = e.target.files?.[0]; if (f) importFile(f); e.target.value = ""; }} />
-              <button type="button" onClick={() => fileRef.current?.click()} className="inline-flex items-center gap-1 rounded-full border-2 border-ink bg-card px-3 py-1 text-xs font-bold hover:bg-secondary">
-                <Upload className="h-3.5 w-3.5" aria-hidden /> Import
-              </button>
-              <button type="button" onClick={exportCsv} disabled={!rows.length} className="inline-flex items-center gap-1 rounded-full border-2 border-ink bg-card px-3 py-1 text-xs font-bold hover:bg-secondary disabled:opacity-50">
-                <Download className="h-3.5 w-3.5" aria-hidden /> Export CSV
-              </button>
+              {isAdminUser && (
+                <>
+                  <input ref={fileRef} type="file" accept="application/json,.json" className="hidden" aria-label="Import attendee list"
+                    onChange={(e) => { const f = e.target.files?.[0]; if (f) importFile(f); e.target.value = ""; }} />
+                  <button type="button" onClick={() => fileRef.current?.click()} className="inline-flex items-center gap-1 rounded-full border-2 border-ink bg-card px-3 py-1 text-xs font-bold hover:bg-secondary">
+                    <Upload className="h-3.5 w-3.5" aria-hidden /> Import
+                  </button>
+                  <button type="button" onClick={exportCsv} disabled={!rows.length} className="inline-flex items-center gap-1 rounded-full border-2 border-ink bg-card px-3 py-1 text-xs font-bold hover:bg-secondary disabled:opacity-50">
+                    <Download className="h-3.5 w-3.5" aria-hidden /> Export CSV
+                  </button>
+                </>
+              )}
             </div>
-            {syncMode && (
+            {isAdminUser && syncMode && (
               <p role="status" className="rounded-lg border-2 border-ink bg-sky px-3 py-1 text-xs font-semibold">
                 {sync.linked ? `Linked to the LinkedIn search tab · ${sync.saved} saved · ${sync.sent} sent · ${sync.last}` : "Waiting for the LinkedIn search tab…"}
               </p>
@@ -442,9 +475,19 @@ export default function TieLinkedIn() {
                       {(dupOf || repeats > 0) && (
                         <p className="mt-2 text-xs">{dupOf ? <>Second ticket of <button type="button" className="underline" onClick={() => setCurId(dupOf.id)}>{dupOf.id}</button>. One decision covers both.</> : `${repeats + 1} tickets. One decision covers all.`}</p>
                       )}
-                      <label htmlFor="tie-notes" className="mt-auto pt-3 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Notes for the meeting</label>
-                      <textarea id="tie-notes" value={notes} onChange={(e) => setNotes(e.target.value)} rows={2} placeholder="e.g. Fintech founder, meet on day 2"
-                        className="mt-1 w-full resize-none rounded-lg border-2 border-ink bg-background px-2.5 py-1.5 text-sm" />
+                      {isAdminUser && (
+                        <>
+                          <label htmlFor="tie-notes" className="mt-auto pt-3 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Notes for the meeting</label>
+                          <textarea id="tie-notes" value={notes} onChange={(e) => setNotes(e.target.value)} rows={2} placeholder="e.g. Fintech founder, meet on day 2"
+                            className="mt-1 w-full resize-none rounded-lg border-2 border-ink bg-background px-2.5 py-1.5 text-sm" />
+                        </>
+                      )}
+                      {isViewer && notes && (
+                        <>
+                          <p className="mt-auto pt-3 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Notes</p>
+                          <p className="mt-1 text-sm text-muted-foreground">{notes}</p>
+                        </>
+                      )}
                     </div>
 
                     {/* profiles */}
@@ -475,9 +518,11 @@ export default function TieLinkedIn() {
                               </div>
                             );
                           })()}
-                          <button type="button" onClick={() => setEditing(true)} className="mt-3 inline-flex items-center gap-1 rounded-full border-2 border-ink bg-card px-3 py-1 text-xs font-bold hover:bg-secondary">
-                            <Pencil className="h-3.5 w-3.5" aria-hidden /> Change
-                          </button>
+                          {isAdminUser && (
+                            <button type="button" onClick={() => setEditing(true)} className="mt-3 inline-flex items-center gap-1 rounded-full border-2 border-ink bg-card px-3 py-1 text-xs font-bold hover:bg-secondary">
+                              <Pencil className="h-3.5 w-3.5" aria-hidden /> Change
+                            </button>
+                          )}
                         </div>
                       ) : (
                         <>
@@ -512,36 +557,40 @@ export default function TieLinkedIn() {
                             })}
                             {!opts.length && <li className="text-sm text-muted-foreground">{cur.searched_at ? "The search found no one who fits. Search yourself and paste the link." : "Not searched yet. Search yourself and paste the link."}</li>}
                           </ul>
-                          <div className="mt-2 flex gap-2">
-                            <a href={searchUrl(cur)} target="tgs-linkedin" rel="noopener noreferrer" className="inline-flex shrink-0 items-center gap-1 rounded-full border-2 border-ink bg-card px-3 py-1 text-xs font-bold hover:bg-secondary">
-                              Search LinkedIn <ExternalLink className="h-3 w-3" aria-hidden />
-                            </a>
-                            <input value={paste} onChange={(e) => { setPaste(e.target.value); const u = liUrl(e.target.value); if (u) setPicked(u); }}
-                              placeholder="Or paste the right linkedin.com/in/… link" aria-label="LinkedIn link" className="min-w-0 flex-1 rounded-lg border-2 border-ink bg-background px-2.5 py-1 text-sm" />
-                          </div>
+                          {isAdminUser && (
+                            <div className="mt-2 flex gap-2">
+                              <a href={searchUrl(cur)} target="tgs-linkedin" rel="noopener noreferrer" className="inline-flex shrink-0 items-center gap-1 rounded-full border-2 border-ink bg-card px-3 py-1 text-xs font-bold hover:bg-secondary">
+                                Search LinkedIn <ExternalLink className="h-3 w-3" aria-hidden />
+                              </a>
+                              <input value={paste} onChange={(e) => { setPaste(e.target.value); const u = liUrl(e.target.value); if (u) setPicked(u); }}
+                                placeholder="Or paste the right linkedin.com/in/… link" aria-label="LinkedIn link" className="min-w-0 flex-1 rounded-lg border-2 border-ink bg-background px-2.5 py-1 text-sm" />
+                            </div>
+                          )}
                         </>
                       )}
 
-                      <div className="mt-3 flex flex-wrap items-center gap-2 border-t-2 border-ink pt-3">
-                        {!showOnlyApproved && (
-                          <>
-                            <button type="button" onClick={approve} disabled={busy || !(liUrl(paste) || picked)} className="inline-flex items-center gap-1.5 rounded-full border-2 border-ink bg-lime px-5 py-2 font-bold shadow-block-sm disabled:opacity-50">
-                              <CheckCircle2 className="h-4 w-4" aria-hidden /> Approve <kbd className="text-xs">A</kbd>
-                            </button>
-                            <button type="button" onClick={wrong} disabled={busy || !opts.length} className="inline-flex items-center gap-1.5 rounded-full border-2 border-ink bg-coral px-4 py-2 font-bold disabled:opacity-50">
-                              <XCircle className="h-4 w-4" aria-hidden /> Wrong person <kbd className="text-xs">R</kbd>
-                            </button>
-                          </>
-                        )}
-                        <button type="button" onClick={notFound} disabled={busy} className="inline-flex items-center gap-1.5 rounded-full border-2 border-ink bg-card px-4 py-2 font-bold hover:bg-secondary disabled:opacity-50">
-                          <UserX className="h-4 w-4" aria-hidden /> Not on LinkedIn <kbd className="text-xs">N</kbd>
-                        </button>
-                        {showOnlyApproved && (
-                          <button type="button" onClick={() => step(1)} className="ml-auto inline-flex items-center gap-1.5 rounded-full border-2 border-ink bg-sun px-4 py-2 font-bold">
-                            Next <ChevronRight className="h-4 w-4" aria-hidden />
+                      {isAdminUser && (
+                        <div className="mt-3 flex flex-wrap items-center gap-2 border-t-2 border-ink pt-3">
+                          {!showOnlyApproved && (
+                            <>
+                              <button type="button" onClick={approve} disabled={busy || !(liUrl(paste) || picked)} className="inline-flex items-center gap-1.5 rounded-full border-2 border-ink bg-lime px-5 py-2 font-bold shadow-block-sm disabled:opacity-50">
+                                <CheckCircle2 className="h-4 w-4" aria-hidden /> Approve <kbd className="text-xs">A</kbd>
+                              </button>
+                              <button type="button" onClick={wrong} disabled={busy || !opts.length} className="inline-flex items-center gap-1.5 rounded-full border-2 border-ink bg-coral px-4 py-2 font-bold disabled:opacity-50">
+                                <XCircle className="h-4 w-4" aria-hidden /> Wrong person <kbd className="text-xs">R</kbd>
+                              </button>
+                            </>
+                          )}
+                          <button type="button" onClick={notFound} disabled={busy} className="inline-flex items-center gap-1.5 rounded-full border-2 border-ink bg-card px-4 py-2 font-bold hover:bg-secondary disabled:opacity-50">
+                            <UserX className="h-4 w-4" aria-hidden /> Not on LinkedIn <kbd className="text-xs">N</kbd>
                           </button>
-                        )}
-                      </div>
+                          {showOnlyApproved && (
+                            <button type="button" onClick={() => step(1)} className="ml-auto inline-flex items-center gap-1.5 rounded-full border-2 border-ink bg-sun px-4 py-2 font-bold">
+                              Next <ChevronRight className="h-4 w-4" aria-hidden />
+                            </button>
+                          )}
+                        </div>
+                      )}
                     </div>
                   </section>
                 ) : (
