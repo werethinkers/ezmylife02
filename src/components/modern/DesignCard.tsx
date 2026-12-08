@@ -15,7 +15,7 @@ export function DesignMedia({ d, className }: { d: DesignLite; className?: strin
     <div className={cn("relative h-full w-full", className)}>
       {t ? (
         <div className="flex h-full w-full flex-col text-left" style={{ background: t.bg, color: t.tx, fontFamily: t.body }}>
-          <div className="flex items-center gap-1.5 px-3 pb-2 pt-12" style={{ borderBottom: `1px solid ${t.line}` }}>
+          <div className="flex items-center gap-1.5 px-3 pb-2 pt-3" style={{ borderBottom: `1px solid ${t.line}` }}>
             <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-[4px] text-[8px] font-bold" style={{ background: t.tx, color: t.bg }}>
               {d.sampleTitle[0]}
             </span>
@@ -60,7 +60,7 @@ export function DesignCard({ d, rank, chip, size = "lg", className }: { d: Desig
       actionTo={`/make/${d.id}`}
       label={`${d.name}: see the design`}
       size={size}
-      className={className}
+      className={cn("min-h-[340px]", className)}
     />
   );
 }
