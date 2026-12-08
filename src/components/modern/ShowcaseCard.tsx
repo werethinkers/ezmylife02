@@ -75,7 +75,7 @@ export function ShowcaseCard({
       </div>
       <div className="relative flex items-end justify-between gap-2 bg-gradient-to-t from-zinc-950 via-zinc-950/85 via-40% to-transparent p-4 pt-16 text-white">
         <div className="min-w-0">
-          {price && <span className="block text-[10px] font-semibold uppercase tracking-[0.08em] text-[#FFA47A]">{price}</span>}
+          {price && <span className="block text-[10px] font-semibold uppercase tracking-[0.08em] text-amber-300">{price}</span>}
           <h3 className={cn("mt-0.5 line-clamp-2 font-display font-semibold leading-snug tracking-[-0.01em]", size === "lg" ? "text-base" : "text-sm")}>{title}</h3>
         </div>
         {split ? (

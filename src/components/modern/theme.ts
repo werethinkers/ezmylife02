@@ -11,10 +11,9 @@ type Mode = "light" | "dark";
 
 function readMode(): Mode {
   try {
-    // Dark is the default look; a visitor who picked light keeps it.
-    return localStorage.getItem(KEY) === "light" ? "light" : "dark";
+    return localStorage.getItem(KEY) === "dark" ? "dark" : "light";
   } catch {
-    return "dark";
+    return "light";
   }
 }
 
@@ -39,7 +38,7 @@ export function toggleModernTheme() {
 }
 
 export function useModernTheme() {
-  const dark = useSyncExternalStore(subscribe, () => mode === "dark", () => true);
+  const dark = useSyncExternalStore(subscribe, () => mode === "dark", () => false);
   return { dark, toggle: toggleModernTheme };
 }
 

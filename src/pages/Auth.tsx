@@ -211,7 +211,7 @@ const Auth = () => {
 
             <motion.div variants={fadeInUp} transition={{ duration: 0.4, delay: 0.1 }} className="relative">
               <Separator />
-              <span className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 bg-[#FAFAF7] px-4 text-xs font-bold uppercase text-zinc-500 dark:bg-[#08080A] dark:text-zinc-400">
+              <span className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 bg-[#FAF7F0] px-4 text-xs font-bold uppercase text-zinc-500 dark:bg-[#17130F] dark:text-zinc-400">
                 or use email
               </span>
             </motion.div>

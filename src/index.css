@@ -143,64 +143,43 @@ html {
   }
 
   /*
-   * The modern look ("Noir & Ember", Dec 2026): Home, Business apps, Websites & cards, Studios and the
-   * other pages wrapped in <ModernPage>. Dark first, hairline borders, real soft shadows, monochrome
-   * buttons (white on dark, ink on light) and one ember accent. Space Grotesk headings, Inter body,
-   * Instrument Serif italic for one accent word (.font-serif-accent). ModernPage puts these classes
-   * on its wrapper, so pages outside it keep the block look untouched.
+   * The modern look (Dec 2026 redesign): Home, Business apps, Websites & cards, Studios and the other
+   * pages wrapped in <ModernPage>. Same brand colours as the rest of the site (cream page, ink text,
+   * pink actions, yellow highlights) in a premium finish: hairline borders, soft shadows, a dark
+   * "stage" for the hero and closing bands, Space Grotesk headings, Inter body and Instrument Serif
+   * italic for one accent word (.font-serif-accent). `--ember` is the accent dot/glow colour (pink).
+   * ModernPage puts these classes on its wrapper, so pages outside it keep the block look untouched.
    */
   .ez-modern {
-    --background: 60 23% 97.6%;          /* #FAFAF7 */
-    --foreground: 240 6% 5%;             /* #0C0C0D */
+    --background: 42 50% 96.1%;          /* #FAF7F0 cream */
+    --foreground: 0 0% 6.7%;             /* #111111 ink */
     --card: 0 0% 100%;
-    --card-foreground: 240 6% 5%;
+    --card-foreground: 0 0% 6.7%;
     --popover: 0 0% 100%;
-    --popover-foreground: 240 6% 5%;
-    --primary: 240 6% 5%;                /* ink buttons on the light page */
-    --primary-foreground: 0 0% 100%;
-    --secondary: 45 12% 94%;             /* #F2F1EE */
-    --secondary-foreground: 240 6% 5%;
-    --muted: 45 12% 94%;
-    --muted-foreground: 240 4% 38%;      /* #5E5E66 */
-    --accent: 45 12% 94%;
-    --accent-foreground: 240 6% 5%;
-    --border: 40 10% 88%;                /* #E4E2DD hairline */
-    --input: 40 10% 85%;
-    --ring: 17 100% 58%;                 /* ember */
-    --pink-hover: 240 4% 20%;
-    --accent-lime: 45 12% 94%;
-    --ember: 17 100% 58%;                /* #FF6A2B */
-    --ember-ink: 16 86% 42%;             /* #C9410F, ember text on light */
-    --orange-50: 255 244 238;
-    --orange-100: 255 230 216;
-    --orange-200: 255 201 174;
-    --orange-300: 255 164 122;
-    --orange-400: 255 126 72;
-    --orange-500: 255 106 43;
-    --orange-600: 242 84 27;
-    --orange-700: 201 65 15;
-    --orange-800: 158 52 16;
-    --orange-900: 126 45 18;
-    --orange-950: 69 20 5;
-    --amber-50: 255 251 235;
-    --amber-100: 254 243 199;
-    --amber-200: 253 230 138;
-    --amber-300: 252 211 77;
-    --amber-400: 251 191 36;
-    --amber-500: 245 158 11;
-    --amber-600: 217 119 6;
-    --amber-700: 180 83 9;
-    --amber-800: 146 64 14;
-    --amber-900: 120 53 15;
-    --amber-950: 69 26 3;
+    --popover-foreground: 0 0% 6.7%;
+    --primary: 317 85.5% 70.2%;          /* #F472D0 pink actions, ink text */
+    --primary-foreground: 0 0% 6.7%;
+    --secondary: 42 35% 92.7%;           /* #F3EFE6 */
+    --secondary-foreground: 0 0% 6.7%;
+    --muted: 42 35% 92.7%;
+    --muted-foreground: 0 0% 32%;        /* #525252 */
+    --accent: 42 35% 92.7%;
+    --accent-foreground: 0 0% 6.7%;
+    --border: 40 22% 86%;                /* #E4DED2 hairline */
+    --input: 40 18% 80%;
+    --ring: 317 85.5% 70.2%;
+    --pink-hover: 317 80% 64%;
+    --accent-lime: 48 95.8% 53.1%;       /* brand yellow */
+    --ember: 317 85.5% 70.2%;            /* accent dot / glow: brand pink */
+    --ember-ink: 322 72% 42%;            /* #B81E7E, pink text that reads on cream */
 
     --font-display: 'Space Grotesk', 'Inter', 'Hind', system-ui, sans-serif;
     --font-body: 'Inter', 'Hind', system-ui, -apple-system, 'Segoe UI', sans-serif;
     --font-serif: 'Instrument Serif', 'Hind', Georgia, serif;
 
-    --shadow-block-sm: 0 1px 2px rgb(16 16 20 / 0.06), 0 1px 1px rgb(16 16 20 / 0.04);
-    --shadow-block: 0 4px 14px -4px rgb(16 16 20 / 0.10), 0 2px 4px rgb(16 16 20 / 0.04);
-    --shadow-block-lg: 0 24px 48px -16px rgb(16 16 20 / 0.18), 0 4px 10px rgb(16 16 20 / 0.05);
+    --shadow-block-sm: 0 1px 2px rgb(17 17 17 / 0.06), 0 1px 1px rgb(17 17 17 / 0.04);
+    --shadow-block: 0 6px 18px -6px rgb(17 17 17 / 0.14), 0 2px 4px rgb(17 17 17 / 0.04);
+    --shadow-block-lg: 0 28px 56px -20px rgb(17 17 17 / 0.28), 0 4px 10px rgb(17 17 17 / 0.05);
     --shadow-soft-sm: var(--shadow-block-sm);
     --shadow-soft: var(--shadow-block);
     --shadow-soft-lg: var(--shadow-block-lg);
@@ -212,25 +191,21 @@ html {
   }
 
   .ez-modern.dark {
-    --background: 240 11% 3.5%;          /* #08080A */
-    --foreground: 240 5% 96%;            /* #F4F4F5 */
-    --card: 240 7% 7.5%;                 /* #121214 */
-    --card-foreground: 240 5% 96%;
-    --popover: 240 7% 8.5%;
-    --popover-foreground: 240 5% 96%;
-    --primary: 240 5% 96%;               /* white buttons on the dark page */
-    --primary-foreground: 240 6% 5%;
-    --secondary: 240 6% 11%;             /* #1A1A1D */
-    --secondary-foreground: 240 5% 96%;
-    --muted: 240 6% 11%;
-    --muted-foreground: 240 5% 65%;      /* #A1A1AA */
-    --accent: 240 6% 12%;
-    --accent-foreground: 240 5% 96%;
-    --border: 240 6% 14%;                /* #212125 hairline */
-    --input: 240 6% 18%;
-    --pink-hover: 240 5% 84%;
-    --accent-lime: 240 6% 12%;
-    --ember-ink: 18 100% 64%;            /* lighter ember text on dark */
+    --background: 30 21% 7.5%;           /* #17130F warm near-black */
+    --foreground: 44 43% 93%;            /* #F5F1E6 cream text */
+    --card: 30 21% 11%;                  /* #221C16 */
+    --card-foreground: 44 43% 93%;
+    --popover: 30 21% 11%;
+    --popover-foreground: 44 43% 93%;
+    --secondary: 30 20% 13.7%;
+    --secondary-foreground: 44 43% 93%;
+    --muted: 30 20% 13.7%;
+    --muted-foreground: 38 14.5% 67.5%;
+    --accent: 30 20% 13.7%;
+    --accent-foreground: 44 43% 93%;
+    --border: 30 14% 20%;
+    --input: 30 14% 26%;
+    --ember-ink: 317 85.5% 75%;
 
     --shadow-block-sm: 0 1px 2px rgb(0 0 0 / 0.5);
     --shadow-block: 0 8px 24px -8px rgb(0 0 0 / 0.6);
@@ -240,28 +215,26 @@ html {
 
   /* A panel that is always dark (closing bands, the footer stage): buttons inside follow it. */
   .ez-modern .ez-on-dark {
-    --background: 240 11% 3.5%;
-    --primary: 240 5% 96%;
-    --primary-foreground: 240 6% 5%;
-    --pink-hover: 240 5% 84%;
-    --foreground: 240 5% 96%;
-    --muted-foreground: 240 5% 65%;
-    --border: 240 5% 20%;
-    --card: 240 7% 7.5%;
-    --secondary: 240 6% 11%;
+    --background: 0 0% 6.7%;
+    --foreground: 44 43% 93%;
+    --muted-foreground: 40 10% 68%;
+    --border: 0 0% 22%;
+    --card: 0 0% 10%;
+    --secondary: 0 0% 13%;
+    --ember-ink: 317 85.5% 78%;
   }
 
   /* A dark panel lit by an ember glow in one corner (feature panels on About, Auth, Promo, Creators). */
   .ez-modern .ez-lit {
-    background-color: #0d0d10;
+    background-color: #111111;
     background-image:
-      radial-gradient(60% 80% at 100% 0%, hsl(var(--ember) / 0.38), transparent 60%),
-      radial-gradient(50% 60% at 0% 100%, rgb(124 108 255 / 0.16), transparent 60%);
+      radial-gradient(60% 80% at 100% 0%, hsl(var(--ember) / 0.40), transparent 60%),
+      radial-gradient(50% 60% at 0% 100%, hsl(var(--sun) / 0.22), transparent 60%);
   }
 
   .ez-modern ::selection {
-    background: hsl(var(--ember) / 0.35);
-    color: inherit;
+    background: hsl(var(--sun));
+    color: #111111;
   }
 
   /* My Business (/business/app): wrapped in .ez-modern for its dark-mode toggle, but its own
@@ -794,15 +767,11 @@ html {
     height: 760px;
     pointer-events: none;
     background:
-      radial-gradient(38% 42% at 28% 38%, hsl(var(--ember) / 0.28), transparent 70%),
-      radial-gradient(34% 40% at 72% 30%, rgb(124 108 255 / 0.20), transparent 70%),
-      radial-gradient(30% 30% at 50% 70%, rgb(255 190 120 / 0.10), transparent 70%);
+      radial-gradient(38% 42% at 26% 36%, hsl(var(--ember) / 0.42), transparent 70%),
+      radial-gradient(34% 40% at 74% 30%, hsl(var(--sun) / 0.30), transparent 70%),
+      radial-gradient(30% 30% at 50% 72%, hsl(var(--ember) / 0.16), transparent 70%);
     filter: blur(40px);
     animation: ez-aurora-drift 18s ease-in-out infinite alternate;
-  }
-
-  .ez-modern:not(.dark) .ez-aurora {
-    opacity: 0.55;
   }
 
   @keyframes ez-aurora-drift {
@@ -862,7 +831,7 @@ html {
     z-index: -1;
     opacity: 0;
     transition: opacity 0.3s ease;
-    background: radial-gradient(420px circle at var(--mx, 50%) var(--my, 50%), hsl(var(--ember) / 0.10), transparent 45%);
+    background: radial-gradient(420px circle at var(--mx, 50%) var(--my, 50%), hsl(var(--ember) / 0.14), transparent 45%);
   }
 
   .ez-spot:hover::before {

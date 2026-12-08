@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Zap, Loader2, Check } from "lucide-react";
-import { CREDIT_PACKS } from "@/data/creditPacks";
+import { CREDIT_PACKS, bonusCredits } from "@/data/creditPacks";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { getRefCode } from "@/lib/refTracking";
@@ -88,7 +88,7 @@ export const BuyCreditsDialog = ({ open, onOpenChange, required, balance, onPurc
             return;
           }
           await refreshWallet();
-          toast.success(`${pack.credits} credits added to your wallet!`);
+          toast.success(`${pack.credits + bonusCredits(pack)} credits added to your wallet!`);
           onOpenChange(false);
           onPurchased?.();
         },
@@ -171,7 +171,7 @@ export const BuyCreditsDialog = ({ open, onOpenChange, required, balance, onPurc
                   )}
                   <div className="font-bold text-lg">₹{p.inr}</div>
                   <div className="text-xs text-muted-foreground flex items-center gap-1">
-                    <Zap className="h-3 w-3 text-primary" /> {p.credits} credits
+                    <Zap className="h-3 w-3 text-primary" /> {p.credits + bonusCredits(p)} credits{bonusCredits(p) > 0 ? ` (+${bonusCredits(p)} bonus)` : ""}
                   </div>
                   {isSel && (
                     <Check className="absolute top-2 left-2 h-4 w-4 text-primary" />

@@ -58,16 +58,16 @@ export function ModernFooter() {
         </div>
 
         <div className="mt-16 flex flex-col items-start justify-between gap-3 border-t border-border py-6 text-xs text-muted-foreground sm:flex-row sm:items-center">
-          <p>&copy; {new Date().getFullYear()} ezyourlife · Think it → done</p>
+          <p>&copy; {new Date().getFullYear()} EZYOURLIFE · Think it → Done</p>
           <p>Made in India for the people who run it.</p>
         </div>
       </div>
 
       {/* The name, very large, sinking into the page edge. Decorative: the logo above carries the name. */}
       <div aria-hidden className="pointer-events-none relative -mb-[3.5vw] flex select-none items-end justify-center gap-[2vw] px-4">
-        <LogoMark className="h-[11vw] w-[11vw] max-h-[150px] max-w-[150px] opacity-90" />
-        <span className="bg-gradient-to-b from-foreground/[0.14] to-transparent bg-clip-text font-['Space_Grotesk',sans-serif] text-[17vw] font-semibold leading-[0.8] tracking-[-0.07em] text-transparent xl:text-[230px]">
-          ezyourlife
+        <LogoMark className="h-[10vw] w-[10vw] max-h-[140px] max-w-[140px]" />
+        <span className="bg-gradient-to-b from-foreground/[0.16] to-transparent bg-clip-text font-display text-[15vw] font-extrabold leading-[0.8] tracking-[-0.05em] text-transparent xl:text-[210px]">
+          EZYOURLIFE
         </span>
       </div>
     </footer>

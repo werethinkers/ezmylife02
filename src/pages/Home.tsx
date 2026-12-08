@@ -428,11 +428,12 @@ const Home = () => {
         <DesignFeed onChange={setDesigns} />
       </Suspense>
 
-      <main className="-mt-16">
+      <main>
         {/* ───────── Hero ───────── */}
-        <section id="hero" className="ez-grain relative isolate overflow-hidden pt-32 sm:pt-40">
+        {/* The hero sits on a dark stage inside the cream page, lit pink and yellow. */}
+        <section id="hero" className="ez-on-dark ez-grain relative isolate mx-2 overflow-hidden rounded-[28px] bg-[#111111] pt-16 text-[#F5F1E6] sm:mx-4 sm:rounded-[36px] sm:pt-24">
           <div aria-hidden className="ez-aurora -z-10" />
-          <div aria-hidden className="ez-grid -z-10" />
+          <div aria-hidden className="ez-grid -z-10 opacity-60" />
           <div className={cn(CONTAINER, "relative text-center")}>
             <Reveal>
               <Link
@@ -453,7 +454,7 @@ const Home = () => {
             <Reveal delay={0.06}>
               <h1 className="mx-auto mt-7 max-w-5xl font-display text-[64px] font-semibold leading-[0.9] tracking-[-0.06em] sm:text-[104px] lg:text-[132px]">
                 <span className="block">Think it.</span>
-                <span className="block bg-gradient-to-br from-[#FFB088] via-[#FF6A2B] to-[#D9440F] bg-clip-text pb-2 pr-3 font-serif-accent text-transparent">Done.</span>
+                <span className="block bg-gradient-to-br from-[#F9A8E4] via-[#F472D0] to-[#FACC15] bg-clip-text pb-2 pr-3 font-serif-accent text-transparent">Done.</span>
               </h1>
             </Reveal>
 
@@ -576,9 +577,12 @@ const Home = () => {
             )}
           </div>
 
-          {/* What the store holds, in real numbers. */}
-          <div className={cn(CONTAINER, "pb-6 pt-16")}>
-            <dl className="grid grid-cols-2 overflow-hidden rounded-3xl border border-border bg-card/40 backdrop-blur md:grid-cols-4">
+          <div className="h-10 sm:h-14" />
+        </section>
+
+        {/* What the store holds, in real numbers. */}
+          <div className={cn(CONTAINER, "pt-10")}>
+            <dl className="grid grid-cols-2 overflow-hidden rounded-3xl border border-border bg-card md:grid-cols-4">
               {stats.map((s, i) => (
                 <div key={s.label} className={cn("px-6 py-7 text-center", i % 2 === 1 && "border-l border-border", i >= 2 && "border-t border-border md:border-t-0", i >= 1 && "md:border-l")}>
                   <dt className="sr-only">{s.label}</dt>
@@ -588,7 +592,6 @@ const Home = () => {
               ))}
             </dl>
           </div>
-        </section>
 
         {/* ───────── Top 10 ───────── */}
         <section id="top-10" className="scroll-mt-24 py-20 sm:py-28">
@@ -618,6 +621,26 @@ const Home = () => {
                 {TOP_PATTERN.map((k, i) => (
                   <CardSkeleton key={`${k}-${i}`} className={topCardClass} />
                 ))}
+              </div>
+            ) : topKind === "all" && topShown.length >= 5 ? (
+              // All 10 keep moving, right to left; the strip pauses under the pointer and stands still
+              // (scrollable) for people who ask for less motion. The second copy is hidden from readers.
+              <div className="ez-fade-x -mx-4 overflow-hidden py-2 motion-reduce:overflow-x-auto sm:mx-0">
+                <ul className="ez-marquee gap-4 motion-reduce:animate-none" style={{ ["--ez-marquee-speed" as string]: "70s" }}>
+                  {[0, 1].map((copy) =>
+                    topShown.map((x) => (
+                      <li key={`${copy}-${x.key}`} aria-hidden={copy === 1 || undefined} className="w-[260px] shrink-0 sm:w-[300px]" {...(copy === 1 ? { inert: "" } : {})}>
+                        {x.pending ? (
+                          <CardSkeleton className="h-[300px]" />
+                        ) : x.design ? (
+                          <DesignCard d={x.design} rank={x.rank} chip={KIND_CHIP[x.kind]} size="md" className="h-[300px]" />
+                        ) : x.tool ? (
+                          <ToolCard tool={x.tool} rank={x.rank} chip={KIND_CHIP[x.kind]} className="h-[300px]" />
+                        ) : null}
+                      </li>
+                    )),
+                  )}
+                </ul>
               </div>
             ) : topShown.length ? (
               <div ref={topScrollRef} className={topCarousel}>
@@ -716,7 +739,7 @@ const Home = () => {
               <Reveal className="md:col-span-2 md:row-span-2">
                 <div
                   onPointerMove={trackSpot}
-                  className="ez-spot ez-on-dark relative flex h-full min-h-[320px] flex-col justify-between overflow-hidden rounded-[28px] border border-white/10 bg-[#0D0D10] p-8 text-white sm:p-10"
+                  className="ez-spot ez-on-dark relative flex h-full min-h-[320px] flex-col justify-between overflow-hidden rounded-[28px] border border-white/10 bg-[#111111] p-8 text-white sm:p-10"
                 >
                   <div aria-hidden className="absolute -right-20 -top-24 h-96 w-96 rounded-full bg-[radial-gradient(circle,hsl(var(--ember)/0.5),transparent_65%)]" />
                   <span className="relative text-[11px] font-semibold uppercase tracking-[0.18em] text-white/60">Start here</span>
@@ -802,7 +825,7 @@ const Home = () => {
                     onPointerMove={trackSpot}
                     className={cn(
                       "ez-spot group flex h-full min-h-[240px] flex-col justify-between gap-8 rounded-[28px] border p-8 transition hover:-translate-y-1",
-                      i === 0 ? "border-border bg-card" : "ez-on-dark border-white/10 bg-[#0D0D10] text-white",
+                      i === 0 ? "border-border bg-card" : "ez-on-dark border-white/10 bg-[#111111] text-white",
                       FOCUS_RING,
                     )}
                   >
@@ -871,7 +894,7 @@ const Home = () => {
                   chip="No card needed"
                   title={
                     <>
-                      Think it. <span className="font-serif-accent text-[#FFA47A]">Done.</span> Your first 100 credits are on us.
+                      Think it. <span className="font-serif-accent text-amber-300">Done.</span> Your first 100 credits are on us.
                     </>
                   }
                   line="50 when you sign up and 50 more after your first run. Pay only when an app gives you a result; failed runs are free."

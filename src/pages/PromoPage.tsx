@@ -181,7 +181,7 @@ export default function PromoPage() {
 
   if (!rowLoaded || (catalogLoading && !row)) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#FAFAF7] dark:bg-[#08080A]">
+      <div className="flex min-h-screen items-center justify-center bg-[#FAF7F0] dark:bg-[#17130F]">
         <Loader2 className="h-8 w-8 animate-spin text-orange-600 dark:text-orange-400" aria-label="Loading" />
       </div>
     );
@@ -516,7 +516,7 @@ export default function PromoPage() {
         </section>
 
         {/* Phone: keep the main action in reach, offset above the modern tab bar */}
-        <div className="sticky bottom-[76px] z-30 mx-4 mb-4 flex items-center justify-between gap-3 rounded-2xl border border-zinc-200 bg-[#FAFAF7]/95 p-2.5 pl-4 shadow-soft backdrop-blur-[14px] dark:border-zinc-800 dark:bg-[#08080A]/95 md:hidden">
+        <div className="sticky bottom-[76px] z-30 mx-4 mb-4 flex items-center justify-between gap-3 rounded-2xl border border-zinc-200 bg-[#FAF7F0]/95 p-2.5 pl-4 shadow-soft backdrop-blur-[14px] dark:border-zinc-800 dark:bg-[#17130F]/95 md:hidden">
           <span className="min-w-0 truncate font-bold">{name}</span>
           <button type="button" onClick={handleUseIt} className={cn(BTN_PRIMARY, "h-10 shrink-0 px-4 text-sm")}>
             {isStudio ? "Launch" : "Try it"} <ArrowRight className="h-4 w-4" aria-hidden />

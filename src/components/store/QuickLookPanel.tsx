@@ -58,11 +58,11 @@ export default function QuickLookPanel({ toolId, onClose }: { toolId: string | n
   const onOpenChange = (v: boolean) => !v && onClose();
   return isMobile ? (
     <Drawer open={open} onOpenChange={onOpenChange} shouldScaleBackground={false}>
-      <DrawerContent className="max-h-[92dvh] bg-[#FAFAF7]">{toolId && <QuickLookBody toolId={toolId} onClose={onClose} mobile />}</DrawerContent>
+      <DrawerContent className="max-h-[92dvh] bg-[#FAF7F0]">{toolId && <QuickLookBody toolId={toolId} onClose={onClose} mobile />}</DrawerContent>
     </Drawer>
   ) : (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent side="right" className="w-full overflow-y-auto bg-[#FAFAF7] p-0 sm:max-w-lg">{toolId && <QuickLookBody toolId={toolId} onClose={onClose} />}</SheetContent>
+      <SheetContent side="right" className="w-full overflow-y-auto bg-[#FAF7F0] p-0 sm:max-w-lg">{toolId && <QuickLookBody toolId={toolId} onClose={onClose} />}</SheetContent>
     </Sheet>
   );
 }

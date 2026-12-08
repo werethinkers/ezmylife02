@@ -77,7 +77,7 @@ export default {
         coral: "hsl(var(--coral))",
         "accent-yellow": "hsl(var(--accent-yellow))",
         "accent-lime": "hsl(var(--accent-lime))",
-        ember: "hsl(var(--ember, 17 100% 58%))",
+        ember: "hsl(var(--ember, 317 85.5% 70.2%))",
         gold: {
           DEFAULT: "hsl(45 100% 50%)",
           light: "hsl(45 100% 65%)",
@@ -89,8 +89,7 @@ export default {
         // brand yellow (#FACC15, anchored at 500) instead, with no per-file sweep needed. zinc stays
         // Tailwind's own neutral gray scale (still correct for text/border hierarchy); rose stays red
         // (favourites, destructive) and emerald/green stay green (success) — explicitly kept semantic.
-        // Both scales read CSS variables (src/index.css): brand pink / yellow on block-look pages,
-        // ember / gold inside the modern look (.ez-modern), so one class serves both.
+        // Both scales read CSS variables (src/index.css): the brand pink / yellow everywhere.
         orange: {
           50: "rgb(var(--orange-50) / <alpha-value>)",
           100: "rgb(var(--orange-100) / <alpha-value>)",

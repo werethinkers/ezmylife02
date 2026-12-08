@@ -156,12 +156,12 @@ export function ModernHeader({ section }: { section?: SectionId | null }) {
                         <Link
                           to="/studios"
                           className={cn(
-                            "ez-on-dark relative flex flex-1 flex-col justify-end overflow-hidden rounded-xl border border-white/10 bg-[#0D0D10] p-4 text-white",
+                            "ez-on-dark relative flex flex-1 flex-col justify-end overflow-hidden rounded-xl border border-white/10 bg-[#111111] p-4 text-white",
                             FOCUS_RING,
                           )}
                         >
                           <span aria-hidden className="absolute -right-10 -top-10 h-40 w-40 rounded-full bg-[radial-gradient(circle,hsl(var(--ember)/0.55),transparent_65%)]" />
-                          <Sparkles className="relative mb-auto h-5 w-5 text-[#FFA47A]" aria-hidden />
+                          <Sparkles className="relative mb-auto h-5 w-5 text-amber-300" aria-hidden />
                           <span className="relative mt-8 block font-display text-base font-semibold">Studios{studios > 0 ? ` · ${roundedLabel(studios)}` : ""}</span>
                           <span className="relative block text-[12.5px] leading-snug text-white/60">Big jobs finished step by step: a business plan, catalogue photos, a family book.</span>
                         </Link>
@@ -272,7 +272,7 @@ export function ModernHeader({ section }: { section?: SectionId | null }) {
                     <button
                       type="button"
                       aria-label="Your account"
-                      className={cn("flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-br from-[#FF8F55] to-[#F2541B] text-sm font-bold text-white", FOCUS_RING)}
+                      className={cn("flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-br from-[#F472D0] to-[#FACC15] text-sm font-bold text-white", FOCUS_RING)}
                     >
                       {(user.email || "U").charAt(0).toUpperCase()}
                     </button>

@@ -81,12 +81,12 @@ export function CtaBand({ chip, title, line, children, className }: { chip?: str
   return (
     <div
       className={cn(
-        "ez-on-dark relative isolate flex flex-col items-start justify-between gap-6 overflow-hidden rounded-[28px] border border-white/10 bg-[#0D0D10] p-8 text-white sm:p-12 md:flex-row md:items-center",
+        "ez-on-dark relative isolate flex flex-col items-start justify-between gap-6 overflow-hidden rounded-[28px] border border-white/10 bg-[#111111] p-8 text-white sm:p-12 md:flex-row md:items-center",
         className,
       )}
     >
       <div aria-hidden className="pointer-events-none absolute -right-24 -top-32 -z-10 h-80 w-80 rounded-full bg-[radial-gradient(circle,hsl(var(--ember)/0.45),transparent_65%)]" />
-      <div aria-hidden className="pointer-events-none absolute -bottom-40 left-1/4 -z-10 h-80 w-[28rem] rounded-full bg-[radial-gradient(circle,rgb(124_108_255/0.25),transparent_65%)]" />
+      <div aria-hidden className="pointer-events-none absolute -bottom-40 left-1/4 -z-10 h-80 w-[28rem] rounded-full bg-[radial-gradient(circle,hsl(var(--sun)/0.30),transparent_65%)]" />
       <div className="max-w-xl space-y-3">
         {chip && (
           <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-white/80">

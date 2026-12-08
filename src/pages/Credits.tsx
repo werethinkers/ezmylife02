@@ -9,66 +9,134 @@ import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { getRefCode } from "@/lib/refTracking";
 import { useWallet, useRefreshWallet } from "@/hooks/useWallet";
-import { BASELINE_CREDITS_PER_RUPEE, CREDIT_PACKS, type CreditPack } from "@/data/creditPacks";
+import { BONUS_SALE, CREDIT_PACKS, PLANS, bonusCredits, formatPrice, guessCurrency, type CreditPack, type Currency } from "@/data/creditPacks";
 import { ensureRazorpay } from "@/hooks/useRazorpayScript";
-import { Zap, Loader2, ChevronDown, Check, ShieldCheck } from "lucide-react";
+import { Zap, Loader2, ChevronDown, Check, ShieldCheck, Gift, Building2, ArrowRight } from "lucide-react";
 import { motion } from "framer-motion";
 import LoginPromptDialog from "@/components/auth/LoginPromptDialog";
 import { seoFor } from "@/lib/seo/pages";
 import AppleCreditPacks from "@/components/wallet/AppleCreditPacks";
 import { canBuyInThisApp } from "@/lib/nativeApp";
 import { ModernPage } from "@/components/modern/ModernPage";
-import { BTN_OUTLINE, BTN_PRIMARY, CARD, CONTAINER, EYEBROW, FOCUS_RING } from "@/components/modern/styles";
+import { BTN_OUTLINE, BTN_PRIMARY, CARD, CONTAINER, FOCUS_RING } from "@/components/modern/styles";
 import { cn } from "@/lib/utils";
 
-// Two rows (featured value packs, then standard packs), each its own single-row snap-scroll strip below
-// md and its own 3-column grid at md+. pt-4 on the featured row (and matching md:pt-0) keeps its floating
-// badge pills, positioned -top-3 on their card, from being clipped by the scroll area.
-const FEATURED_PACK_ROW =
-  "flex overflow-x-auto snap-x snap-mandatory gap-3.5 pt-4 pb-3 -mx-4 px-4 scroll-px-4 no-scrollbar md:grid md:grid-cols-3 md:gap-6 md:pt-0 md:pb-0 md:mx-0 md:px-0";
-const STANDARD_PACK_ROW =
-  "flex overflow-x-auto snap-x snap-mandatory gap-3.5 pb-3 -mx-4 px-4 scroll-px-4 no-scrollbar md:grid md:grid-cols-3 md:gap-6 md:pb-0 md:mx-0 md:px-0";
-// A width (not just a min-width) so the pack copy wraps instead of stretching the card to fit it unwrapped.
-const PACK_CARD = "w-[80vw] max-w-[310px] shrink-0 snap-start whitespace-normal break-words md:w-auto md:max-w-none md:min-w-0";
+/** Days, hours, minutes and seconds left until `end`; null once it has passed. Ticks every second. */
+function useCountdown(end: number) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (Date.now() > end) return;
+    const t = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(t);
+  }, [end]);
+  const left = end - now;
+  if (left <= 0) return null;
+  const s = Math.floor(left / 1000);
+  return { d: Math.floor(s / 86400), h: Math.floor((s % 86400) / 3600), m: Math.floor((s % 3600) / 60), s: s % 60 };
+}
 
-/** One credit pack card: the dark/gold styling for a featured (badged) pack, white/orange otherwise. */
-function PackCard({ pack, busy, onBuy }: { pack: CreditPack; busy: boolean; onBuy: () => void }) {
-  const base = Math.round(pack.inr * BASELINE_CREDITS_PER_RUPEE);
-  const extra = pack.credits - base;
-  const perCredit = pack.inr / pack.credits;
+/** The year-end sale band: what it is, when it ends (a real fixed date), and a live countdown. */
+function SaleBand() {
+  const left = useCountdown(BONUS_SALE.endsAt);
+  if (!left) return null;
+  const tiles = [
+    { v: left.d, l: "Days" },
+    { v: left.h, l: "Hours" },
+    { v: left.m, l: "Minutes" },
+    { v: left.s, l: "Seconds" },
+  ];
   return (
-    <motion.div
-      whileHover={{ y: -2 }}
-      className={cn(
-        "relative flex h-full flex-col rounded-2xl p-5 shadow-soft",
-        pack.badge ? "border-2 border-orange-500 bg-zinc-950 text-white dark:bg-zinc-900" : CARD,
-        PACK_CARD,
-      )}
+    <section
+      aria-label={`${BONUS_SALE.name}: ${BONUS_SALE.percent}% bonus credits until 31 December`}
+      className="ez-on-dark relative isolate overflow-hidden rounded-[28px] bg-[#111111] p-6 text-[#F5F1E6] md:p-10"
     >
-      {pack.badge && (
-        <span className="absolute -top-3 right-4 rounded-full bg-ember px-2.5 py-0.5 text-xs font-bold text-zinc-950">{pack.badge}</span>
-      )}
-      <p className="font-display text-4xl font-extrabold">₹{pack.inr}</p>
-      <p className="mt-2 flex items-center gap-1.5 text-lg">
-        <Zap className={cn("h-5 w-5", pack.badge ? "text-amber-300" : "text-orange-600 dark:text-orange-400")} aria-hidden />
-        <span className="font-bold tabular-nums">{pack.credits}</span> credits
-      </p>
-      <p className={cn("mt-1 text-sm", pack.badge ? "text-zinc-300" : "text-zinc-600 dark:text-zinc-400")}>
-        About ₹{perCredit.toFixed(2)} a credit
-        {extra > 0 ? ` · ${extra} more credits than buying ₹10 packs` : ""}
+      <div aria-hidden className="absolute -left-20 -top-32 -z-10 h-96 w-96 rounded-full bg-[radial-gradient(circle,hsl(var(--ember)/0.55),transparent_65%)]" />
+      <div aria-hidden className="absolute -bottom-40 right-0 -z-10 h-96 w-[30rem] rounded-full bg-[radial-gradient(circle,hsl(var(--sun)/0.35),transparent_65%)]" />
+      <div className="flex flex-col gap-8 lg:flex-row lg:items-center lg:justify-between">
+        <div className="max-w-xl">
+          <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.16em]">
+            <Gift className="h-3.5 w-3.5 text-sun" aria-hidden /> {BONUS_SALE.name} · Christmas &amp; New Year
+          </span>
+          <h1 className="mt-4 font-display text-4xl font-semibold leading-[1.02] tracking-[-0.04em] md:text-6xl">
+            <span className="bg-gradient-to-r from-[#F9A8E4] via-[#F472D0] to-[#FACC15] bg-clip-text text-transparent">+{BONUS_SALE.percent}% credits</span> on every pack
+          </h1>
+          <p className="mt-3 text-[15px] leading-relaxed text-white/70 md:text-base">
+            Same prices, {BONUS_SALE.percent}% more credits. Ends 31 December 2026 at 11:59 pm India time.
+          </p>
+        </div>
+        <div className="shrink-0 rounded-2xl border border-white/10 bg-white/[0.04] p-3 backdrop-blur">
+          <p className="px-1 pb-2 text-center text-xs text-white/60">Sale ends in</p>
+          <div className="grid grid-cols-4 gap-2" role="timer" aria-live="off">
+            {tiles.map((t) => (
+              <div key={t.l} className="flex w-[68px] flex-col items-center rounded-xl bg-white/[0.06] py-3 md:w-20">
+                <span className="font-display text-3xl font-semibold tabular-nums tracking-[-0.03em] md:text-4xl">{String(t.v).padStart(2, "0")}</span>
+                <span className="mt-1 text-[10px] uppercase tracking-[0.12em] text-white/50">{t.l}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+const PLAN_STYLE: Record<string, string> = {
+  personal: "border border-border bg-card",
+  creators: "ez-on-dark border border-white/10 bg-[#111111] text-[#F5F1E6] bg-[radial-gradient(120%_80%_at_100%_0%,hsl(var(--ember)/0.55),transparent_60%)]",
+  business: "border border-[#E8C21A] bg-[linear-gradient(160deg,#FFF6CC_0%,#FDE68A_55%,#FACC15_100%)] text-[#111111]",
+};
+
+/** One plan card: who it is for, the price, credits (with the sale bonus while it runs) and what that buys. */
+function PlanCard({ planId, name, line, badge, pack, currency, busy, onBuy }: {
+  planId: string; name: string; line: string; badge?: string; pack: CreditPack; currency: Currency; busy: boolean; onBuy: () => void;
+}) {
+  const bonus = bonusCredits(pack);
+  const total = pack.credits + bonus;
+  const dark = planId === "creators";
+  return (
+    <motion.div whileHover={{ y: -4 }} transition={{ type: "spring", stiffness: 300, damping: 24 }} className={cn("relative flex h-full flex-col rounded-[28px] p-6 shadow-soft md:p-7", PLAN_STYLE[planId])}>
+      <div className="flex items-center gap-2">
+        <h3 className="font-display text-3xl font-semibold tracking-[-0.03em]">{name}</h3>
+        {badge && (
+          <span className={cn("rounded-full px-2.5 py-0.5 text-[11px] font-semibold", dark ? "bg-primary text-primary-foreground" : "bg-[#111111] text-white")}>{badge}</span>
+        )}
+      </div>
+      <p className={cn("mt-1.5 min-h-[44px] text-sm", dark ? "text-white/65" : "text-foreground/65")}>{line}</p>
+      <p className="mt-6 font-display text-5xl font-semibold tracking-[-0.04em]">
+        {formatPrice(pack, currency)}
+        <span className={cn("ml-2 align-middle text-sm font-normal tracking-normal", dark ? "text-white/55" : "text-foreground/55")}>one time</span>
       </p>
       <button
         type="button"
         onClick={onBuy}
         disabled={busy}
         className={cn(
-          pack.badge ? "bg-amber-400 text-zinc-950 hover:bg-amber-300" : BTN_PRIMARY,
-          "mt-auto flex w-full items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold transition disabled:opacity-60",
+          "mt-6 flex h-12 w-full items-center justify-center gap-2 rounded-full text-[15px] font-semibold transition disabled:opacity-60",
+          dark ? "bg-primary text-primary-foreground hover:bg-pink-hover" : "bg-[#111111] text-white hover:bg-black/85",
           FOCUS_RING,
         )}
       >
-        {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : `Buy ₹${pack.inr} pack`}
+        {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : `Get ${name}`}
+        {!busy && bonus > 0 && <span className={cn("rounded-full px-2 py-0.5 text-[11px]", dark ? "bg-black/15" : "bg-white/15")}>+{bonus} bonus</span>}
       </button>
+      <ul className="mt-6 space-y-2.5 text-[14.5px]">
+        <li className="flex items-center gap-2.5">
+          <Zap className={cn("h-4 w-4 shrink-0", dark ? "text-sun" : "text-[#B81E7E]")} aria-hidden />
+          <span>
+            <b className="tabular-nums">{total.toLocaleString("en-IN")}</b> credits
+            {bonus > 0 && <span className={dark ? "text-white/55" : "text-foreground/55"}> ({pack.credits.toLocaleString("en-IN")} + {bonus.toLocaleString("en-IN")} bonus)</span>}
+          </span>
+        </li>
+        <li className="flex items-center gap-2.5">
+          <Check className="h-4 w-4 shrink-0" aria-hidden /> Up to {total.toLocaleString("en-IN")} runs of 1-credit apps
+        </li>
+        <li className="flex items-center gap-2.5">
+          <Check className="h-4 w-4 shrink-0" aria-hidden /> Every app in the store, no monthly plan
+        </li>
+        <li className="flex items-center gap-2.5">
+          <Check className="h-4 w-4 shrink-0" aria-hidden /> Credits only when an app gives a result
+        </li>
+      </ul>
     </motion.div>
   );
 }
@@ -87,6 +155,8 @@ const Credits = () => {
   const [couponOpen, setCouponOpen] = useState(false);
   const [loginOpen, setLoginOpen] = useState(false);
   const [pendingPack, setPendingPack] = useState<string | null>(null);
+  const [currency, setCurrency] = useState<Currency>(guessCurrency);
+  const packOf = (id: string) => CREDIT_PACKS.find((p) => p.id === id)!;
 
   useEffect(() => { ensureRazorpay(); }, []);
 
@@ -122,9 +192,13 @@ const Credits = () => {
       if (!session) { setLoginOpen(true); return; }
 
       const { data: orderData, error } = await supabase.functions.invoke("create-razorpay-order", {
-        body: { pack_id: packId, ref_code: getRefCode() },
+        body: { pack_id: packId, ref_code: getRefCode(), currency: pack.usd != null ? currency : "INR" },
         headers: { Authorization: `Bearer ${session.access_token}` },
       });
+      if (orderData?.error === "INTERNATIONAL_NOT_ENABLED") {
+        setCurrency("INR");
+        throw new Error("Card payments in US dollars are not switched on yet. Prices are now shown in rupees: please try again.");
+      }
       if (error || orderData?.error) throw new Error(orderData?.error || error?.message);
 
       const options = {
@@ -149,7 +223,7 @@ const Credits = () => {
             return;
           }
           await refreshWallet();
-          navigate(`/credits/success?credits=${pack.credits}&pack=${packId}`);
+          navigate(`/credits/success?credits=${orderData.credits ?? pack.credits}&pack=${packId}`);
         },
         prefill: { email: orderData.user_email },
         theme: { color: "#7c3aed" },
@@ -214,46 +288,115 @@ const Credits = () => {
         {...seoFor("/credits", "")}
       />
       <main className={cn(CONTAINER, "overflow-x-hidden py-8 md:py-12")}>
-        <motion.section
-          initial={{ opacity: 0, y: 8 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.35 }}
-          className="rounded-3xl bg-zinc-950 p-6 text-white shadow-soft-xl dark:bg-zinc-900 md:p-10"
-        >
-          <span className="inline-flex rounded-full bg-amber-400 px-2.5 py-0.5 text-xs font-bold text-zinc-950">No monthly plan</span>
-          <h1 className="mt-3 font-display text-3xl font-extrabold md:text-5xl">Pay only for what you use</h1>
-          <p className="mt-3 max-w-2xl text-lg text-zinc-300">
-            {canBuyInThisApp()
-              ? "Apps are paid with credits. Buy a pack from ₹10, and an app uses its credits only when it gives you a result. Websites and cards are paid once, on their own page."
-              : "Apps are paid with credits, and an app uses its credits only when it gives you a result."}
-          </p>
-          <ol className="mt-6 grid gap-3 sm:grid-cols-3">
-            {[
-              { t: "Every app shows its price", s: "Browser apps use 1 credit, AI apps start at 2. Bigger jobs show more." },
-              { t: "Credits only when it works", s: "If an app fails, you are not charged." },
-              { t: "Free to start", s: "50 free credits when you sign up, 50 more after your first run." },
-            ].map((x, i) => (
-              <li key={x.t} className="flex gap-3 rounded-2xl border border-zinc-800 bg-white/5 p-4">
-                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-amber-400 font-display font-extrabold text-zinc-950">{i + 1}</span>
-                <span>
-                  <span className="block font-bold">{x.t}</span>
-                  <span className="block text-sm text-zinc-400">{x.s}</span>
-                </span>
-              </li>
-            ))}
-          </ol>
-        </motion.section>
+        {canBuyInThisApp() && <SaleBand />}
+
+        {/* Plans */}
+        <section className="mt-12" aria-labelledby="plans-title">
+          <div className="flex flex-col gap-5 md:flex-row md:items-end md:justify-between">
+            <div>
+              <h2 id="plans-title" className="font-display text-4xl font-semibold tracking-[-0.04em] md:text-6xl">
+                All <span className="font-serif-accent ez-ember-text">plans</span>
+              </h2>
+              <p className="mt-2 text-[15px] text-muted-foreground">One payment, no monthly bill. Pick the one that fits how you work.</p>
+            </div>
+            {canBuyInThisApp() && (
+              <div role="group" aria-label="Currency" className="inline-flex self-start rounded-full border border-border bg-card p-1 md:self-auto">
+                {(["INR", "USD"] as Currency[]).map((c) => (
+                  <button
+                    key={c}
+                    type="button"
+                    aria-pressed={currency === c}
+                    onClick={() => setCurrency(c)}
+                    className={cn("rounded-full px-4 py-1.5 text-sm font-semibold transition", currency === c ? "bg-[#111111] text-white" : "text-muted-foreground hover:text-foreground", FOCUS_RING)}
+                  >
+                    {c === "INR" ? "₹ India" : "$ International"}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {canBuyInThisApp() ? (
+            <>
+              <div className="mt-8 grid gap-5 md:grid-cols-3">
+                {PLANS.map((p) => (
+                  <PlanCard
+                    key={p.id}
+                    planId={p.id}
+                    name={p.name}
+                    line={p.line}
+                    badge={"badge" in p ? p.badge : undefined}
+                    pack={packOf(p.packId)}
+                    currency={currency}
+                    busy={busyPack === p.packId}
+                    onBuy={() => buyPack(p.packId)}
+                  />
+                ))}
+              </div>
+
+              {/* Company: a conversation, not a pack */}
+              <div className={cn("mt-5 flex flex-col gap-5 p-6 md:flex-row md:items-center md:justify-between md:p-7", CARD)}>
+                <div className="flex items-start gap-4">
+                  <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-secondary">
+                    <Building2 className="h-5 w-5" aria-hidden />
+                  </span>
+                  <div>
+                    <h3 className="font-display text-2xl font-semibold tracking-[-0.03em]">Company</h3>
+                    <p className="mt-1 max-w-xl text-sm text-muted-foreground">
+                      For teams and brands: bulk credits, apps built for your business, and your own version of a store app. We set it up with you.
+                    </p>
+                  </div>
+                </div>
+                <Link to="/about#contact" className={cn(BTN_OUTLINE, "h-11 shrink-0 px-5")}>
+                  Talk to us <ArrowRight className="h-4 w-4" aria-hidden />
+                </Link>
+              </div>
+
+              {/* Smaller top-ups */}
+              <div className="mt-10">
+                <p className="text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">Small top-ups</p>
+                <div className="mt-3 grid gap-3 sm:grid-cols-3">
+                  {CREDIT_PACKS.filter((p) => !p.badge && (currency === "INR" || p.usd != null)).map((p) => {
+                    const bonus = bonusCredits(p);
+                    return (
+                      <button
+                        key={p.id}
+                        type="button"
+                        onClick={() => buyPack(p.id)}
+                        disabled={busyPack === p.id}
+                        className={cn("group flex items-center justify-between rounded-2xl border border-border bg-card px-5 py-4 text-left transition hover:-translate-y-0.5 hover:shadow-soft disabled:opacity-60", FOCUS_RING)}
+                      >
+                        <span>
+                          <span className="block font-display text-xl font-semibold">{formatPrice(p, currency)}</span>
+                          <span className="text-sm text-muted-foreground">
+                            {(p.credits + bonus).toLocaleString("en-IN")} credits{bonus > 0 ? ` (incl. ${bonus} bonus)` : ""}
+                          </span>
+                        </span>
+                        {busyPack === p.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <ArrowRight className="h-4 w-4 transition group-hover:translate-x-1" aria-hidden />}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </>
+          ) : (
+            <div className={cn("mt-8 max-w-xl p-5 shadow-soft", CARD)}>
+              {/* iPhone app: credits are paid with Apple in-app purchase (docs/ios-app.md) */}
+              <AppleCreditPacks onNeedLogin={() => setLoginOpen(true)} onBought={(credits) => navigate(`/credits/success?credits=${credits}`)} />
+            </div>
+          )}
+        </section>
 
         {/* Wallet snapshot */}
         {user ? (
-          <div className={cn("mt-8 flex flex-wrap items-center justify-between gap-4 p-5 shadow-soft", CARD)}>
+          <div className={cn("mt-10 flex flex-wrap items-center justify-between gap-4 p-5", CARD)}>
             <div>
-              <p className="text-xs font-bold uppercase tracking-wide text-zinc-500 dark:text-zinc-400">Your credits</p>
-              <p className="flex items-center gap-2 font-display text-4xl font-extrabold tabular-nums">
-                <Zap className="h-6 w-6 text-orange-600 dark:text-orange-400" aria-hidden />
+              <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">Your credits</p>
+              <p className="flex items-center gap-2 font-display text-4xl font-semibold tabular-nums">
+                <Zap className="h-6 w-6 text-[#B81E7E] dark:text-orange-400" aria-hidden />
                 {walletLoading ? "—" : total}
               </p>
-              <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
+              <p className="mt-1 text-sm text-muted-foreground">
                 <span className="tabular-nums">{free}</span> free · <span className="tabular-nums">{paid}</span> paid
               </p>
             </div>
@@ -268,39 +411,25 @@ const Credits = () => {
           </div>
         ) : null}
 
-        {/* iPhone app: credits are paid with Apple in-app purchase (docs/ios-app.md) */}
-        {!canBuyInThisApp() && (
-          <section className="mt-12">
-            <h2 className="mb-5 font-display text-2xl font-bold md:text-3xl">Credit packs</h2>
-            <div className={cn("max-w-xl p-5 shadow-soft", CARD)}>
-              <AppleCreditPacks
-                onNeedLogin={() => setLoginOpen(true)}
-                onBought={(credits) => navigate(`/credits/success?credits=${credits}`)}
-              />
-            </div>
-          </section>
-        )}
-
-        {/* Packs (not in the iOS app: Apple rules, see docs/ios-app.md) */}
-        {canBuyInThisApp() && (<>
-        <h2 className="mb-5 mt-12 font-display text-2xl font-bold md:text-3xl">Credit packs</h2>
-
-        <p className={cn(EYEBROW, "mb-3")}>Most popular &amp; best value packs</p>
-        <div className={FEATURED_PACK_ROW}>
-          {CREDIT_PACKS.filter((pack) => pack.badge).map((pack) => (
-            <PackCard key={pack.id} pack={pack} busy={busyPack === pack.id} onBuy={() => buyPack(pack.id)} />
+        {/* How credits work */}
+        <ol className="mt-10 grid gap-3 sm:grid-cols-3">
+          {[
+            { t: "Every app shows its price", s: "Browser apps use 1 credit, AI apps start at 2. Bigger jobs show more." },
+            { t: "Credits only when it works", s: "If an app fails, you are not charged." },
+            { t: "Free to start", s: "50 free credits when you sign up, 50 more after your first run." },
+          ].map((x, i) => (
+            <li key={x.t} className={cn("flex gap-3 p-5", CARD)}>
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary font-display font-semibold text-primary-foreground">{i + 1}</span>
+              <span>
+                <span className="block font-semibold">{x.t}</span>
+                <span className="block text-sm text-muted-foreground">{x.s}</span>
+              </span>
+            </li>
           ))}
-        </div>
-
-        <p className="mb-3 mt-8 text-xs font-bold uppercase tracking-widest text-zinc-500 dark:text-zinc-400">Starter &amp; standard packs</p>
-        <div className={STANDARD_PACK_ROW}>
-          {CREDIT_PACKS.filter((pack) => !pack.badge).map((pack) => (
-            <PackCard key={pack.id} pack={pack} busy={busyPack === pack.id} onBuy={() => buyPack(pack.id)} />
-          ))}
-        </div>
+        </ol>
 
         {/* Coupon */}
-        <Collapsible open={couponOpen} onOpenChange={setCouponOpen} className="mt-6">
+        <Collapsible open={couponOpen} onOpenChange={setCouponOpen} className={cn("mt-6", !canBuyInThisApp() && "hidden")}>
           <CollapsibleTrigger asChild>
             <Button variant="ghost" size="sm">
               <ChevronDown className={`h-4 w-4 transition-transform ${couponOpen ? "rotate-180" : ""}`} />
@@ -321,7 +450,6 @@ const Credits = () => {
             </div>
           </CollapsibleContent>
         </Collapsible>
-        </>)}
 
         {/* Websites and cards */}
         <section className="mt-12 grid gap-5 md:grid-cols-2">
@@ -339,7 +467,7 @@ const Credits = () => {
         <div className="mt-10 grid gap-4 text-[15px] text-zinc-700 dark:text-zinc-300 sm:grid-cols-3">
           <div className="flex items-start gap-2"><Check className="mt-0.5 h-4 w-4 shrink-0 text-orange-600 dark:text-orange-400" /> No recurring charges, ever.</div>
           <div className="flex items-start gap-2"><Check className="mt-0.5 h-4 w-4 shrink-0 text-orange-600 dark:text-orange-400" /> Credits are used only when an app works.</div>
-          {canBuyInThisApp() && <div className="flex items-start gap-2"><ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-orange-600 dark:text-orange-400" /> Secure payments with UPI, cards or netbanking.</div>}
+          {canBuyInThisApp() && <div className="flex items-start gap-2"><ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-orange-600 dark:text-orange-400" /> Secure payments with UPI, cards or netbanking in India, and cards in US dollars worldwide.</div>}
         </div>
       </main>
       <LoginPromptDialog open={loginOpen} onOpenChange={setLoginOpen} returnTo={pendingPack ? `/credits?pack=${pendingPack}` : "/credits"} />

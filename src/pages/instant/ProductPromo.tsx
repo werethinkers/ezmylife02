@@ -297,7 +297,7 @@ export default function ProductPromo({ productIdOverride, pathOverride }: { prod
           app/studio sticky bar does. */}
       <div
         className={cn(
-          "z-40 flex items-center gap-3 border-zinc-200 bg-[#FAFAF7]/95 backdrop-blur-[14px] dark:border-zinc-800 dark:bg-[#08080A]/95 md:hidden",
+          "z-40 flex items-center gap-3 border-zinc-200 bg-[#FAF7F0]/95 backdrop-blur-[14px] dark:border-zinc-800 dark:bg-[#17130F]/95 md:hidden",
           pathOverride
             ? "sticky bottom-[76px] mx-4 mb-4 rounded-2xl border p-2.5 pl-4 shadow-soft"
             : "fixed inset-x-0 bottom-0 border-t px-4 pb-[calc(12px+env(safe-area-inset-bottom,0px))] pt-3",
