@@ -296,7 +296,7 @@ const Credits = () => {
           <div className="flex flex-col gap-5 md:flex-row md:items-end md:justify-between">
             <div>
               <h2 id="plans-title" className="font-display text-4xl font-semibold tracking-[-0.04em] md:text-6xl">
-                All <span className="font-serif-accent ez-ember-text">plans</span>
+                All plans
               </h2>
               <p className="mt-2 text-[15px] text-muted-foreground">One payment, no monthly bill. Pick the one that fits how you work.</p>
             </div>

@@ -8,47 +8,37 @@ import { cn } from "@/lib/utils";
 import { ShowcaseCard } from "./ShowcaseCard";
 import { creditsLabel, toolGradient } from "./styles";
 
-const initials = (name: string) =>
-  name
-    .replace(/[^A-Za-z0-9 ]/g, " ")
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((w) => w[0])
-    .join("")
-    .toUpperCase() || "AI";
-
 /**
- * What fills an app card: the app's original preview, over a panel in its goal's gradient with its
- * icon and what it does. The panel shows when there is no preview or it fails to load.
+ * What fills an app card. With a picture: the whole 16:9 picture sits at the top of the card, never
+ * cropped, so its headline and both phones stay readable; the card's own dark fade carries the name
+ * below it. Without one (or if it fails to load): the app's name set large on the dark card, with a
+ * line on what it does, in the same layout the pictures use.
  */
 export function ToolMedia({ tool, className }: { tool: CatalogTool; className?: string }) {
   const media = useMemo(() => resolveToolMedia(tool.id, tool.category, tool), [tool]);
   const info = giveGetFor(tool.category, { toolTypes: tool.tool_types });
   const [failed, setFailed] = useState(false);
-  const [iconFailed, setIconFailed] = useState(false);
+  const picture = media.previewImageUrl && !failed;
   return (
-    <div className={cn("relative h-full w-full", className)}>
-      <div className={cn("flex h-full w-full flex-col bg-gradient-to-br p-3 pt-12 text-white", toolGradient(tool))}>
-        <span className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-white/20 font-display text-sm font-bold">
-          {media.iconUrl && !iconFailed ? (
-            <img src={media.iconUrl} alt="" loading="lazy" onError={() => setIconFailed(true)} className="h-full w-full bg-white object-cover" />
-          ) : (
-            initials(tool.name)
-          )}
-        </span>
-        <p className="mt-2.5 line-clamp-3 text-[11px] font-semibold leading-snug text-white/90">
-          {tool.description?.trim() || `You give ${info.give} → you get ${info.get}`}
-        </p>
-      </div>
-      {media.previewImageUrl && !failed && (
+    <div className={cn("relative h-full w-full overflow-hidden bg-[#0b0912]", className)}>
+      {picture ? (
         <img
-          src={media.previewImageUrl}
+          src={media.previewImageUrl!}
           alt={`${tool.name}: what the app looks like`}
           loading="lazy"
+          decoding="async"
           onError={() => setFailed(true)}
-          className={cn("absolute inset-0 h-full w-full", media.previewFit === "contain" ? "bg-white object-contain p-2" : "object-cover")}
+          className={cn("absolute inset-x-0 top-0 aspect-video w-full", media.previewFit === "contain" ? "bg-white object-contain p-2" : "object-cover")}
         />
+      ) : (
+        <div className="absolute inset-x-0 top-0 aspect-video w-full overflow-hidden px-4 pt-11">
+          <div aria-hidden className="ez-grid absolute inset-0 opacity-60" />
+          <div aria-hidden className="absolute -right-10 top-1/3 h-40 w-40 rounded-full bg-violet-600/25 blur-3xl" />
+          <p className="relative line-clamp-2 font-display text-[22px] font-bold leading-[1.05] tracking-[-0.02em] text-white">{tool.name}</p>
+          <p className="relative mt-2 line-clamp-2 max-w-[85%] text-[11px] leading-snug text-white/55">
+            {tool.description?.trim() || `You give ${info.give}, you get ${info.get}`}
+          </p>
+        </div>
       )}
     </div>
   );

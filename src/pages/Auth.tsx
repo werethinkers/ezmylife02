@@ -271,7 +271,7 @@ function AuthWall() {
               style={{ animationDirection: c === 1 ? "reverse" : "normal", animationDuration: `${55 + c * 12}s` }}
             >
               {[...col, ...col].map((src, i) => (
-                <div key={i} className="aspect-[4/5] shrink-0 overflow-hidden rounded-[26px] border border-white/10 bg-zinc-900">
+                <div key={i} className="aspect-video shrink-0 overflow-hidden rounded-[20px] border border-white/10 bg-zinc-900">
                   <img src={src} alt="" loading={i < 3 ? "eager" : "lazy"} decoding="async" className="h-full w-full object-cover" />
                 </div>
               ))}

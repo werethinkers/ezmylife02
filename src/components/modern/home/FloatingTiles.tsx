@@ -54,7 +54,7 @@ export function FloatingTiles({ tools }: { tools: CatalogTool[] }) {
           style={{ transform: `translate3d(calc(var(--px,0px) * ${(i % 3) + 1} * 0.5), calc(var(--py,0px) * ${(i % 2) + 1} * 0.6), 0)`, transition: "transform 0.6s cubic-bezier(0.16,1,0.3,1)" }}
         >
           <div
-            className="aspect-[4/3] overflow-hidden rounded-[22px] border border-white/10 bg-zinc-900 shadow-[0_40px_80px_-30px_rgb(0_0_0/0.9),0_0_0_1px_rgb(139_92_246/0.08)] motion-safe:animate-[ez-float_9s_ease-in-out_infinite]"
+            className="aspect-video overflow-hidden rounded-[20px] border border-white/10 bg-zinc-900 shadow-[0_40px_80px_-30px_rgb(0_0_0/0.9),0_0_0_1px_rgb(139_92_246/0.08)] motion-safe:animate-[ez-float_9s_ease-in-out_infinite]"
             style={{ animationDelay: `${i * -1.4}s` }}
           >
             <img src={src} alt="" loading={i < 4 ? "eager" : "lazy"} decoding="async" className="h-full w-full object-cover" />

@@ -299,7 +299,7 @@ const Home = () => {
       eyebrow: "Websites",
       title: (
         <>
-          A website that is <span className="font-serif-accent ez-ember-text">live today.</span>
+          A website that is live today.
         </>
       ),
       line: "A business website, QR menu or digital visiting card. Pick a design, add your details, pay once and share one link on WhatsApp.",
@@ -314,7 +314,7 @@ const Home = () => {
       eyebrow: "Cards & invites",
       title: (
         <>
-          Cards that say it <span className="font-serif-accent ez-ember-text">beautifully.</span>
+          Cards that say it beautifully.
         </>
       ),
       line: "Wedding invites, festival wishes and birthday surprises. Pick a design, add your details and send it to everyone with one link.",
@@ -331,7 +331,7 @@ const Home = () => {
             eyebrow: hasStudios ? `${studioLabel} studios` : "Studios",
             title: (
               <>
-                Big jobs, <span className="font-serif-accent ez-ember-text">finished for you.</span>
+                Big jobs, finished for you.
               </>
             ),
             line: "A business plan, catalogue photos, a resume or a family book. A studio walks you through it step by step and hands you the finished work.",
@@ -348,7 +348,7 @@ const Home = () => {
       eyebrow: `${countLabel} business apps`,
       title: (
         <>
-          No prompts. <span className="font-serif-accent ez-ember-text">Just results.</span>
+          No prompts. Just results.
         </>
       ),
       line: "Every app is made for one job: make a bill, write to customers, fix a photo, track staff and stock. Fill a short form and get a finished result.",
@@ -604,7 +604,7 @@ const Home = () => {
                 eyebrow="Picked by our team"
                 title={
                   <>
-                    Top 10 to <span className="font-serif-accent ez-ember-text">start with</span>
+                    Top 10 to start with
                   </>
                 }
                 line="Websites, cards and invites, studios and quick business apps: the ones we would open first."
@@ -669,7 +669,7 @@ const Home = () => {
             <Reveal className="mx-auto mb-16 max-w-2xl text-center sm:mb-24">
               <span className={EYEBROW}>Everything in one place</span>
               <h2 id="pillars-title" className="mt-4 font-display text-4xl font-semibold leading-[1.02] tracking-[-0.045em] sm:text-6xl">
-                What do you want to <span className="font-serif-accent ez-ember-text">get done</span> today?
+                What do you want to get done today?
               </h2>
             </Reveal>
             <div className="space-y-24 sm:space-y-32">
@@ -727,7 +727,7 @@ const Home = () => {
                 eyebrow="How you pay"
                 title={
                   <>
-                    Pay for results, <span className="font-serif-accent ez-ember-text">not for tries.</span>
+                    Pay for results, not for tries.
                   </>
                 }
                 line="One wallet of credits for every app. No plan to cancel, no bill for an answer you did not get."
@@ -814,7 +814,7 @@ const Home = () => {
                 eyebrow="Earn with us"
                 title={
                   <>
-                    Earn with <span className="font-serif-accent ez-ember-text">ezyourlife</span>
+                    Earn with ezyourlife
                   </>
                 }
                 line="Two ways to earn from what you already have: your followers, or an app you built."
@@ -856,7 +856,7 @@ const Home = () => {
             <Reveal>
               <span className={EYEBROW}>Questions</span>
               <h2 id="faq-title" className="mt-4 font-display text-4xl font-semibold leading-[1.04] tracking-[-0.045em] sm:text-5xl">
-                Good to <span className="font-serif-accent ez-ember-text">know.</span>
+                Good to know.
               </h2>
               <p className="mt-4 max-w-sm text-[15px] text-muted-foreground">
                 Anything else?{" "}
@@ -897,7 +897,7 @@ const Home = () => {
                   chip="No card needed"
                   title={
                     <>
-                      Think it. <span className="font-serif-accent text-amber-300">Done.</span> Your first 100 credits are on us.
+                      Think it. Done. Your first 100 credits are on us.
                     </>
                   }
                   line="50 when you sign up and 50 more after your first run. Pay only when an app gives you a result; failed runs are free."
