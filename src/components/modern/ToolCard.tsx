@@ -28,10 +28,10 @@ export function ToolMedia({ tool, className }: { tool: CatalogTool; className?: 
           loading="lazy"
           decoding="async"
           onError={() => setFailed(true)}
-          className={cn("absolute inset-x-0 top-0 aspect-video w-full", media.previewFit === "contain" ? "bg-white object-contain p-2" : "object-cover")}
+          className={cn("absolute inset-0 h-full w-full", media.previewFit === "contain" ? "bg-white object-contain p-2" : "object-cover object-left-top")}
         />
       ) : (
-        <div className="absolute inset-x-0 top-0 aspect-video w-full overflow-hidden px-4 pt-11">
+        <div className="absolute inset-0 overflow-hidden px-4 pt-5">
           <div aria-hidden className="ez-grid absolute inset-0 opacity-60" />
           <div aria-hidden className="absolute -right-10 top-1/3 h-40 w-40 rounded-full bg-violet-600/25 blur-3xl" />
           <p className="relative line-clamp-2 font-display text-[22px] font-bold leading-[1.05] tracking-[-0.02em] text-white">{tool.name}</p>

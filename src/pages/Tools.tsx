@@ -77,6 +77,8 @@ const TOOLS_SHOWCASE_APPS: ShowcaseApp[] = [
   },
 ];
 
+const CAROUSEL_CARD = "min-w-[82%] shrink-0 snap-start sm:min-w-[65%] md:min-w-0 h-[230px] min-h-0 md:h-[260px]";
+
 const PER_CATEGORY = 8;
 /** Filter-by-type chips shown before "Show more". */
 const TAGS_SHOWN = 8;
@@ -357,7 +359,7 @@ const Tools = () => {
                   </h3>
                   <ScrollRow size="card">
                     {designResults.map((d) => (
-                      <DesignCard key={d.id} d={d} chip={d.site ? "Website" : "Card / invite"} size="md" />
+                      <DesignCard key={d.id} d={d} chip={d.site ? "Website" : "Card / invite"} size="md" className={cn(CAROUSEL_CARD, "h-[340px] md:h-[360px]")} />
                     ))}
                   </ScrollRow>
                 </div>
