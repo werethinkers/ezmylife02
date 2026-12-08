@@ -111,40 +111,99 @@ html {
     --sidebar-border: 0 0% 7%;
     --sidebar-ring: 221 100% 55%;
 
+    /* The orange/amber Tailwind scales read these (tailwind.config.ts). Outside the modern look they
+       stay the brand pink and yellow; .ez-modern swaps them for ember and gold. */
+    --orange-50: 249 246 248;
+    --orange-100: 245 234 242;
+    --orange-200: 242 212 234;
+    --orange-300: 241 177 223;
+    --orange-400: 243 145 215;
+    --orange-500: 245 128 212;
+    --orange-600: 244 114 207;
+    --orange-700: 232 91 192;
+    --orange-800: 222 53 174;
+    --orange-900: 188 36 145;
+    --orange-950: 122 31 96;
+    --amber-50: 254 251 240;
+    --amber-100: 254 247 221;
+    --amber-200: 253 241 191;
+    --amber-300: 252 232 151;
+    --amber-400: 252 218 85;
+    --amber-500: 250 204 21;
+    --amber-600: 231 187 8;
+    --amber-700: 189 154 15;
+    --amber-800: 154 127 19;
+    --amber-900: 117 98 21;
+    --amber-950: 73 62 18;
+    --shadow-soft-sm: var(--shadow-block-sm);
+    --shadow-soft: var(--shadow-block);
+    --shadow-soft-lg: var(--shadow-block-lg);
+
     color-scheme: light;
   }
 
   /*
-   * The modern look: Home, Business apps, Websites & cards and Studios (src/components/modern/).
-   * Same neo-brutalist brand palette as the base theme above — warm cream page, white cards, thick
-   * ink borders and hard offset shadows, pink CTAs, yellow highlights — just with Space Grotesk /
-   * Inter type instead of Unbounded / Hind. ModernPage puts these classes on its wrapper.
+   * The modern look ("Noir & Ember", Dec 2026): Home, Business apps, Websites & cards, Studios and the
+   * other pages wrapped in <ModernPage>. Dark first, hairline borders, real soft shadows, monochrome
+   * buttons (white on dark, ink on light) and one ember accent. Space Grotesk headings, Inter body,
+   * Instrument Serif italic for one accent word (.font-serif-accent). ModernPage puts these classes
+   * on its wrapper, so pages outside it keep the block look untouched.
    */
   .ez-modern {
-    --background: 42 50% 96.1%;         /* #FAF7F0 */
-    --foreground: 0 0% 6.7%;            /* #111111 */
-    --card: 0 0% 100%;                  /* #FFFFFF */
-    --card-foreground: 0 0% 6.7%;
+    --background: 60 23% 97.6%;          /* #FAFAF7 */
+    --foreground: 240 6% 5%;             /* #0C0C0D */
+    --card: 0 0% 100%;
+    --card-foreground: 240 6% 5%;
     --popover: 0 0% 100%;
-    --popover-foreground: 0 0% 6.7%;
-    --primary: 317 85.5% 70.2%;         /* #F472D0 */
-    --primary-foreground: 0 0% 6.7%;
-    --secondary: 42 35.1% 92.7%;        /* #F3EFE6 */
-    --secondary-foreground: 0 0% 6.7%;
-    --muted: 42 35.1% 92.7%;            /* #F3EFE6 */
-    --muted-foreground: 0 0% 29.4%;     /* #4B4B4B */
-    --accent: 48 95.8% 53.1%;           /* #FACC15 */
-    --accent-foreground: 0 0% 6.7%;
-    --border: 0 0% 6.7%;                /* #111111 */
-    --input: 0 0% 6.7%;
-    --ring: 317 85.5% 70.2%;            /* #F472D0 */
+    --popover-foreground: 240 6% 5%;
+    --primary: 240 6% 5%;                /* ink buttons on the light page */
+    --primary-foreground: 0 0% 100%;
+    --secondary: 45 12% 94%;             /* #F2F1EE */
+    --secondary-foreground: 240 6% 5%;
+    --muted: 45 12% 94%;
+    --muted-foreground: 240 4% 38%;      /* #5E5E66 */
+    --accent: 45 12% 94%;
+    --accent-foreground: 240 6% 5%;
+    --border: 40 10% 88%;                /* #E4E2DD hairline */
+    --input: 40 10% 85%;
+    --ring: 17 100% 58%;                 /* ember */
+    --pink-hover: 240 4% 20%;
+    --accent-lime: 45 12% 94%;
+    --ember: 17 100% 58%;                /* #FF6A2B */
+    --ember-ink: 16 86% 42%;             /* #C9410F, ember text on light */
+    --orange-50: 255 244 238;
+    --orange-100: 255 230 216;
+    --orange-200: 255 201 174;
+    --orange-300: 255 164 122;
+    --orange-400: 255 126 72;
+    --orange-500: 255 106 43;
+    --orange-600: 242 84 27;
+    --orange-700: 201 65 15;
+    --orange-800: 158 52 16;
+    --orange-900: 126 45 18;
+    --orange-950: 69 20 5;
+    --amber-50: 255 251 235;
+    --amber-100: 254 243 199;
+    --amber-200: 253 230 138;
+    --amber-300: 252 211 77;
+    --amber-400: 251 191 36;
+    --amber-500: 245 158 11;
+    --amber-600: 217 119 6;
+    --amber-700: 180 83 9;
+    --amber-800: 146 64 14;
+    --amber-900: 120 53 15;
+    --amber-950: 69 26 3;
 
     --font-display: 'Space Grotesk', 'Inter', 'Hind', system-ui, sans-serif;
     --font-body: 'Inter', 'Hind', system-ui, -apple-system, 'Segoe UI', sans-serif;
+    --font-serif: 'Instrument Serif', 'Hind', Georgia, serif;
 
-    --shadow-block-sm: 2px 2px 0 0 #111111;
-    --shadow-block: 3px 3px 0 0 #111111;
-    --shadow-block-lg: 5px 5px 0 0 #111111;
+    --shadow-block-sm: 0 1px 2px rgb(16 16 20 / 0.06), 0 1px 1px rgb(16 16 20 / 0.04);
+    --shadow-block: 0 4px 14px -4px rgb(16 16 20 / 0.10), 0 2px 4px rgb(16 16 20 / 0.04);
+    --shadow-block-lg: 0 24px 48px -16px rgb(16 16 20 / 0.18), 0 4px 10px rgb(16 16 20 / 0.05);
+    --shadow-soft-sm: var(--shadow-block-sm);
+    --shadow-soft: var(--shadow-block);
+    --shadow-soft-lg: var(--shadow-block-lg);
 
     background-color: hsl(var(--background));
     color: hsl(var(--foreground));
@@ -153,30 +212,56 @@ html {
   }
 
   .ez-modern.dark {
-    --background: 30 21.1% 7.5%;        /* #17130F dark warm near-black page */
-    --foreground: 44 42.9% 93.1%;       /* #F5F1E6 cream text */
-    --card: 30 21.4% 11%;               /* #221C16 */
-    --card-foreground: 44 42.9% 93.1%;
-    --popover: 30 21.4% 11%;
-    --popover-foreground: 44 42.9% 93.1%;
-    --secondary: 30 20% 13.7%;          /* #2A231C */
-    --secondary-foreground: 44 42.9% 93.1%;
-    --muted: 30 20% 13.7%;
-    --muted-foreground: 38 14.5% 67.5%; /* #B8AFA0 */
-    --accent: 48 95.8% 53.1%;           /* same yellow as light mode */
-    --accent-foreground: 0 0% 6.7%;
-    --border: 44 42.9% 93.1%;           /* white-ish border, swapped for black on dark */
-    --input: 44 42.9% 93.1%;
-    /* A black offset shadow would vanish against a dark page, so dark mode gets a light one instead. */
-    --shadow-block-sm: 2px 2px 0 0 #f5f1e6;
-    --shadow-block: 3px 3px 0 0 #f5f1e6;
-    --shadow-block-lg: 5px 5px 0 0 #f5f1e6;
+    --background: 240 11% 3.5%;          /* #08080A */
+    --foreground: 240 5% 96%;            /* #F4F4F5 */
+    --card: 240 7% 7.5%;                 /* #121214 */
+    --card-foreground: 240 5% 96%;
+    --popover: 240 7% 8.5%;
+    --popover-foreground: 240 5% 96%;
+    --primary: 240 5% 96%;               /* white buttons on the dark page */
+    --primary-foreground: 240 6% 5%;
+    --secondary: 240 6% 11%;             /* #1A1A1D */
+    --secondary-foreground: 240 5% 96%;
+    --muted: 240 6% 11%;
+    --muted-foreground: 240 5% 65%;      /* #A1A1AA */
+    --accent: 240 6% 12%;
+    --accent-foreground: 240 5% 96%;
+    --border: 240 6% 14%;                /* #212125 hairline */
+    --input: 240 6% 18%;
+    --pink-hover: 240 5% 84%;
+    --accent-lime: 240 6% 12%;
+    --ember-ink: 18 100% 64%;            /* lighter ember text on dark */
+
+    --shadow-block-sm: 0 1px 2px rgb(0 0 0 / 0.5);
+    --shadow-block: 0 8px 24px -8px rgb(0 0 0 / 0.6);
+    --shadow-block-lg: 0 30px 60px -20px rgb(0 0 0 / 0.75);
     color-scheme: dark;
   }
 
+  /* A panel that is always dark (closing bands, the footer stage): buttons inside follow it. */
+  .ez-modern .ez-on-dark {
+    --background: 240 11% 3.5%;
+    --primary: 240 5% 96%;
+    --primary-foreground: 240 6% 5%;
+    --pink-hover: 240 5% 84%;
+    --foreground: 240 5% 96%;
+    --muted-foreground: 240 5% 65%;
+    --border: 240 5% 20%;
+    --card: 240 7% 7.5%;
+    --secondary: 240 6% 11%;
+  }
+
+  /* A dark panel lit by an ember glow in one corner (feature panels on About, Auth, Promo, Creators). */
+  .ez-modern .ez-lit {
+    background-color: #0d0d10;
+    background-image:
+      radial-gradient(60% 80% at 100% 0%, hsl(var(--ember) / 0.38), transparent 60%),
+      radial-gradient(50% 60% at 0% 100%, rgb(124 108 255 / 0.16), transparent 60%);
+  }
+
   .ez-modern ::selection {
-    background: hsl(var(--accent));
-    color: hsl(var(--accent-foreground));
+    background: hsl(var(--ember) / 0.35);
+    color: inherit;
   }
 
   /* My Business (/business/app): wrapped in .ez-modern for its dark-mode toggle, but its own
@@ -687,3 +772,118 @@ html {
   100% { opacity: 1; background-position: -30% 0; }
 }
 @keyframes fx-marker { from { background-size: 0% 100%; } }
+
+/* ── Modern look ("Noir & Ember") pieces ─────────────────────────────────────────────── */
+@layer components {
+  /* One italic serif word inside a heading: "Think it. <em>Done.</em>" */
+  .font-serif-accent {
+    font-family: var(--font-serif);
+    font-style: italic;
+    font-weight: 400;
+    letter-spacing: -0.01em;
+  }
+
+  .ez-ember-text {
+    color: hsl(var(--ember-ink));
+  }
+
+  /* Slow drifting light behind a hero. Uses its own class: the old `[aria-hidden].blur-*` rule hides blobs. */
+  .ez-aurora {
+    position: absolute;
+    inset: -20% -10% auto -10%;
+    height: 760px;
+    pointer-events: none;
+    background:
+      radial-gradient(38% 42% at 28% 38%, hsl(var(--ember) / 0.28), transparent 70%),
+      radial-gradient(34% 40% at 72% 30%, rgb(124 108 255 / 0.20), transparent 70%),
+      radial-gradient(30% 30% at 50% 70%, rgb(255 190 120 / 0.10), transparent 70%);
+    filter: blur(40px);
+    animation: ez-aurora-drift 18s ease-in-out infinite alternate;
+  }
+
+  .ez-modern:not(.dark) .ez-aurora {
+    opacity: 0.55;
+  }
+
+  @keyframes ez-aurora-drift {
+    0% { transform: translate3d(-2%, 0, 0) scale(1); }
+    100% { transform: translate3d(2%, 3%, 0) scale(1.08); }
+  }
+
+  /* Fine grid that fades out towards the edges. */
+  .ez-grid {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background-image:
+      linear-gradient(to right, hsl(var(--foreground) / 0.05) 1px, transparent 1px),
+      linear-gradient(to bottom, hsl(var(--foreground) / 0.05) 1px, transparent 1px);
+    background-size: 56px 56px;
+    mask-image: radial-gradient(ellipse 70% 60% at 50% 30%, #000 30%, transparent 75%);
+    -webkit-mask-image: radial-gradient(ellipse 70% 60% at 50% 30%, #000 30%, transparent 75%);
+  }
+
+  /* Edges of a moving strip fade into the page. */
+  .ez-fade-x {
+    mask-image: linear-gradient(to right, transparent, #000 8%, #000 92%, transparent);
+    -webkit-mask-image: linear-gradient(to right, transparent, #000 8%, #000 92%, transparent);
+  }
+
+  .ez-marquee {
+    display: flex;
+    width: max-content;
+    animation: ez-marquee var(--ez-marquee-speed, 60s) linear infinite;
+  }
+
+  .ez-marquee[data-reverse="true"] {
+    animation-direction: reverse;
+  }
+
+  .ez-fade-x:hover .ez-marquee {
+    animation-play-state: paused;
+  }
+
+  @keyframes ez-marquee {
+    from { transform: translate3d(0, 0, 0); }
+    to { transform: translate3d(-50%, 0, 0); }
+  }
+
+  /* A hairline card that catches a little light where the pointer is (set --mx/--my from JS). */
+  .ez-spot {
+    position: relative;
+    isolation: isolate;
+  }
+
+  .ez-spot::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    z-index: -1;
+    opacity: 0;
+    transition: opacity 0.3s ease;
+    background: radial-gradient(420px circle at var(--mx, 50%) var(--my, 50%), hsl(var(--ember) / 0.10), transparent 45%);
+  }
+
+  .ez-spot:hover::before {
+    opacity: 1;
+  }
+
+  /* Subtle film grain over dark heroes. */
+  .ez-grain::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    opacity: 0.05;
+    mask-image: linear-gradient(to bottom, #000 60%, transparent);
+    -webkit-mask-image: linear-gradient(to bottom, #000 60%, transparent);
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+  }
+}
+
+/* While the phone menu is open it covers the page: the tab bar and the help button step aside. */
+body[data-ez-menu="open"] nav[aria-label="Quick navigation"],
+body[data-ez-menu="open"] button[aria-label^="Get help"] {
+  display: none;
+}

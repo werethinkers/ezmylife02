@@ -20,7 +20,6 @@ export function ShowcaseCard({
   price,
   chip,
   rank,
-  gradient,
   action,
   onOpen,
   to,
@@ -34,7 +33,7 @@ export function ShowcaseCard({
   price?: ReactNode;
   chip?: string;
   rank?: number;
-  /** Gradient classes for the number badge, e.g. "from-amber-500 to-orange-600". */
+  /** Gradient classes for the number badge (kept for older callers; the badge is now a quiet glass pill). */
   gradient?: string;
   action: string;
   onOpen?: () => void;
@@ -48,11 +47,11 @@ export function ShowcaseCard({
   const split = !!to && !!actionTo;
   const still = !onOpen && !to;
   const actionClass = still
-    ? "shrink-0 rounded-xl bg-white/15 px-3 py-1.5 text-xs font-bold text-white"
-    : "shrink-0 rounded-xl bg-white px-3 py-1.5 text-xs font-bold text-zinc-950 transition";
+    ? "shrink-0 rounded-full bg-white/15 px-3 py-1.5 text-xs font-semibold text-white"
+    : "shrink-0 rounded-full bg-white px-3.5 py-1.5 text-xs font-semibold text-zinc-950 transition";
   const box = cn(
     !still && "ez-lift",
-    "group relative flex flex-col justify-between overflow-hidden rounded-2xl border border-zinc-200 bg-zinc-100 text-left shadow-soft-sm dark:border-zinc-800 dark:bg-zinc-900",
+    "group relative flex flex-col justify-between overflow-hidden rounded-[20px] border border-border bg-secondary text-left shadow-soft-sm transition-[transform,box-shadow,border-color] duration-300 hover:border-orange-500/40 hover:shadow-soft-xl",
     size === "lg" ? "min-h-[260px]" : "min-h-[240px]",
     className,
   );
@@ -61,28 +60,30 @@ export function ShowcaseCard({
     <>
       {/* The rows have no z-index on purpose: they paint over the picture in source order, and the
           card link (z-20) and its button (z-30) stay in one stacking context so the button stays clickable. */}
-      <div className="pointer-events-none absolute inset-0">{media}</div>
+      <div className="pointer-events-none absolute inset-0 transition-transform duration-700 ease-out group-hover:scale-[1.04]">{media}</div>
       <div className="relative flex items-center justify-between gap-2 p-3">
         {rank != null ? (
-          <span className={cn("inline-flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br font-display text-xs font-bold text-white shadow-soft", gradient)}>
-            #{rank}
+          <span
+            className="inline-flex h-7 min-w-[28px] items-center justify-center rounded-full border border-white/15 bg-zinc-950/70 px-2 font-display text-[11px] font-semibold tabular-nums text-white backdrop-blur-md"
+          >
+            {String(rank).padStart(2, "0")}
           </span>
         ) : (
           <span />
         )}
-        {chip && <span className="truncate rounded-full bg-zinc-950/75 px-2 py-0.5 text-[11px] font-semibold text-white backdrop-blur-sm">{chip}</span>}
+        {chip && <span className="truncate rounded-full border border-white/10 bg-zinc-950/60 px-2.5 py-0.5 text-[11px] font-medium text-white/90 backdrop-blur-md">{chip}</span>}
       </div>
-      <div className="relative flex items-end justify-between gap-2 bg-gradient-to-t from-zinc-950 via-zinc-950/90 via-40% to-transparent p-3.5 pt-14 text-white">
+      <div className="relative flex items-end justify-between gap-2 bg-gradient-to-t from-zinc-950 via-zinc-950/85 via-40% to-transparent p-4 pt-16 text-white">
         <div className="min-w-0">
-          {price && <span className="block text-[10px] font-bold text-amber-300">{price}</span>}
-          <h3 className={cn("line-clamp-2 font-display font-bold leading-snug", size === "lg" ? "text-base" : "text-sm")}>{title}</h3>
+          {price && <span className="block text-[10px] font-semibold uppercase tracking-[0.08em] text-[#FFA47A]">{price}</span>}
+          <h3 className={cn("mt-0.5 line-clamp-2 font-display font-semibold leading-snug tracking-[-0.01em]", size === "lg" ? "text-base" : "text-sm")}>{title}</h3>
         </div>
         {split ? (
-          <Link to={actionTo!} className={cn(actionClass, "relative z-30 hover:bg-primary hover:text-primary-foreground", FOCUS_RING)}>
+          <Link to={actionTo!} className={cn(actionClass, "relative z-30 hover:bg-ember hover:text-zinc-950", FOCUS_RING)}>
             {action}
           </Link>
         ) : (
-          <span aria-hidden={!still} className={cn(actionClass, !still && "group-hover:bg-primary group-hover:text-primary-foreground")}>
+          <span aria-hidden={!still} className={cn(actionClass, !still && "group-hover:bg-ember group-hover:text-zinc-950")}>
             {action}
           </span>
         )}
@@ -112,7 +113,7 @@ export function ShowcaseCard({
   if (split) {
     return (
       <div className={box}>
-        <Link to={to!} aria-label={label} className={cn("absolute inset-0 z-20 rounded-2xl", FOCUS_RING)} />
+        <Link to={to!} aria-label={label} className={cn("absolute inset-0 z-20 rounded-[20px]", FOCUS_RING)} />
         {content}
       </div>
     );

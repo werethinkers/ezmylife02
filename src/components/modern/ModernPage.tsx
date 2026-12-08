@@ -5,7 +5,7 @@ import { ModernHeader } from "./ModernHeader";
 import { ModernFooter } from "./ModernFooter";
 import { useModernTheme } from "./theme";
 
-const PAGE_BG = { light: "#F7F6F2", dark: "#0F1115" } as const;
+const PAGE_BG = { light: "#FAFAF7", dark: "#08080A" } as const;
 
 /**
  * A page in the modern look: header, content and footer inside the `.ez-modern` scope (tokens and

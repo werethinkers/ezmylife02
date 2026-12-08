@@ -3,66 +3,67 @@ import type { CatalogTool } from "@/hooks/useToolsCatalog";
 import { cn } from "@/lib/utils";
 
 /*
- * Shared class names for the modern look (src/components/modern/). Neo-brutalist brand palette:
- * warm cream page, white cards, thick #111111 (ink/foreground) borders with hard offset shadows,
- * #F472D0 (pink/primary) CTAs, #FACC15 (yellow/accent, sun) highlights, #C8E967 (lime/accent-lime)
- * badges — all text on pink/yellow/lime is #111111 (foreground), never white. These are the same
- * `orange`/`amber` Tailwind classes as before (now remapped onto the pink/yellow scales in
- * tailwind.config.ts) plus the shadcn tokens (primary/foreground/card/background), so this file and
- * every page that was already using them picked up the rebrand together. `zinc` is untouched — still
- * the neutral gray used for muted text/structure. `rose`/`emerald`/`green` stay semantic (favourites,
- * success) and are not part of the brand palette.
+ * Shared class names for the modern look (src/components/modern/), "Noir & Ember" (Dec 2026):
+ * dark-first page, hairline borders (border-border), real soft shadows, monochrome buttons
+ * (bg-primary is white on the dark page and ink on the light one) and one ember accent
+ * (`orange-*` classes resolve to the ember scale inside .ez-modern; see src/index.css).
+ * `zinc` stays the neutral scale for text and structure.
  */
 
-/** Page width and side padding, as in the prototype. */
+/** Page width and side padding. */
 export const CONTAINER = "mx-auto max-w-7xl px-4 sm:px-6 lg:px-8";
 
-export const FOCUS_RING = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background";
+export const FOCUS_RING = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ember focus-visible:ring-offset-2 focus-visible:ring-offset-background";
 
-/** Small eyebrow label over a section title — lime badge per the brand's pill/tag treatment. */
+/** Small label over a section title: an ember dot and quiet caps. */
 export const EYEBROW =
-  "inline-flex items-center rounded-full border-[1.5px] border-foreground bg-accent-lime px-2.5 py-0.5 text-xs font-bold uppercase tracking-widest text-foreground";
+  "inline-flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground before:h-1.5 before:w-1.5 before:rounded-full before:bg-ember before:content-['']";
 
-export const BTN_BASE = cn("inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-xl font-bold transition", FOCUS_RING);
-/** Pink primary action button — #111111 text and border, never white text on the pink. */
-export const BTN_PRIMARY = cn(BTN_BASE, "border-2 border-foreground bg-primary px-5 py-2.5 text-sm text-primary-foreground shadow-block-sm hover:bg-pink-hover");
-/** Ink button: near-black on the light page, white on the dark page. */
-export const BTN_INK = cn(BTN_BASE, "border-2 border-foreground bg-foreground px-4 py-2 text-sm text-background hover:opacity-90");
-export const BTN_OUTLINE = cn(BTN_BASE, "border-2 border-foreground bg-card px-4 py-2 text-sm text-foreground hover:bg-background");
+export const BTN_BASE = cn(
+  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-full font-semibold transition duration-200 active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50",
+  FOCUS_RING,
+);
+/** Main action: white on the dark page, ink on the light page. */
+export const BTN_PRIMARY = cn(BTN_BASE, "bg-primary px-5 py-2.5 text-sm text-primary-foreground shadow-soft-sm hover:bg-pink-hover");
+/** Ember action, for the one thing a section wants people to do. */
+export const BTN_EMBER = cn(BTN_BASE, "bg-ember px-5 py-2.5 text-sm text-zinc-950 shadow-[0_8px_30px_-8px_hsl(var(--ember)/0.6)] hover:brightness-110");
+/** Ink button: same as primary (kept as its own name for older call sites). */
+export const BTN_INK = cn(BTN_BASE, "bg-primary px-4 py-2 text-sm text-primary-foreground hover:bg-pink-hover");
+export const BTN_OUTLINE = cn(BTN_BASE, "border border-border bg-card/40 px-4 py-2 text-sm text-foreground backdrop-blur hover:border-zinc-400 hover:bg-secondary dark:hover:border-zinc-600");
 
-/** Rounded filter pill: ink when on, card surface when off. */
+/** Rounded filter pill: solid when on, hairline when off. */
 export const pillClass = (on: boolean) =>
   cn(
-    "inline-flex shrink-0 whitespace-nowrap items-center gap-1.5 rounded-full border-[1.5px] border-foreground px-3.5 py-1.5 text-xs font-semibold transition",
+    "inline-flex shrink-0 whitespace-nowrap items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition",
     FOCUS_RING,
-    on ? "bg-foreground text-background" : "bg-card text-foreground hover:bg-background",
+    on ? "border-transparent bg-primary text-primary-foreground" : "border-border bg-card/40 text-muted-foreground hover:border-zinc-400 hover:text-foreground dark:hover:border-zinc-600",
   );
 
-/** Smaller outlined pill for a second row of filters (categories, types, groups) — lime when on. */
+/** Smaller pill for a second row of filters (categories, types, groups): ember tint when on. */
 export const subPillClass = (on: boolean) =>
   cn(
-    "inline-flex shrink-0 whitespace-nowrap items-center gap-1.5 rounded-full border-[1.5px] border-foreground px-3 py-1 text-xs font-medium transition",
+    "inline-flex shrink-0 whitespace-nowrap items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition",
     FOCUS_RING,
-    on ? "bg-accent-lime text-foreground" : "bg-card text-foreground hover:bg-background",
+    on ? "border-orange-500/40 bg-orange-500/10 text-foreground" : "border-border text-muted-foreground hover:text-foreground",
   );
 
-/** White (or dark) card with a thick ink border. */
-export const CARD = "rounded-3xl border-[1.5px] border-foreground bg-card";
+/** Card surface with a hairline border. */
+export const CARD = "rounded-3xl border border-border bg-card";
 
 /** One gradient per business goal (same order as the brand colours in docs/design.md). */
 export const GOAL_GRADIENT: Record<GoalId, string> = {
-  customers: "from-fuchsia-500 to-rose-600",
-  business: "from-amber-500 to-orange-600",
-  content: "from-emerald-500 to-green-600",
-  helpers: "from-blue-500 to-indigo-600",
-  learn: "from-violet-500 to-purple-600",
-  more: "from-zinc-500 to-zinc-700",
+  customers: "from-[#2B1022] via-[#5B1A45] to-[#B83A78]",
+  business: "from-[#2A1406] via-[#6B2F0C] to-[#E2551B]",
+  content: "from-[#06201A] via-[#0F4A3A] to-[#1F9E7A]",
+  helpers: "from-[#0B1430] via-[#1C2E6E] to-[#4B6BEF]",
+  learn: "from-[#1A1033] via-[#3B2280] to-[#8B6CF6]",
+  more: "from-zinc-950 via-zinc-800 to-zinc-600",
 };
 
 /** Gradients for the things that are not apps. */
 export const KIND_GRADIENT = {
-  website: "from-violet-500 to-indigo-600",
-  card: "from-rose-500 to-fuchsia-600",
+  website: "from-[#0B1430] via-[#2A2470] to-[#7C6CFF]",
+  card: "from-[#2B1022] via-[#6B1E4A] to-[#FF6A2B]",
 } as const;
 
 /** Badge and no-picture gradient for an app or studio: its goal's colour (studios span several goals). */

@@ -181,7 +181,7 @@ export default function PromoPage() {
 
   if (!rowLoaded || (catalogLoading && !row)) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#F7F6F2] dark:bg-[#0F1115]">
+      <div className="flex min-h-screen items-center justify-center bg-[#FAFAF7] dark:bg-[#08080A]">
         <Loader2 className="h-8 w-8 animate-spin text-orange-600 dark:text-orange-400" aria-label="Loading" />
       </div>
     );
@@ -309,7 +309,7 @@ export default function PromoPage() {
                 <AppIcon toolId={toolId ?? ""} category={category} name={name} size="lg" className="border-zinc-200 shadow-soft-sm dark:border-zinc-800 md:h-24 md:w-24" />
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="inline-flex items-center whitespace-nowrap rounded-full border-[1.5px] border-foreground bg-primary px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-primary-foreground">
+                    <span className="inline-flex items-center whitespace-nowrap rounded-full bg-ember px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-zinc-950">
                       {typeLabel}
                     </span>
                     <span className="text-xs font-semibold text-zinc-400 dark:text-zinc-500">By EZYOURLIFE</span>
@@ -489,7 +489,7 @@ export default function PromoPage() {
         {/* ───────── Final CTA + guarantees ───────── */}
         <section className="py-12 md:py-16">
           <div className={CONTAINER}>
-            <div className="flex flex-col items-start justify-between gap-6 rounded-3xl border-[1.5px] border-foreground bg-primary p-6 text-primary-foreground shadow-soft-lg md:flex-row md:items-center md:p-10">
+            <div className="flex flex-col items-start justify-between gap-6 rounded-3xl ez-on-dark ez-lit border border-white/10 p-6 text-white shadow-soft-lg md:flex-row md:items-center md:p-10">
               <div className="min-w-0">
                 <h2 className="font-display text-2xl font-extrabold md:text-3xl">{row?.final_cta_title ?? `Ready to try ${name}?`}</h2>
                 <p className="mt-2 text-foreground/80">
@@ -516,7 +516,7 @@ export default function PromoPage() {
         </section>
 
         {/* Phone: keep the main action in reach, offset above the modern tab bar */}
-        <div className="sticky bottom-[76px] z-30 mx-4 mb-4 flex items-center justify-between gap-3 rounded-2xl border border-zinc-200 bg-[#F7F6F2]/95 p-2.5 pl-4 shadow-soft backdrop-blur-[14px] dark:border-zinc-800 dark:bg-[#0F1115]/95 md:hidden">
+        <div className="sticky bottom-[76px] z-30 mx-4 mb-4 flex items-center justify-between gap-3 rounded-2xl border border-zinc-200 bg-[#FAFAF7]/95 p-2.5 pl-4 shadow-soft backdrop-blur-[14px] dark:border-zinc-800 dark:bg-[#08080A]/95 md:hidden">
           <span className="min-w-0 truncate font-bold">{name}</span>
           <button type="button" onClick={handleUseIt} className={cn(BTN_PRIMARY, "h-10 shrink-0 px-4 text-sm")}>
             {isStudio ? "Launch" : "Try it"} <ArrowRight className="h-4 w-4" aria-hidden />

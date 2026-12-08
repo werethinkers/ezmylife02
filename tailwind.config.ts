@@ -18,6 +18,7 @@ export default {
       fontFamily: {
         display: ["var(--font-display)"],
         body: ["var(--font-body)"],
+        serif: ["var(--font-serif, Georgia)", "serif"],
         sans: ["var(--font-body)"],
       },
       colors: {
@@ -76,6 +77,7 @@ export default {
         coral: "hsl(var(--coral))",
         "accent-yellow": "hsl(var(--accent-yellow))",
         "accent-lime": "hsl(var(--accent-lime))",
+        ember: "hsl(var(--ember, 17 100% 58%))",
         gold: {
           DEFAULT: "hsl(45 100% 50%)",
           light: "hsl(45 100% 65%)",
@@ -87,13 +89,33 @@ export default {
         // brand yellow (#FACC15, anchored at 500) instead, with no per-file sweep needed. zinc stays
         // Tailwind's own neutral gray scale (still correct for text/border hierarchy); rose stays red
         // (favourites, destructive) and emerald/green stay green (success) — explicitly kept semantic.
+        // Both scales read CSS variables (src/index.css): brand pink / yellow on block-look pages,
+        // ember / gold inside the modern look (.ez-modern), so one class serves both.
         orange: {
-          50: "#f9f6f8", 100: "#f5eaf2", 200: "#f2d4ea", 300: "#f1b1df", 400: "#f391d7",
-          500: "#f580d4", 600: "#f472cf", 700: "#e85bc0", 800: "#de35ae", 900: "#bc2491", 950: "#7a1f60",
+          50: "rgb(var(--orange-50) / <alpha-value>)",
+          100: "rgb(var(--orange-100) / <alpha-value>)",
+          200: "rgb(var(--orange-200) / <alpha-value>)",
+          300: "rgb(var(--orange-300) / <alpha-value>)",
+          400: "rgb(var(--orange-400) / <alpha-value>)",
+          500: "rgb(var(--orange-500) / <alpha-value>)",
+          600: "rgb(var(--orange-600) / <alpha-value>)",
+          700: "rgb(var(--orange-700) / <alpha-value>)",
+          800: "rgb(var(--orange-800) / <alpha-value>)",
+          900: "rgb(var(--orange-900) / <alpha-value>)",
+          950: "rgb(var(--orange-950) / <alpha-value>)",
         },
         amber: {
-          50: "#fefbf0", 100: "#fef7dd", 200: "#fdf1bf", 300: "#fce897", 400: "#fcda55",
-          500: "#facc15", 600: "#e7bb08", 700: "#bd9a0f", 800: "#9a7f13", 900: "#756215", 950: "#493e12",
+          50: "rgb(var(--amber-50) / <alpha-value>)",
+          100: "rgb(var(--amber-100) / <alpha-value>)",
+          200: "rgb(var(--amber-200) / <alpha-value>)",
+          300: "rgb(var(--amber-300) / <alpha-value>)",
+          400: "rgb(var(--amber-400) / <alpha-value>)",
+          500: "rgb(var(--amber-500) / <alpha-value>)",
+          600: "rgb(var(--amber-600) / <alpha-value>)",
+          700: "rgb(var(--amber-700) / <alpha-value>)",
+          800: "rgb(var(--amber-800) / <alpha-value>)",
+          900: "rgb(var(--amber-900) / <alpha-value>)",
+          950: "rgb(var(--amber-950) / <alpha-value>)",
         },
       },
       boxShadow: {
@@ -111,12 +133,12 @@ export default {
         // taken) — neo-brutalist rebrand: these are now hard offset "block" shadows too, in the
         // theme-aware --shadow-block-* variables (black border in light mode, cream in dark mode),
         // so every modern-look card/button that used shadow-soft-* picked this up with no file sweep.
-        "soft-sm": "var(--shadow-block-sm)",
-        soft: "var(--shadow-block-sm)",
-        "soft-md": "var(--shadow-block)",
-        "soft-lg": "var(--shadow-block)",
-        "soft-xl": "var(--shadow-block-lg)",
-        "soft-2xl": "var(--shadow-block-lg)",
+        "soft-sm": "var(--shadow-soft-sm)",
+        soft: "var(--shadow-soft-sm)",
+        "soft-md": "var(--shadow-soft)",
+        "soft-lg": "var(--shadow-soft)",
+        "soft-xl": "var(--shadow-soft-lg)",
+        "soft-2xl": "var(--shadow-soft-lg)",
       },
       borderRadius: {
         lg: "var(--radius)",
