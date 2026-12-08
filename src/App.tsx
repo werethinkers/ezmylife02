@@ -14,11 +14,8 @@ import { useRefCapture } from "@/hooks/useRefCapture";
 import { QuickLookProvider } from "@/components/store/QuickLook";
 import { MobileDock } from "@/components/MobileDock";
 import { featureRoutes } from "./featureRoutes";
-const SmartAssistantChatbot = lazy(() =>
-  import("@/components/SmartAssistantChatbot").then((m) => ({
-    default: m.SmartAssistantChatbot ?? (m as any).default,
-  }))
-);
+// Tik, the website guide (help, "do it for me" agent and chat). Replaces the old help button.
+const Guide = lazy(() => import("@/components/guide/Guide").then((m) => ({ default: m.Guide })));
 
 const CreditPromptHost = lazy(() => import("@/components/wallet/CreditPromptHost"));
 const DedicatedBulk = lazy(() => import("@/apps/bulk/DedicatedBulk"));
@@ -338,7 +335,7 @@ const App = () => (
             <AnimatedRoutes />
             <MobileDock />
             <Suspense fallback={null}>
-              <SmartAssistantChatbot />
+              <Guide />
               <CreditPromptHost />
               <DedicatedBulk />
             </Suspense>

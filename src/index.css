@@ -856,3 +856,9 @@ body[data-ez-menu="open"] nav[aria-label="Quick navigation"],
 body[data-ez-menu="open"] button[aria-label^="Get help"] {
   display: none;
 }
+
+/* Tik, the website guide (src/components/guide/Tik.tsx). */
+@keyframes tik-bob { 0%, 100% { transform: translateY(0) rotate(0deg); } 50% { transform: translateY(-3px) rotate(-2deg); } }
+@keyframes tik-shake { 0%, 100% { transform: rotate(0deg); } 25% { transform: rotate(-4deg); } 75% { transform: rotate(4deg); } }
+@keyframes tik-blink { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(0.1); } }
+@keyframes tik-wave { 0%, 100% { transform: rotate(0deg); } 50% { transform: rotate(-18deg); } }
