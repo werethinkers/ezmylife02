@@ -26,6 +26,7 @@ export function ShowcaseCard({
   actionTo,
   label,
   size = "md",
+  fit = "fill",
   className,
 }: {
   media: ReactNode;
@@ -42,18 +43,21 @@ export function ShowcaseCard({
   /** Accessible name of the card. */
   label: string;
   size?: "md" | "lg";
+  /** "video": the picture keeps its 16:9 shape (app previews, never cropped) and the card takes its height from it. */
+  fit?: "fill" | "video";
   className?: string;
 }) {
   const split = !!to && !!actionTo;
   const still = !onOpen && !to;
   const actionClass = still
-    ? "shrink-0 rounded-full bg-white/15 px-3 py-1.5 text-xs font-semibold text-white"
-    : "shrink-0 rounded-full bg-white px-3.5 py-1.5 text-xs font-semibold text-zinc-950 transition";
+    ? "shrink-0 rounded-full bg-secondary px-3 py-1.5 text-xs font-semibold text-muted-foreground"
+    : "shrink-0 rounded-full border border-border bg-background px-3.5 py-1.5 text-xs font-semibold text-foreground transition";
   const box = cn(
     !still && "ez-lift",
-    "group relative flex flex-col overflow-hidden rounded-[20px] border border-white/[0.07] bg-[#0d0b13] text-left shadow-soft-sm transition-[transform,box-shadow,border-color] duration-300 hover:border-violet-400/40 hover:shadow-soft-xl",
-    size === "lg" ? "min-h-[260px]" : "min-h-[240px]",
+    "group relative flex flex-col overflow-hidden rounded-[20px] border border-border bg-card text-left shadow-soft-sm transition-[transform,box-shadow,border-color] duration-300 hover:border-foreground/15 hover:shadow-soft-lg",
+    fit === "video" ? "" : size === "lg" ? "min-h-[260px]" : "min-h-[240px]",
     className,
+    fit === "video" && "!h-auto !min-h-0",
   );
 
   const content = (
@@ -61,20 +65,20 @@ export function ShowcaseCard({
       {/* The picture has its own area, and the name, price and button sit on a plain bar under it,
           so nothing is ever printed over the picture. The card link (z-20) and its button (z-30)
           stay in one stacking context so the button stays clickable. */}
-      <div className="relative min-h-0 flex-1 overflow-hidden">
+      <div className={cn("relative overflow-hidden", fit === "video" ? "aspect-video w-full shrink-0" : "min-h-0 flex-1")}>
         <div className="pointer-events-none absolute inset-0 transition-transform duration-700 ease-out group-hover:scale-[1.03]">{media}</div>
         {rank != null && (
-          <span className="absolute bottom-2.5 left-2.5 inline-flex h-7 min-w-[28px] items-center justify-center rounded-full border border-white/15 bg-zinc-950/80 px-2 font-display text-[11px] font-semibold tabular-nums text-white backdrop-blur-md">
+          <span className="absolute bottom-2.5 left-2.5 inline-flex h-7 min-w-[28px] items-center justify-center rounded-full border border-border bg-background/90 px-2 font-display text-[11px] font-semibold tabular-nums text-foreground shadow-soft-sm backdrop-blur-md">
             {String(rank).padStart(2, "0")}
           </span>
         )}
       </div>
-      <div className="relative flex shrink-0 items-center justify-between gap-3 border-t border-white/[0.06] px-4 py-3 text-white">
+      <div className="relative flex shrink-0 items-center justify-between gap-3 border-t border-border px-4 py-3 text-foreground">
         <div className="min-w-0">
-          <span className="block truncate text-[10px] font-semibold uppercase tracking-[0.08em] text-violet-300/90">
+          <span className="block truncate text-[10px] font-semibold uppercase tracking-[0.08em] text-[hsl(var(--ember-ink))]">
             {[chip, price].filter(Boolean).map((x, i) => (
               <span key={i}>
-                {i > 0 && <span className="text-white/30"> · </span>}
+                {i > 0 && <span className="text-muted-foreground/50"> · </span>}
                 {x}
               </span>
             ))}
@@ -82,11 +86,11 @@ export function ShowcaseCard({
           <h3 className={cn("mt-0.5 truncate font-display font-semibold leading-snug tracking-[-0.01em]", size === "lg" ? "text-base" : "text-sm")}>{title}</h3>
         </div>
         {split ? (
-          <Link to={actionTo!} className={cn(actionClass, "relative z-30 hover:bg-ember hover:text-zinc-950", FOCUS_RING)}>
+          <Link to={actionTo!} className={cn(actionClass, "relative z-30 hover:border-transparent hover:bg-primary hover:text-primary-foreground", FOCUS_RING)}>
             {action}
           </Link>
         ) : (
-          <span aria-hidden={!still} className={cn(actionClass, !still && "group-hover:bg-ember group-hover:text-zinc-950")}>
+          <span aria-hidden={!still} className={cn(actionClass, !still && "group-hover:border-transparent group-hover:bg-primary group-hover:text-primary-foreground")}>
             {action}
           </span>
         )}

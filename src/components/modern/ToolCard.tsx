@@ -20,7 +20,7 @@ export function ToolMedia({ tool, className }: { tool: CatalogTool; className?: 
   const [failed, setFailed] = useState(false);
   const picture = media.previewImageUrl && !failed;
   return (
-    <div className={cn("relative h-full w-full overflow-hidden bg-[#0b0912]", className)}>
+    <div className={cn("relative h-full w-full overflow-hidden bg-secondary", className)}>
       {picture ? (
         <img
           src={media.previewImageUrl!}
@@ -28,14 +28,14 @@ export function ToolMedia({ tool, className }: { tool: CatalogTool; className?: 
           loading="lazy"
           decoding="async"
           onError={() => setFailed(true)}
-          className={cn("absolute inset-0 h-full w-full", media.previewFit === "contain" ? "bg-white object-contain p-2" : "object-cover object-left-top")}
+          className={cn("absolute inset-0 h-full w-full", media.previewFit === "contain" ? "bg-white object-contain p-2" : "object-cover object-center")}
         />
       ) : (
         <div className="absolute inset-0 overflow-hidden px-4 pt-5">
           <div aria-hidden className="ez-grid absolute inset-0 opacity-60" />
-          <div aria-hidden className="absolute -right-10 top-1/3 h-40 w-40 rounded-full bg-violet-600/25 blur-3xl" />
-          <p className="relative line-clamp-2 font-display text-[22px] font-bold leading-[1.05] tracking-[-0.02em] text-white">{tool.name}</p>
-          <p className="relative mt-2 line-clamp-2 max-w-[85%] text-[11px] leading-snug text-white/55">
+          <div aria-hidden className="absolute -right-10 top-1/3 h-40 w-40 rounded-full bg-[radial-gradient(circle,hsl(var(--ember)/0.18),transparent_65%)]" />
+          <p className="relative line-clamp-2 font-display text-[22px] font-bold leading-[1.05] tracking-[-0.03em] text-foreground">{tool.name}</p>
+          <p className="relative mt-2 line-clamp-2 max-w-[85%] text-[11px] leading-snug text-muted-foreground">
             {tool.description?.trim() || `You give ${info.give}, you get ${info.get}`}
           </p>
         </div>
@@ -60,6 +60,7 @@ export function ToolCard({ tool, rank, chip, size, className }: { tool: CatalogT
       onOpen={() => openQuickLook(tool.id)}
       label={`${tool.name}, quick look`}
       size={size}
+      fit="video"
       className={className}
     />
   );

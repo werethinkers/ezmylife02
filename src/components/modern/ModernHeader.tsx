@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import * as NavMenu from "@radix-ui/react-navigation-menu";
 import { AnimatePresence, motion } from "framer-motion";
-import { ArrowRight, ChevronDown, Compass, LayoutGrid, LogOut, Menu, Sparkles, X } from "lucide-react";
+import { ArrowRight, ChevronDown, Compass, LayoutGrid, LogOut, Menu, Moon, Sparkles, Sun, X } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useAuth } from "@/contexts/AuthContext";
 import { authService } from "@/lib/supabase";
@@ -23,6 +23,35 @@ export function ModernLogo({ className }: { className?: string }) {
   return <Logo className={className} mark={false} />;
 }
 
+/** Sun/moon switch between the light (default) and dark look; the icon turns as it swaps. */
+function ThemeButton({ dark, toggle }: { dark: boolean; toggle: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={toggle}
+      aria-label={dark ? "Switch to light mode" : "Switch to dark mode"}
+      title={dark ? "Light mode" : "Dark mode"}
+      className={cn(
+        "relative hidden h-9 w-9 items-center justify-center overflow-hidden rounded-full border border-border text-muted-foreground transition hover:bg-secondary hover:text-foreground sm:flex",
+        FOCUS_RING,
+      )}
+    >
+      <AnimatePresence initial={false} mode="wait">
+        <motion.span
+          key={dark ? "sun" : "moon"}
+          initial={{ y: 14, opacity: 0, rotate: -40 }}
+          animate={{ y: 0, opacity: 1, rotate: 0 }}
+          exit={{ y: -14, opacity: 0, rotate: 40 }}
+          transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
+          className="flex"
+        >
+          {dark ? <Sun className="h-4 w-4" aria-hidden /> : <Moon className="h-4 w-4" aria-hidden />}
+        </motion.span>
+      </AnimatePresence>
+    </button>
+  );
+}
+
 /** One dot colour per goal in the Apps menu (matches the goal gradients in styles.ts). */
 const GOAL_DOT: Record<string, string> = {
   customers: "bg-[#D946EF]",
@@ -41,7 +70,7 @@ const GOAL_DOT: Record<string, string> = {
 export function ModernHeader({ section }: { section?: SectionId | null }) {
   const { user } = useAuth();
   const { total, isLoading } = useWallet();
-  const { dark } = useModernTheme();
+  const { dark, toggle } = useModernTheme();
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const [open, setOpen] = useState(false);
@@ -103,7 +132,7 @@ export function ModernHeader({ section }: { section?: SectionId | null }) {
   return (
     <>
       <div className="relative z-50 border-b border-border/60 bg-background px-4 py-2 text-center text-[12.5px] text-muted-foreground">
-        <span className="mr-2 inline-flex items-center rounded-full bg-primary/20 px-2 py-0.5 text-[10.5px] font-semibold uppercase tracking-[0.12em] text-[hsl(var(--ember-ink))]">
+        <span className="mr-2 inline-flex items-center rounded-full bg-ember/10 px-2 py-0.5 text-[10.5px] font-semibold uppercase tracking-[0.12em] text-[hsl(var(--ember-ink))]">
           New
         </span>
         <span className="hidden sm:inline">
@@ -244,7 +273,7 @@ export function ModernHeader({ section }: { section?: SectionId | null }) {
           </NavMenu.Root>
 
           <div className="flex items-center gap-2">
-
+            <ThemeButton dark={dark} toggle={toggle} />
             {user ? (
               <>
                 <Link
@@ -365,6 +394,19 @@ export function ModernHeader({ section }: { section?: SectionId | null }) {
                 </li>
               </ul>
               <div className="mx-auto mt-6 grid max-w-xl gap-2 border-t border-border pt-6">
+                <button
+                  type="button"
+                  onClick={toggle}
+                  className={cn("flex h-12 items-center justify-between rounded-2xl bg-secondary px-4 text-sm font-semibold", FOCUS_RING)}
+                >
+                  <span className="flex items-center gap-3">
+                    {dark ? <Sun className="h-4 w-4" aria-hidden /> : <Moon className="h-4 w-4" aria-hidden />}
+                    {dark ? "Light mode" : "Dark mode"}
+                  </span>
+                  <span className={cn("relative h-6 w-10 rounded-full transition", dark ? "bg-ember" : "bg-border")} aria-hidden>
+                    <span className={cn("absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all", dark ? "left-[18px]" : "left-0.5")} />
+                  </span>
+                </button>
                 {!user && (
                   <>
                     <Link to="/auth?mode=signup" className={cn(BTN_PRIMARY, "h-12 text-base")}>

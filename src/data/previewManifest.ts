@@ -470,7 +470,7 @@ export const DESIGN_PREVIEW_IDS: ReadonlySet<string> = new Set([
   "yoga-studio",
 ]);
 
-export const appPreviewUrl = (id: string): string | null => (APP_PREVIEW_IDS.has(id) ? `/app-previews/${id}.jpg` : null);
+export const appPreviewUrl = (id: string): string | null => (APP_PREVIEW_IDS.has(id) ? `/app-previews/${id}.jpg?v=light1` : null);
 export const designPreviewUrl = (id: string): string | null => (DESIGN_PREVIEW_IDS.has(id) ? `/design-previews/${id}.jpg` : null);
 
 /** Apps that have an original preview first, then the rest, each keeping its order. */

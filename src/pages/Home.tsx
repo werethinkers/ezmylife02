@@ -18,14 +18,14 @@ import { POPULAR_STUDIO_IDS } from "@/data/studioPicks";
 import { categoriesOf } from "@/data/goals";
 import { placedIn } from "@/data/placements";
 import { APP_PREVIEW_IDS } from "@/data/previewManifest";
+import { BONUS_SALE, saleActive } from "@/data/creditPacks";
 import { ModernPage } from "@/components/modern/ModernPage";
 import { ToolCard, ToolMedia } from "@/components/modern/ToolCard";
 import { DesignCard, DesignMedia } from "@/components/modern/DesignCard";
 import type { DesignSummary } from "@/components/modern/home/DesignFeed";
 import type { DesignLite } from "@/components/modern/designLite";
 import { PreviewWall } from "@/components/modern/home/PreviewWall";
-import { FloatingTiles } from "@/components/modern/home/FloatingTiles";
-import { Reveal } from "@/components/modern/home/Reveal";
+import { Reveal, WordReveal } from "@/components/modern/home/Reveal";
 import { trackSpot } from "@/components/modern/home/spot";
 import { CardSkeleton, CtaBand, EmptyState, SectionHead } from "@/components/modern/ui";
 import { BTN_OUTLINE, BTN_PRIMARY, CONTAINER, EYEBROW, FOCUS_RING, creditsLabel, pillClass, roundedLabel } from "@/components/modern/styles";
@@ -135,7 +135,7 @@ function useTypedHint(active: boolean) {
 /** A picture tile used in the feature blocks. */
 function Tile({ children, className, label, onClick, to }: { children: ReactNode; className?: string; label: string; onClick?: () => void; to?: string }) {
   const cls = cn(
-    "group relative block overflow-hidden rounded-2xl border border-white/10 bg-zinc-900 shadow-[0_30px_60px_-25px_rgb(0_0_0/0.7)] transition duration-500 ease-out",
+    "group relative block overflow-hidden rounded-2xl border border-border bg-secondary shadow-soft-lg transition duration-500 ease-out hover:-translate-y-1",
     FOCUS_RING,
     className,
   );
@@ -277,18 +277,17 @@ const Home = () => {
     );
   };
   const bento = (tools: CatalogTool[]) => {
-    // One tall tile and two short ones; apps with an original picture go first.
-    const four = [...tools.filter((t) => APP_PREVIEW_IDS.has(t.id)), ...tools.filter((t) => !APP_PREVIEW_IDS.has(t.id))].slice(0, 3);
+    // One wide preview over two smaller ones, all 16:9 so no preview is ever cropped.
+    const three = [...tools.filter((t) => APP_PREVIEW_IDS.has(t.id)), ...tools.filter((t) => !APP_PREVIEW_IDS.has(t.id))].slice(0, 3);
     return (
-      <div className="grid aspect-[5/4] w-full grid-cols-2 grid-rows-2 gap-3">
-        {four.length
-          ? four.map((t, i) => (
-              <Tile key={t.id} label={`${t.name}, quick look`} onClick={() => openQuickLook(t.id)} className={cn(i === 0 && "row-span-2")}>
+      <div className="grid w-full grid-cols-2 gap-3">
+        {three.length
+          ? three.map((t, i) => (
+              <Tile key={t.id} label={`${t.name}, quick look`} onClick={() => openQuickLook(t.id)} className={cn("aspect-video", i === 0 && "col-span-2")}>
                 <ToolMedia tool={t} />
-                <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 to-transparent p-3 pt-8 text-left font-display text-[13px] font-semibold text-white">{t.name}</span>
               </Tile>
             ))
-          : [0, 1, 2].map((i) => <div key={i} aria-hidden className={cn("animate-pulse rounded-2xl border border-border bg-secondary", i === 0 && "row-span-2")} />)}
+          : [0, 1, 2].map((i) => <div key={i} aria-hidden className={cn("aspect-video animate-pulse rounded-2xl border border-border bg-secondary", i === 0 && "col-span-2")} />)}
       </div>
     );
   };
@@ -431,16 +430,16 @@ const Home = () => {
 
       <main>
         {/* ───────── Hero ───────── */}
-        {/* Full black hero: a huge headline with real app pictures floating around it (OpenArt style). */}
-        <section id="hero" className="ez-grain relative isolate -mt-16 overflow-hidden pt-28 sm:pt-36">
-          <div aria-hidden className="ez-aurora -z-10" />
-          <FloatingTiles tools={wallTools} />
+        {/* Light hero: a big two-line headline that rises word by word, then the search and a moving reel of app previews. */}
+        <section id="hero" className="relative isolate -mt-16 overflow-hidden pt-28 sm:pt-36">
+          <div aria-hidden className="ez-hero-wash -z-10" />
+          <div aria-hidden className="ez-grid -z-10" />
           <div className={cn(CONTAINER, "relative z-10 text-center")}>
             <Reveal>
               <Link
                 to="/ai-apps"
                 className={cn(
-                  "group inline-flex items-center gap-2 rounded-full border border-border bg-card/50 py-1 pl-1 pr-3 text-[12.5px] text-muted-foreground backdrop-blur transition hover:border-zinc-400 hover:text-foreground dark:hover:border-zinc-600",
+                  "group inline-flex items-center gap-2 rounded-full border border-border bg-card/70 py-1 pl-1 pr-3 text-[12.5px] text-muted-foreground shadow-soft-sm backdrop-blur transition hover:text-foreground",
                   FOCUS_RING,
                 )}
               >
@@ -452,14 +451,10 @@ const Home = () => {
               </Link>
             </Reveal>
 
-            <Reveal delay={0.06}>
-              <h1 className="mx-auto mt-7 max-w-6xl font-display text-[54px] font-bold uppercase leading-[0.88] tracking-[-0.045em] [text-shadow:0_10px_60px_rgb(0_0_0/0.6)] sm:text-[96px] lg:text-[136px]">
-                <span className="block bg-gradient-to-b from-white to-white/70 bg-clip-text text-transparent">Think it.</span>
-                <span className="block bg-gradient-to-r from-[#C4B5FD] via-[#8B5CF6] to-[#D946EF] bg-clip-text pb-2 text-transparent">
-                  <span aria-hidden className="mr-[0.12em] inline-block">→</span>Done.
-                </span>
-              </h1>
-            </Reveal>
+            <h1 className="mx-auto mt-7 max-w-5xl font-display text-[56px] font-semibold leading-[0.95] tracking-[-0.055em] sm:text-[92px] lg:text-[116px]">
+              <WordReveal text="Think it." className="block" delay={0.05} />
+              <WordReveal text="Done." className="block" wordClassName="ez-ink-grad pr-[0.04em]" delay={0.3} />
+            </h1>
 
             <Reveal delay={0.12}>
               <p className="mx-auto mt-6 max-w-2xl text-[16px] leading-relaxed text-muted-foreground sm:text-lg">
@@ -494,8 +489,8 @@ const Home = () => {
             </Reveal>
             <Reveal delay={0.24}>
               <form onSubmit={onSearch} role="search" className="mx-auto mt-10 max-w-2xl text-left">
-                <div className="group/search relative rounded-[22px] bg-gradient-to-b from-white/[0.14] to-white/[0.03] p-px shadow-[0_20px_70px_-20px_hsl(var(--ember)/0.45)] transition focus-within:from-orange-400/70 focus-within:to-orange-500/20 dark:from-white/[0.14]">
-                  <div className="flex items-center gap-2 rounded-[21px] border border-border bg-card/90 p-2 backdrop-blur-xl">
+                <div className="group/search relative rounded-[22px] shadow-[0_1px_2px_rgb(16_16_24/0.05),0_24px_60px_-24px_hsl(var(--ember)/0.35)] transition focus-within:shadow-[0_0_0_4px_hsl(var(--ember)/0.12),0_24px_60px_-24px_hsl(var(--ember)/0.45)]">
+                  <div className="flex items-center gap-2 rounded-[22px] border border-border bg-card p-2">
                     <Search className="ml-3 h-5 w-5 shrink-0 text-muted-foreground" aria-hidden />
                     <div className="relative min-w-0 flex-1">
                       <input
@@ -530,7 +525,7 @@ const Home = () => {
                       key={q}
                       to={`/ai-apps?q=${encodeURIComponent(q)}`}
                       className={cn(
-                        "rounded-full border border-border bg-card/40 px-3 py-1.5 text-[12.5px] text-muted-foreground backdrop-blur transition hover:border-orange-500/50 hover:text-foreground",
+                        "rounded-full border border-border bg-card px-3 py-1.5 text-[12.5px] text-muted-foreground transition hover:-translate-y-0.5 hover:border-foreground/20 hover:text-foreground",
                         FOCUS_RING,
                       )}
                     >
@@ -738,6 +733,25 @@ const Home = () => {
                 }
               />
             </Reveal>
+            {saleActive() && (
+              <Reveal>
+                <Link
+                  to="/credits"
+                  className={cn(
+                    "group mb-4 flex items-center justify-between gap-3 rounded-2xl border border-[hsl(var(--ember)/0.25)] bg-[linear-gradient(110deg,hsl(var(--ember)/0.10),hsl(var(--glow2)/0.06)_70%,transparent)] px-4 py-3 sm:px-5",
+                    FOCUS_RING,
+                  )}
+                >
+                  <span className="flex min-w-0 items-center gap-3">
+                    <span className="shrink-0 rounded-full bg-ember px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.1em] text-white">{BONUS_SALE.name}</span>
+                    <span className="truncate text-[14px] font-medium">
+                      <span className="ez-ink-grad font-semibold">+{BONUS_SALE.percent}% credits</span> on every pack · ends 31 Dec
+                    </span>
+                  </span>
+                  <ArrowRight className="h-4 w-4 shrink-0 transition-transform group-hover:translate-x-0.5" aria-hidden />
+                </Link>
+              </Reveal>
+            )}
             <div className="grid gap-4 md:grid-cols-3 md:grid-rows-2">
               <Reveal className="md:col-span-2 md:row-span-2">
                 <div

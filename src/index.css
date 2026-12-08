@@ -143,37 +143,37 @@ html {
   }
 
   /*
-   * The modern look (Dec 2026 redesign, "purple and black"): Home, Business apps, Websites & cards,
-   * Studios, Prices, Sign in and the other pages wrapped in <ModernPage>. Black page, hairline
-   * borders, soft shadows, purple actions and glows. Space Grotesk headings, Inter body, Instrument
-   * Serif italic for one accent word (.font-serif-accent). `orange-*` and `amber-*` classes resolve to
-   * violet and purple here, and `--ember` is the accent purple. ModernPage puts these classes on its
-   * wrapper (always with .dark), so pages outside it keep the block look untouched.
+   * The modern look (light redesign, Dec 2026): Home, Business apps, Websites & cards, Studios,
+   * Prices, Sign in and the other pages wrapped in <ModernPage>. Light by default: white page,
+   * hairline borders, soft layered shadows, ink (near-black) pill buttons and one violet accent.
+   * `.dark` on the same wrapper switches to the night palette (the visitor's choice, theme.ts).
+   * Geist for headings and body, Hind behind it for Hindi. `orange-*` and `amber-*` classes resolve
+   * to violet and purple here, and `--ember` is the accent violet.
    */
-  .ez-modern,
-  .ez-modern.dark {
-    --background: 240 10% 4%;            /* #0A0A0C */
-    --foreground: 240 10% 96%;           /* #F4F4F7 */
-    --card: 240 9% 7.5%;                 /* #121216 */
-    --card-foreground: 240 10% 96%;
-    --popover: 240 9% 8.5%;
-    --popover-foreground: 240 10% 96%;
-    --primary: 262 83% 58%;              /* #7C3AED purple actions, white text */
+  .ez-modern {
+    --background: 0 0% 100%;             /* #FFFFFF page */
+    --foreground: 240 10% 6%;            /* #0E0E12 ink */
+    --card: 0 0% 100%;
+    --card-foreground: 240 10% 6%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 240 10% 6%;
+    --primary: 240 10% 6%;               /* ink pill buttons, white text */
     --primary-foreground: 0 0% 100%;
-    --secondary: 240 8% 11.5%;           /* #1A1A20 */
-    --secondary-foreground: 240 10% 96%;
-    --muted: 240 8% 11.5%;
-    --muted-foreground: 240 6% 66%;      /* #A3A3AE */
-    --accent: 240 8% 12.5%;
-    --accent-foreground: 240 10% 96%;
-    --border: 240 7% 15%;                /* #24242B hairline */
-    --input: 240 7% 19%;
-    --ring: 258 90% 66%;
-    --pink-hover: 262 83% 64%;
-    --accent-lime: 262 60% 16%;
-    --ember: 258 90% 66%;                /* #8B5CF6 accent dot / glow */
-    --ember-ink: 255 92% 76%;            /* #A78BFA purple text on black */
-    --glow2: 292 84% 61%;                /* #D946EF the second glow colour */
+    --secondary: 240 10% 96.5%;          /* #F5F5F7 soft grey surface */
+    --secondary-foreground: 240 10% 6%;
+    --muted: 240 10% 96.5%;
+    --muted-foreground: 240 4% 42%;      /* #66666F */
+    --accent: 240 10% 95%;
+    --accent-foreground: 240 10% 6%;
+    --border: 240 8% 91%;                /* #E6E6EB hairline */
+    --input: 240 8% 88%;
+    --ring: 262 83% 58%;
+    --pink-hover: 240 8% 20%;
+    --accent-lime: 262 90% 96%;
+    --ember: 262 83% 58%;                /* #7C3AED accent violet */
+    --ember-ink: 262 70% 48%;            /* violet text on white */
+    --glow2: 292 84% 61%;
+    --surface-2: 240 14% 98.5%;          /* #FAFAFC band behind sections */
     --orange-50: 245 243 255;
     --orange-100: 237 233 254;
     --orange-200: 221 214 254;
@@ -197,13 +197,13 @@ html {
     --amber-900: 88 28 135;
     --amber-950: 59 7 100;
 
-    --font-display: 'Space Grotesk', 'Inter', 'Hind', system-ui, sans-serif;
-    --font-body: 'Inter', 'Hind', system-ui, -apple-system, 'Segoe UI', sans-serif;
+    --font-display: 'Geist', 'Inter', 'Hind', system-ui, sans-serif;
+    --font-body: 'Geist', 'Inter', 'Hind', system-ui, -apple-system, 'Segoe UI', sans-serif;
     --font-serif: 'Instrument Serif', 'Hind', Georgia, serif;
 
-    --shadow-block-sm: 0 1px 2px rgb(0 0 0 / 0.5);
-    --shadow-block: 0 8px 24px -8px rgb(0 0 0 / 0.6);
-    --shadow-block-lg: 0 30px 60px -20px rgb(0 0 0 / 0.75);
+    --shadow-block-sm: 0 1px 2px rgb(16 16 24 / 0.06);
+    --shadow-block: 0 1px 2px rgb(16 16 24 / 0.04), 0 8px 24px -12px rgb(16 16 24 / 0.14);
+    --shadow-block-lg: 0 2px 4px rgb(16 16 24 / 0.04), 0 24px 48px -20px rgb(16 16 24 / 0.22);
     --shadow-soft-sm: var(--shadow-block-sm);
     --shadow-soft: var(--shadow-block);
     --shadow-soft-lg: var(--shadow-block-lg);
@@ -211,16 +211,76 @@ html {
     background-color: hsl(var(--background));
     color: hsl(var(--foreground));
     font-family: var(--font-body);
+    font-feature-settings: "ss01", "cv11";
+    color-scheme: light;
+  }
+
+  .ez-modern.dark {
+    --background: 240 10% 4%;            /* #0A0A0C */
+    --foreground: 240 10% 96%;
+    --card: 240 9% 7%;                   /* #111115 */
+    --card-foreground: 240 10% 96%;
+    --popover: 240 9% 8.5%;
+    --popover-foreground: 240 10% 96%;
+    --primary: 0 0% 100%;                /* white pill buttons, ink text */
+    --primary-foreground: 240 10% 6%;
+    --secondary: 240 8% 11%;
+    --secondary-foreground: 240 10% 96%;
+    --muted: 240 8% 11%;
+    --muted-foreground: 240 5% 64%;
+    --accent: 240 8% 12.5%;
+    --accent-foreground: 240 10% 96%;
+    --border: 240 7% 15%;
+    --input: 240 7% 19%;
+    --ring: 258 90% 66%;
+    --pink-hover: 240 10% 88%;
+    --accent-lime: 262 60% 16%;
+    --ember: 258 90% 66%;
+    --ember-ink: 255 92% 76%;
+    --surface-2: 240 9% 6%;
+
+    --shadow-block-sm: 0 1px 2px rgb(0 0 0 / 0.5);
+    --shadow-block: 0 8px 24px -8px rgb(0 0 0 / 0.6);
+    --shadow-block-lg: 0 30px 60px -20px rgb(0 0 0 / 0.75);
+    --shadow-soft-sm: var(--shadow-block-sm);
+    --shadow-soft: var(--shadow-block);
+    --shadow-soft-lg: var(--shadow-block-lg);
     color-scheme: dark;
   }
 
-  /* A panel that is always dark (closing bands, the footer stage): buttons inside follow it. */
-  .ez-modern .ez-on-dark {
-    --border: 240 7% 18%;
+  .ez-modern h1, .ez-modern h2, .ez-modern h3 {
+    letter-spacing: -0.035em;
+    font-weight: 600;
   }
 
-  /* A dark panel lit by an ember glow in one corner (feature panels on About, Auth, Promo, Creators). */
+  /* A panel that is always dark (closing bands, the footer stage) in both themes. */
+  .ez-modern .ez-on-dark {
+    --background: 240 10% 4%;
+    --foreground: 240 10% 96%;
+    --card: 240 9% 7%;
+    --card-foreground: 240 10% 96%;
+    --muted-foreground: 240 5% 64%;
+    --secondary: 240 8% 11%;
+    --border: 240 7% 18%;
+    --primary: 0 0% 100%;
+    --primary-foreground: 240 10% 6%;
+    --pink-hover: 240 10% 88%;
+    --ember-ink: 255 92% 76%;
+    color: hsl(var(--foreground));
+  }
+
+  /* A dark panel lit by a violet glow in one corner (feature panels on About, Auth, Promo, Creators).
+     It stays dark in both themes, like the dark feature blocks on a light page. */
   .ez-modern .ez-lit {
+    --foreground: 240 10% 96%;
+    --muted-foreground: 240 5% 64%;
+    --border: 240 7% 18%;
+    --card: 240 9% 7%;
+    --secondary: 240 8% 11%;
+    --primary: 0 0% 100%;
+    --primary-foreground: 240 10% 6%;
+    --ember-ink: 255 92% 76%;
+    color: hsl(var(--foreground));
     background-color: #0E0E12;
     background-image:
       radial-gradient(60% 80% at 100% 0%, hsl(var(--ember) / 0.40), transparent 60%),
@@ -228,7 +288,7 @@ html {
   }
 
   .ez-modern ::selection {
-    background: hsl(var(--primary));
+    background: hsl(var(--ember));
     color: #ffffff;
   }
 
@@ -774,6 +834,27 @@ html {
     100% { transform: translate3d(2%, 3%, 0) scale(1.08); }
   }
 
+  /* Soft violet light at the top of the light hero, fading into the page. */
+  .ez-hero-wash {
+    position: absolute;
+    inset: 0 0 auto 0;
+    height: 900px;
+    pointer-events: none;
+    background:
+      radial-gradient(45% 38% at 50% 0%, hsl(var(--ember) / 0.16), transparent 70%),
+      radial-gradient(30% 30% at 82% 18%, hsl(var(--glow2) / 0.10), transparent 70%),
+      radial-gradient(30% 30% at 16% 26%, hsl(220 90% 60% / 0.08), transparent 70%);
+    animation: ez-aurora-drift 18s ease-in-out infinite alternate;
+  }
+
+  /* Ink-to-violet headline word. */
+  .ez-ink-grad {
+    background: linear-gradient(100deg, hsl(var(--ember)) 10%, hsl(var(--glow2)) 90%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+
   /* Fine grid that fades out towards the edges. */
   .ez-grid {
     position: absolute;
@@ -859,3 +940,24 @@ body[data-ez-menu="open"] button[aria-label^="Get help"] {
 @keyframes tik-wave { 0%, 100% { transform: rotate(0deg); } 50% { transform: rotate(-18deg); } }
 @keyframes ez-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-12px); } }
 @keyframes ez-col { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(0, calc(-50% - 8px), 0); } }
+
+/* Phones: cards in a swipe row ease in as they slide into view, and the row keeps the swipe to itself
+   (no page bounce). Only where the browser supports scroll-linked animation; elsewhere it is a plain row. */
+.ez-modern .snap-x {
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+  scroll-behavior: smooth;
+}
+@supports (animation-timeline: view()) {
+  @media (max-width: 767px) and (prefers-reduced-motion: no-preference) {
+    .ez-modern .snap-x > * {
+      animation: ez-swipe-in linear both;
+      animation-timeline: view(inline);
+      animation-range: entry 0% entry 100%;
+    }
+  }
+}
+@keyframes ez-swipe-in {
+  from { transform: scale(0.9) translateY(6px); opacity: 0.45; }
+  to { transform: none; opacity: 1; }
+}

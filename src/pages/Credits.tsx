@@ -35,42 +35,46 @@ function useCountdown(end: number) {
   return { d: Math.floor(s / 86400), h: Math.floor((s % 86400) / 3600), m: Math.floor((s % 3600) / 60), s: s % 60 };
 }
 
-/** The year-end sale band: what it is, when it ends (a real fixed date), and a live countdown. */
+/** Days, hours, minutes and seconds as tiles (sale band and the phone bar). */
+function countdownTiles(left: { d: number; h: number; m: number; s: number }) {
+  return [
+    { v: left.d, l: "Days", s: "d" },
+    { v: left.h, l: "Hours", s: "h" },
+    { v: left.m, l: "Minutes", s: "m" },
+    { v: left.s, l: "Seconds", s: "s" },
+  ];
+}
+
+/** The year-end sale band, right above the plans: what it is, when it ends (a real fixed date), and a live countdown. */
 function SaleBand() {
   const left = useCountdown(BONUS_SALE.endsAt);
   if (!left) return null;
-  const tiles = [
-    { v: left.d, l: "Days" },
-    { v: left.h, l: "Hours" },
-    { v: left.m, l: "Minutes" },
-    { v: left.s, l: "Seconds" },
-  ];
+  const tiles = countdownTiles(left);
   return (
     <section
       aria-label={`${BONUS_SALE.name}: ${BONUS_SALE.percent}% bonus credits until 31 December`}
-      className="relative isolate overflow-hidden rounded-[28px] border border-[#8B5CF6]/30 bg-[#0E0E12] p-6 md:p-10"
+      className="relative isolate overflow-hidden rounded-[24px] border border-[hsl(var(--ember)/0.25)] bg-[linear-gradient(120deg,hsl(var(--ember)/0.10),hsl(var(--glow2)/0.08)_60%,transparent)] p-5 md:p-7"
     >
-      <div aria-hidden className="absolute -left-20 -top-32 -z-10 h-96 w-96 rounded-full bg-[radial-gradient(circle,hsl(var(--ember)/0.55),transparent_65%)]" />
-      <div aria-hidden className="absolute -bottom-40 right-0 -z-10 h-96 w-[30rem] rounded-full bg-[radial-gradient(circle,hsl(var(--glow2)/0.35),transparent_65%)]" />
-      <div className="flex flex-col gap-8 lg:flex-row lg:items-center lg:justify-between">
-        <div className="max-w-xl">
-          <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.16em]">
-            <Gift className="h-3.5 w-3.5 text-[#C4B5FD]" aria-hidden /> {BONUS_SALE.name} · Christmas &amp; New Year
+      <div aria-hidden className="absolute -right-16 -top-24 -z-10 h-64 w-64 rounded-full bg-[radial-gradient(circle,hsl(var(--ember)/0.25),transparent_65%)]" />
+      <div className="flex flex-col gap-5 md:flex-row md:items-center md:justify-between">
+        <div className="min-w-0">
+          <span className="inline-flex items-center gap-2 rounded-full bg-ember px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.12em] text-white">
+            <Gift className="h-3.5 w-3.5" aria-hidden /> {BONUS_SALE.name}
           </span>
-          <h1 className="mt-4 font-display text-4xl font-semibold leading-[1.02] tracking-[-0.04em] md:text-6xl">
-            <span className="bg-gradient-to-r from-[#C4B5FD] via-[#8B5CF6] to-[#D946EF] bg-clip-text text-transparent">+{BONUS_SALE.percent}% credits</span> on every pack
-          </h1>
-          <p className="mt-3 text-[15px] leading-relaxed text-white/70 md:text-base">
-            Same prices, {BONUS_SALE.percent}% more credits. Ends 31 December 2026 at 11:59 pm India time.
+          <p className="mt-3 font-display text-[30px] font-semibold leading-[1.02] tracking-[-0.04em] md:text-[44px]">
+            <span className="ez-ink-grad">+{BONUS_SALE.percent}% credits</span> on every pack
+          </p>
+          <p className="mt-2 text-[14px] leading-relaxed text-muted-foreground">
+            Same prices, {BONUS_SALE.percent}% more credits. Ends 31 December 2026, 11:59 pm India time.
           </p>
         </div>
-        <div className="shrink-0 rounded-2xl border border-white/10 bg-white/[0.04] p-3 backdrop-blur">
-          <p className="px-1 pb-2 text-center text-xs text-white/60">Sale ends in</p>
+        <div className="shrink-0">
+          <p className="pb-2 text-xs font-medium text-muted-foreground md:text-center">Sale ends in</p>
           <div className="grid grid-cols-4 gap-2" role="timer" aria-live="off">
             {tiles.map((t) => (
-              <div key={t.l} className="flex w-[68px] flex-col items-center rounded-xl bg-white/[0.06] py-3 md:w-20">
-                <span className="font-display text-3xl font-semibold tabular-nums tracking-[-0.03em] md:text-4xl">{String(t.v).padStart(2, "0")}</span>
-                <span className="mt-1 text-[10px] uppercase tracking-[0.12em] text-white/50">{t.l}</span>
+              <div key={t.l} className="flex min-w-[60px] flex-col items-center rounded-2xl border border-border bg-card py-2.5 shadow-soft-sm md:w-[76px]">
+                <span className="font-display text-2xl font-semibold tabular-nums tracking-[-0.03em] md:text-3xl">{String(t.v).padStart(2, "0")}</span>
+                <span className="mt-0.5 text-[10px] uppercase tracking-[0.12em] text-muted-foreground">{t.l}</span>
               </div>
             ))}
           </div>
@@ -80,10 +84,30 @@ function SaleBand() {
   );
 }
 
+/** Phones: a slim bar at the bottom while the sale runs, so the discount stays in sight next to the plans. */
+function SaleBar() {
+  const left = useCountdown(BONUS_SALE.endsAt);
+  if (!left) return null;
+  const t = countdownTiles(left);
+  return (
+    <a
+      href="#plans-title"
+      className="fixed left-3 right-[84px] bottom-[calc(env(safe-area-inset-bottom)+84px)] z-40 flex items-center justify-between gap-3 rounded-2xl bg-foreground px-4 py-3 text-background shadow-soft-lg md:hidden"
+    >
+      <span className="flex items-center gap-2 text-[13px] font-semibold">
+        <Gift className="h-4 w-4 text-[hsl(var(--ember-ink))]" aria-hidden />+{BONUS_SALE.percent}% credits
+      </span>
+      <span className="font-mono text-[12px] tabular-nums opacity-80">
+        {t.slice(0, 3).map((x) => `${String(x.v).padStart(2, "0")}${x.s}`).join(" ")}
+      </span>
+    </a>
+  );
+}
+
 const PLAN_STYLE: Record<string, string> = {
   personal: "border border-border bg-card",
-  creators: "border border-[#8B5CF6]/50 bg-[#0E0E12] bg-[radial-gradient(120%_80%_at_100%_0%,rgb(139_92_246/0.45),transparent_60%)] shadow-[0_30px_80px_-30px_rgb(139_92_246/0.6)]",
-  business: "border border-[#A78BFA]/40 bg-[linear-gradient(160deg,#6D28D9_0%,#4C1D95_55%,#2E1065_100%)]",
+  creators: "ez-on-dark border border-[#8B5CF6]/50 bg-[#0E0E12] bg-[radial-gradient(120%_80%_at_100%_0%,rgb(139_92_246/0.45),transparent_60%)] shadow-[0_30px_80px_-30px_rgb(139_92_246/0.6)]",
+  business: "ez-on-dark border border-[#A78BFA]/40 bg-[linear-gradient(160deg,#6D28D9_0%,#4C1D95_55%,#2E1065_100%)]",
 };
 
 /** One plan card: who it is for, the price, credits (with the sale bonus while it runs) and what that buys. */
@@ -92,14 +116,14 @@ function PlanCard({ planId, name, line, badge, pack, currency, busy, onBuy }: {
 }) {
   const bonus = bonusCredits(pack);
   const total = pack.credits + bonus;
-  const dark = true;
+  const dark = planId !== "personal";
   const featured = planId === "creators";
   return (
     <motion.div whileHover={{ y: -4 }} transition={{ type: "spring", stiffness: 300, damping: 24 }} className={cn("relative flex h-full flex-col rounded-[28px] p-6 shadow-soft md:p-7", PLAN_STYLE[planId])}>
       <div className="flex items-center gap-2">
         <h3 className="font-display text-3xl font-semibold tracking-[-0.03em]">{name}</h3>
         {badge && (
-          <span className={cn("rounded-full px-2.5 py-0.5 text-[11px] font-semibold", featured ? "bg-primary text-primary-foreground" : "bg-white/15 text-white")}>{badge}</span>
+          <span className={cn("rounded-full px-2.5 py-0.5 text-[11px] font-semibold", featured ? "bg-primary text-primary-foreground" : dark ? "bg-white/15 text-white" : "bg-secondary text-foreground")}>{badge}</span>
         )}
       </div>
       <p className={cn("mt-1.5 min-h-[44px] text-sm", dark ? "text-white/65" : "text-foreground/65")}>{line}</p>
@@ -113,16 +137,16 @@ function PlanCard({ planId, name, line, badge, pack, currency, busy, onBuy }: {
         disabled={busy}
         className={cn(
           "mt-6 flex h-12 w-full items-center justify-center gap-2 rounded-full text-[15px] font-semibold transition disabled:opacity-60",
-          featured ? "bg-primary text-primary-foreground hover:bg-pink-hover" : "bg-white text-[#0A0A0C] hover:bg-white/90",
+          featured || dark ? "bg-white text-[#0A0A0C] hover:bg-white/90" : "bg-foreground text-background hover:opacity-90",
           FOCUS_RING,
         )}
       >
         {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : `Get ${name}`}
-        {!busy && bonus > 0 && <span className={cn("rounded-full px-2 py-0.5 text-[11px]", featured ? "bg-white/20" : "bg-black/10")}>+{bonus} bonus</span>}
+        {!busy && bonus > 0 && <span className={cn("rounded-full px-2 py-0.5 text-[11px]", "bg-black/10")}>+{bonus} bonus</span>}
       </button>
       <ul className="mt-6 space-y-2.5 text-[14.5px]">
         <li className="flex items-center gap-2.5">
-          <Zap className="h-4 w-4 shrink-0 text-[#C4B5FD]" aria-hidden />
+          <Zap className={cn("h-4 w-4 shrink-0", dark ? "text-[#C4B5FD]" : "text-ember")} aria-hidden />
           <span>
             <b className="tabular-nums">{total.toLocaleString("en-IN")}</b> credits
             {bonus > 0 && <span className={dark ? "text-white/55" : "text-foreground/55"}> ({pack.credits.toLocaleString("en-IN")} + {bonus.toLocaleString("en-IN")} bonus)</span>}
@@ -289,10 +313,8 @@ const Credits = () => {
         {...seoFor("/credits", "")}
       />
       <main className={cn(CONTAINER, "overflow-x-hidden py-8 md:py-12")}>
-        {canBuyInThisApp() && <SaleBand />}
-
-        {/* Plans */}
-        <section className="mt-12" aria-labelledby="plans-title">
+        {/* Plans, with the sale right above them */}
+        <section className="mt-4 md:mt-8" aria-labelledby="plans-title">
           <div className="flex flex-col gap-5 md:flex-row md:items-end md:justify-between">
             <div>
               <h2 id="plans-title" className="font-display text-4xl font-semibold tracking-[-0.04em] md:text-6xl">
@@ -308,7 +330,7 @@ const Credits = () => {
                     type="button"
                     aria-pressed={currency === c}
                     onClick={() => setCurrency(c)}
-                    className={cn("rounded-full px-4 py-1.5 text-sm font-semibold transition", currency === c ? "bg-primary text-white" : "text-muted-foreground hover:text-foreground", FOCUS_RING)}
+                    className={cn("rounded-full px-4 py-1.5 text-sm font-semibold transition", currency === c ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground", FOCUS_RING)}
                   >
                     {c === "INR" ? "₹ India" : "$ International"}
                   </button>
@@ -319,7 +341,11 @@ const Credits = () => {
 
           {canBuyInThisApp() ? (
             <>
-              <div className="mt-8 grid gap-5 md:grid-cols-3">
+              <div className="mt-6">
+                <SaleBand />
+              </div>
+              <SaleBar />
+              <div className="-mx-4 mt-6 flex snap-x snap-mandatory gap-4 overflow-x-auto scroll-px-4 px-4 pb-2 no-scrollbar md:mx-0 md:grid md:grid-cols-3 md:gap-5 md:overflow-visible md:px-0 md:pb-0 [&>*]:w-[86%] [&>*]:shrink-0 [&>*]:snap-center md:[&>*]:w-auto">
                 {PLANS.map((p) => (
                   <PlanCard
                     key={p.id}

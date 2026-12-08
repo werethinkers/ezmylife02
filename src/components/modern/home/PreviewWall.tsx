@@ -46,7 +46,7 @@ export function PreviewWall({ tools }: { tools: CatalogTool[] }) {
                     tabIndex={copy === 1 ? -1 : 0}
                     onClick={() => openQuickLook(t.id)}
                     className={cn(
-                      "group relative block aspect-video w-[280px] overflow-hidden rounded-2xl border border-white/[0.08] bg-zinc-900 text-left sm:w-[360px]",
+                      "group relative block aspect-video w-[280px] overflow-hidden rounded-2xl border border-border bg-secondary text-left shadow-soft transition duration-300 hover:-translate-y-1 hover:shadow-soft-lg sm:w-[380px]",
                       FOCUS_RING,
                     )}
                   >

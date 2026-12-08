@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
-import { ArrowRight, Loader2, MessageCircle, Send, Sparkles, Wand2, X, Zap } from "lucide-react";
+import { ArrowRight, History, Loader2, MessageCircle, Mic, Send, Sparkles, Square, Wand2, X, Zap } from "lucide-react";
+import { appPreviewUrl } from "@/data/previewManifest";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { HELP_WHATSAPP, HELP_WHATSAPP_LABEL } from "@/components/WhatsAppFab";
@@ -31,15 +32,51 @@ const SEEN_KEY = "ez.guide.seen";
 const HIDE_PREFIXES = ["/auth", "/admin", "/bulk/", "/p/", "/create", "/my-pages", "/developer/preview/"];
 
 const TIPS: [string, string][] = [
-  ["/credits", "Year-end sale: every pack gives 30% more credits until 31 December. Same price."],
-  ["/websites", "Pick a design, add your details, and your website goes live with one link."],
-  ["/cards", "Pick a card, add the names and the date, and share it on WhatsApp."],
-  ["/studios", "Studios finish big jobs step by step. Tell me the job and I'll pick one."],
-  ["/creators", "Share EZYOURLIFE with your followers and earn on every sale you bring."],
-  ["/ai-apps", "Not sure which app? Tell me the job in plain words and I'll find it."],
-  ["/tool/", "Stuck on this app? Tell me what you want and I'll fill it in."],
-  ["/", "Hi, I'm Tik! Tell me what you need done. I'll pick the app and fill it in for you."],
+  ["/credits", "+30% credits on every pack until 31 Dec."],
+  ["/websites", "Pick a design, add details, go live."],
+  ["/cards", "Pick a card, add names, share on WhatsApp."],
+  ["/studios", "Tell me the job. I'll pick the studio."],
+  ["/creators", "Earn on every sale you bring."],
+  ["/ai-apps", "Not sure which app? Just tell me the job."],
+  ["/tool/", "Stuck? Tell me what you want. I'll fill it in."],
+  ["/", "Hi, I'm Tik. Tell me the job, I'll find the app."],
 ];
+
+/** Sent with every question so answers stay short and point at an app. Not shown in the chat. */
+const SHORT_NOTE = "\n\n(Reply in at most 2 short sentences. If an app in the store fits, name it exactly.)";
+const RECENT_KEY = "ez.guide.recent";
+
+type SpeechRec = { lang: string; interimResults: boolean; continuous: boolean; start: () => void; stop: () => void; onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null; onend: (() => void) | null; onerror: (() => void) | null };
+const speechCtor = (): (new () => SpeechRec) | null => {
+  const w = window as unknown as { SpeechRecognition?: new () => SpeechRec; webkitSpeechRecognition?: new () => SpeechRec };
+  return w.SpeechRecognition ?? w.webkitSpeechRecognition ?? null;
+};
+
+/** Speak instead of typing: fills the box as you talk (browsers with speech recognition only). */
+function useDictation(onText: (t: string) => void) {
+  const [on, setOn] = useState(false);
+  const rec = useRef<SpeechRec | null>(null);
+  const supported = typeof window !== "undefined" && !!speechCtor();
+  const toggle = () => {
+    if (on) {
+      rec.current?.stop();
+      return;
+    }
+    const Ctor = speechCtor();
+    if (!Ctor) return;
+    const r = new Ctor();
+    r.lang = "en-IN";
+    r.interimResults = true;
+    r.continuous = false;
+    r.onresult = (e) => onText(Array.from(e.results).map((x) => x[0].transcript).join(" "));
+    r.onend = () => setOn(false);
+    r.onerror = () => setOn(false);
+    rec.current = r;
+    setOn(true);
+    r.start();
+  };
+  return { supported, on, toggle };
+}
 const tipFor = (path: string) => (path === "/" ? TIPS[TIPS.length - 1][1] : TIPS.find(([p]) => p !== "/" && path.startsWith(p))?.[1] ?? null);
 
 const EXAMPLES = ["Make a GST invoice for Sharma Traders, 3 chairs at ₹2,500", "Write an Instagram caption for my new cafe menu", "Salary slip for Ravi, ₹28,000 for November", "A rent agreement for my shop in Indore"];
@@ -81,11 +118,22 @@ export function Guide() {
 
   // chat
   const [chat, setChat] = useState<ChatMsg[]>([
-    { role: "assistant", content: "Ask me anything about EZYOURLIFE: which app to use, prices, websites or cards. If no app fits, I'll pass your idea to our team." },
+    { role: "assistant", content: "Ask me anything: apps, prices, websites or cards." },
   ]);
   const [chatInput, setChatInput] = useState("");
   const [chatBusy, setChatBusy] = useState(false);
   const endRef = useRef<HTMLDivElement>(null);
+  // Apps Tik suggests under an answer (from the free app picker), keyed by the chat message index.
+  const [chatPicks, setChatPicks] = useState<Record<number, Pick[]>>({});
+  const [recent, setRecent] = useState<string[]>(() => {
+    try {
+      return JSON.parse(localStorage.getItem(RECENT_KEY) || "[]");
+    } catch {
+      return [];
+    }
+  });
+  const jobMic = useDictation(setJob);
+  const askMic = useDictation(setChatInput);
 
   const hidden = HIDE_PREFIXES.some((p) => pathname.startsWith(p));
 
@@ -187,7 +235,18 @@ export function Guide() {
     }
   };
 
+  const remember = (id: string) => {
+    const next = [id, ...recent.filter((x) => x !== id)].slice(0, 3);
+    setRecent(next);
+    try {
+      localStorage.setItem(RECENT_KEY, JSON.stringify(next));
+    } catch {
+      /* ignore */
+    }
+  };
+
   const go = (id: string, run: boolean) => {
+    remember(id);
     const values = filled?.id === id ? filled.values : undefined;
     sendHandoff({ from: "guide", fromName: "Tik", to: id, text: asked, values, autorun: run });
     if (run && !user) {
@@ -212,8 +271,18 @@ export function Guide() {
     setChat(history);
     setChatInput("");
     setChatBusy(true);
+    const answerAt = history.length;
+    // Find matching apps alongside the answer, so Tik can show them as cards under it.
+    void fetch(`${FN}/app-agent`, { method: "POST", headers: HEADERS, body: JSON.stringify({ step: "pick", message: text }) })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => {
+        const list = ((j?.picks ?? []) as Pick[]).filter((p) => byId.has(p.id)).slice(0, 2);
+        if (list.length) setChatPicks((m) => ({ ...m, [answerAt]: list }));
+      })
+      .catch(() => undefined);
     try {
-      const resp = await fetch(`${FN}/smart-assistant`, { method: "POST", headers: HEADERS, body: JSON.stringify({ messages: history.slice(1) }) });
+      const sent = history.slice(1).map((m, i, a) => (i === a.length - 1 ? { ...m, content: m.content + SHORT_NOTE } : m));
+      const resp = await fetch(`${FN}/smart-assistant`, { method: "POST", headers: HEADERS, body: JSON.stringify({ messages: sent }) });
       if (!resp.ok || !resp.body) throw new Error("unavailable");
       const reader = resp.body.getReader();
       const dec = new TextDecoder();
@@ -378,7 +447,22 @@ export function Guide() {
                 <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4">
                   {!picks && !picking && (
                     <>
-                      <p className="text-[14px] text-muted-foreground">Write the job the way you'd say it to a person. I'll pick the app, fill it in, and run it when you say so.</p>
+                      {recent.filter((id) => byId.has(id)).length > 0 && (
+                        <div>
+                          <p className="mb-2 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
+                            <History className="h-3 w-3" /> Pick up where you left off
+                          </p>
+                          <div className="flex gap-2 overflow-x-auto pb-1 no-scrollbar">
+                            {recent.filter((id) => byId.has(id)).map((id) => (
+                              <button key={id} type="button" onClick={() => go(id, false)} className="flex shrink-0 items-center gap-2 rounded-full border border-border py-1 pl-1 pr-3 text-[12.5px] font-medium transition hover:bg-secondary">
+                                {appPreviewUrl(id) ? <img src={appPreviewUrl(id)!} alt="" className="h-7 w-10 rounded-full object-cover" /> : <span className="h-7 w-7 rounded-full bg-secondary" />}
+                                {byId.get(id)!.name}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                      <p className="text-[14px] text-muted-foreground">Say the job like you'd tell a person. Tap the mic to speak.</p>
                       <div className="flex flex-col gap-2">
                         {EXAMPLES.map((e) => (
                           <button key={e} type="button" onClick={() => { setJob(e); void pick(e); }} className="rounded-2xl border border-border px-3.5 py-2.5 text-left text-[13.5px] transition hover:border-[#8B5CF6] hover:bg-secondary">
@@ -411,6 +495,9 @@ export function Guide() {
                         const isFilled = filled?.id === p.id;
                         return (
                           <motion.div key={p.id} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.06 }} className={cn("rounded-2xl border p-3.5", i === 0 ? "border-[#8B5CF6]/60 bg-[#8B5CF6]/[0.06]" : "border-border")}>
+                            {appPreviewUrl(p.id) && (
+                              <img src={appPreviewUrl(p.id)!} alt="" loading="lazy" className="mb-3 aspect-video w-full rounded-xl border border-border object-cover" />
+                            )}
                             <div className="flex items-start justify-between gap-3">
                               <div className="min-w-0">
                                 <p className="font-display text-[15px] font-semibold leading-tight">{t.name}</p>
@@ -441,7 +528,7 @@ export function Guide() {
                                   {filling === p.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Wand2 className="h-3.5 w-3.5" />} Fill it in
                                 </button>
                               ) : filled?.engine === "doc" && filled.required.length === 0 ? (
-                                <button type="button" onClick={() => go(p.id, true)} className="inline-flex items-center gap-1.5 rounded-full bg-white px-3.5 py-2 text-[13px] font-semibold text-[#0A0A0C]">
+                                <button type="button" onClick={() => go(p.id, true)} className="inline-flex items-center gap-1.5 rounded-full bg-foreground px-3.5 py-2 text-[13px] font-semibold text-background">
                                   Run it · {cost} credit{cost === 1 ? "" : "s"} <ArrowRight className="h-3.5 w-3.5" />
                                 </button>
                               ) : null}
@@ -459,7 +546,12 @@ export function Guide() {
                   )}
                 </div>
                 <form onSubmit={(e) => { e.preventDefault(); void pick(); }} className="flex gap-2 border-t border-border p-3">
-                  <input value={job} onChange={(e) => setJob(e.target.value)} placeholder="What do you need done?" aria-label="What do you need done?" className={field} maxLength={600} />
+                  <input value={job} onChange={(e) => setJob(e.target.value)} placeholder={jobMic.on ? "Listening…" : "What do you need done?"} aria-label="What do you need done?" className={field} maxLength={600} />
+                  {jobMic.supported && (
+                    <button type="button" onClick={jobMic.toggle} aria-label={jobMic.on ? "Stop listening" : "Speak the job"} className={cn("flex h-12 w-12 shrink-0 items-center justify-center rounded-full border border-border transition", jobMic.on && "animate-pulse border-transparent bg-rose-500 text-white")}>
+                      {jobMic.on ? <Square className="h-3.5 w-3.5" /> : <Mic className="h-4 w-4" />}
+                    </button>
+                  )}
                   <button type="submit" aria-label="Find the app" disabled={!job.trim() || picking} className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[#8B5CF6] text-white disabled:opacity-50">
                     {picking ? <Loader2 className="h-4 w-4 animate-spin" /> : <ArrowRight className="h-4 w-4" />}
                   </button>
@@ -469,10 +561,32 @@ export function Guide() {
               <div className="flex min-h-0 flex-1 flex-col">
                 <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4">
                   {chat.map((m, i) => (
-                    <div key={i} className={cn("flex", m.role === "user" ? "justify-end" : "justify-start")}>
-                      <div className={cn("max-w-[86%] rounded-2xl px-3.5 py-2.5 text-[14px]", m.role === "user" ? "bg-[#7C3AED] text-white" : "bg-secondary")}>
-                        {m.role === "assistant" ? <Markdown className="prose prose-sm max-w-none dark:prose-invert">{m.content}</Markdown> : m.content}
+                    <div key={i}>
+                      <div className={cn("flex", m.role === "user" ? "justify-end" : "justify-start")}>
+                        <div className={cn("max-w-[86%] rounded-2xl px-3.5 py-2.5 text-[14px]", m.role === "user" ? "bg-[#7C3AED] text-white" : "bg-secondary")}>
+                          {m.role === "assistant" ? <Markdown className="prose prose-sm max-w-none dark:prose-invert">{m.content}</Markdown> : m.content}
+                        </div>
                       </div>
+                      {m.role === "assistant" && chatPicks[i] && (
+                        <div className="mt-2 grid grid-cols-2 gap-2">
+                          {chatPicks[i].map((p) => {
+                            const t = byId.get(p.id)!;
+                            return (
+                              <button key={p.id} type="button" onClick={() => go(p.id, false)} className="group overflow-hidden rounded-2xl border border-border bg-card text-left transition hover:-translate-y-0.5 hover:shadow-soft">
+                                {appPreviewUrl(p.id) ? (
+                                  <img src={appPreviewUrl(p.id)!} alt="" loading="lazy" className="aspect-video w-full object-cover" />
+                                ) : (
+                                  <span className="block aspect-video w-full bg-secondary" />
+                                )}
+                                <span className="flex items-center justify-between gap-1 px-2.5 py-2">
+                                  <span className="truncate text-[12.5px] font-semibold">{t.name}</span>
+                                  <span className="shrink-0 text-[11px] text-muted-foreground">{costOf(p.id)} cr</span>
+                                </span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      )}
                     </div>
                   ))}
                   {chatBusy && chat[chat.length - 1]?.role === "user" && (
@@ -485,7 +599,12 @@ export function Guide() {
                   <div ref={endRef} />
                 </div>
                 <form onSubmit={(e) => { e.preventDefault(); void ask(); }} className="flex gap-2 border-t border-border p-3">
-                  <input value={chatInput} onChange={(e) => setChatInput(e.target.value)} placeholder="Ask about apps, prices, websites…" aria-label="Ask Tik" className={field} maxLength={1000} />
+                  <input value={chatInput} onChange={(e) => setChatInput(e.target.value)} placeholder={askMic.on ? "Listening…" : "Ask about apps, prices, websites…"} aria-label="Ask Tik" className={field} maxLength={1000} />
+                  {askMic.supported && (
+                    <button type="button" onClick={askMic.toggle} aria-label={askMic.on ? "Stop listening" : "Speak your question"} className={cn("flex h-12 w-12 shrink-0 items-center justify-center rounded-full border border-border transition", askMic.on && "animate-pulse border-transparent bg-rose-500 text-white")}>
+                      {askMic.on ? <Square className="h-3.5 w-3.5" /> : <Mic className="h-4 w-4" />}
+                    </button>
+                  )}
                   <button type="submit" aria-label="Send" disabled={!chatInput.trim() || chatBusy} className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[#8B5CF6] text-white disabled:opacity-50">
                     {chatBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
                   </button>
