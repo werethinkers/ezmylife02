@@ -69,6 +69,8 @@ const Builder = lazy(() => import("./pages/instant/Builder"));
 const PublishedPage = lazy(() => import("./pages/instant/PublishedPage"));
 const PublishDone = lazy(() => import("./pages/instant/PublishDone"));
 const ProductPromo = lazy(() => import("./pages/instant/ProductPromo"));
+// Dev only: draws one design full screen to make its preview picture (never in a production build).
+const DesignShot = import.meta.env.DEV ? lazy(() => import("./pages/dev/DesignShot")) : null;
 const MyPages = lazy(() => import("./pages/instant/MyPages"));
 const PageLeads = lazy(() => import("./pages/instant/PageLeads"));
 
@@ -278,6 +280,7 @@ const AnimatedRoutes = () => {
             <Route path="/create/done/:pageId" element={<ProtectedRoute><PublishDone /></ProtectedRoute>} />
             <Route path="/create/:productId" element={<Builder />} />
             <Route path="/make/:productId" element={<ProductPromo />} />
+            {DesignShot && <Route path="/dev/design-shot/:id" element={<DesignShot />} />}
             <Route path="/p/:slug" element={<PublishedPage />} />
             <Route path="/my-pages" element={<ProtectedRoute><MyPages /></ProtectedRoute>} />
             <Route path="/my-pages/:pageId" element={<ProtectedRoute><PageLeads /></ProtectedRoute>} />

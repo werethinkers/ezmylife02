@@ -149,7 +149,7 @@ export const SIG_CSS = `
 .ipr .sig-aurora i:nth-child(3){background:var(--ac3);left:20%;bottom:-40%;animation-duration:26s;animation-delay:-12s;opacity:.3}
 @keyframes sig-drift{0%{transform:translate(0,0) scale(1)}50%{transform:translate(8%,6%) scale(1.15)}100%{transform:translate(-6%,10%) scale(.95)}}
 /* grid with a light beam */
-.ipr .sig-grid{background-image:linear-gradient(var(--line) 1px,transparent 1px),linear-gradient(90deg,var(--line) 1px,transparent 1px);background-size:36px 36px;-webkit-mask:radial-gradient(ellipse at 50% 0%,#000 25%,transparent 75%);mask:radial-gradient(ellipse at 50% 0%,#000 25%,transparent 75%)}
+.ipr .sig-grid{background-image:linear-gradient(var(--line) 1px,transparent 1px),linear-gradient(90deg,var(--line) 1px,transparent 1px);background-size:36px 36px;opacity:.4;-webkit-mask:radial-gradient(ellipse at 90% 0%,#000 8%,transparent 55%);mask:radial-gradient(ellipse at 90% 0%,#000 8%,transparent 55%)}
 .ipr .sig-grid i{position:absolute;left:0;right:0;height:120px;background:linear-gradient(180deg,transparent,color-mix(in srgb,var(--ac) 22%,transparent),transparent);animation:sig-scan 7s linear infinite}
 @keyframes sig-scan{from{top:-120px}to{top:100%}}
 /* dots */

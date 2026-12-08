@@ -637,8 +637,8 @@ const CSS = `
 /* prime ("Signature"): the one layout we tune as our best. A grid-lit hero, numbers that count up,
    rows that stay on one line and swipe, moving chips, stacked reviews and details that fold shut. */
 .ipr-biz.s-prime{--rad:16px;--hmax:5.8rem}
-.s-prime .biz-grid{position:absolute;inset:0;background-image:linear-gradient(var(--line) 1px,transparent 1px),linear-gradient(90deg,var(--line) 1px,transparent 1px);background-size:34px 34px;opacity:.5;-webkit-mask:radial-gradient(ellipse at 50% 0%,#000 20%,transparent 72%);mask:radial-gradient(ellipse at 50% 0%,#000 20%,transparent 72%);pointer-events:none}
-.s-prime .biz-mark{position:absolute;right:-4%;top:-10%;z-index:0;font:900 clamp(15rem,58cqi,32rem)/1 var(--fd);color:var(--sf);opacity:.6;pointer-events:none;user-select:none}
+.s-prime .biz-grid{position:absolute;inset:0;background-image:linear-gradient(var(--line) 1px,transparent 1px),linear-gradient(90deg,var(--line) 1px,transparent 1px);background-size:34px 34px;opacity:.2;-webkit-mask:radial-gradient(ellipse at 85% 0%,#000 10%,transparent 60%);mask:radial-gradient(ellipse at 85% 0%,#000 10%,transparent 60%);pointer-events:none}
+.s-prime .biz-mark{position:absolute;right:-4%;top:-10%;z-index:0;font:900 clamp(15rem,58cqi,32rem)/1 var(--fd);color:var(--sf);opacity:.35;pointer-events:none;user-select:none}
 .s-prime .biz-h1 .nm>span{display:inline-block;animation:biz-rise .6s ease both}
 .s-prime .biz-h1 .nm>span:not(:last-child){margin-right:.22em}
 .s-prime .biz-h1 .nm>span:nth-child(2){animation-delay:.12s}

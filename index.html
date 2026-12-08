@@ -120,7 +120,7 @@
           if (done) return; done = true;
           setTimeout(function () { el.classList.add("out"); setTimeout(function () { el.remove(); }, 500); }, Math.max(0, 450 - (Date.now() - start)));
         }
-        function ready() { var r = document.getElementById("root"); return r && r.querySelector("main, header, form, h1"); }
+        function ready() { var r = document.getElementById("root"); return r && r.textContent && r.textContent.trim().length > 20; }
         var mo = new MutationObserver(function () { if (ready()) { mo.disconnect(); hide(); } });
         document.addEventListener("DOMContentLoaded", function () { mo.observe(document.getElementById("root"), { childList: true, subtree: true }); });
         setTimeout(hide, 5000);
