@@ -177,7 +177,15 @@ export function stockFor(productId: string): readonly Shot[] {
 
 /** Sample-content image values: plain URLs, so the builder shows them and owners can swap them. */
 export const stockPhoto = (s: Shot | null, w = 1200) => (s ? stockUrl(s[0], w) : "");
-export const coverFor = (productId: string) => stockPhoto(stockFor(productId)[0] ?? null, 1600);
+/**
+ * Sample cover photos made for EZYOURLIFE in Google Flow (Dec 2026), served from /public/sample-photos.
+ * They replace the Unsplash cover for these designs, so the sample (and its preview picture) always
+ * has a photo in the frame. Owners still swap in their own.
+ */
+const FLOW_COVERS = new Set(["engagement", "wedding", "baby-shower", "birthday-party", "gym-website", "salon", "home-baker", "yoga-studio"]);
+
+export const coverFor = (productId: string) =>
+  FLOW_COVERS.has(productId) ? `/sample-photos/${productId}.jpg` : stockPhoto(stockFor(productId)[0] ?? null, 1600);
 export const galleryFor = (productId: string, n = 4, skip = 1) =>
   stockFor(productId).slice(skip, skip + n).map((s) => ({ photo: stockPhoto(s), caption: "" }));
 

@@ -51,7 +51,7 @@ function SaleBand() {
       className="relative isolate overflow-hidden rounded-[28px] border border-[#8B5CF6]/30 bg-[#0E0E12] p-6 md:p-10"
     >
       <div aria-hidden className="absolute -left-20 -top-32 -z-10 h-96 w-96 rounded-full bg-[radial-gradient(circle,hsl(var(--ember)/0.55),transparent_65%)]" />
-      <div aria-hidden className="absolute -bottom-40 right-0 -z-10 h-96 w-[30rem] rounded-full bg-[radial-gradient(circle,hsl(var(--sun)/0.35),transparent_65%)]" />
+      <div aria-hidden className="absolute -bottom-40 right-0 -z-10 h-96 w-[30rem] rounded-full bg-[radial-gradient(circle,hsl(var(--glow2)/0.35),transparent_65%)]" />
       <div className="flex flex-col gap-8 lg:flex-row lg:items-center lg:justify-between">
         <div className="max-w-xl">
           <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.16em]">

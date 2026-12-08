@@ -173,7 +173,7 @@ html {
     --accent-lime: 262 60% 16%;
     --ember: 258 90% 66%;                /* #8B5CF6 accent dot / glow */
     --ember-ink: 255 92% 76%;            /* #A78BFA purple text on black */
-    --sun: 292 84% 61%;                  /* #D946EF the second glow colour */
+    --glow2: 292 84% 61%;                /* #D946EF the second glow colour */
     --orange-50: 245 243 255;
     --orange-100: 237 233 254;
     --orange-200: 221 214 254;
@@ -224,7 +224,7 @@ html {
     background-color: #0E0E12;
     background-image:
       radial-gradient(60% 80% at 100% 0%, hsl(var(--ember) / 0.40), transparent 60%),
-      radial-gradient(50% 60% at 0% 100%, hsl(var(--sun) / 0.18), transparent 60%);
+      radial-gradient(50% 60% at 0% 100%, hsl(var(--glow2) / 0.18), transparent 60%);
   }
 
   .ez-modern ::selection {
@@ -763,7 +763,7 @@ html {
     pointer-events: none;
     background:
       radial-gradient(38% 42% at 26% 36%, hsl(var(--ember) / 0.38), transparent 70%),
-      radial-gradient(34% 40% at 74% 30%, hsl(var(--sun) / 0.22), transparent 70%),
+      radial-gradient(34% 40% at 74% 30%, hsl(var(--glow2) / 0.22), transparent 70%),
       radial-gradient(30% 30% at 50% 72%, hsl(var(--ember) / 0.16), transparent 70%);
     filter: blur(40px);
     animation: ez-aurora-drift 18s ease-in-out infinite alternate;
