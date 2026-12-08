@@ -1,7 +1,7 @@
 import type { Content, Product, Theme } from "../types";
 import { celebrationSteps, F, type CelebrationLabels } from "../fields";
 import { ten } from "../themes";
-import { stockFor, stockPhoto } from "../stock";
+import { flowMemoryFor, stockFor, stockPhoto } from "../stock";
 import { BIRTHDAY_HEADLINES, BIRTHDAY_SETS, MORE_SUGGESTIONS } from "./messages";
 
 interface Def {
@@ -35,8 +35,11 @@ const make = (d: Def): Product => ({
 function withStock(id: string, sample: Content): Content {
   const shots = stockFor(id);
   if (!shots.length) return sample;
-  if (!Array.isArray(sample.memories) || !sample.memories.length) return { ...sample, memories: shots.slice(0, 3).map((x) => ({ caption: "", photo: stockPhoto(x, 900) })) };
-  return { ...sample, memories: sample.memories.map((m: Content, i: number) => (shots[i] ? { ...m, photo: stockPhoto(shots[i], 900) } : m)) };
+  // A Flow-made first photo (stock.ts), then the stock ones.
+  const own = flowMemoryFor(id);
+  const photoAt = (i: number) => (own && i === 0 ? own : shots[own ? i - 1 : i] ? stockPhoto(shots[own ? i - 1 : i], 900) : null);
+  if (!Array.isArray(sample.memories) || !sample.memories.length) return { ...sample, memories: [0, 1, 2].map((i) => photoAt(i)).filter(Boolean).map((photo) => ({ caption: "", photo })) };
+  return { ...sample, memories: sample.memories.map((m: Content, i: number) => { const ph = photoAt(i); return ph ? { ...m, photo: ph } : m; }) };
 }
 
 const mem = (...c: [string, string][]) => c.map(([caption, photo]) => ({ caption, photo: "sample:" + photo }));

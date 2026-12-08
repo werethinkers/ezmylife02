@@ -184,6 +184,10 @@ export const stockPhoto = (s: Shot | null, w = 1200) => (s ? stockUrl(s[0], w) :
  */
 const FLOW_COVERS = new Set(["engagement", "wedding", "baby-shower", "birthday-party", "gym-website", "salon", "home-baker", "yoga-studio"]);
 
+/** The first sample memory photo for these celebration cards, also made in Flow. */
+const FLOW_MEMORIES = new Set(["birthday-surprise"]);
+export const flowMemoryFor = (productId: string) => (FLOW_MEMORIES.has(productId) ? `/sample-photos/${productId}.jpg` : null);
+
 export const coverFor = (productId: string) =>
   FLOW_COVERS.has(productId) ? `/sample-photos/${productId}.jpg` : stockPhoto(stockFor(productId)[0] ?? null, 1600);
 export const galleryFor = (productId: string, n = 4, skip = 1) =>
