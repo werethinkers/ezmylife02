@@ -49,18 +49,18 @@ export const CARD = "rounded-3xl border border-border bg-card";
 
 /** One gradient per business goal (same order as the brand colours in docs/design.md). */
 export const GOAL_GRADIENT: Record<GoalId, string> = {
-  customers: "from-[#2B1022] via-[#5B1A45] to-[#B83A78]",
-  business: "from-[#1B1405] via-[#5C4508] to-[#E0B000]",
-  content: "from-[#06201A] via-[#0F4A3A] to-[#1F9E7A]",
-  helpers: "from-[#0B1430] via-[#1C2E6E] to-[#4B6BEF]",
-  learn: "from-[#1A1033] via-[#3B2280] to-[#8B6CF6]",
+  customers: "from-[#1E0A24] via-[#701A75] to-[#C026D3]",
+  business: "from-[#140A2A] via-[#4C1D95] to-[#8B5CF6]",
+  content: "from-[#0E0B2A] via-[#3730A3] to-[#6366F1]",
+  helpers: "from-[#100B2A] via-[#4338CA] to-[#818CF8]",
+  learn: "from-[#160E30] via-[#5B21B6] to-[#A78BFA]",
   more: "from-zinc-950 via-zinc-800 to-zinc-600",
 };
 
 /** Gradients for the things that are not apps. */
 export const KIND_GRADIENT = {
-  website: "from-[#0B1430] via-[#2A2470] to-[#7C6CFF]",
-  card: "from-[#2B1022] via-[#6B1E4A] to-[#F472D0]",
+  website: "from-[#0E0B2A] via-[#3B2280] to-[#7C3AED]",
+  card: "from-[#1E0A24] via-[#6B1E7A] to-[#D946EF]",
 } as const;
 
 /** Badge and no-picture gradient for an app or studio: its goal's colour (studios span several goals). */

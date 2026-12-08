@@ -143,43 +143,67 @@ html {
   }
 
   /*
-   * The modern look (Dec 2026 redesign): Home, Business apps, Websites & cards, Studios and the other
-   * pages wrapped in <ModernPage>. Same brand colours as the rest of the site (cream page, ink text,
-   * pink actions, yellow highlights) in a premium finish: hairline borders, soft shadows, a dark
-   * "stage" for the hero and closing bands, Space Grotesk headings, Inter body and Instrument Serif
-   * italic for one accent word (.font-serif-accent). `--ember` is the accent dot/glow colour (pink).
-   * ModernPage puts these classes on its wrapper, so pages outside it keep the block look untouched.
+   * The modern look (Dec 2026 redesign, "purple and black"): Home, Business apps, Websites & cards,
+   * Studios, Prices, Sign in and the other pages wrapped in <ModernPage>. Black page, hairline
+   * borders, soft shadows, purple actions and glows. Space Grotesk headings, Inter body, Instrument
+   * Serif italic for one accent word (.font-serif-accent). `orange-*` and `amber-*` classes resolve to
+   * violet and purple here, and `--ember` is the accent purple. ModernPage puts these classes on its
+   * wrapper (always with .dark), so pages outside it keep the block look untouched.
    */
-  .ez-modern {
-    --background: 42 50% 96.1%;          /* #FAF7F0 cream */
-    --foreground: 0 0% 6.7%;             /* #111111 ink */
-    --card: 0 0% 100%;
-    --card-foreground: 0 0% 6.7%;
-    --popover: 0 0% 100%;
-    --popover-foreground: 0 0% 6.7%;
-    --primary: 317 85.5% 70.2%;          /* #F472D0 pink actions, ink text */
-    --primary-foreground: 0 0% 6.7%;
-    --secondary: 42 35% 92.7%;           /* #F3EFE6 */
-    --secondary-foreground: 0 0% 6.7%;
-    --muted: 42 35% 92.7%;
-    --muted-foreground: 0 0% 32%;        /* #525252 */
-    --accent: 42 35% 92.7%;
-    --accent-foreground: 0 0% 6.7%;
-    --border: 40 22% 86%;                /* #E4DED2 hairline */
-    --input: 40 18% 80%;
-    --ring: 317 85.5% 70.2%;
-    --pink-hover: 317 80% 64%;
-    --accent-lime: 48 95.8% 53.1%;       /* brand yellow */
-    --ember: 317 85.5% 70.2%;            /* accent dot / glow: brand pink */
-    --ember-ink: 322 72% 42%;            /* #B81E7E, pink text that reads on cream */
+  .ez-modern,
+  .ez-modern.dark {
+    --background: 240 10% 4%;            /* #0A0A0C */
+    --foreground: 240 10% 96%;           /* #F4F4F7 */
+    --card: 240 9% 7.5%;                 /* #121216 */
+    --card-foreground: 240 10% 96%;
+    --popover: 240 9% 8.5%;
+    --popover-foreground: 240 10% 96%;
+    --primary: 262 83% 58%;              /* #7C3AED purple actions, white text */
+    --primary-foreground: 0 0% 100%;
+    --secondary: 240 8% 11.5%;           /* #1A1A20 */
+    --secondary-foreground: 240 10% 96%;
+    --muted: 240 8% 11.5%;
+    --muted-foreground: 240 6% 66%;      /* #A3A3AE */
+    --accent: 240 8% 12.5%;
+    --accent-foreground: 240 10% 96%;
+    --border: 240 7% 15%;                /* #24242B hairline */
+    --input: 240 7% 19%;
+    --ring: 258 90% 66%;
+    --pink-hover: 262 83% 64%;
+    --accent-lime: 262 60% 16%;
+    --ember: 258 90% 66%;                /* #8B5CF6 accent dot / glow */
+    --ember-ink: 255 92% 76%;            /* #A78BFA purple text on black */
+    --sun: 292 84% 61%;                  /* #D946EF the second glow colour */
+    --orange-50: 245 243 255;
+    --orange-100: 237 233 254;
+    --orange-200: 221 214 254;
+    --orange-300: 196 181 253;
+    --orange-400: 167 139 250;
+    --orange-500: 139 92 246;
+    --orange-600: 124 58 237;
+    --orange-700: 109 40 217;
+    --orange-800: 91 33 182;
+    --orange-900: 76 29 149;
+    --orange-950: 46 16 101;
+    --amber-50: 250 245 255;
+    --amber-100: 243 232 255;
+    --amber-200: 233 213 255;
+    --amber-300: 216 180 254;
+    --amber-400: 192 132 252;
+    --amber-500: 168 85 247;
+    --amber-600: 147 51 234;
+    --amber-700: 126 34 206;
+    --amber-800: 107 33 168;
+    --amber-900: 88 28 135;
+    --amber-950: 59 7 100;
 
     --font-display: 'Space Grotesk', 'Inter', 'Hind', system-ui, sans-serif;
     --font-body: 'Inter', 'Hind', system-ui, -apple-system, 'Segoe UI', sans-serif;
     --font-serif: 'Instrument Serif', 'Hind', Georgia, serif;
 
-    --shadow-block-sm: 0 1px 2px rgb(17 17 17 / 0.06), 0 1px 1px rgb(17 17 17 / 0.04);
-    --shadow-block: 0 6px 18px -6px rgb(17 17 17 / 0.14), 0 2px 4px rgb(17 17 17 / 0.04);
-    --shadow-block-lg: 0 28px 56px -20px rgb(17 17 17 / 0.28), 0 4px 10px rgb(17 17 17 / 0.05);
+    --shadow-block-sm: 0 1px 2px rgb(0 0 0 / 0.5);
+    --shadow-block: 0 8px 24px -8px rgb(0 0 0 / 0.6);
+    --shadow-block-lg: 0 30px 60px -20px rgb(0 0 0 / 0.75);
     --shadow-soft-sm: var(--shadow-block-sm);
     --shadow-soft: var(--shadow-block);
     --shadow-soft-lg: var(--shadow-block-lg);
@@ -187,54 +211,25 @@ html {
     background-color: hsl(var(--background));
     color: hsl(var(--foreground));
     font-family: var(--font-body);
-    color-scheme: light;
-  }
-
-  .ez-modern.dark {
-    --background: 30 21% 7.5%;           /* #17130F warm near-black */
-    --foreground: 44 43% 93%;            /* #F5F1E6 cream text */
-    --card: 30 21% 11%;                  /* #221C16 */
-    --card-foreground: 44 43% 93%;
-    --popover: 30 21% 11%;
-    --popover-foreground: 44 43% 93%;
-    --secondary: 30 20% 13.7%;
-    --secondary-foreground: 44 43% 93%;
-    --muted: 30 20% 13.7%;
-    --muted-foreground: 38 14.5% 67.5%;
-    --accent: 30 20% 13.7%;
-    --accent-foreground: 44 43% 93%;
-    --border: 30 14% 20%;
-    --input: 30 14% 26%;
-    --ember-ink: 317 85.5% 75%;
-
-    --shadow-block-sm: 0 1px 2px rgb(0 0 0 / 0.5);
-    --shadow-block: 0 8px 24px -8px rgb(0 0 0 / 0.6);
-    --shadow-block-lg: 0 30px 60px -20px rgb(0 0 0 / 0.75);
     color-scheme: dark;
   }
 
   /* A panel that is always dark (closing bands, the footer stage): buttons inside follow it. */
   .ez-modern .ez-on-dark {
-    --background: 0 0% 6.7%;
-    --foreground: 44 43% 93%;
-    --muted-foreground: 40 10% 68%;
-    --border: 0 0% 22%;
-    --card: 0 0% 10%;
-    --secondary: 0 0% 13%;
-    --ember-ink: 317 85.5% 78%;
+    --border: 240 7% 18%;
   }
 
   /* A dark panel lit by an ember glow in one corner (feature panels on About, Auth, Promo, Creators). */
   .ez-modern .ez-lit {
-    background-color: #111111;
+    background-color: #0E0E12;
     background-image:
       radial-gradient(60% 80% at 100% 0%, hsl(var(--ember) / 0.40), transparent 60%),
-      radial-gradient(50% 60% at 0% 100%, hsl(var(--sun) / 0.22), transparent 60%);
+      radial-gradient(50% 60% at 0% 100%, hsl(var(--sun) / 0.18), transparent 60%);
   }
 
   .ez-modern ::selection {
-    background: hsl(var(--sun));
-    color: #111111;
+    background: hsl(var(--primary));
+    color: #ffffff;
   }
 
   /* My Business (/business/app): wrapped in .ez-modern for its dark-mode toggle, but its own
@@ -767,8 +762,8 @@ html {
     height: 760px;
     pointer-events: none;
     background:
-      radial-gradient(38% 42% at 26% 36%, hsl(var(--ember) / 0.42), transparent 70%),
-      radial-gradient(34% 40% at 74% 30%, hsl(var(--sun) / 0.30), transparent 70%),
+      radial-gradient(38% 42% at 26% 36%, hsl(var(--ember) / 0.38), transparent 70%),
+      radial-gradient(34% 40% at 74% 30%, hsl(var(--sun) / 0.22), transparent 70%),
       radial-gradient(30% 30% at 50% 72%, hsl(var(--ember) / 0.16), transparent 70%);
     filter: blur(40px);
     animation: ez-aurora-drift 18s ease-in-out infinite alternate;
@@ -862,3 +857,5 @@ body[data-ez-menu="open"] button[aria-label^="Get help"] {
 @keyframes tik-shake { 0%, 100% { transform: rotate(0deg); } 25% { transform: rotate(-4deg); } 75% { transform: rotate(4deg); } }
 @keyframes tik-blink { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(0.1); } }
 @keyframes tik-wave { 0%, 100% { transform: rotate(0deg); } 50% { transform: rotate(-18deg); } }
+@keyframes ez-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-12px); } }
+@keyframes ez-col { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(0, calc(-50% - 8px), 0); } }

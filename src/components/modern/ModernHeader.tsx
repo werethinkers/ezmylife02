@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import * as NavMenu from "@radix-ui/react-navigation-menu";
 import { AnimatePresence, motion } from "framer-motion";
-import { ArrowRight, ChevronDown, Compass, LayoutGrid, LogOut, Menu, Moon, Sparkles, Sun, X } from "lucide-react";
+import { ArrowRight, ChevronDown, Compass, LayoutGrid, LogOut, Menu, Sparkles, X } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useAuth } from "@/contexts/AuthContext";
 import { authService } from "@/lib/supabase";
@@ -20,16 +20,16 @@ import { BTN_PRIMARY, CONTAINER, FOCUS_RING, roundedLabel } from "./styles";
 
 /** Site logo shared across modern headers, footers, and auth pages. */
 export function ModernLogo({ className }: { className?: string }) {
-  return <Logo className={className} />;
+  return <Logo className={className} mark={false} />;
 }
 
 /** One dot colour per goal in the Apps menu (matches the goal gradients in styles.ts). */
 const GOAL_DOT: Record<string, string> = {
-  customers: "bg-[#E0559A]",
-  business: "bg-ember",
-  content: "bg-[#2BB88F]",
-  helpers: "bg-[#5B7CF5]",
-  learn: "bg-[#9B7CF8]",
+  customers: "bg-[#D946EF]",
+  business: "bg-[#8B5CF6]",
+  content: "bg-[#C084FC]",
+  helpers: "bg-[#6366F1]",
+  learn: "bg-[#A78BFA]",
 };
 
 /**
@@ -41,7 +41,7 @@ const GOAL_DOT: Record<string, string> = {
 export function ModernHeader({ section }: { section?: SectionId | null }) {
   const { user } = useAuth();
   const { total, isLoading } = useWallet();
-  const { dark, toggle } = useModernTheme();
+  const { dark } = useModernTheme();
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const [open, setOpen] = useState(false);
@@ -103,7 +103,7 @@ export function ModernHeader({ section }: { section?: SectionId | null }) {
   return (
     <>
       <div className="relative z-50 border-b border-border/60 bg-background px-4 py-2 text-center text-[12.5px] text-muted-foreground">
-        <span className="mr-2 inline-flex items-center rounded-full bg-ember/15 px-2 py-0.5 text-[10.5px] font-semibold uppercase tracking-[0.12em] text-[hsl(var(--ember-ink))]">
+        <span className="mr-2 inline-flex items-center rounded-full bg-primary/20 px-2 py-0.5 text-[10.5px] font-semibold uppercase tracking-[0.12em] text-[hsl(var(--ember-ink))]">
           New
         </span>
         <span className="hidden sm:inline">
@@ -244,14 +244,6 @@ export function ModernHeader({ section }: { section?: SectionId | null }) {
           </NavMenu.Root>
 
           <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={toggle}
-              aria-label={dark ? "Switch to light mode" : "Switch to dark mode"}
-              className={cn("hidden h-9 w-9 items-center justify-center rounded-full text-muted-foreground transition hover:bg-secondary hover:text-foreground sm:flex", FOCUS_RING)}
-            >
-              {dark ? <Sun className="h-4 w-4" aria-hidden /> : <Moon className="h-4 w-4" aria-hidden />}
-            </button>
 
             {user ? (
               <>
@@ -272,7 +264,7 @@ export function ModernHeader({ section }: { section?: SectionId | null }) {
                     <button
                       type="button"
                       aria-label="Your account"
-                      className={cn("flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-br from-[#F472D0] to-[#FACC15] text-sm font-bold text-white", FOCUS_RING)}
+                      className={cn("flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-br from-[#A78BFA] to-[#7C3AED] text-sm font-bold text-white", FOCUS_RING)}
                     >
                       {(user.email || "U").charAt(0).toUpperCase()}
                     </button>
@@ -383,10 +375,6 @@ export function ModernHeader({ section }: { section?: SectionId | null }) {
                     </Link>
                   </>
                 )}
-                <button type="button" onClick={toggle} className={cn("mt-2 flex h-11 items-center justify-center gap-2 rounded-full text-sm text-muted-foreground", FOCUS_RING)}>
-                  {dark ? <Sun className="h-4 w-4" aria-hidden /> : <Moon className="h-4 w-4" aria-hidden />}
-                  {dark ? "Light mode" : "Dark mode"}
-                </button>
               </div>
             </motion.nav>
           )}

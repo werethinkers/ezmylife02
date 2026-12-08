@@ -24,6 +24,7 @@ import { DesignCard, DesignMedia } from "@/components/modern/DesignCard";
 import type { DesignSummary } from "@/components/modern/home/DesignFeed";
 import type { DesignLite } from "@/components/modern/designLite";
 import { PreviewWall } from "@/components/modern/home/PreviewWall";
+import { FloatingTiles } from "@/components/modern/home/FloatingTiles";
 import { Reveal } from "@/components/modern/home/Reveal";
 import { trackSpot } from "@/components/modern/home/spot";
 import { CardSkeleton, CtaBand, EmptyState, SectionHead } from "@/components/modern/ui";
@@ -430,11 +431,11 @@ const Home = () => {
 
       <main>
         {/* ───────── Hero ───────── */}
-        {/* The hero sits on a dark stage inside the cream page, lit pink and yellow. */}
-        <section id="hero" className="ez-on-dark ez-grain relative isolate mx-2 overflow-hidden rounded-[28px] bg-[#111111] pt-16 text-[#F5F1E6] sm:mx-4 sm:rounded-[36px] sm:pt-24">
+        {/* Full black hero: a huge headline with real app pictures floating around it (OpenArt style). */}
+        <section id="hero" className="ez-grain relative isolate -mt-16 overflow-hidden pt-28 sm:pt-36">
           <div aria-hidden className="ez-aurora -z-10" />
-          <div aria-hidden className="ez-grid -z-10 opacity-60" />
-          <div className={cn(CONTAINER, "relative text-center")}>
+          <FloatingTiles tools={wallTools} />
+          <div className={cn(CONTAINER, "relative z-10 text-center")}>
             <Reveal>
               <Link
                 to="/ai-apps"
@@ -452,9 +453,11 @@ const Home = () => {
             </Reveal>
 
             <Reveal delay={0.06}>
-              <h1 className="mx-auto mt-7 max-w-5xl font-display text-[64px] font-semibold leading-[0.9] tracking-[-0.06em] sm:text-[104px] lg:text-[132px]">
-                <span className="block">Think it.</span>
-                <span className="block bg-gradient-to-br from-[#F9A8E4] via-[#F472D0] to-[#FACC15] bg-clip-text pb-2 pr-3 font-serif-accent text-transparent">Done.</span>
+              <h1 className="mx-auto mt-7 max-w-6xl font-display text-[54px] font-bold uppercase leading-[0.88] tracking-[-0.045em] [text-shadow:0_10px_60px_rgb(0_0_0/0.6)] sm:text-[96px] lg:text-[136px]">
+                <span className="block bg-gradient-to-b from-white to-white/70 bg-clip-text text-transparent">Think it.</span>
+                <span className="block bg-gradient-to-r from-[#C4B5FD] via-[#8B5CF6] to-[#D946EF] bg-clip-text pb-2 text-transparent">
+                  <span aria-hidden className="mr-[0.12em] inline-block">→</span>Done.
+                </span>
               </h1>
             </Reveal>
 
@@ -466,7 +469,31 @@ const Home = () => {
             </Reveal>
 
             <Reveal delay={0.18}>
-              <form onSubmit={onSearch} role="search" className="mx-auto mt-9 max-w-2xl text-left">
+              <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
+                {user ? (
+                  <>
+                    <Link to="/ai-apps" className={cn(BTN_PRIMARY, "h-12 px-6 text-[15px]")}>
+                      Browse {countLabel} apps <ArrowRight className="h-4 w-4" aria-hidden />
+                    </Link>
+                    <Link to="/credits" className={cn(BTN_OUTLINE, "h-12 px-6 text-[15px]")}>
+                      Add credits
+                    </Link>
+                  </>
+                ) : (
+                  <>
+                    <Link to="/auth?mode=signup" className={cn(BTN_PRIMARY, "h-12 px-6 text-[15px]")}>
+                      Start free — 100 credits <ArrowRight className="h-4 w-4" aria-hidden />
+                    </Link>
+                    <Link to="/ai-apps" className={cn(BTN_OUTLINE, "h-12 px-6 text-[15px]")}>
+                      Browse {countLabel} apps
+                    </Link>
+                  </>
+                )}
+              </div>
+              <p className="mt-4 text-xs text-muted-foreground">No card needed · Failed runs are free · Packs from ₹10</p>
+            </Reveal>
+            <Reveal delay={0.24}>
+              <form onSubmit={onSearch} role="search" className="mx-auto mt-10 max-w-2xl text-left">
                 <div className="group/search relative rounded-[22px] bg-gradient-to-b from-white/[0.14] to-white/[0.03] p-px shadow-[0_20px_70px_-20px_hsl(var(--ember)/0.45)] transition focus-within:from-orange-400/70 focus-within:to-orange-500/20 dark:from-white/[0.14]">
                   <div className="flex items-center gap-2 rounded-[21px] border border-border bg-card/90 p-2 backdrop-blur-xl">
                     <Search className="ml-3 h-5 w-5 shrink-0 text-muted-foreground" aria-hidden />
@@ -514,30 +541,6 @@ const Home = () => {
               </form>
             </Reveal>
 
-            <Reveal delay={0.24}>
-              <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
-                {user ? (
-                  <>
-                    <Link to="/ai-apps" className={cn(BTN_PRIMARY, "h-12 px-6 text-[15px]")}>
-                      Browse {countLabel} apps <ArrowRight className="h-4 w-4" aria-hidden />
-                    </Link>
-                    <Link to="/credits" className={cn(BTN_OUTLINE, "h-12 px-6 text-[15px]")}>
-                      Add credits
-                    </Link>
-                  </>
-                ) : (
-                  <>
-                    <Link to="/auth?mode=signup" className={cn(BTN_PRIMARY, "h-12 px-6 text-[15px]")}>
-                      Start free — 100 credits <ArrowRight className="h-4 w-4" aria-hidden />
-                    </Link>
-                    <Link to="/ai-apps" className={cn(BTN_OUTLINE, "h-12 px-6 text-[15px]")}>
-                      Browse {countLabel} apps
-                    </Link>
-                  </>
-                )}
-              </div>
-              <p className="mt-4 text-xs text-muted-foreground">No card needed · Failed runs are free · Packs from ₹10</p>
-            </Reveal>
           </div>
 
           {/* Search results take the place of the picture strips. */}
@@ -577,7 +580,7 @@ const Home = () => {
             )}
           </div>
 
-          <div className="h-10 sm:h-14" />
+          <div className="h-6 sm:h-10" />
         </section>
 
         {/* What the store holds, in real numbers. */}
@@ -739,7 +742,7 @@ const Home = () => {
               <Reveal className="md:col-span-2 md:row-span-2">
                 <div
                   onPointerMove={trackSpot}
-                  className="ez-spot ez-on-dark relative flex h-full min-h-[320px] flex-col justify-between overflow-hidden rounded-[28px] border border-white/10 bg-[#111111] p-8 text-white sm:p-10"
+                  className="ez-spot ez-on-dark relative flex h-full min-h-[320px] flex-col justify-between overflow-hidden rounded-[28px] border border-white/10 bg-[#0E0E12] p-8 text-white sm:p-10"
                 >
                   <div aria-hidden className="absolute -right-20 -top-24 h-96 w-96 rounded-full bg-[radial-gradient(circle,hsl(var(--ember)/0.5),transparent_65%)]" />
                   <span className="relative text-[11px] font-semibold uppercase tracking-[0.18em] text-white/60">Start here</span>
@@ -825,7 +828,7 @@ const Home = () => {
                     onPointerMove={trackSpot}
                     className={cn(
                       "ez-spot group flex h-full min-h-[240px] flex-col justify-between gap-8 rounded-[28px] border p-8 transition hover:-translate-y-1",
-                      i === 0 ? "border-border bg-card" : "ez-on-dark border-white/10 bg-[#111111] text-white",
+                      i === 0 ? "border-border bg-card" : "ez-on-dark border-white/10 bg-[#0E0E12] text-white",
                       FOCUS_RING,
                     )}
                   >

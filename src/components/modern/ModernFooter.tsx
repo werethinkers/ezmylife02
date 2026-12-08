@@ -2,7 +2,6 @@ import { Link } from "react-router-dom";
 import { useAppCountLabel } from "@/lib/appCount";
 import { GOALS } from "@/data/goals";
 import { FOOTER_COMPANY_LINKS, FOOTER_EARN_LINKS, FOOTER_MAKE_LINKS, FOOTER_SPECIAL_LINKS } from "@/components/brand/nav";
-import { LogoMark } from "@/components/brand/Logo";
 import { cn } from "@/lib/utils";
 import { ModernLogo } from "./ModernHeader";
 import { CONTAINER, FOCUS_RING } from "./styles";
@@ -65,8 +64,7 @@ export function ModernFooter() {
 
       {/* The name, very large, sinking into the page edge. Decorative: the logo above carries the name. */}
       <div aria-hidden className="pointer-events-none relative -mb-[3.5vw] flex select-none items-end justify-center gap-[2vw] px-4">
-        <LogoMark className="h-[10vw] w-[10vw] max-h-[140px] max-w-[140px]" />
-        <span className="bg-gradient-to-b from-foreground/[0.16] to-transparent bg-clip-text font-display text-[15vw] font-extrabold leading-[0.8] tracking-[-0.05em] text-transparent xl:text-[210px]">
+        <span className="bg-gradient-to-b from-[#8B5CF6]/40 via-foreground/[0.10] to-transparent bg-clip-text font-display text-[15vw] font-extrabold leading-[0.8] tracking-[-0.05em] text-transparent xl:text-[210px]">
           EZYOURLIFE
         </span>
       </div>

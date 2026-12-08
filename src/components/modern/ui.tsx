@@ -81,7 +81,7 @@ export function CtaBand({ chip, title, line, children, className }: { chip?: str
   return (
     <div
       className={cn(
-        "ez-on-dark relative isolate flex flex-col items-start justify-between gap-6 overflow-hidden rounded-[28px] border border-white/10 bg-[#111111] p-8 text-white sm:p-12 md:flex-row md:items-center",
+        "ez-on-dark relative isolate flex flex-col items-start justify-between gap-6 overflow-hidden rounded-[28px] border border-white/10 bg-[#0E0E12] p-8 text-white sm:p-12 md:flex-row md:items-center",
         className,
       )}
     >

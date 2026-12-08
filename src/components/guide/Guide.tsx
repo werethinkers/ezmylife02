@@ -262,7 +262,7 @@ export function Guide() {
 
   const shell = cn(modern && "ez-modern !bg-transparent", modern && dark && "dark");
   const panel = modern ? "border border-border bg-card text-foreground shadow-soft-xl" : "border-2 border-ink bg-card text-foreground shadow-[6px_6px_0_0_hsl(var(--ink))]";
-  const field = "w-full rounded-2xl border border-border bg-background px-4 py-3 text-[15px] text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-[#F472D0]";
+  const field = "w-full rounded-2xl border border-border bg-background px-4 py-3 text-[15px] text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-[#8B5CF6]";
 
   return (
     <div className={shell || "contents"}>
@@ -280,7 +280,7 @@ export function Guide() {
             >
               <p>{tip}</p>
               <div className="mt-2.5 flex gap-2">
-                <button type="button" onClick={() => { setOpen(true); setTab("do"); setTip(null); }} className="rounded-full bg-[#F472D0] px-3 py-1.5 text-xs font-semibold text-[#111111]">
+                <button type="button" onClick={() => { setOpen(true); setTab("do"); setTip(null); }} className="rounded-full bg-[#8B5CF6] px-3 py-1.5 text-xs font-semibold text-white">
                   Do it for me
                 </button>
                 <button type="button" onClick={() => setTip(null)} className="rounded-full px-3 py-1.5 text-xs font-medium text-muted-foreground hover:text-foreground">
@@ -301,7 +301,7 @@ export function Guide() {
           aria-label={open ? "Close the guide" : off ? "Get help" : "Open Tik, your guide"}
           aria-expanded={open}
           className={cn(
-            "group relative flex items-center justify-center rounded-full transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F472D0] focus-visible:ring-offset-2",
+            "group relative flex items-center justify-center rounded-full transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8B5CF6] focus-visible:ring-offset-2",
             off || open ? "h-12 w-12 md:h-14 md:w-14" : "h-16 w-16 md:h-[76px] md:w-[76px]",
             off || open ? (modern ? "border border-border bg-card/90 shadow-soft-lg backdrop-blur-xl" : "border-2 border-ink bg-sun shadow-[3px_3px_0_0_hsl(var(--ink))]") : "",
           )}
@@ -344,7 +344,7 @@ export function Guide() {
                   aria-checked={!off}
                   aria-label="Tik tips and the corner character"
                   onClick={() => setGuideOff(!off)}
-                  className={cn("relative h-5 w-9 rounded-full transition", off ? "bg-zinc-300 dark:bg-zinc-700" : "bg-[#F472D0]")}
+                  className={cn("relative h-5 w-9 rounded-full transition", off ? "bg-zinc-300 dark:bg-zinc-700" : "bg-[#8B5CF6]")}
                 >
                   <span className={cn("absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-all", off ? "left-0.5" : "left-[18px]")} />
                 </button>
@@ -363,7 +363,7 @@ export function Guide() {
                   role="tab"
                   aria-selected={tab === t.id}
                   onClick={() => setTab(t.id)}
-                  className={cn("inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[13px] font-semibold transition", tab === t.id ? "bg-[#111111] text-white dark:bg-white dark:text-[#111111]" : "text-muted-foreground hover:text-foreground")}
+                  className={cn("inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[13px] font-semibold transition", tab === t.id ? "bg-[#7C3AED] text-white" : "text-muted-foreground hover:text-foreground")}
                 >
                   <t.Icon className="h-3.5 w-3.5" /> {t.label}
                 </button>
@@ -381,7 +381,7 @@ export function Guide() {
                       <p className="text-[14px] text-muted-foreground">Write the job the way you'd say it to a person. I'll pick the app, fill it in, and run it when you say so.</p>
                       <div className="flex flex-col gap-2">
                         {EXAMPLES.map((e) => (
-                          <button key={e} type="button" onClick={() => { setJob(e); void pick(e); }} className="rounded-2xl border border-border px-3.5 py-2.5 text-left text-[13.5px] transition hover:border-[#F472D0] hover:bg-secondary">
+                          <button key={e} type="button" onClick={() => { setJob(e); void pick(e); }} className="rounded-2xl border border-border px-3.5 py-2.5 text-left text-[13.5px] transition hover:border-[#8B5CF6] hover:bg-secondary">
                             {e}
                           </button>
                         ))}
@@ -410,7 +410,7 @@ export function Guide() {
                         const cost = costOf(p.id);
                         const isFilled = filled?.id === p.id;
                         return (
-                          <motion.div key={p.id} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.06 }} className={cn("rounded-2xl border p-3.5", i === 0 ? "border-[#F472D0]/60 bg-[#F472D0]/[0.06]" : "border-border")}>
+                          <motion.div key={p.id} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.06 }} className={cn("rounded-2xl border p-3.5", i === 0 ? "border-[#8B5CF6]/60 bg-[#8B5CF6]/[0.06]" : "border-border")}>
                             <div className="flex items-start justify-between gap-3">
                               <div className="min-w-0">
                                 <p className="font-display text-[15px] font-semibold leading-tight">{t.name}</p>
@@ -437,11 +437,11 @@ export function Guide() {
 
                             <div className="mt-3 flex flex-wrap gap-2">
                               {!isFilled ? (
-                                <button type="button" onClick={() => fill(p.id)} disabled={!!filling} className="inline-flex items-center gap-1.5 rounded-full bg-[#F472D0] px-3.5 py-2 text-[13px] font-semibold text-[#111111] disabled:opacity-60">
+                                <button type="button" onClick={() => fill(p.id)} disabled={!!filling} className="inline-flex items-center gap-1.5 rounded-full bg-[#8B5CF6] px-3.5 py-2 text-[13px] font-semibold text-white disabled:opacity-60">
                                   {filling === p.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Wand2 className="h-3.5 w-3.5" />} Fill it in
                                 </button>
                               ) : filled?.engine === "doc" && filled.required.length === 0 ? (
-                                <button type="button" onClick={() => go(p.id, true)} className="inline-flex items-center gap-1.5 rounded-full bg-[#111111] px-3.5 py-2 text-[13px] font-semibold text-white dark:bg-white dark:text-[#111111]">
+                                <button type="button" onClick={() => go(p.id, true)} className="inline-flex items-center gap-1.5 rounded-full bg-white px-3.5 py-2 text-[13px] font-semibold text-[#0A0A0C]">
                                   Run it · {cost} credit{cost === 1 ? "" : "s"} <ArrowRight className="h-3.5 w-3.5" />
                                 </button>
                               ) : null}
@@ -460,7 +460,7 @@ export function Guide() {
                 </div>
                 <form onSubmit={(e) => { e.preventDefault(); void pick(); }} className="flex gap-2 border-t border-border p-3">
                   <input value={job} onChange={(e) => setJob(e.target.value)} placeholder="What do you need done?" aria-label="What do you need done?" className={field} maxLength={600} />
-                  <button type="submit" aria-label="Find the app" disabled={!job.trim() || picking} className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[#F472D0] text-[#111111] disabled:opacity-50">
+                  <button type="submit" aria-label="Find the app" disabled={!job.trim() || picking} className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[#8B5CF6] text-white disabled:opacity-50">
                     {picking ? <Loader2 className="h-4 w-4 animate-spin" /> : <ArrowRight className="h-4 w-4" />}
                   </button>
                 </form>
@@ -470,7 +470,7 @@ export function Guide() {
                 <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4">
                   {chat.map((m, i) => (
                     <div key={i} className={cn("flex", m.role === "user" ? "justify-end" : "justify-start")}>
-                      <div className={cn("max-w-[86%] rounded-2xl px-3.5 py-2.5 text-[14px]", m.role === "user" ? "bg-[#111111] text-white dark:bg-white dark:text-[#111111]" : "bg-secondary")}>
+                      <div className={cn("max-w-[86%] rounded-2xl px-3.5 py-2.5 text-[14px]", m.role === "user" ? "bg-[#7C3AED] text-white" : "bg-secondary")}>
                         {m.role === "assistant" ? <Markdown className="prose prose-sm max-w-none dark:prose-invert">{m.content}</Markdown> : m.content}
                       </div>
                     </div>
@@ -486,7 +486,7 @@ export function Guide() {
                 </div>
                 <form onSubmit={(e) => { e.preventDefault(); void ask(); }} className="flex gap-2 border-t border-border p-3">
                   <input value={chatInput} onChange={(e) => setChatInput(e.target.value)} placeholder="Ask about apps, prices, websites…" aria-label="Ask Tik" className={field} maxLength={1000} />
-                  <button type="submit" aria-label="Send" disabled={!chatInput.trim() || chatBusy} className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[#F472D0] text-[#111111] disabled:opacity-50">
+                  <button type="submit" aria-label="Send" disabled={!chatInput.trim() || chatBusy} className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[#8B5CF6] text-white disabled:opacity-50">
                     {chatBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
                   </button>
                 </form>
