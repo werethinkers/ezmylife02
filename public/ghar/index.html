@@ -1,0 +1,1132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>Ghar — 3D Interior Simulator · Ezyourlife</title>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@700;900&family=Hind:wght@400;500;600&family=Space+Mono&display=swap" rel="stylesheet">
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{width:100%;height:100%;overflow:hidden;background:#000;font-family:'Hind',sans-serif;color:#FFF8F0}
+canvas{display:block;position:fixed;inset:0;z-index:0}
+
+/* ── TOP BAR ─────────────────────────────────────── */
+#top{position:fixed;top:0;left:0;right:0;height:52px;z-index:40;
+  display:flex;align-items:center;justify-content:space-between;padding:0 18px;
+  background:rgba(9,8,7,.88);backdrop-filter:blur(18px);
+  border-bottom:1px solid rgba(255,77,125,.18)}
+#logo{font-family:'Unbounded',sans-serif;font-size:14px;font-weight:900;color:#FF4D7D;letter-spacing:.5px}
+#logo span{color:#FFF8F0;font-weight:700}
+#room-hud{display:flex;align-items:center;gap:8px}
+#rdot{width:8px;height:8px;border-radius:50%;background:#00BFA5;animation:bk 1.4s ease-in-out infinite}
+@keyframes bk{0%,100%{opacity:1}50%{opacity:.3}}
+#rname{font-family:'Unbounded',sans-serif;font-size:12px;font-weight:700;color:#FFF8F0}
+#cost-hud{text-align:right}
+#cost-num{font-family:'Space Mono',monospace;font-size:14px;font-weight:700;color:#FFB800}
+#cost-lbl{font-size:10px;color:rgba(255,248,240,.5);margin-top:1px}
+
+/* ── LEFT CAMERA BUTTONS ─────────────────────────── */
+#cams{position:fixed;top:70px;left:14px;z-index:40;display:flex;flex-direction:column;gap:8px}
+.cbtn{width:44px;height:44px;border-radius:12px;border:1px solid rgba(255,255,255,.12);
+  background:rgba(9,8,7,.82);backdrop-filter:blur(12px);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
+  cursor:pointer;transition:all .2s;user-select:none}
+.cbtn:hover,.cbtn.on{background:rgba(0,191,165,.18);border-color:#00BFA5}
+.cbtn .ci{font-size:16px;line-height:1}
+.cbtn .cl{font-size:8px;color:rgba(255,248,240,.55);letter-spacing:.5px}
+
+/* ── PANEL TOGGLE ────────────────────────────────── */
+#ptog{position:fixed;top:70px;right:14px;z-index:51;width:44px;height:44px;border-radius:12px;
+  border:1px solid rgba(255,77,125,.35);background:rgba(9,8,7,.88);backdrop-filter:blur(12px);
+  color:#FF4D7D;font-size:20px;cursor:pointer;display:flex;align-items:center;justify-content:center;
+  transition:all .2s}
+#ptog:hover{background:rgba(255,77,125,.18)}
+
+/* ── RIGHT SLIDING PANEL ─────────────────────────── */
+#panel{position:fixed;top:52px;right:0;bottom:80px;width:300px;z-index:49;
+  background:rgba(9,8,7,.92);backdrop-filter:blur(20px);
+  border-left:1px solid rgba(255,255,255,.08);
+  transform:translateX(102%);transition:transform .32s cubic-bezier(.4,0,.2,1);
+  overflow-y:auto;padding:12px}
+#panel.on{transform:translateX(0)}
+#panel::-webkit-scrollbar{width:3px}
+#panel::-webkit-scrollbar-thumb{background:rgba(255,77,125,.35);border-radius:2px}
+.psec{margin-bottom:16px}
+.psec-title{font-size:10px;font-weight:600;letter-spacing:1.2px;color:rgba(255,248,240,.45);text-transform:uppercase;margin-bottom:8px}
+.psec-row{display:flex;flex-wrap:wrap;gap:6px}
+
+/* color circles */
+.wcol{width:30px;height:30px;border-radius:50%;cursor:pointer;border:2px solid transparent;
+  transition:all .18s;flex-shrink:0}
+.wcol:hover,.wcol.on{border-color:#FF4D7D;transform:scale(1.15)}
+
+/* chips */
+.chip{padding:5px 10px;border-radius:20px;font-size:11px;font-weight:600;
+  border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.06);
+  cursor:pointer;white-space:nowrap;transition:all .18s;color:#FFF8F0}
+.chip:hover,.chip.on{background:rgba(0,191,165,.22);border-color:#00BFA5;color:#00BFA5}
+
+/* sliders */
+.pslider{-webkit-appearance:none;width:100%;height:4px;border-radius:2px;
+  background:rgba(255,255,255,.14);outline:none;cursor:pointer}
+.pslider::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;border-radius:50%;
+  background:#FF4D7D;cursor:pointer;border:2px solid rgba(9,8,7,.8)}
+.slider-row{display:flex;align-items:center;gap:10px;margin-top:4px}
+.slider-row span{font-family:'Space Mono',monospace;font-size:11px;color:rgba(255,248,240,.6);min-width:30px;text-align:right}
+
+/* light toggle */
+.ltog{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.ltog-track{width:40px;height:22px;border-radius:11px;position:relative;cursor:pointer;
+  background:rgba(255,255,255,.12);transition:background .2s;flex-shrink:0}
+.ltog-track.on{background:#00BFA5}
+.ltog-thumb{position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;
+  background:#FFF8F0;transition:left .2s}
+.ltog-track.on .ltog-thumb{left:21px}
+.ltog-lbl{font-size:12px;color:rgba(255,248,240,.7)}
+
+/* cost breakdown */
+.cline{display:flex;justify-content:space-between;padding:4px 0;
+  border-bottom:1px solid rgba(255,255,255,.06);font-size:12px}
+.cline:last-child{border-bottom:none;font-weight:700;color:#FFB800;margin-top:4px;padding-top:8px}
+.cval{font-family:'Space Mono',monospace;font-size:12px;color:#FFB800}
+
+/* ── BOTTOM BAR ──────────────────────────────────── */
+#bot{position:fixed;bottom:0;left:0;right:0;height:80px;z-index:40;
+  background:rgba(9,8,7,.88);backdrop-filter:blur(18px);
+  border-top:1px solid rgba(255,255,255,.08);
+  display:flex;align-items:center;gap:0}
+#rpills{flex:1;display:flex;align-items:center;gap:8px;overflow-x:auto;
+  padding:0 14px;scroll-behavior:smooth;scrollbar-width:none}
+#rpills::-webkit-scrollbar{display:none}
+.rpill{flex-shrink:0;padding:7px 14px;border-radius:24px;font-size:12px;font-weight:600;
+  border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.06);
+  cursor:pointer;transition:all .2s;color:rgba(255,248,240,.75);white-space:nowrap}
+.rpill:hover,.rpill.on{background:rgba(0,191,165,.22);border-color:#00BFA5;color:#FFF8F0}
+
+#micwrap{flex-shrink:0;padding:0 16px}
+#mic{width:52px;height:52px;border-radius:50%;border:none;
+  background:linear-gradient(135deg,#FF4D7D,#c0335f);
+  font-size:20px;cursor:pointer;display:flex;align-items:center;justify-content:center;
+  box-shadow:0 0 0 0 rgba(255,77,125,.5);transition:all .18s;animation:mp 2.4s ease-in-out infinite}
+#mic.listening{animation:none;box-shadow:0 0 0 12px rgba(255,77,125,.25),0 0 0 24px rgba(255,77,125,.1)}
+@keyframes mp{0%,100%{box-shadow:0 0 0 0 rgba(255,77,125,.4)}70%{box-shadow:0 0 0 10px rgba(255,77,125,0)}}
+
+#act{flex-shrink:0;padding:0 14px;text-align:left;min-width:110px}
+#act-t{font-size:10px;color:rgba(255,248,240,.45);line-height:1.5}
+#act-t b{color:#FF4D7D;font-weight:600}
+
+/* ── VOICE OVERLAY ───────────────────────────────── */
+#vov{position:fixed;bottom:88px;left:50%;transform:translateX(-50%);
+  max-width:380px;width:90%;z-index:50;pointer-events:none;
+  background:rgba(9,8,7,.88);backdrop-filter:blur(12px);
+  border:1px solid rgba(255,77,125,.3);border-radius:14px;
+  padding:10px 16px;text-align:center;opacity:0;transition:opacity .22s}
+#vov.show{opacity:1}
+#v-fin{display:block;font-size:13px;font-weight:600;color:#FFF8F0}
+#v-int{display:block;font-size:12px;color:rgba(255,248,240,.5);font-style:italic;min-height:1em}
+
+/* ── TOAST ───────────────────────────────────────── */
+#toast{position:fixed;top:62px;left:50%;transform:translateX(-50%);
+  background:rgba(0,191,165,.95);color:#000;font-size:12px;font-weight:700;
+  padding:8px 20px;border-radius:30px;z-index:60;opacity:0;pointer-events:none;
+  transition:opacity .22s;white-space:nowrap}
+
+/* ── HELP TIP ────────────────────────────────────── */
+#tip{position:fixed;bottom:90px;right:16px;z-index:40;font-size:10px;
+  color:rgba(255,248,240,.35);text-align:right;line-height:1.6}
+</style>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+</head>
+<body>
+
+<!-- TOP BAR -->
+<div id="top">
+  <div id="logo">ez<span>ghar</span></div>
+  <div id="room-hud">
+    <div id="rdot"></div>
+    <div id="rname">🛋️ Hall / Living</div>
+  </div>
+  <div id="cost-hud">
+    <div id="cost-num">₹0</div>
+    <div id="cost-lbl">est. cost</div>
+  </div>
+</div>
+
+<!-- CAMERA BUTTONS -->
+<div id="cams">
+  <div class="cbtn on" data-cam="iso" onclick="setCam('iso')">
+    <span class="ci">⬡</span><span class="cl">ISO</span>
+  </div>
+  <div class="cbtn" data-cam="top" onclick="setCam('top')">
+    <span class="ci">⬛</span><span class="cl">TOP</span>
+  </div>
+  <div class="cbtn" data-cam="walk" onclick="setCam('walk')">
+    <span class="ci">👁</span><span class="cl">WALK</span>
+  </div>
+  <div class="cbtn" data-cam="front" onclick="setCam('front')">
+    <span class="ci">▣</span><span class="cl">FRONT</span>
+  </div>
+</div>
+
+<!-- PANEL TOGGLE -->
+<button id="ptog" onclick="togglePanel()">⚙</button>
+
+<!-- RIGHT PANEL -->
+<div id="panel"></div>
+
+<!-- TOAST -->
+<div id="toast"></div>
+
+<!-- VOICE OVERLAY -->
+<div id="vov"><span id="v-fin"></span><span id="v-int"></span></div>
+
+<!-- BOTTOM BAR -->
+<div id="bot">
+  <div id="rpills"></div>
+  <div id="micwrap"><button id="mic" onclick="triggerMic()" title="Hold Space or click">🎤</button></div>
+  <div id="act"><div id="act-t">click room or speak</div></div>
+</div>
+
+<!-- HELP TIP -->
+<div id="tip">Space = mic<br>click room to select</div>
+
+<script>
+
+// ══════════════════════════════════════════════════
+//  DATA
+// ══════════════════════════════════════════════════
+const ROOMS = {
+  hall:    {key:'hall',    name:'Hall / Living',emoji:'🛋️',
+            x:0,  z:0,  w:7,d:5,
+            lightOn:true, brightness:85, temp:'warm',
+            wall:'#F0EBE0', floor:'marble_white',
+            paint:'Asian Paints', tiles:'Kajaria', switches:'Legrand', hardware:'Hettich'},
+  bedroom1:{key:'bedroom1',name:'Bedroom 1',   emoji:'🛏️',
+            x:7,  z:3,  w:5,d:4,
+            lightOn:true, brightness:70, temp:'warm',
+            wall:'#E0EAF5', floor:'wood_teak',
+            paint:'Asian Paints', tiles:'Kajaria', switches:'Legrand', hardware:'Hettich',
+            mattress:'Wakefit', bedSize:'queen', bedColor:'#5C3317'},
+  bedroom2:{key:'bedroom2',name:'Bedroom 2',   emoji:'🛏️',
+            x:7,  z:0,  w:5,d:4,
+            lightOn:true, brightness:65, temp:'warm',
+            wall:'#E5F5E0', floor:'wood_teak',
+            paint:'Berger', tiles:'Kajaria', switches:'Legrand', hardware:'Hettich',
+            mattress:'Sleepwell', bedSize:'double', bedColor:'#4A3728'},
+  kitchen: {key:'kitchen', name:'Kitchen',     emoji:'🍳',
+            x:0,  z:5,  w:4,d:3,
+            lightOn:true, brightness:100, temp:'cool',
+            wall:'#F5F5F5', floor:'tiles_white',
+            paint:'Nerolac', tiles:'Somany', switches:'Havells', hardware:'Ebco'},
+  mandir:  {key:'mandir',  name:'Mandir',      emoji:'🪔',
+            x:4,  z:5,  w:3,d:3,
+            lightOn:true, brightness:100, temp:'warm',
+            wall:'#FFF8DC', floor:'marble_cream',
+            paint:'Indigo', tiles:'Kajaria', switches:'Anchor', hardware:'Godrej'},
+};
+
+const WCOLS = {
+  'Cream White':'#F5EFE0','Pearl White':'#FAFAF8','Soft Yellow':'#FFF3C4',
+  'Sage Green':'#C8DDB5','Mint':'#B5E5D3','Sky Blue':'#C4DCEF',
+  'Dusty Rose':'#F0BFBF','Lavender':'#D8D0EF','Warm Grey':'#D6D0CA',
+  'Charcoal':'#3E3C3A','Deep Navy':'#1A2340','Terracotta':'#C8724A',
+  'Forest':'#3A5C3A','Mustard':'#C89640','Maroon':'#7A1A2A',
+  'Off White':'#FAEEE0','Nude':'#E8D5C0','Blush':'#F5DDD8',
+};
+const BSIZES = ['single','double','queen','king'];
+const BCOLS  = {'Walnut':'#5C3317','Mahogany':'#4A3728','White':'#F0EDE8','Grey':'#8C8884','Black':'#1C1A18','Oak':'#B07A40'};
+const TEMPS  = ['warm','cool','daylight','neutral'];
+const FLOORS = {
+  marble_white:'Marble White', marble_cream:'Marble Cream', marble_black:'Marble Black',
+  wood_teak:'Teak Wood', wood_walnut:'Walnut Wood',
+  tiles_white:'White Tiles', tiles_terracotta:'Terracotta',
+  kota_stone:'Kota Stone', oxide_red:'Red Oxide', cement_grey:'Cement Grey',
+};
+const FMATS = {
+  marble_white:'#F8F6F0', marble_cream:'#F5F0E0', marble_black:'#1A1A1A',
+  wood_teak:'#8B5E3C', wood_walnut:'#4A3020',
+  tiles_white:'#ECECEC', tiles_terracotta:'#B85C38',
+  kota_stone:'#8A8070', oxide_red:'#8C2A18', cement_grey:'#7A7870',
+};
+const BRANDS = {
+  paint:    ['Asian Paints','Berger','Nerolac','Indigo','Dulux'],
+  tiles:    ['Kajaria','Somany','RAK','Johnson','Nitco'],
+  switches: ['Legrand','Havells','Anchor','Polycab','Siemens'],
+  hardware: ['Hettich','Ebco','Godrej','Dorma','Ozone'],
+  mattress: ['Wakefit','Sleepwell','Duroflex','Springfit','Sunday'],
+};
+const COSTS = {
+  marble_white:450, marble_cream:520, marble_black:680,
+  wood_teak:900, wood_walnut:1100,
+  tiles_white:280, tiles_terracotta:320,
+  kota_stone:180, oxide_red:150, cement_grey:120,
+  paint:['Asian Paints',55,'Berger',48,'Nerolac',42,'Indigo',65,'Dulux',58],
+  bed:{single:12000, double:18000, queen:25000, king:35000},
+  mattress:{Wakefit:15000, Sleepwell:18000, Duroflex:22000, Springfit:20000, Sunday:28000},
+  switches:{Legrand:1800, Havells:1200, Anchor:900, Polycab:1100, Siemens:2200},
+  hardware:{Hettich:3200, Ebco:2600, Godrej:2000, Dorma:4500, Ozone:3800},
+};
+
+const rAliases = {
+  hall:['hall','living room','living','drawing room','lounge','sitting','lounge room'],
+  bedroom1:['bedroom 1','bedroom one','bed 1','bed one','first bedroom','master bedroom','master'],
+  bedroom2:['bedroom 2','bedroom two','bed 2','bed two','second bedroom','guest room','guest'],
+  kitchen:['kitchen','cook','cooking','pantry','cooking area'],
+  mandir:['mandir','temple','pooja','prayer','puja','prayer room'],
+};
+const floorAliases = {
+  marble_white:['marble white','white marble','marble'],
+  marble_cream:['cream marble','marble cream','cream'],
+  marble_black:['black marble','dark marble'],
+  wood_teak:['teak','teak wood','wood','wooden','hardwood'],
+  wood_walnut:['walnut wood','walnut floor','dark wood','walnut'],
+  tiles_white:['white tiles','tiles','ceramic','tile'],
+  tiles_terracotta:['terracotta tiles','terracotta'],
+  kota_stone:['kota','kota stone','stone'],
+  oxide_red:['oxide','oxide red','red oxide'],
+  cement_grey:['cement','concrete','grey cement','grey'],
+};
+const colorNames = {
+  'cream white':'#F5EFE0','pearl white':'#FAFAF8','soft yellow':'#FFF3C4',
+  'sage green':'#C8DDB5','mint':'#B5E5D3','sky blue':'#C4DCEF',
+  'dusty rose':'#F0BFBF','lavender':'#D8D0EF','warm grey':'#D6D0CA',
+  'charcoal':'#3E3C3A','navy':'#1A2340','deep navy':'#1A2340','terracotta':'#C8724A',
+  'forest green':'#3A5C3A','forest':'#3A5C3A','mustard':'#C89640','maroon':'#7A1A2A',
+  'off white':'#FAEEE0','nude':'#E8D5C0','blush':'#F5DDD8',
+  'white':'#FAFAF8','yellow':'#FFF3C4','green':'#C8DDB5','blue':'#C4DCEF',
+  'pink':'#F0BFBF','purple':'#D8D0EF','grey':'#D6D0CA','gray':'#D6D0CA',
+  'red':'#C8724A','dark':'#3E3C3A','black':'#1A1A1A','brown':'#8B5E3C',
+  'beige':'#F5EFE0','tan':'#E8D5C0',
+};
+
+// ══════════════════════════════════════════════════
+//  SCENE SETUP
+// ══════════════════════════════════════════════════
+const renderer = new THREE.WebGLRenderer({antialias:true});
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio,2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputEncoding = THREE.sRGBEncoding;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 0.9;
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0a0908);
+scene.fog = new THREE.Fog(0x0a0908, 28, 55);
+
+const camera = new THREE.PerspectiveCamera(55, window.innerWidth/window.innerHeight, 0.1, 100);
+camera.position.set(10, 12, 18);
+
+const controls = new THREE.OrbitControls(camera, renderer.domElement);
+controls.target.set(5, 1, 3);
+controls.enableDamping = true;
+controls.dampingFactor = 0.07;
+controls.maxPolarAngle = Math.PI * 0.75;
+controls.minDistance = 3;
+controls.maxDistance = 40;
+
+// Lighting
+const ambient = new THREE.AmbientLight(0xfff8f0, 0.35);
+scene.add(ambient);
+
+const sun = new THREE.DirectionalLight(0xffd090, 0.6);
+sun.position.set(15,20,10);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048,2048);
+sun.shadow.camera.near = 0.5;
+sun.shadow.camera.far = 60;
+sun.shadow.camera.left = -20;
+sun.shadow.camera.right = 20;
+sun.shadow.camera.top = 20;
+sun.shadow.camera.bottom = -20;
+scene.add(sun);
+
+// Room lights map
+const rLights = {};
+const rLightTargets = {};
+
+// ══════════════════════════════════════════════════
+//  MATERIAL HELPERS
+// ══════════════════════════════════════════════════
+function mat(color, rough=.8, metal=0, emissive=0x000000, emissiveI=0){
+  const m = new THREE.MeshStandardMaterial({color, roughness:rough, metalness:metal});
+  m.emissive = new THREE.Color(emissive);
+  m.emissiveIntensity = emissiveI;
+  return m;
+}
+function box(w,h,d, m, x,y,z, rx=0,ry=0,rz=0){
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(w,h,d), m);
+  mesh.position.set(x,y,z);
+  mesh.rotation.set(rx,ry,rz);
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  scene.add(mesh);
+  return mesh;
+}
+function cyl(rt,rb,h, m, x,y,z, seg=16){
+  const mesh = new THREE.Mesh(new THREE.CylinderGeometry(rt,rb,h,seg), m);
+  mesh.position.set(x,y,z);
+  mesh.castShadow = true;
+  scene.add(mesh);
+  return mesh;
+}
+
+// ══════════════════════════════════════════════════
+//  STATE
+// ══════════════════════════════════════════════════
+let selRoom = 'hall';
+let panelOpen = false;
+const floorMeshes  = {};
+const wallMeshes   = {}; // rk → array of side-wall meshes
+const wallPanels   = {}; // rk → array of inner-wall panel meshes
+const fans         = [];
+const camMode      = {cur:'iso'};
+
+// ══════════════════════════════════════════════════
+//  BUILD HOUSE
+// ══════════════════════════════════════════════════
+function buildHouse(){
+  // Ground
+  const gnd = new THREE.Mesh(new THREE.PlaneGeometry(60,60), mat(0x1a1810,.95));
+  gnd.rotation.x = -Math.PI/2;
+  gnd.position.y = -0.02;
+  gnd.receiveShadow = true;
+  scene.add(gnd);
+
+  // Build each room
+  Object.values(ROOMS).forEach(r => buildRoom(r));
+
+  // Exterior walls (outer shell) — left and right perimeter only; no roof slab
+  // left wall
+  box(.4,3.5,8.5, mat(0x222018,.9), -0.2,1.75,4);
+  // right outer
+  box(.4,3.5,7, mat(0x222018,.9), 12.2,1.75,3.5);
+
+  // Trees (exterior decoration)
+  for(let i=0; i<5; i++){
+    const tx = -3+i*1.2, tz = -3;
+    cyl(.01,.08,.5, mat(0x5C3317,.9), tx,.25,tz);
+    const treeM = mat(0x2A5C2A+i*0x001000,.85);
+    const tr = new THREE.Mesh(new THREE.SphereGeometry(.4+Math.random()*.2,8,8), treeM);
+    tr.position.set(tx,.85,tz);
+    tr.castShadow=true;
+    scene.add(tr);
+  }
+}
+
+function buildRoom(r){
+  const floorC = FMATS[r.floor] || '#DDD';
+  const wallC  = r.wall;
+  const wh = 3.2; // wall height
+  const y0 = 0;
+
+  // Floor
+  const fMat = mat(floorC, .6, 0);
+  const floor = new THREE.Mesh(new THREE.BoxGeometry(r.w, .12, r.d), fMat);
+  floor.position.set(r.x + r.w/2, y0 + .06, r.z + r.d/2);
+  floor.receiveShadow = true;
+  floor.userData.room = r.key;
+  scene.add(floor);
+  floorMeshes[r.key] = floor;
+
+  // Ceiling removed — open-top so walk view looks inside
+
+  // Inner wall panels (coloured, clickable)
+  const wp = [];
+  const wMat = () => mat(wallC,.85);
+  // back wall (z-)
+  const wb = box(r.w, wh, .08, wMat(), r.x+r.w/2, y0+wh/2, r.z+.04);
+  wb.userData.room = r.key; wp.push(wb);
+  // front wall (z+) with doorway gap
+  const doorH=2.2, doorW=.9;
+  const fw1 = box((r.w-doorW)/2, wh, .08, wMat(), r.x+(r.w-doorW)/4, y0+wh/2, r.z+r.d-.04);
+  fw1.userData.room = r.key; wp.push(fw1);
+  const fw2 = box((r.w-doorW)/2, wh, .08, wMat(), r.x+r.w-(r.w-doorW)/4, y0+wh/2, r.z+r.d-.04);
+  fw2.userData.room = r.key; wp.push(fw2);
+  const fwTop = box(r.w, wh-doorH, .08, wMat(), r.x+r.w/2, y0+doorH+(wh-doorH)/2, r.z+r.d-.04);
+  fwTop.userData.room = r.key; wp.push(fwTop);
+  // left wall
+  const wl = box(.08, wh, r.d, wMat(), r.x+.04, y0+wh/2, r.z+r.d/2);
+  wl.userData.room = r.key; wp.push(wl);
+  // right wall
+  const wr = box(.08, wh, r.d, wMat(), r.x+r.w-.04, y0+wh/2, r.z+r.d/2);
+  wr.userData.room = r.key; wp.push(wr);
+  wallPanels[r.key] = wp;
+
+  // Ceiling fan
+  const fY = y0+wh-.06;
+  const fX = r.x+r.w/2, fZ = r.z+r.d/2;
+  const rod = cyl(.03,.03,.35, mat(0x888888,.4,.6), fX, fY-.17, fZ);
+  const hub = cyl(.1,.1,.08, mat(0x777777,.3,.5), fX, fY-.38, fZ);
+  const fanGroup = new THREE.Group();
+  for(let i=0;i<4;i++){
+    const angle = (i/4)*Math.PI*2;
+    const blade = new THREE.Mesh(new THREE.BoxGeometry(.85,.025,.18), mat(0x9e8c78,.6));
+    blade.position.set(Math.cos(angle)*.45, 0, Math.sin(angle)*.45);
+    blade.rotation.y = angle;
+    fanGroup.add(blade);
+  }
+  fanGroup.position.set(fX, fY-.38, fZ);
+  scene.add(fanGroup);
+  fans.push(fanGroup);
+
+  // Room point light
+  const pt = new THREE.PointLight(0xfff8f0, r.lightOn?1.2:0, 7);
+  pt.position.set(fX, fY-.5, fZ);
+  pt.castShadow = false;
+  scene.add(pt);
+  rLights[r.key] = pt;
+
+  // Furniture by room type
+  if(r.key==='hall')      buildHallFurniture(r);
+  if(r.key.startsWith('bedroom')) buildBedroom(r);
+  if(r.key==='kitchen')   buildKitchen(r);
+  if(r.key==='mandir')    buildMandir(r);
+}
+
+function buildHallFurniture(r){
+  const bx = r.x, bz = r.z;
+  // Sofa
+  box(2.5,.5,.95, mat(0x6B5B52,.7), bx+1.3,.55,bz+1.3);
+  box(2.5,.7,.2,  mat(0x5A4A42,.7), bx+1.3,.85,bz+1.78);
+  // Coffee table
+  box(1.2,.08,.7, mat(0x8B6940,.6,.2), bx+1.3,.45,bz+2.5);
+  cyl(.04,.04,.38, mat(0x8B6940,.5,.3), bx+.8,.22,bz+2.2);
+  cyl(.04,.04,.38, mat(0x8B6940,.5,.3), bx+1.8,.22,bz+2.2);
+  cyl(.04,.04,.38, mat(0x8B6940,.5,.3), bx+.8,.22,bz+2.8);
+  cyl(.04,.04,.38, mat(0x8B6940,.5,.3), bx+1.8,.22,bz+2.8);
+  // TV unit
+  box(2,.5,.4, mat(0x2a2420,.6), bx+5.5,.3,bz+.5);
+  box(1.8,.9,.06, mat(0x0a0a0a,.2,.8), bx+5.5,.85,bz+.52);
+  // Plant
+  cyl(.06,.06,.3, mat(0x5C3317,.8), bx+6.3,.2,bz+1.2);
+  const pl = new THREE.Mesh(new THREE.SphereGeometry(.28,8,8), mat(0x2A6C2A,.7));
+  pl.position.set(bx+6.3,.65,bz+1.2);
+  pl.castShadow=true; scene.add(pl);
+}
+
+function buildBedroom(r){
+  const bx = r.x, bz = r.z;
+  const bc = r.bedColor||'#5C3317';
+  const bsW = {single:1.0, double:1.4, queen:1.6, king:1.9}[r.bedSize||'queen'];
+  // Bed base
+  box(bsW,.4,2.2, mat(bc,.7), bx+bsW/2+.4,.22,bz+1.3);
+  // Headboard
+  box(bsW,.65,.12, mat(bc,.6), bx+bsW/2+.4,.67,bz+.22);
+  // Mattress
+  box(bsW-.06,.22,1.9, mat(0xF0ECE8,.5), bx+bsW/2+.4,.56,bz+1.3);
+  // Pillow(s)
+  box(.42,.12,.55, mat(0xFFFAF5,.4), bx+.6,.72,bz+.52);
+  if(bsW>1.1) box(.42,.12,.55, mat(0xFFFAF5,.4), bx+bsW-.1,.72,bz+.52);
+  // Side table
+  box(.4,.52,.4, mat(0x6B5B4A,.6), bx+bsW+1.1,.28,bz+.6);
+  box(.44,.04,.44, mat(0x7A6A58,.5), bx+bsW+1.1,.54,bz+.6);
+  // Wardrobe
+  box(.5,2.4,1.5, mat(0x4A3A2A,.6), bx+r.w-.32,1.2,bz+2.5);
+}
+
+function buildKitchen(r){
+  const bx=r.x, bz=r.z;
+  // Counter L-shape
+  box(r.w-.4,.9,.55, mat(0x3A3230,.7), bx+r.w/2-.2,.48,bz+.32);
+  box(.55,.9,r.d-.8, mat(0x3A3230,.7), bx+.32,.48,bz+r.d/2+.1);
+  // Counter top
+  box(r.w-.4,.06,.55, mat(0xDDD8D2,.4,.3), bx+r.w/2-.2,.94,bz+.32);
+  box(.55,.06,r.d-.8, mat(0xDDD8D2,.4,.3), bx+.32,.94,bz+r.d/2+.1);
+  // Sink
+  box(.6,.06,.4, mat(0xBBB8B2,.2,.8), bx+2,.95,bz+.32);
+  // Stove
+  box(.5,.04,.4, mat(0x222020,.5,.5), bx+3.2,.95,bz+.32);
+  // Upper cabinets
+  box(r.w-.4,.7,.4, mat(0x4A4038,.6), bx+r.w/2-.2,2.5,bz+.25);
+}
+
+function buildMandir(r){
+  const bx=r.x, bz=r.z;
+  // Altar base
+  box(1.8,.8,.7, mat(0xF0E8C8,.5), bx+1.4,.43,bz+.5);
+  box(2,.04,.9,  mat(0xE8D870,.4,.4), bx+1.4,.82,bz+.5);
+  // Arch top (decorative)
+  const archM = mat(0xFFD700,.3,.7);
+  box(1.8,.08,.5, archM, bx+1.4,2.4,bz+.45);
+  for(let i=0;i<4;i++) cyl(.04,.04,1.5, archM, bx+.6+i*.6,1.6,bz+.45);
+  // Diya glow (small sphere with orange emit)
+  const diya = new THREE.Mesh(new THREE.SphereGeometry(.04,8,8),
+    new THREE.MeshStandardMaterial({color:0xFF8800, emissive:new THREE.Color(0xFF4400), emissiveIntensity:2}));
+  diya.position.set(bx+1.4,.92,bz+.6); scene.add(diya);
+  const diLight = new THREE.PointLight(0xFF8800,1.5,2.5);
+  diLight.position.set(bx+1.4,.92,bz+.6); scene.add(diLight);
+}
+
+// ══════════════════════════════════════════════════
+//  CAMERA MODES
+// ══════════════════════════════════════════════════
+const CAM_PRESETS = {
+  iso:  {pos:[12,13,18],  tgt:[5.5,0,4]},
+  top:  {pos:[5.5,20,4],  tgt:[5.5,0,4]},
+  walk: {pos:[2,1.7,2],   tgt:[6,1.7,2.5]},
+  front:{pos:[5.5,5,-6],  tgt:[5.5,2,4]},
+};
+function setCam(mode){
+  document.querySelectorAll('.cbtn').forEach(b=>b.classList.toggle('on',b.dataset.cam===mode));
+  camMode.cur = mode;
+  const p = CAM_PRESETS[mode];
+  animCamTo(new THREE.Vector3(...p.pos), new THREE.Vector3(...p.tgt));
+}
+function animCamTo(newPos, newTgt, dur=600){
+  const sp = camera.position.clone(), st = controls.target.clone();
+  const t0 = performance.now();
+  const iv = setInterval(()=>{
+    const t = Math.min((performance.now()-t0)/dur,1);
+    const e = 1-Math.pow(1-t,3);
+    camera.position.lerpVectors(sp, newPos, e);
+    controls.target.lerpVectors(st, newTgt, e);
+    controls.update();
+    if(t>=1) clearInterval(iv);
+  },16);
+}
+function animCam(key){
+  const r = ROOMS[key];
+  if(!r) return;
+  const cx = r.x+r.w/2, cz = r.z+r.d/2;
+  animCamTo(
+    new THREE.Vector3(cx-3, 5, cz+5),
+    new THREE.Vector3(cx, 1, cz)
+  );
+}
+
+// ══════════════════════════════════════════════════
+//  ROOM SELECTION
+// ══════════════════════════════════════════════════
+function selRoom2(k, fromVoice){
+  if(!ROOMS[k]) return;
+  selRoom = k;
+  const r = ROOMS[k];
+  document.getElementById('rname').textContent = r.emoji+' '+r.name;
+  // Floor glow
+  Object.entries(floorMeshes).forEach(([rk,m])=>{
+    m.material.emissive = new THREE.Color(rk===k ? 0x0055bb : 0x000000);
+    m.material.emissiveIntensity = rk===k ? .22 : 0;
+  });
+  // Pills
+  document.querySelectorAll('.rpill').forEach(p=>p.classList.toggle('on',p.dataset.r===k));
+  updateCost();
+  buildPanel(k);
+  if(!fromVoice) animCam(k);
+  document.getElementById('act-t').innerHTML = `selected <b>${r.emoji} ${r.name}</b>`;
+}
+
+// ══════════════════════════════════════════════════
+//  APPLY FUNCTIONS
+// ══════════════════════════════════════════════════
+function applyWall(key, hexColor){
+  const r = ROOMS[key];
+  r.wall = hexColor;
+  if(wallPanels[key]) wallPanels[key].forEach(m=>m.material.color.set(hexColor));
+  buildPanel(key); updateCost();
+}
+function applyFloor(key, floorKey){
+  const r = ROOMS[key];
+  r.floor = floorKey;
+  if(floorMeshes[key]){
+    const c = FMATS[floorKey]||'#DDD';
+    floorMeshes[key].material.color.set(c);
+    if(key===selRoom){
+      floorMeshes[key].material.emissive = new THREE.Color(0x0055bb);
+      floorMeshes[key].material.emissiveIntensity = .22;
+    }
+  }
+  buildPanel(key); updateCost();
+}
+function applyBedSize(key, sz){
+  const r = ROOMS[key];
+  if(!BSIZES.includes(sz)) return;
+  r.bedSize = sz;
+  buildPanel(key); updateCost();
+}
+function applyBedColor(key, hexColor){
+  ROOMS[key].bedColor = hexColor;
+  buildPanel(key); updateCost();
+}
+function applyBrightness(key, val){
+  const r = ROOMS[key];
+  r.brightness = val;
+  if(rLights[key]) rLights[key].intensity = r.lightOn ? val/100*1.8 : 0;
+  buildPanel(key);
+}
+function applyTemp(key, t){
+  ROOMS[key].temp = t;
+  const tempColors = {warm:0xFFD090, cool:0xC0D8FF, daylight:0xFFFFE8, neutral:0xFFFFFF};
+  if(rLights[key]) rLights[key].color.set(tempColors[t]||0xFFFFFF);
+  buildPanel(key);
+}
+function applyLightOn(key, on){
+  ROOMS[key].lightOn = on;
+  const r = ROOMS[key];
+  if(rLights[key]) rLights[key].intensity = on ? r.brightness/100*1.8 : 0;
+  buildPanel(key);
+}
+function applyBrand(key, cat, brand){
+  ROOMS[key][cat] = brand;
+  updateCost(); buildPanel(key);
+}
+
+// ══════════════════════════════════════════════════
+//  COST ENGINE
+// ══════════════════════════════════════════════════
+function fmt(n){
+  if(n>=1e7) return '₹'+(n/1e7).toFixed(1)+'Cr';
+  if(n>=1e5) return '₹'+(n/1e5).toFixed(1)+'L';
+  if(n>=1e3) return '₹'+(n/1e3).toFixed(1)+'K';
+  return '₹'+n;
+}
+function calcCost(k){
+  const r = ROOMS[k];
+  const area = r.w * r.d;
+  const wallArea = 2*(r.w+r.d)*3.2;
+  const floorCPSqFt = COSTS[r.floor]||200;
+  const floorC = area*10.76 * floorCPSqFt;
+  const pArr = COSTS.paint;
+  let pCost = 48;
+  for(let i=0;i<pArr.length;i+=2) if(pArr[i]===r.paint){pCost=pArr[i+1];break;}
+  const wallC = wallArea*10.76 * pCost;
+  const swCost = (COSTS.switches[r.switches]||1500)*Math.ceil(r.w*r.d/5);
+  const hwCost = (COSTS.hardware[r.hardware]||3000);
+  const mattC  = r.mattress ? (COSTS.mattress[r.mattress]||15000) : 0;
+  const bedC   = r.bedSize  ? (COSTS.bed[r.bedSize]||18000) : 0;
+  const total  = floorC+wallC+swCost+hwCost+mattC+bedC;
+  return {floor:floorC, wall:wallC, switches:swCost, hardware:hwCost,
+          mattress:mattC, bed:bedC, total};
+}
+function updateCost(){
+  const c = calcCost(selRoom);
+  document.getElementById('cost-num').textContent = fmt(c.total);
+}
+
+// ══════════════════════════════════════════════════
+//  PANEL
+// ══════════════════════════════════════════════════
+function togglePanel(){
+  panelOpen = !panelOpen;
+  document.getElementById('panel').classList.toggle('on', panelOpen);
+}
+function openPanel(){ panelOpen=true; document.getElementById('panel').classList.add('on'); }
+function closePanel(){ panelOpen=false; document.getElementById('panel').classList.remove('on'); }
+
+function buildPanel(k){
+  const r = ROOMS[k];
+  const c = calcCost(k);
+  const isBed = k.startsWith('bedroom');
+  let h = ``;
+
+  // ── Wall colour ───────────────────────────────
+  h += `<div class="psec"><div class="psec-title">Wall Colour</div><div class="psec-row">`;
+  Object.entries(WCOLS).forEach(([name,hex])=>{
+    const on = r.wall===hex?'on':'';
+    h += `<div class="wcol ${on}" style="background:${hex}" title="${name}"
+      onclick="applyWall('${k}','${hex}');event.stopPropagation()"></div>`;
+  });
+  h += `</div></div>`;
+
+  // ── Floor material ────────────────────────────
+  h += `<div class="psec"><div class="psec-title">Floor Material</div><div class="psec-row">`;
+  Object.entries(FLOORS).forEach(([fk,fn])=>{
+    const on = r.floor===fk?'on':'';
+    h += `<div class="chip ${on}" onclick="applyFloor('${k}','${fk}');event.stopPropagation()">${fn}</div>`;
+  });
+  h += `</div></div>`;
+
+  // ── Paint brand ───────────────────────────────
+  h += `<div class="psec"><div class="psec-title">Paint Brand</div><div class="psec-row">`;
+  BRANDS.paint.forEach(b=>{
+    const on = r.paint===b?'on':'';
+    h += `<div class="chip ${on}" onclick="applyBrand('${k}','paint','${b}');event.stopPropagation()">${b}</div>`;
+  });
+  h += `</div></div>`;
+
+  // ── Tiles brand ───────────────────────────────
+  h += `<div class="psec"><div class="psec-title">Tiles Brand</div><div class="psec-row">`;
+  BRANDS.tiles.forEach(b=>{
+    const on = r.tiles===b?'on':'';
+    h += `<div class="chip ${on}" onclick="applyBrand('${k}','tiles','${b}');event.stopPropagation()">${b}</div>`;
+  });
+  h += `</div></div>`;
+
+  // ── Switches brand ────────────────────────────
+  h += `<div class="psec"><div class="psec-title">Switches</div><div class="psec-row">`;
+  BRANDS.switches.forEach(b=>{
+    const on = r.switches===b?'on':'';
+    h += `<div class="chip ${on}" onclick="applyBrand('${k}','switches','${b}');event.stopPropagation()">${b}</div>`;
+  });
+  h += `</div></div>`;
+
+  // ── Hardware brand ────────────────────────────
+  h += `<div class="psec"><div class="psec-title">Hardware</div><div class="psec-row">`;
+  BRANDS.hardware.forEach(b=>{
+    const on = r.hardware===b?'on':'';
+    h += `<div class="chip ${on}" onclick="applyBrand('${k}','hardware','${b}');event.stopPropagation()">${b}</div>`;
+  });
+  h += `</div></div>`;
+
+  // ── Bed (bedrooms only) ───────────────────────
+  if(isBed){
+    h += `<div class="psec"><div class="psec-title">Bed Size</div><div class="psec-row">`;
+    BSIZES.forEach(sz=>{
+      const on = r.bedSize===sz?'on':'';
+      h += `<div class="chip ${on}" onclick="applyBedSize('${k}','${sz}');event.stopPropagation()">${sz[0].toUpperCase()+sz.slice(1)}</div>`;
+    });
+    h += `</div></div>`;
+
+    h += `<div class="psec"><div class="psec-title">Bed Colour</div><div class="psec-row">`;
+    Object.entries(BCOLS).forEach(([name,hex])=>{
+      const on = r.bedColor===hex?'on':'';
+      h += `<div class="wcol ${on}" style="background:${hex};border-radius:8px" title="${name}"
+        onclick="applyBedColor('${k}','${hex}');event.stopPropagation()"></div>`;
+    });
+    h += `</div></div>`;
+
+    h += `<div class="psec"><div class="psec-title">Mattress</div><div class="psec-row">`;
+    BRANDS.mattress.forEach(b=>{
+      const on = r.mattress===b?'on':'';
+      h += `<div class="chip ${on}" onclick="applyBrand('${k}','mattress','${b}');event.stopPropagation()">${b}</div>`;
+    });
+    h += `</div></div>`;
+  }
+
+  // ── Lighting ──────────────────────────────────
+  const on = r.lightOn;
+  h += `<div class="psec"><div class="psec-title">Lighting</div>
+    <div class="ltog">
+      <div class="ltog-track ${on?'on':''}" onclick="applyLightOn('${k}',${!on});event.stopPropagation()">
+        <div class="ltog-thumb"></div>
+      </div>
+      <span class="ltog-lbl">${on?'ON':'OFF'}</span>
+    </div>
+    <div class="psec-row">`;
+  TEMPS.forEach(t=>{
+    const ton = r.temp===t?'on':'';
+    h += `<div class="chip ${ton}" onclick="applyTemp('${k}','${t}');event.stopPropagation()">${t[0].toUpperCase()+t.slice(1)}</div>`;
+  });
+  h += `</div>
+    <div class="slider-row" style="margin-top:10px">
+      <input type="range" class="pslider" min="10" max="100" value="${r.brightness}"
+        oninput="applyBrightness('${k}',+this.value);this.nextElementSibling.textContent=this.value+'%'"
+        onclick="event.stopPropagation()">
+      <span>${r.brightness}%</span>
+    </div></div>`;
+
+  // ── Cost breakdown ────────────────────────────
+  h += `<div class="psec"><div class="psec-title">Cost Estimate</div>`;
+  h += `<div class="cline"><span>Flooring</span><span class="cval">${fmt(c.floor)}</span></div>`;
+  h += `<div class="cline"><span>Painting</span><span class="cval">${fmt(c.wall)}</span></div>`;
+  h += `<div class="cline"><span>Switches</span><span class="cval">${fmt(c.switches)}</span></div>`;
+  h += `<div class="cline"><span>Hardware</span><span class="cval">${fmt(c.hardware)}</span></div>`;
+  if(isBed){
+    h += `<div class="cline"><span>Bed</span><span class="cval">${fmt(c.bed)}</span></div>`;
+    h += `<div class="cline"><span>Mattress</span><span class="cval">${fmt(c.mattress)}</span></div>`;
+  }
+  h += `<div class="cline"><span>TOTAL</span><span class="cval">${fmt(c.total)}</span></div>`;
+  h += `</div>`;
+
+  document.getElementById('panel').innerHTML = h;
+}
+
+// ══════════════════════════════════════════════════
+//  ROOM PILLS
+// ══════════════════════════════════════════════════
+function buildPills(){
+  const el = document.getElementById('rpills');
+  el.innerHTML = Object.values(ROOMS).map(r=>
+    `<div class="rpill" data-r="${r.key}" onclick="selRoom2('${r.key}',false)">${r.emoji} ${r.name}</div>`
+  ).join('');
+}
+
+// ══════════════════════════════════════════════════
+//  TOAST
+// ══════════════════════════════════════════════════
+let toastTimer;
+function toast(msg){
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.style.opacity = 1;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(()=>el.style.opacity=0, 2200);
+}
+
+// ══════════════════════════════════════════════════
+//  RAYCASTING (click to select room)
+// ══════════════════════════════════════════════════
+const raycaster = new THREE.Raycaster();
+const mouse2d = new THREE.Vector2();
+renderer.domElement.addEventListener('click', e=>{
+  mouse2d.x = (e.clientX/window.innerWidth)*2-1;
+  mouse2d.y = -(e.clientY/window.innerHeight)*2+1;
+  raycaster.setFromCamera(mouse2d, camera);
+  const hits = raycaster.intersectObjects(scene.children, true);
+  for(const h of hits){
+    const rk = h.object.userData.room;
+    if(rk && rk!==selRoom){ selRoom2(rk, false); return; }
+  }
+});
+
+// ══════════════════════════════════════════════════
+//  VOICE NLP
+// ══════════════════════════════════════════════════
+function dRoom(raw){
+  for(const [rk, aliases] of Object.entries(rAliases))
+    for(const a of aliases) if(raw.includes(a)) return rk;
+  return selRoom;
+}
+function dColor(raw){
+  for(const [name, hex] of Object.entries(colorNames))
+    if(raw.includes(name)) return hex;
+  return null;
+}
+function dFloor(raw){
+  for(const [fk, aliases] of Object.entries(floorAliases))
+    for(const a of aliases) if(raw.includes(a)) return fk;
+  return null;
+}
+function dBrand(raw){
+  for(const [cat, brands] of Object.entries(BRANDS))
+    for(const b of brands)
+      if(raw.includes(b.toLowerCase())) return {cat, brand:b};
+  return null;
+}
+
+function execVoice(raw){
+  const r = raw.toLowerCase().trim();
+  document.getElementById('v-fin').textContent = raw;
+  document.getElementById('v-int').textContent = '';
+
+  // Camera
+  if(r.includes('top view')||r.includes('top down')||r.includes('birds eye')||r.includes("bird's eye")){setCam('top');toast('📷 Top view');return;}
+  if(r.includes('walk')||r.includes('first person')||r.includes('eye level')){setCam('walk');toast('👁 Walk view');return;}
+  if(r.includes('front view')||r.includes('front')){setCam('front');toast('▣ Front view');return;}
+  if(r.includes('iso')||r.includes('overview')||r.includes('full view')){setCam('iso');toast('⬡ Iso view');return;}
+
+  // Room select
+  for(const [rk,aliases] of Object.entries(rAliases))
+    for(const a of aliases)
+      if(r.includes('go to '+a)||r.includes('show '+a)||r.includes('open '+a)||r.includes('select '+a)||r.includes('switch to '+a)){
+        selRoom2(rk,true); animCam(rk); toast('🏠 '+ROOMS[rk].name); return;
+      }
+
+  const rk = dRoom(r);
+
+  // Lights
+  if(r.includes('light on')||r.includes('lights on')||r.includes('turn on')){
+    applyLightOn(rk,true); toast('💡 Lights on — '+ROOMS[rk].name); return;
+  }
+  if(r.includes('light off')||r.includes('lights off')||r.includes('turn off')){
+    applyLightOn(rk,false); toast('🌑 Lights off — '+ROOMS[rk].name); return;
+  }
+  if(r.includes('bright')){applyBrightness(rk,100);toast('☀️ Full brightness');return;}
+  if(r.includes('dim')){applyBrightness(rk,30);toast('🌙 Dimmed');return;}
+  for(const t of TEMPS)
+    if(r.includes(t)||r.includes(t+' light')){applyTemp(rk,t);toast('🌡 '+t[0].toUpperCase()+t.slice(1)+' light');return;}
+
+  // Floor
+  const fk = dFloor(r);
+  if(fk){applyFloor(rk,fk);toast('🪵 Floor: '+FLOORS[fk]);return;}
+
+  // Brand
+  const br = dBrand(r);
+  if(br){applyBrand(rk,br.cat,br.brand);toast('🏷 '+br.brand+' ('+br.cat+')');return;}
+
+  // Bed size
+  for(const sz of BSIZES)
+    if(r.includes(sz)){applyBedSize(rk,sz);toast('🛏 Bed: '+sz);return;}
+
+  // Wall color
+  const hex = dColor(r);
+  if(hex){applyWall(rk,hex);toast('🎨 Wall: '+r.match(/(?:colour?|color)\s+(\w+(?:\s+\w+)?)/)?.[1]||'applied');return;}
+
+  // Fallback: any mention of room name → select
+  for(const [k,aliases] of Object.entries(rAliases))
+    for(const a of aliases)
+      if(r.includes(a)){selRoom2(k,true);animCam(k);toast('🏠 '+ROOMS[k].name);return;}
+
+  toast('🤔 Didn\'t catch that — try again');
+}
+
+// ── Web Speech API ────────────────────────────────
+// ── Voice: EzMe session-token pattern ─────────────────────────────────────
+// Each recognition cycle gets a unique sessionId (sid). Every callback
+// checks "if (sid !== sessionId) return" so stale events from old instances
+// are silently dropped. This prevents the "stuck on previous command" loop
+// on iOS Safari where onend can fire multiple times or a new instance
+// returns the same transcript as the previous one.
+let recog = null, micActive = false, sessionId = 0;
+let lastFinalText = '', lastFinalTime = 0;
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+
+function makeRecog(sid){
+  // iOS Safari: fresh instance per cycle (reusing a spent object silently fails)
+  if(!SR) return null;
+  const r = new SR();
+  r.lang = 'en-IN';
+  r.interimResults = true;
+  r.maxAlternatives = 3;
+  r.continuous = false;
+
+  r.onstart = ()=>{
+    if(sid !== sessionId) return;              // stale instance
+    document.getElementById('mic').classList.add('listening');
+    document.getElementById('vov').classList.add('show');
+    setActText('🎤 Listening…');
+  };
+
+  r.onend = ()=>{
+    if(sid !== sessionId) return;              // stale — newer session already took over
+    if(micActive){
+      setTimeout(()=>{
+        if(!micActive || sid !== sessionId) return;
+        // Bump sessionId BEFORE creating new instance so this onend can't
+        // fire twice and spawn two parallel listeners.
+        const nextSid = ++sessionId;
+        recog = makeRecog(nextSid);
+        if(recog){ try{ recog.start(); } catch(e){ micActive=false; document.getElementById('mic').classList.remove('listening'); } }
+      }, 500);
+    } else {
+      document.getElementById('mic').classList.remove('listening');
+    }
+  };
+
+  r.onerror = e=>{
+    if(sid !== sessionId) return;
+    // 'aborted' and 'no-speech' are normal — onend fires next and restarts
+    if(e.error==='aborted' || e.error==='no-speech') return;
+    micActive=false;
+    document.getElementById('mic').classList.remove('listening');
+    document.getElementById('vov').classList.remove('show');
+  };
+
+  r.onresult = e=>{
+    if(sid !== sessionId) return;
+    let interim='', final='';
+    for(let i=e.resultIndex;i<e.results.length;i++){
+      const t=e.results[i][0].transcript;
+      e.results[i].isFinal ? final+=t : interim+=t;
+    }
+    if(interim){
+      document.getElementById('v-int').textContent = interim;
+      const pc=dColor(interim.toLowerCase());
+      if(pc){
+        const rk=dRoom(interim.toLowerCase());
+        if(wallPanels[rk]) wallPanels[rk].forEach(m=>m.material.color.set(pc));
+      }
+    }
+    if(final){
+      // EzMe dedup: same phrase within 2 s = heard twice, skip it
+      const now = Date.now();
+      const trimmed = final.trim().toLowerCase();
+      if(trimmed === lastFinalText && now - lastFinalTime < 2000) return;
+      lastFinalText = trimmed;
+      lastFinalTime = now;
+      document.getElementById('vov').classList.remove('show');
+      execVoice(final);
+    }
+  };
+
+  return r;
+}
+
+function setupVoice(){
+  if(!SR){
+    document.getElementById('tip').innerHTML += '<br><span style="color:#FF4D7D">Voice: Chrome only</span>';
+    return;
+  }
+  sessionId = 1;
+  recog = makeRecog(sessionId);
+}
+
+function triggerMic(){
+  if(!SR){ toast('Voice: Chrome/Edge only'); return; }
+  if(micActive){
+    micActive = false;
+    // Bump sessionId BEFORE stop() so the resulting onend sees a stale sid
+    // and does NOT restart — it just lets cleanup happen naturally.
+    sessionId++;
+    if(recog){ try{ recog.stop(); } catch(e){} }
+    document.getElementById('mic').classList.remove('listening');
+    document.getElementById('vov').classList.remove('show');
+    return;
+  }
+  micActive = true;
+  sessionId++;
+  recog = makeRecog(sessionId);
+  if(recog){ try{ recog.start(); } catch(err){ micActive=false; } }
+}
+function setActText(html){ document.getElementById('act-t').innerHTML = html; }
+
+// Spacebar to mic
+document.addEventListener('keydown', e=>{
+  if(e.code==='Space' && e.target.tagName!=='INPUT' && e.target.tagName!=='SELECT'){
+    e.preventDefault();
+    if(!micActive) triggerMic();
+  }
+});
+
+// ══════════════════════════════════════════════════
+//  RESIZE
+// ══════════════════════════════════════════════════
+window.addEventListener('resize', ()=>{
+  camera.aspect = window.innerWidth/window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+// ══════════════════════════════════════════════════
+//  RENDER LOOP
+// ══════════════════════════════════════════════════
+const clock = new THREE.Clock();
+function animate(){
+  requestAnimationFrame(animate);
+  const t = clock.getElapsedTime();
+  fans.forEach(f=>{ f.rotation.y = t*2.2; });
+  controls.update();
+  renderer.render(scene, camera);
+}
+
+// ══════════════════════════════════════════════════
+//  EXPOSE GLOBALS (panel onclick)
+// ══════════════════════════════════════════════════
+window.applyWall       = applyWall;
+window.applyFloor      = applyFloor;
+window.applyBedSize    = applyBedSize;
+window.applyBedColor   = applyBedColor;
+window.applyBrightness = applyBrightness;
+window.applyTemp       = applyTemp;
+window.applyLightOn    = applyLightOn;
+window.applyBrand      = applyBrand;
+window.selRoom2        = selRoom2;
+window.setCam          = setCam;
+window.togglePanel     = togglePanel;
+window.triggerMic      = triggerMic;
+
+// ══════════════════════════════════════════════════
+//  INIT
+// ══════════════════════════════════════════════════
+buildHouse();
+buildPills();
+selRoom2('hall', true);
+openPanel();
+setupVoice();
+updateCost();
+animate();
+
+// Apply initial room lighting after build
+Object.values(ROOMS).forEach(r=>{
+  if(rLights[r.key]) rLights[r.key].intensity = r.lightOn ? r.brightness/100*1.8 : 0;
+  const tempColors = {warm:0xFFD090, cool:0xC0D8FF, daylight:0xFFFFE8, neutral:0xFFFFFF};
+  if(rLights[r.key]) rLights[r.key].color.set(tempColors[r.temp]||0xFFFFFF);
+});
+
+setTimeout(()=>toast('🎤 Say "show bedroom 1" or click a room'), 1200);
+</script>
+</body>
+</html>
