@@ -14,10 +14,68 @@ import { ShowcaseCard } from "@/components/modern/ShowcaseCard";
 import { SitesContact } from "@/components/modern/SitesContact";
 import { CtaBand, EmptyState, PageHeader, SectionHead } from "@/components/modern/ui";
 import { BTN_OUTLINE, BTN_PRIMARY, CONTAINER, FOCUS_RING, pillClass, roundedLabel } from "@/components/modern/styles";
+import { AppShowcaseRow, type ShowcaseApp } from "@/components/AppShowcaseCard";
+import { ScrollRow } from "@/components/ui/scroll-row";
+
+const STUDIOS_SHOWCASE_APPS: ShowcaseApp[] = [
+  {
+    id: "ad-campaign-studio",
+    name: "Ad Campaign Studio",
+    description: "Plan a full paid-ad campaign for Meta or Google: audiences, 10 ad copies, creative briefs, budget split and a testing plan — plus ready-to-use ad images.",
+    imageSrc: "/app-previews/ad-campaign-studio.jpg",
+    category: "Marketing",
+    href: "/tool/ad-campaign-studio",
+    ctaLabel: "Try Studio",
+  },
+  {
+    id: "ai-headshot-studio",
+    name: "AI Headshot Studio",
+    description: "Turn a casual selfie into professional headshots — corporate, LinkedIn, creative, doctor or lawyer looks, all with natural lighting. No photographer needed.",
+    imageSrc: "/app-previews/ai-headshot-studio.jpg",
+    category: "AI Image",
+    href: "/tool/ai-headshot-studio",
+    ctaLabel: "Try Studio",
+  },
+  {
+    id: "brand-identity-studio",
+    name: "Brand Identity Studio",
+    description: "Get a full brand kit: name ideas, story, voice, colours, fonts, logo directions and taglines, with optional logo and mood images.",
+    imageSrc: "/app-previews/brand-identity-studio.jpg",
+    category: "Branding",
+    href: "/tool/brand-identity-studio",
+    ctaLabel: "Try Studio",
+  },
+  {
+    id: "catalogue-photo-studio",
+    name: "Catalogue Photo Studio",
+    description: "Turn one phone photo of a product into marketplace-ready shots: white background, angles, close-up, scale and infographic base.",
+    imageSrc: "/app-previews/catalogue-photo-studio.jpg",
+    category: "Commerce",
+    href: "/tool/catalogue-photo-studio",
+    ctaLabel: "Try Studio",
+  },
+  {
+    id: "food-menu-photo-studio",
+    name: "Food Menu Photo Studio",
+    description: "Turn quick kitchen photos into appetising menu shots for Zomato, Swiggy and your menu card: top-down, plated, thali and close-ups.",
+    imageSrc: "/app-previews/food-menu-photo-studio.jpg",
+    category: "Food & Dining",
+    href: "/tool/food-menu-photo-studio",
+    ctaLabel: "Try Studio",
+  },
+  {
+    id: "course-creator-studio",
+    name: "Course Creator Studio",
+    description: "Turn your expertise into an online course: outcomes, modules, lesson scripts, worksheets, quizzes, pricing and a launch plan.",
+    imageSrc: "/app-previews/course-creator-studio.jpg",
+    category: "Education",
+    href: "/tool/course-creator-studio",
+    ctaLabel: "Try Studio",
+  },
+];
 
 /** Studios per group before "See all" when every group is shown. */
 const PER_GROUP = 6;
-const GRID = "grid gap-5 sm:grid-cols-2 lg:grid-cols-3";
 
 const STEPS = [
   { Icon: MessageSquareText, h: "Answer a few questions", d: "Plain questions about your business or your job. Speak or type." },
@@ -54,7 +112,7 @@ function SitesSection() {
         line="Roads, solar plants and construction sites, watched and followed up."
         action={<span className="shrink-0 text-xs font-semibold text-zinc-500 dark:text-zinc-400">1 studio, 2 coming soon</span>}
       />
-      <div className={GRID}>
+      <ScrollRow size="card">
         {SITES.map((s) => (
           <ShowcaseCard
             key={s.name}
@@ -67,7 +125,7 @@ function SitesSection() {
             size="lg"
           />
         ))}
-      </div>
+      </ScrollRow>
       <SitesContact />
     </section>
   );
@@ -92,11 +150,11 @@ function GroupSection({ id, label, line, tools, capped, onSeeAll }: { id: string
           )
         }
       />
-      <div className={GRID}>
+      <ScrollRow size="card">
         {list.map((t) => (
           <ToolCard key={t.id} tool={t} chip="" size="lg" />
         ))}
-      </div>
+      </ScrollRow>
     </section>
   );
 }
@@ -165,7 +223,7 @@ const Studios = () => {
             </div>
           </PageHeader>
 
-          <ol className="grid gap-3 md:grid-cols-3" aria-label="How a studio works">
+          <ScrollRow as="ol" size="step" label="How a studio works">
             {STEPS.map(({ Icon, h, d }, i) => (
               <li key={h} className="flex gap-3 rounded-2xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900">
                 <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-orange-100 text-orange-700 dark:bg-orange-950 dark:text-orange-300">
@@ -179,10 +237,10 @@ const Studios = () => {
                 </div>
               </li>
             ))}
-          </ol>
+          </ScrollRow>
 
           <div id="all" className="scroll-mt-24 space-y-12">
-            <div className="flex flex-wrap gap-2" role="group" aria-label="Studio groups">
+            <div className="ez-chips" role="group" aria-label="Studio groups">
               <button type="button" aria-pressed={!tab} onClick={() => pick(null)} className={pillClass(!tab)}>
                 All <span className="tabular-nums opacity-70">({total} live)</span>
               </button>
@@ -201,11 +259,21 @@ const Studios = () => {
             {!tab && popular.length >= 3 && (
               <section aria-labelledby="popular-h">
                 <SectionHead id="popular-h" className="mb-5" eyebrow="The studios people open first" title="Start with a favourite" />
-                <div className={GRID}>
+                <ScrollRow size="card">
                   {popular.map((t) => (
                     <ToolCard key={t.id} tool={t} chip={STUDIO_TABS.find((x) => x.ids.includes(t.id))?.label ?? "Studio"} size="lg" />
                   ))}
-                </div>
+                </ScrollRow>
+              </section>
+            )}
+
+            {!tab && (
+              <section id="studios-showcase" className="py-2">
+                <AppShowcaseRow
+                  heading="See studios in action"
+                  subheading="Most-opened studios"
+                  apps={STUDIOS_SHOWCASE_APPS}
+                />
               </section>
             )}
 

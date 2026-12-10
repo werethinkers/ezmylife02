@@ -16,6 +16,7 @@ import { DesignCard } from "@/components/modern/DesignCard";
 import { toDesignLite, type DesignLite } from "@/components/modern/designLite";
 import { EmptyState, PageHeader, SectionHead } from "@/components/modern/ui";
 import { CONTAINER, FOCUS_RING, pillClass, subPillClass } from "@/components/modern/styles";
+import { ScrollRow } from "@/components/ui/scroll-row";
 
 type Sort = "recommended" | "price-asc" | "price-desc" | "name";
 const PRICES = [
@@ -145,7 +146,7 @@ export default function CreateGallery({ kind }: { kind?: "websites" | "cards" })
     <ModernPage section={kind ?? null}>
       <PageSeo {...seoFor(copy.path, "")} />
 
-      <main className="min-h-[75vh] overflow-x-hidden py-12">
+      <main className="min-h-[75vh] py-12">
         <div className={cn(CONTAINER, "space-y-8")}>
           <PageHeader
             eyebrow={`${list.length} ready-made designs${from ? ` · from ${fmtCredits(from)}, paid once` : ""}`}
@@ -153,14 +154,14 @@ export default function CreateGallery({ kind }: { kind?: "websites" | "cards" })
             line={copy.line}
             asideClassName="md:w-auto"
             aside={
-              <nav aria-label="Designs" className="flex max-w-full overflow-x-auto no-scrollbar rounded-xl border border-zinc-200 bg-zinc-100 p-1 text-xs font-semibold dark:border-zinc-800 dark:bg-zinc-900">
+              <nav aria-label="Designs" className="inline-flex max-w-full rounded-xl border border-zinc-200 bg-zinc-100 p-1 text-xs font-semibold dark:border-zinc-800 dark:bg-zinc-900">
                 {tabs.map((t) => (
                   <Link
                     key={t.to}
                     to={t.to}
                     aria-current={t.on ? "page" : undefined}
                     className={cn(
-                      "shrink-0 whitespace-nowrap rounded-lg px-3 py-2 transition sm:px-4",
+                      "whitespace-nowrap rounded-lg px-3 py-2 transition sm:px-4",
                       FOCUS_RING,
                       t.on ? "bg-white text-zinc-950 shadow-soft-sm dark:bg-zinc-800 dark:text-white" : "text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-white",
                     )}
@@ -187,7 +188,7 @@ export default function CreateGallery({ kind }: { kind?: "websites" | "cards" })
           </div>
 
           <div className="space-y-3">
-            <div className={FILTER_STRIP} role="group" aria-label="Kind of design">
+            <div className="ez-chips" role="group" aria-label="Kind of design">
               <button type="button" aria-pressed={cat === "all"} onClick={() => set({ cat: null, type: null })} className={pillClass(cat === "all")}>
                 All designs <span className="tabular-nums opacity-70">({list.length})</span>
               </button>
@@ -198,7 +199,7 @@ export default function CreateGallery({ kind }: { kind?: "websites" | "cards" })
               ))}
             </div>
             {groupsOfCat.length > 1 && (
-              <div className={FILTER_STRIP} role="group" aria-label="Type">
+              <div className="ez-chips" role="group" aria-label="Type">
                 <button type="button" aria-pressed={group === "all"} onClick={() => set({ type: null })} className={subPillClass(group === "all")}>
                   All
                 </button>
@@ -214,11 +215,11 @@ export default function CreateGallery({ kind }: { kind?: "websites" | "cards" })
           {!filtered && featured.length > 0 && (
             <section aria-labelledby="pop-h">
               <SectionHead id="pop-h" eyebrow="Our picks" title="Most loved" className="mb-5" />
-              <div className={CAROUSEL}>
+              <ScrollRow size="card">
                 {featured.map((l) => (
-                  <DesignCard key={l.product.id} d={liteOf(l.product.id)} className={CAROUSEL_CARD} />
+                  <DesignCard key={l.product.id} d={liteOf(l.product.id)} />
                 ))}
-              </div>
+              </ScrollRow>
             </section>
           )}
 
@@ -246,11 +247,11 @@ export default function CreateGallery({ kind }: { kind?: "websites" | "cards" })
                     <span className="shrink-0 text-xs tabular-nums text-zinc-500 dark:text-zinc-400">{sh.items.length}</span>
                   )}
                 </div>
-                <div className={CAROUSEL} key={`${price}-${popular ? 1 : 0}-${q}`}>
+                <ScrollRow size="card">
                   {(capped ? sh.items.slice(0, PER_CATEGORY) : sh.items).map((l) => (
-                    <DesignCard key={l.product.id} d={liteOf(l.product.id)} className={CAROUSEL_CARD} />
+                    <DesignCard key={l.product.id} d={liteOf(l.product.id)} />
                   ))}
-                </div>
+                </ScrollRow>
               </section>
             );
           })}

@@ -13,6 +13,7 @@ import { seoFor } from "@/lib/seo/pages";
 import { placedIn } from "@/data/placements";
 import { SUPPORT_EMAIL } from "@/data/social";
 import { cn } from "@/lib/utils";
+import { ScrollRow } from "@/components/ui/scroll-row";
 
 const connectorUrl = `${import.meta.env.VITE_SUPABASE_URL ?? ""}/functions/v1/mcp`;
 
@@ -31,11 +32,6 @@ const FITS = [
   "No AI calls, own login or own payments: we handle credits",
   "A clear listing: what it does, what people give and what they get",
 ];
-
-// Below md: a single-row snap-scroll strip so cards peek in from the right; at md+ this is the same grid the page used before.
-const STEPS_CAROUSEL = "flex overflow-x-auto snap-x snap-mandatory items-stretch gap-3.5 pb-3 -mx-4 px-4 scroll-px-4 no-scrollbar md:grid md:gap-4 md:pb-0 md:mx-0 md:px-0 sm:grid-cols-2 lg:grid-cols-5";
-// A width (not just a min-width) so the card's text wraps instead of stretching the card to fit it unwrapped.
-const STEP_CARD = "w-[82vw] max-w-[320px] shrink-0 snap-start whitespace-normal break-words md:w-auto md:max-w-none md:min-w-0 h-auto self-stretch";
 
 const FAQ = [
   { q: "What do I earn?", a: "A share of the credits people spend on your app. We agree the share with you when we approve it." },
@@ -61,7 +57,7 @@ export default function ListYourApp() {
   };
 
   return (
-    <ModernPage section="earn" className="overflow-x-hidden">
+    <ModernPage section="earn">
       <PageSeo {...seoFor("/list-your-app", countLabel)} />
 
       {/* Hero */}
@@ -106,17 +102,17 @@ export default function ListYourApp() {
       <section id="how" className="border-y border-zinc-200 bg-zinc-50 py-12 dark:border-zinc-800 dark:bg-zinc-950/40 md:py-16">
         <div className={CONTAINER}>
           <SectionHead title="How it works" />
-          <ol className={STEPS_CAROUSEL}>
+          <ScrollRow as="ol" size="step">
             {STEPS.map((s, i) => (
-              <li key={s.h} className={cn("flex flex-col gap-2 p-5", CARD, STEP_CARD)}>
+              <li key={s.h} className={cn("flex flex-col gap-2 p-5", CARD)}>
                 <span className="flex h-10 w-10 items-center justify-center rounded-full bg-orange-100 font-display text-base font-extrabold text-orange-700 dark:bg-orange-950 dark:text-orange-300" aria-hidden>
                   {i + 1}
                 </span>
-                <h3 className="whitespace-normal break-words text-lg font-bold leading-snug">{s.h}</h3>
-                <p className="whitespace-normal break-words text-[15px] text-zinc-600 dark:text-zinc-400">{s.d}</p>
+                <h3 className="text-lg font-bold leading-snug">{s.h}</h3>
+                <p className="text-[15px] text-zinc-600 dark:text-zinc-400">{s.d}</p>
               </li>
             ))}
-          </ol>
+          </ScrollRow>
         </div>
       </section>
 
@@ -177,11 +173,11 @@ export default function ListYourApp() {
       {listed.length > 0 && (
         <section className={cn(CONTAINER, "py-12")}>
           <SectionHead title="Apps from builders" line="Already in the store" />
-          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+          <ScrollRow size="card">
             {listed.map((t) => (
               <ToolCard key={t.id} tool={t} size="md" />
             ))}
-          </div>
+          </ScrollRow>
         </section>
       )}
 

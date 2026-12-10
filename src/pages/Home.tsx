@@ -26,6 +26,7 @@ import type { DesignLite } from "@/components/modern/designLite";
 import { PreviewWall } from "@/components/modern/home/PreviewWall";
 import { FloatingTiles } from "@/components/modern/home/FloatingTiles";
 import { Reveal } from "@/components/modern/home/Reveal";
+import { ProblemRouter } from "@/components/modern/home/ProblemRouter";
 import { trackSpot } from "@/components/modern/home/spot";
 import { CardSkeleton, CtaBand, EmptyState, SectionHead } from "@/components/modern/ui";
 import { BTN_OUTLINE, BTN_PRIMARY, CONTAINER, EYEBROW, FOCUS_RING, creditsLabel, pillClass, roundedLabel } from "@/components/modern/styles";
@@ -595,6 +596,22 @@ const Home = () => {
               ))}
             </dl>
           </div>
+
+        {/* ───────── Problem router ───────── */}
+        <section id="problem" className="scroll-mt-24 pt-20 sm:pt-28">
+          <div className={CONTAINER}>
+            <Reveal>
+              <SectionHead
+                eyebrow="Tell us the problem"
+                title="Type what's wrong. Watch it find the fix."
+                line="Write it in English or Hinglish. Your words travel through EZYOURLIFE to the three apps that solve it."
+              />
+            </Reveal>
+            <div className="mt-10">
+              <ProblemRouter tools={live} loading={loadingApps} />
+            </div>
+          </div>
+        </section>
 
         {/* ───────── Top 10 ───────── */}
         <section id="top-10" className="scroll-mt-24 py-20 sm:py-28">
