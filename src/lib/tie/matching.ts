@@ -76,7 +76,10 @@ export function rematch(d: MatchData, grid: SlotMeeting[][][], rejected: Set<str
   const added: SlotMeeting[][] = ROUNDS.map(() => []);
   const log: Rematch[] = [];
   const unresolved: { round: number; person: string }[] = [];
-  const met = (h: string) => new Set(d.p[h].m.map((m) => m.p));
+  // everyone a person has already been seated with, so the same stand-in never comes back in another round
+  const extra = new Map<string, Set<string>>();
+  const met = (h: string) => new Set([...d.p[h].m.map((m) => m.p), ...(extra.get(h) ?? [])]);
+  const noted = (a: string, b: string) => { for (const [x, y] of [[a, b], [b, a]]) { if (!extra.has(x)) extra.set(x, new Set()); extra.get(x)!.add(y); } };
   for (let ri = 0; ri < ROUNDS.length; ri++) {
     const round = ri + 1;
     const busy = new Set<string>();
@@ -100,7 +103,7 @@ export function rematch(d: MatchData, grid: SlotMeeting[][][], rejected: Set<str
         key: pairKey(round, f.who, choice.p), round, slot: BUFFER_SLOT, table: next++, a: f.who, b: choice.p, th: choice.th, sc: choice.sc,
         why: [choice.why, mirror?.why ?? []], kind: "rematch", via: choice.source,
       };
-      busy.add(f.who); busy.add(choice.p);
+      busy.add(f.who); busy.add(choice.p); noted(f.who, choice.p);
       added[ri].push(m);
       log.push({ round, rejected: f.from, for: f.who, with: choice.p, source: choice.source });
     }
