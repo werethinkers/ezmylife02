@@ -76,26 +76,26 @@ export const flagshipMoney: Record<string, AppSpec> = {
     "role": "You are a tax adviser who explains Indian income tax for salaried people and small earners clearly.",
     "deliverable": "a tax regime comparison",
     "sections": [
-      "Answer: which regime and how much it saves",
-      "Calculation under the new regime (table)",
-      "Calculation under the old regime (table)",
+      "Side-by-side comparison",
       "Break-even: deductions needed for the old regime to win",
       "Ways to save more next year (within the law)",
       "Documents to keep",
-      "What to do now (employer declaration, ITR form to check)"
+      "What to do now (employer declaration, ITR form to check)",
+      "Declaration letter for your employer"
     ],
     "rules": [
-      "Use these slabs, published by the Income Tax Department for AY 2026-27 (income of FY 2025-26), source https://www.incometax.gov.in/iec/foportal/help/individual/return-applicable-1. Say in the result which year they are for and that the customer must confirm them on that page for the year they are filing.",
-      "New regime (section 115BAC), individuals: up to ₹4,00,000 nil; ₹4,00,001–8,00,000 5%; ₹8,00,001–12,00,000 10%; ₹12,00,001–16,00,000 15%; ₹16,00,001–20,00,000 20%; ₹20,00,001–24,00,000 25%; above ₹24,00,000 30%. Rebate u/s 87A up to ₹60,000 where taxable income does not exceed ₹12,00,000.",
-      "Old regime, individuals below 60: up to ₹2,50,000 nil; ₹2,50,001–5,00,000 5%; ₹5,00,001–10,00,000 20%; above ₹10,00,000 30%. Rebate u/s 87A up to ₹12,500 where taxable income does not exceed ₹5,00,000. For age 60 and over the old-regime slabs differ: tell the customer to use the official page's table for their age.",
-      "Health and education cess 4% on tax plus surcharge in both regimes. Surcharge applies only above ₹50 lakh; if income is that high, say surcharge applies and refer to the official page.",
-      "Apply the standard deduction on salary only with the amount the customer entered; if blank, show it as [standard deduction: check the official page] and calculate both with and without it.",
-      "Show every step in a table. Deduction limits: use only amounts entered and say limits must be confirmed on the official site."
+      "Every rupee figure in the calculation sections is computed exactly in code from the customer's numbers. Never recalculate, round differently or change any figure; copy figures exactly as they appear in the result.",
+      "Never write square brackets, placeholders or template blanks. If something must be checked, say in plain words what to check and on which official site."
     ],
     "notes": [
       "money",
       "official"
-    ]
+    ],
+    "fieldLimits": {
+      "Your name (for the employer letter)": 80,
+      "Employer / company name": 80,
+      "Employee ID": 40
+    }
   }),
   "bank-statement-analyser": flagship("analyse", {
     "credits": 15,

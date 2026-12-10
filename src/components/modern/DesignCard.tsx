@@ -8,14 +8,14 @@ import { KIND_GRADIENT, creditsLabel } from "./styles";
  * What fills a design card: the phone picture of the real design, or, without one, the top of the
  * page drawn from the design's own colours, fonts and sample title.
  */
-export function DesignMedia({ d, className }: { d: DesignLite; className?: string }) {
+export function DesignMedia({ d, belowHeader, className }: { d: DesignLite; belowHeader?: boolean; className?: string }) {
   const [failed, setFailed] = useState(false);
   const t = d.theme;
   return (
     <div className={cn("relative h-full w-full", className)}>
       {t ? (
         <div className="flex h-full w-full flex-col text-left" style={{ background: t.bg, color: t.tx, fontFamily: t.body }}>
-          <div className="flex items-center gap-1.5 px-3 pb-2 pt-12" style={{ borderBottom: `1px solid ${t.line}` }}>
+          <div className={cn("flex items-center gap-1.5 px-3 pb-2", belowHeader ? "pt-3" : "pt-12")} style={{ borderBottom: `1px solid ${t.line}` }}>
             <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-[4px] text-[8px] font-bold" style={{ background: t.tx, color: t.bg }}>
               {d.sampleTitle[0]}
             </span>
@@ -49,7 +49,8 @@ export function DesignMedia({ d, className }: { d: DesignLite; className?: strin
 export function DesignCard({ d, rank, chip, size = "lg", className }: { d: DesignLite; rank?: number; chip?: string; size?: "md" | "lg"; className?: string }) {
   return (
     <ShowcaseCard
-      media={<DesignMedia d={d} />}
+      media={<DesignMedia d={d} belowHeader />}
+      chipRow="header"
       title={d.name}
       price={d.credits ? `${creditsLabel(d.credits)}, paid once` : "Free"}
       chip={chip ?? (d.seasonal ? `${d.categoryName} · ${d.seasonal}` : d.categoryName)}

@@ -22,11 +22,9 @@ import { BTN_OUTLINE, BTN_PRIMARY, CARD, CONTAINER, EYEBROW, FOCUS_RING } from "
 import { cn } from "@/lib/utils";
 
 // Two rows (featured value packs, then standard packs), each its own single-row snap-scroll strip below
-// md and its own 3-column grid at md+. pt-4 on the featured row (and matching md:pt-0) keeps its floating
-// badge pills, positioned -top-3 on their card, from being clipped by the scroll area.
-const FEATURED_PACK_ROW =
-  "flex overflow-x-auto snap-x snap-mandatory gap-3.5 pt-4 pb-3 -mx-4 px-4 scroll-px-4 no-scrollbar md:grid md:grid-cols-3 md:gap-6 md:pt-0 md:pb-0 md:mx-0 md:px-0";
-const STANDARD_PACK_ROW =
+// md and its own 3-column grid at md+. The badge sits inside the card's padding: the row is a scroll
+// container at every width, so anything poking out above a card would be clipped.
+const PACK_ROW =
   "flex overflow-x-auto snap-x snap-mandatory gap-3.5 pb-3 -mx-4 px-4 scroll-px-4 no-scrollbar md:grid md:grid-cols-3 md:gap-6 md:pb-0 md:mx-0 md:px-0";
 // A width (not just a min-width) so the pack copy wraps instead of stretching the card to fit it unwrapped.
 const PACK_CARD = "w-[80vw] max-w-[310px] shrink-0 snap-start whitespace-normal break-words md:w-auto md:max-w-none md:min-w-0";
@@ -46,7 +44,7 @@ function PackCard({ pack, busy, onBuy }: { pack: CreditPack; busy: boolean; onBu
       )}
     >
       {pack.badge && (
-        <span className="absolute -top-3 right-4 rounded-full border-[1.5px] border-foreground bg-primary px-2.5 py-0.5 text-xs font-bold text-primary-foreground">{pack.badge}</span>
+        <span className="absolute right-4 top-4 rounded-full bg-amber-400 px-2.5 py-0.5 text-xs font-bold text-zinc-950">{pack.badge}</span>
       )}
       <p className="font-display text-4xl font-extrabold">₹{pack.inr}</p>
       <p className="mt-2 flex items-center gap-1.5 text-lg">
@@ -286,14 +284,14 @@ const Credits = () => {
         <h2 className="mb-5 mt-12 font-display text-2xl font-bold md:text-3xl">Credit packs</h2>
 
         <p className={cn(EYEBROW, "mb-3")}>Most popular &amp; best value packs</p>
-        <div className={FEATURED_PACK_ROW}>
+        <div className={PACK_ROW}>
           {CREDIT_PACKS.filter((pack) => pack.badge).map((pack) => (
             <PackCard key={pack.id} pack={pack} busy={busyPack === pack.id} onBuy={() => buyPack(pack.id)} />
           ))}
         </div>
 
         <p className="mb-3 mt-8 text-xs font-bold uppercase tracking-widest text-zinc-500 dark:text-zinc-400">Starter &amp; standard packs</p>
-        <div className={STANDARD_PACK_ROW}>
+        <div className={PACK_ROW}>
           {CREDIT_PACKS.filter((pack) => !pack.badge).map((pack) => (
             <PackCard key={pack.id} pack={pack} busy={busyPack === pack.id} onBuy={() => buyPack(pack.id)} />
           ))}

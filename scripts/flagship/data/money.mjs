@@ -7,16 +7,12 @@ const MONEY = ["money"];
 const NO_ADVICE = "Do not recommend specific stocks, funds, policies or lenders by name to buy, and do not promise returns. Explain options by type and show the maths with the customer's own numbers and clearly stated assumed rates.";
 const AGES = ["Under 25", "25–34", "35–44", "45–54", "55–64", "65 and over"];
 
-// Income tax slabs below are from the Income Tax Department's official page "Tax Slabs for AY 2026-27"
-// (https://www.incometax.gov.in/iec/foportal/help/individual/return-applicable-1, read 12 Oct 2026).
-// Update this block when the department publishes a new year's page.
-const TAX_SOURCE = "https://www.incometax.gov.in/iec/foportal/help/individual/return-applicable-1";
+// The tax figures for income-tax-regime-planner are computed in code by
+// supabase/functions/_shared/taxEngine.ts (slab tables by financial year live there), not by the model.
+// The form's keys and labels must match TAX_FORM in that file (src/lib/tax/taxEngine.test.ts checks it).
 const TAX_RULES = [
-  `Use these slabs, published by the Income Tax Department for AY 2026-27 (income of FY 2025-26), source ${TAX_SOURCE}. Say in the result which year they are for and that the customer must confirm them on that page for the year they are filing.`,
-  "New regime (section 115BAC), individuals: up to ₹4,00,000 nil; ₹4,00,001–8,00,000 5%; ₹8,00,001–12,00,000 10%; ₹12,00,001–16,00,000 15%; ₹16,00,001–20,00,000 20%; ₹20,00,001–24,00,000 25%; above ₹24,00,000 30%. Rebate u/s 87A up to ₹60,000 where taxable income does not exceed ₹12,00,000.",
-  "Old regime, individuals below 60: up to ₹2,50,000 nil; ₹2,50,001–5,00,000 5%; ₹5,00,001–10,00,000 20%; above ₹10,00,000 30%. Rebate u/s 87A up to ₹12,500 where taxable income does not exceed ₹5,00,000. For age 60 and over the old-regime slabs differ: tell the customer to use the official page's table for their age.",
-  "Health and education cess 4% on tax plus surcharge in both regimes. Surcharge applies only above ₹50 lakh; if income is that high, say surcharge applies and refer to the official page.",
-  "Apply the standard deduction on salary only with the amount the customer entered; if blank, show it as [standard deduction: check the official page] and calculate both with and without it.",
+  "Every rupee figure in the calculation sections is computed exactly in code from the customer's numbers. Never recalculate, round differently or change any figure; copy figures exactly as they appear in the result.",
+  "Never write square brackets, placeholders or template blanks. If something must be checked, say in plain words what to check and on which official site.",
 ];
 
 export const apps = [
@@ -136,23 +132,38 @@ export const apps = [
     related: ["tool-4", "freelancer-money-studio", "financial-life-planner", "nri-money-planner"],
     upload: { kinds: ["pdf", "photo", "text"], label: "Form 16 or salary slips (optional)", hint: "Form 16, salary slip or a list of your income and investments.", required: false },
     fields: [
+      sel("fy", "Financial year", ["FY 2026-27 (AY 2027-28)", "FY 2025-26 (AY 2026-27)"], { req: 1, half: 1, def: "FY 2026-27 (AY 2027-28)" }),
       sel("age", "Age", ["Below 60", "60 to 79", "80 and above"], { req: 1, half: 1 }),
-      money("salary", "Gross salary for the year (₹)", { half: 1 }),
-      money("standard", "Standard deduction on salary (₹), if known", { half: 1, help: "Check the current amount for each regime on incometax.gov.in" }),
-      money("other", "Other income: interest, rent, freelance (₹)", { half: 1 }),
-      money("hra", "HRA exemption you can claim (₹)", { half: 1 }),
-      money("c80", "80C investments (₹)", { half: 1 }),
-      money("d80", "80D health insurance (₹)", { half: 1 }),
-      money("homeInterest", "Home loan interest (₹)", { half: 1 }),
-      money("nps", "NPS contributions (₹)", { half: 1, help: "Say if it is your own or your employer's" }),
-      ta("more", "Anything else", { rows: 2, ph: "e.g. Education loan interest, donations, capital gains" }),
+      money("salary", "Gross salary for the year (₹)", { half: 1, help: "Include any employer NPS contribution. Pension from a former employer counts as salary." }),
+      money("other", "Other income: interest, rent, freelance, business (₹)", { half: 1 }),
+      chips("noStd", "Not salaried", ["Not salaried (no standard deduction)"], { help: "Tick only if the amount above is not from an employer or a pension." }),
+      money("hra", "HRA exemption you can claim (₹)", { half: 1, help: "Old regime only." }),
+      money("c80", "80C investments: PF, PPF, ELSS, life cover, tuition (₹)", { half: 1, help: "Old regime only. Limit ₹1,50,000." }),
+      money("d80", "80D health insurance: self and family (₹)", { half: 1, help: "Old regime only." }),
+      money("d80Parents", "80D health insurance: parents (₹)", { half: 1, help: "Old regime only." }),
+      sel("parentsAge", "Parents' age", ["Below 60", "60 or above"], { half: 1 }),
+      money("homeInterest", "Home loan interest, self-occupied house (₹)", { half: 1, help: "Old regime only, section 24(b)." }),
+      money("npsOwn", "Own NPS u/s 80CCD(1B) (₹)", { half: 1, help: "Up to ₹50,000. Old regime only." }),
+      money("npsEmployer", "Employer NPS u/s 80CCD(2) (₹)", { half: 1, help: "Both regimes. Private sector: up to 10% of basic + DA (old) or 14% (new)." }),
+      money("e80", "Education loan interest, 80E (₹)", { half: 1, help: "Old regime only." }),
+      t("name", "Your name (for the employer letter)", { half: 1, max: 80, help: "Optional. Goes on the ready-to-sign letter in the report." }),
+      t("employer", "Employer / company name", { half: 1, max: 80 }),
+      t("empId", "Employee ID", { half: 1, max: 40 }),
+      ta("more", "Anything else", { rows: 2, ph: "e.g. capital gains, donations (mentioned in the advice, not included in the tax worked out)" }),
     ],
-    sample: { age: "Below 60", salary: "1850000", standard: "", other: "45000", hra: "180000", c80: "150000", d80: "25000", homeInterest: "200000", nps: "50000 own", more: "" },
-    youGet: ["Tax under both regimes, line by line", "Which regime saves more and by how much", "Break-even deductions", "Legal ways to save more next year", "Documents to keep", "What to tell your employer"],
+    sample: { fy: "FY 2026-27 (AY 2027-28)", age: "Below 60", salary: "1850000", other: "45000", hra: "180000", c80: "150000", d80: "25000", d80Parents: "", parentsAge: "", homeInterest: "200000", npsOwn: "50000", npsEmployer: "", e80: "", noStd: "", more: "" },
+    youGet: [
+      "Verdict and one side-by-side table: every line, both regimes",
+      "Slab-by-slab working you can check",
+      "Break-even and a tax-saving plan for your numbers",
+      "Ready-to-sign regime letter for your HR or payroll team",
+      "PDF, Word and WhatsApp versions to keep and share",
+      "Reads your Form 16 or salary slip, if you add one",
+    ],
     role: "You are a tax adviser who explains Indian income tax for salaried people and small earners clearly.",
     deliverable: "a tax regime comparison",
-    sections: ["Answer: which regime and how much it saves", "Calculation under the new regime (table)", "Calculation under the old regime (table)", "Break-even: deductions needed for the old regime to win", "Ways to save more next year (within the law)", "Documents to keep", "What to do now (employer declaration, ITR form to check)"],
-    rules: [...TAX_RULES, "Show every step in a table. Deduction limits: use only amounts entered and say limits must be confirmed on the official site."],
+    sections: ["Side-by-side comparison", "Break-even: deductions needed for the old regime to win", "Ways to save more next year (within the law)", "Documents to keep", "What to do now (employer declaration, ITR form to check)", "Declaration letter for your employer"],
+    rules: TAX_RULES,
     notes: ["money", "official"],
   },
   {

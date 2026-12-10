@@ -31,6 +31,7 @@ export function markdownToHtml(md: string): string {
   const out: string[] = [];
   let list: "ul" | "ol" | null = null;
   let table: string[][] | null = null;
+  let quote: string[] = [];
   const inline = (t: string) =>
     t
       .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
@@ -40,15 +41,23 @@ export function markdownToHtml(md: string): string {
     if (list) out.push(`</${list}>`);
     list = null;
   };
+  // Money and other figures line up on the right, as in the PDF.
+  const align = (c: string, i: number) => (i > 0 && /^[\s(−\-+*]*(₹|rs\.?|inr)?\s*[\d,]+(\.\d+)?\s*(%|\*+)?/i.test(c) ? "right" : "left");
   const closeTable = () => {
     if (!table) return;
     const [head, ...body] = table;
     out.push(
       `<table border="1" cellspacing="0" cellpadding="6" style="border-collapse:collapse;width:100%"><thead><tr>${head
-        .map((c) => `<th style="background:#f3f4f6;text-align:left">${inline(c)}</th>`)
-        .join("")}</tr></thead><tbody>${body.map((r) => `<tr>${r.map((c) => `<td>${inline(c)}</td>`).join("")}</tr>`).join("")}</tbody></table>`,
+        .map((c, i) => `<th style="background:#f3f4f6;text-align:${i > 0 && body.some((r) => align(r[i] ?? "", i) === "right") ? "right" : "left"}">${inline(c)}</th>`)
+        .join("")}</tr></thead><tbody>${body.map((r) => `<tr>${r.map((c, i) => `<td style="text-align:${align(c, i)}">${inline(c)}</td>`).join("")}</tr>`).join("")}</tbody></table>`,
     );
     table = null;
+  };
+  // A "> " quote is a highlighted box (a report's verdict), like the tinted box in the PDF.
+  const closeQuote = () => {
+    if (!quote.length) return;
+    out.push(`<p style="background:#fff8ec;border:1px solid #f0d9a8;border-left:4px solid #f59e0b;padding:8px 12px">${quote.map(inline).join("<br/>")}</p>`);
+    quote = [];
   };
   for (const raw of lines) {
     const line = raw.trimEnd();
@@ -61,6 +70,12 @@ export function markdownToHtml(md: string): string {
     }
     closeTable();
     let m: RegExpMatchArray | null;
+    if ((m = line.match(/^\s*&gt;\s?(.*)$/))) {
+      closeList();
+      quote.push(m[1]);
+      continue;
+    }
+    closeQuote();
     if ((m = line.match(/^(#{1,4})\s+(.*)$/))) {
       closeList();
       out.push(`<h${m[1].length}>${inline(m[2])}</h${m[1].length}>`);
@@ -97,7 +112,33 @@ export function markdownToHtml(md: string): string {
   }
   closeList();
   closeTable();
+  closeQuote();
   return out.join("\n");
+}
+
+/** Markdown in WhatsApp's own formatting: *bold* headings, tables as one readable line per row. */
+export function forWhatsApp(md: string): string {
+  const cell = (c: string) => c.replace(/\*\*/g, "").trim();
+  const out: string[] = [];
+  let header = true;
+  for (const raw of md.replace(/\r\n?/g, "\n").split("\n")) {
+    const line = raw.replace(/\s+$/, "");
+    if (/^\s*\|.*\|\s*$/.test(line)) {
+      const cells = line.trim().replace(/^\||\|$/g, "").split("|").map(cell);
+      if (cells.every((c) => /^:?-{2,}:?$/.test(c))) continue;
+      out.push(header ? `*${cells[0] || " "}* — ${cells.slice(1).join(" · ")}` : `• ${cells[0]}: ${cells.slice(1).join(" · ")}`);
+      header = false;
+      continue;
+    }
+    header = true;
+    out.push(
+      line
+        .replace(/^\s*>\s?/, "")
+        .replace(/^#{1,6}\s+(.*)$/, "*$1*")
+        .replace(/\*\*(.+?)\*\*/g, "*$1*"),
+    );
+  }
+  return out.join("\n").replace(/\n{3,}/g, "\n\n").trim();
 }
 
 const docShell = (title: string, body: string) =>

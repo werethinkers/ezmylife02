@@ -15,6 +15,7 @@ import { json } from "../_shared/http.ts";
 import { chat, image, ModelError, type ChatMessage, type Part } from "../_shared/llm.ts";
 import { APP_SPECS, COMMON_RULES } from "../_shared/appSpecs.ts";
 import { FOLLOWUP_ID, IMAGE_ID, LITE, SECTION_ID, type FlagshipSpec } from "../_shared/appSpecs/flagship-base.ts";
+import { TAX_APP, taxFinal, taxSectionRefusal, taxSectionRejection } from "./tax.ts";
 
 const SERVICE_ROLE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
 const MAX_FIELD = 6000;
@@ -218,6 +219,15 @@ Deno.serve(
             if (f.shell === "interview" && history.filter((m) => m.role === "user").length < 2 && !inputs.trim()) {
               return json({ error: "Answer a few questions first." }, 400);
             }
+            if (toolId === TAX_APP) {
+              return await taxFinal({
+                inputs: body.inputs,
+                context,
+                images: imgs,
+                model: spec.model,
+                instruction: typeof body.previous === "string" && body.instruction ? String(body.instruction) : undefined,
+              });
+            }
             const text = [
               inputs ? `What the customer told us:\n${inputs}` : "",
               history.length ? `Interview with the customer (their own words; keep their voice and details):\n${transcript(history)}` : "",
@@ -284,6 +294,10 @@ Deno.serve(
             const previous = typeof body.previous === "string" ? body.previous.slice(0, 40_000) : "";
             if (!sectionName) return json({ error: "Pick a section to regenerate." }, 400);
             if (!previous.trim()) return json({ error: "Make the result once first." }, 400);
+            if (toolId === TAX_APP) {
+              const refusal = taxSectionRefusal(sectionName);
+              if (refusal) return refusal;
+            }
             const shape = f.sections?.find((s) => s.toLowerCase().startsWith(sectionName.toLowerCase())) ?? sectionName;
             const instruction = typeof body.instruction === "string" ? body.instruction.trim().slice(0, 300) : "";
             const prompt = [
@@ -297,6 +311,10 @@ Deno.serve(
               .join("\n\n");
             const out = await chat([{ role: "system", content: system }, { role: "user", content: prompt }], { model: spec.model, maxTokens: 2500 });
             if (!out || !out.trim()) return json({ error: "No result came back. Please try again. You were not charged." }, 502);
+            if (toolId === TAX_APP) {
+              const rejection = taxSectionRejection(out, previous);
+              if (rejection) return rejection;
+            }
             return json({ ok: true, output: out.trim() });
           }
 

@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { cn } from "@/lib/utils";
-import { FOCUS_RING } from "./styles";
+import { FOCUS_RING, gradientInk } from "./styles";
 
 /**
  * The modern catalogue card: a picture fills the card, a number and a chip sit on top, and a dark
@@ -27,6 +27,7 @@ export function ShowcaseCard({
   actionTo,
   label,
   size = "md",
+  chipRow = "overlay",
   className,
 }: {
   media: ReactNode;
@@ -43,8 +44,12 @@ export function ShowcaseCard({
   /** Accessible name of the card. */
   label: string;
   size?: "md" | "lg";
+  /** "header": the number and chip get their own solid row and the picture starts below it, for
+   *  pictures (design screenshots) whose own heading sits right at the top. */
+  chipRow?: "overlay" | "header";
   className?: string;
 }) {
+  const header = chipRow === "header";
   const split = !!to && !!actionTo;
   const still = !onOpen && !to;
   const actionClass = still
@@ -61,10 +66,21 @@ export function ShowcaseCard({
     <>
       {/* The rows have no z-index on purpose: they paint over the picture in source order, and the
           card link (z-20) and its button (z-30) stay in one stacking context so the button stays clickable. */}
-      <div className="pointer-events-none absolute inset-0">{media}</div>
-      <div className="relative flex items-center justify-between gap-2 p-3">
+      <div className={cn("pointer-events-none absolute inset-x-0 bottom-0", header ? "top-11" : "top-0")}>{media}</div>
+      <div
+        className={cn(
+          "relative flex items-center justify-between gap-2",
+          header ? "h-11 shrink-0 border-b border-zinc-200 bg-white px-3 dark:border-zinc-800 dark:bg-zinc-900" : "p-3",
+        )}
+      >
         {rank != null ? (
-          <span className={cn("inline-flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br font-display text-xs font-bold text-white shadow-soft", gradient)}>
+          <span
+            className={cn(
+              "inline-flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br font-display text-xs font-bold shadow-soft",
+              gradientInk(gradient) === "dark" ? "text-zinc-950" : "text-white",
+              gradient,
+            )}
+          >
             #{rank}
           </span>
         ) : (
@@ -72,7 +88,7 @@ export function ShowcaseCard({
         )}
         {chip && <span className="truncate rounded-full bg-zinc-950/75 px-2 py-0.5 text-[11px] font-semibold text-white backdrop-blur-sm">{chip}</span>}
       </div>
-      <div className="relative flex items-end justify-between gap-2 bg-gradient-to-t from-zinc-950 via-zinc-950/90 via-40% to-transparent p-3.5 pt-14 text-white">
+      <div className="relative flex items-end justify-between gap-2 bg-gradient-to-t from-zinc-950 via-zinc-950 via-50% to-transparent p-3.5 pt-14 text-white">
         <div className="min-w-0">
           {price && <span className="block text-[10px] font-bold text-amber-300">{price}</span>}
           <h3 className={cn("line-clamp-2 font-display font-bold leading-snug", size === "lg" ? "text-base" : "text-sm")}>{title}</h3>

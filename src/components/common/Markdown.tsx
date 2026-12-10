@@ -1,3 +1,4 @@
+import { Children, isValidElement, type ReactNode } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { cn } from "@/lib/utils";
@@ -12,6 +13,15 @@ export function safeHref(href?: string): string | undefined {
   if (/^(https?:|mailto:|tel:)/i.test(h) || h.startsWith("/") || h.startsWith("#")) return h;
   return undefined;
 }
+
+/** The plain text inside rendered Markdown children. */
+const textOf = (n: ReactNode): string =>
+  Children.toArray(n)
+    .map((c) => (typeof c === "string" || typeof c === "number" ? String(c) : isValidElement(c) ? textOf((c.props as { children?: ReactNode }).children) : ""))
+    .join("");
+
+/** A table cell holding an amount or a figure ("−₹50,000", "₹1,70,560", "12.5%"). */
+const FIGURE = /^[\s(−\-+]*(₹|rs\.?|inr|\$)?\s*[\d,]+(\.\d+)?\s*(%|x|×|cr|lakh|k)?\)?$/i;
 
 export function Markdown({ children, className }: { children: string; className?: string }) {
   return (
@@ -39,6 +49,18 @@ export function Markdown({ children, className }: { children: string; className?
               </a>
             );
           },
+          // Figures stay on one line ("−₹6,05,000" never splits after the sign); text cells wrap.
+          td: ({ node, children: c, className, ...props }) => (
+            <td {...props} className={cn(className, FIGURE.test(textOf(c).trim()) && "whitespace-nowrap")}>
+              {c}
+            </td>
+          ),
+          // A "> " quote is a highlighted callout (a report's verdict), as in the PDF's tinted box.
+          blockquote: ({ children: c }) => (
+            <div className="not-prose my-3 rounded-xl border border-amber-300/70 border-l-4 border-l-amber-500 bg-amber-50 px-4 py-3 text-sm leading-relaxed text-zinc-900 dark:border-amber-800/60 dark:bg-amber-950/40 dark:text-amber-50 [&_p]:my-0.5 [&_strong]:font-bold">
+              {c}
+            </div>
+          ),
           // Wide tables scroll sideways on phones instead of stretching the page.
           table: ({ children: c }) => (
             <div className="overflow-x-auto">

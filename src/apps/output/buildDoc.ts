@@ -15,8 +15,12 @@ export function letterheadFrom(p: WorkspaceProfile): Letterhead | undefined {
   return { name, tagline: p.industry?.trim() || undefined, lines };
 }
 
-/** First one or two sentences of the first paragraph: the line under a report's title. */
+/** First one or two sentences of the first paragraph: the line under a report's title. A report that
+ *  opens with a highlighted "> " verdict uses that verdict's first line instead. */
 function summaryOf(blocks: PdfBlock[]): string | undefined {
+  const first = blocks[0];
+  const lead = first?.t === "box" ? (first.blocks.find((b) => b.t === "p") as { text: string } | undefined) : undefined;
+  if (lead?.text.trim()) return plainLine(lead.text.split("\n")[0]);
   const p = blocks.find((b) => b.t === "p") as { text: string } | undefined;
   if (!p) return undefined;
   const text = plainLine(p.text.replace(/\n/g, " "));

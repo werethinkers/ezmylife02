@@ -1,10 +1,11 @@
-import { useRef, useState } from "react";
+import { Suspense, lazy, useRef, useState } from "react";
 import { FileAudio, FileText, Image as ImageIcon, Loader2, Paperclip, RotateCcw, Sparkles, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Progress } from "@/components/ui/progress";
 import { useToolsCatalog } from "@/hooks/useToolsCatalog";
+import { cn } from "@/lib/utils";
 import { AppShell } from "../shell/AppShell";
 import { HistoryList } from "../shell/HistoryList";
 import { StepLabel } from "../shell/StepLabel";
@@ -13,7 +14,7 @@ import { imageToDataUrl, openPdf, pdfPageImage, pdfPageText, slug } from "../lib
 import type { FormValues } from "../types";
 import type { AnalyseDef } from "../flagship/types";
 import { runFlagship } from "../flagship/api";
-import { FieldGrid, ResultView, YouGet, card, emptyValues, inputsOf, missingFields } from "../flagship/parts";
+import { FieldGrid, ResultView, YouGet, card, emptyValues, inputsOf, missingFields, moneyErrors } from "../flagship/parts";
 import { OutputChoice } from "../output/OutputChoice";
 import { useResults } from "../flagship/useResults";
 
@@ -24,6 +25,11 @@ interface Item {
   data: string;
   note?: string;
 }
+
+const TaxForm = lazy(() => import("../flagship/TaxForm"));
+const TaxLivePanel = lazy(() => import("../flagship/TaxForm").then((m) => ({ default: m.TaxLivePanel })));
+const TaxReportPitch = lazy(() => import("../flagship/TaxForm").then((m) => ({ default: m.TaxReportPitch })));
+const TAX_APP = "income-tax-regime-planner";
 
 const TEXT_BUDGET = 110_000; // characters of document text sent (~28k tokens)
 const MAX_PICS = 8;
@@ -120,7 +126,12 @@ export default function AnalyseApp({ toolId, def }: { toolId: string; def: Analy
   const totalText = textItems.reduce((n, i) => n + i.data.length, 0) + pasted.length;
   const hasInput = items.some((i) => i.data) || pasted.trim().length > 0;
 
+  const isTax = toolId === TAX_APP;
+  const badAmounts = moneyErrors(def.fields, values);
+  const hasBadAmounts = Object.keys(badAmounts).length > 0;
+
   const run = async (instruction?: string) => {
+    if (hasBadAmounts) return toast.error("Fix the amounts marked in red first.");
     const miss = missingFields(def.fields, values);
     if (miss.length) return toast.error(`Please fill: ${miss.map((f) => f.label).join(", ")}`);
     if (def.upload.required && !hasInput) return toast.error(`Add ${def.upload.label.toLowerCase()} first.`);
@@ -207,12 +218,27 @@ export default function AnalyseApp({ toolId, def }: { toolId: string; def: Analy
             {totalText > TEXT_BUDGET && <p className="mt-2 text-[11px] text-amber-600">Long documents: about the first {Math.round(TEXT_BUDGET / 1000)}k characters are read.</p>}
             {def.fields.length > 0 && (
               <div className="mt-5 border-t-2 border-ink/10 pt-4">
-                <FieldGrid toolId={toolId} fields={def.fields} values={values} onChange={setValues} sample={def.sample} disabled={!!busy} />
+                {isTax ? (
+                  <Suspense fallback={null}>
+                    <TaxForm toolId={toolId} fields={def.fields} values={values} onChange={setValues} sample={def.sample} disabled={!!busy} errors={badAmounts} />
+                  </Suspense>
+                ) : (
+                  <FieldGrid toolId={toolId} fields={def.fields} values={values} onChange={setValues} sample={def.sample} disabled={!!busy} errors={badAmounts} />
+                )}
               </div>
+            )}
+            {isTax && (
+              <Suspense fallback={null}>
+                <div className="mt-5 space-y-3">
+                  {/* Below lg the preview sits here, above the button; at lg+ it is the sticky sidebar until a report exists. */}
+                  <TaxLivePanel values={values} className={cn(!r.output && "lg:hidden")} />
+                  <TaxReportPitch credits={def.credits} />
+                </div>
+              </Suspense>
             )}
             <OutputChoice toolId={toolId} className="mt-5" />
             <div className="mt-5 flex flex-wrap items-center gap-2">
-              <Button type="submit" className="gap-2" disabled={!!busy || !!reading}>
+              <Button type="submit" className="gap-2" disabled={!!busy || !!reading || hasBadAmounts}>
                 {busy === "final" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
                 {def.cta} · {def.credits} credits
               </Button>
@@ -246,7 +272,14 @@ export default function AnalyseApp({ toolId, def }: { toolId: string; def: Analy
         </div>
         <div id={`${toolId}-output`} className="min-w-0 scroll-mt-24">
           {busy === "final" || !r.output ? (
-            <YouGet items={def.youGet} working={busy === "final"} />
+            <div className="space-y-4 lg:sticky lg:top-24">
+              {isTax && (
+                <Suspense fallback={null}>
+                  <TaxLivePanel values={values} className="hidden lg:block" />
+                </Suspense>
+              )}
+              <YouGet items={def.youGet} working={busy === "final"} title={isTax ? `What the ${def.credits}-credit report adds` : undefined} />
+            </div>
           ) : (
             <ResultView
               toolId={toolId}

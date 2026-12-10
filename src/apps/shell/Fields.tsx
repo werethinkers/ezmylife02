@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -21,6 +22,8 @@ export function FieldInput({
   hintClassName,
   variant = "block",
   error,
+  labelAside,
+  note,
 }: {
   field: Field;
   value: string | Rows | undefined;
@@ -36,6 +39,10 @@ export function FieldInput({
   /** Shown under the field in red, with the control outlined to match — set only once the person
    * has tried to move on, so a blank required field isn't shown as "wrong" before they've touched it. */
   error?: string;
+  /** Shown at the end of the label row (a helper button, a badge). */
+  labelAside?: ReactNode;
+  /** Shown under the field, above any error (a live hint). */
+  note?: ReactNode;
 }) {
   const id = `${idPrefix}-${field.key.replace(/\W+/g, "-")}`;
   const t = field.type ?? "text";
@@ -53,10 +60,13 @@ export function FieldInput({
 
   return (
     <div className={cn("space-y-1.5", field.half ? "sm:col-span-1" : "sm:col-span-2")}>
-      <Label htmlFor={id} className={cn("text-sm font-semibold", lblCls)}>
-        {field.label}
-        {field.required && <span className="ml-0.5 text-destructive">*</span>}
-      </Label>
+      <div className="flex flex-wrap items-end justify-between gap-x-2 gap-y-1">
+        <Label htmlFor={id} className={cn("text-sm font-semibold", lblCls)}>
+          {field.label}
+          {field.required && <span className="ml-0.5 text-destructive">*</span>}
+        </Label>
+        {labelAside}
+      </div>
       {t === "textarea" ? (
         <Textarea
           id={id}
@@ -70,7 +80,9 @@ export function FieldInput({
           aria-describedby={errorId}
         />
       ) : t === "select" ? (
-        <Select value={str || undefined} onValueChange={(v) => onChange(v)}>
+        // Always controlled ("" shows the placeholder), and remounted when cleared: an `undefined`
+        // value would leave Radix showing the last choice after the form state was reset.
+        <Select key={str ? "set" : "empty"} value={str} onValueChange={(v) => onChange(v)}>
           <SelectTrigger id={id} className={ctrlCls} aria-invalid={!!error} aria-describedby={errorId}>
             <SelectValue placeholder={field.placeholder ?? "Choose…"} />
           </SelectTrigger>
@@ -121,6 +133,9 @@ export function FieldInput({
           id={id}
           type={t === "number" || t === "money" ? "number" : t === "date" ? "date" : "text"}
           inputMode={t === "number" || t === "money" ? "decimal" : undefined}
+          // Rupees can have paise: the default step of 1 makes the browser refuse 50000.50 on submit.
+          step={t === "money" || t === "number" ? "any" : undefined}
+          min={t === "money" ? 0 : undefined}
           value={str}
           placeholder={field.placeholder}
           maxLength={field.maxLength}
@@ -140,6 +155,7 @@ export function FieldInput({
           {counter}
         </div>
       )}
+      {note}
       {error && (
         <p id={errorId} role="alert" className="text-xs font-medium text-destructive">
           {error}

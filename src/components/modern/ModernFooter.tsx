@@ -19,7 +19,7 @@ export function ModernFooter() {
     { title: "Company", links: FOOTER_COMPANY_LINKS },
   ];
   return (
-    <footer className="border-t border-zinc-200 py-10 text-xs text-zinc-500 dark:border-zinc-800 dark:text-zinc-400">
+    <footer className="border-t border-zinc-200 pb-36 pt-10 text-xs md:pb-24 text-zinc-500 dark:border-zinc-800 dark:text-zinc-400">
       <div className={CONTAINER}>
         <div className="grid grid-cols-2 gap-x-6 gap-y-8 md:grid-cols-3 lg:grid-cols-5">
           {columns.map((c) => (

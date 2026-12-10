@@ -5887,6 +5887,17 @@ export const API_CATALOG: Record<string, ApiApp> = {
   "cta": "Make my report",
   "fields": [
    {
+    "key": "fy",
+    "label": "Financial year",
+    "type": "select",
+    "required": true,
+    "options": [
+     "FY 2026-27 (AY 2027-28)",
+     "FY 2025-26 (AY 2026-27)"
+    ],
+    "default": "FY 2026-27 (AY 2027-28)"
+   },
+   {
     "key": "age",
     "label": "Age",
     "type": "select",
@@ -5900,62 +5911,118 @@ export const API_CATALOG: Record<string, ApiApp> = {
    {
     "key": "salary",
     "label": "Gross salary for the year (₹)",
-    "type": "money"
-   },
-   {
-    "key": "standard",
-    "label": "Standard deduction on salary (₹), if known",
     "type": "money",
-    "help": "Check the current amount for each regime on incometax.gov.in"
+    "help": "Include any employer NPS contribution. Pension from a former employer counts as salary."
    },
    {
     "key": "other",
-    "label": "Other income: interest, rent, freelance (₹)",
+    "label": "Other income: interest, rent, freelance, business (₹)",
     "type": "money"
+   },
+   {
+    "key": "noStd",
+    "label": "Not salaried",
+    "type": "chips",
+    "options": [
+     "Not salaried (no standard deduction)"
+    ],
+    "help": "Tick only if the amount above is not from an employer or a pension."
    },
    {
     "key": "hra",
     "label": "HRA exemption you can claim (₹)",
-    "type": "money"
+    "type": "money",
+    "help": "Old regime only."
    },
    {
     "key": "c80",
-    "label": "80C investments (₹)",
-    "type": "money"
+    "label": "80C investments: PF, PPF, ELSS, life cover, tuition (₹)",
+    "type": "money",
+    "help": "Old regime only. Limit ₹1,50,000."
    },
    {
     "key": "d80",
-    "label": "80D health insurance (₹)",
-    "type": "money"
+    "label": "80D health insurance: self and family (₹)",
+    "type": "money",
+    "help": "Old regime only."
+   },
+   {
+    "key": "d80Parents",
+    "label": "80D health insurance: parents (₹)",
+    "type": "money",
+    "help": "Old regime only."
+   },
+   {
+    "key": "parentsAge",
+    "label": "Parents' age",
+    "type": "select",
+    "options": [
+     "Below 60",
+     "60 or above"
+    ]
    },
    {
     "key": "homeInterest",
-    "label": "Home loan interest (₹)",
-    "type": "money"
+    "label": "Home loan interest, self-occupied house (₹)",
+    "type": "money",
+    "help": "Old regime only, section 24(b)."
    },
    {
-    "key": "nps",
-    "label": "NPS contributions (₹)",
+    "key": "npsOwn",
+    "label": "Own NPS u/s 80CCD(1B) (₹)",
     "type": "money",
-    "help": "Say if it is your own or your employer's"
+    "help": "Up to ₹50,000. Old regime only."
+   },
+   {
+    "key": "npsEmployer",
+    "label": "Employer NPS u/s 80CCD(2) (₹)",
+    "type": "money",
+    "help": "Both regimes. Private sector: up to 10% of basic + DA (old) or 14% (new)."
+   },
+   {
+    "key": "e80",
+    "label": "Education loan interest, 80E (₹)",
+    "type": "money",
+    "help": "Old regime only."
+   },
+   {
+    "key": "name",
+    "label": "Your name (for the employer letter)",
+    "type": "text",
+    "help": "Optional. Goes on the ready-to-sign letter in the report."
+   },
+   {
+    "key": "employer",
+    "label": "Employer / company name",
+    "type": "text"
+   },
+   {
+    "key": "empId",
+    "label": "Employee ID",
+    "type": "text"
    },
    {
     "key": "more",
     "label": "Anything else",
     "type": "textarea",
-    "placeholder": "e.g. Education loan interest, donations, capital gains"
+    "placeholder": "e.g. capital gains, donations (mentioned in the advice, not included in the tax worked out)"
    }
   ],
   "sample": {
+   "fy": "FY 2026-27 (AY 2027-28)",
    "age": "Below 60",
    "salary": "1850000",
-   "standard": "",
    "other": "45000",
    "hra": "180000",
    "c80": "150000",
    "d80": "25000",
+   "d80Parents": "",
+   "parentsAge": "",
    "homeInterest": "200000",
-   "nps": "50000 own",
+   "npsOwn": "50000",
+   "npsEmployer": "",
+   "e80": "",
+   "noStd": "",
    "more": ""
   }
  },

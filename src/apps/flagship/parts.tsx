@@ -49,6 +49,19 @@ export const missingFields = (fields: Field[], v: FormValues) =>
 
 export const inputsOf = (fields: Field[], v: FormValues) => serializeValues(fields, v);
 
+/** Money fields holding a negative or non-numeric value, with the message to show under each. Blank is fine. */
+export function moneyErrors(fields: Field[], v: FormValues): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const f of fields) {
+    const raw = v[f.key];
+    if (f.type !== "money" || typeof raw !== "string" || !raw.trim()) continue;
+    const t = raw.replace(/[\s,₹]/g, "");
+    if (t.startsWith("-")) out[f.key] = "Can't be negative.";
+    else if (!/^\d+(\.\d+)?$|^\.\d+$/.test(t)) out[f.key] = "Enter a number, like 50000 or 50000.50.";
+  }
+  return out;
+}
+
 /** A grid of form fields, with "Fill in an example". */
 export function FieldGrid({
   toolId,
@@ -57,6 +70,7 @@ export function FieldGrid({
   onChange,
   sample,
   disabled,
+  errors,
 }: {
   toolId: string;
   fields: Field[];
@@ -64,13 +78,14 @@ export function FieldGrid({
   onChange: (v: FormValues) => void;
   sample?: FormValues;
   disabled?: boolean;
+  errors?: Record<string, string>;
 }) {
   if (!fields.length) return null;
   return (
     <div>
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         {fields.map((f) => (
-          <FieldInput key={f.key} field={f} idPrefix={toolId} value={values[f.key]} onChange={(x) => onChange({ ...values, [f.key]: x })} />
+          <FieldInput key={f.key} field={f} idPrefix={toolId} value={values[f.key]} onChange={(x) => onChange({ ...values, [f.key]: x })} error={errors?.[f.key]} />
         ))}
       </div>
       {sample && (

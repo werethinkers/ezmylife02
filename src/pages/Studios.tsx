@@ -1,6 +1,6 @@
 import { useEffect, useMemo } from "react";
 import { Link, useLocation, useSearchParams } from "react-router-dom";
-import { ArrowRight, FileCheck2, HardHat, ListChecks, MessageSquareText, Package, ScanEye } from "lucide-react";
+import { ArrowRight, FileCheck2, HardHat, ListChecks, MessageSquareText, Package, ScanEye, Search, X } from "lucide-react";
 import { PageSeo } from "@/components/seo/PageSeo";
 import { useToolsCatalog, type CatalogTool } from "@/hooks/useToolsCatalog";
 import { useAppCountLabel } from "@/lib/appCount";
@@ -112,8 +112,31 @@ const Studios = () => {
     [byId],
   );
   const popular = useMemo(() => POPULAR_STUDIO_IDS.map((id) => byId.get(id)).filter((x): x is CatalogTool => !!x), [byId]);
-  const total = groups.reduce((n, g) => n + g.tools.length, 0);
+  // The live Sites studios count too, so the group pills always add up to the "All" pill.
+  const liveSites = SITES.filter((s) => s.to);
+  const total = groups.reduce((n, g) => n + g.tools.length, 0) + liveSites.length;
   const label = roundedLabel(total);
+
+  const q = params.get("q") ?? "";
+  const query = q.trim().toLowerCase();
+  const results = useMemo(
+    () =>
+      query
+        ? groups.flatMap((g) => g.tools).filter((t) => `${t.name} ${t.description} ${t.category} ${(t.tool_types ?? []).join(" ")}`.toLowerCase().includes(query))
+        : [],
+    [groups, query],
+  );
+  const siteResults = query ? SITES.filter((s) => `${s.name} ${s.get} sites`.toLowerCase().includes(query)) : [];
+  const setQuery = (v: string) =>
+    setParams(
+      (p) => {
+        const n = new URLSearchParams(p);
+        if (v) n.set("q", v);
+        else n.delete("q");
+        return n;
+      },
+      { replace: true },
+    );
 
   // ?tab=<group id> or ?tab=sites shows one group; no tab shows everything.
   const tabParam = params.get("tab");
@@ -153,6 +176,28 @@ const Studios = () => {
             eyebrow={total > 0 ? `${label} guided studios` : "Guided studios"}
             title="Studios"
             line="Big jobs, finished for you. A business plan, catalogue photos, a resume, a tax plan, a family book, and now your sites. Answer a few questions and a studio does the whole job, step by step."
+            aside={
+              <form className="relative" role="search" onSubmit={(e) => e.preventDefault()}>
+                <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400" aria-hidden />
+                <input
+                  value={q}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder="Search: business plan, resume…"
+                  aria-label="Search studios"
+                  className="w-full rounded-xl border border-zinc-200 bg-white py-2.5 pl-10 pr-10 text-base placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-orange-500 sm:text-sm dark:border-zinc-800 dark:bg-zinc-900"
+                />
+                {q && (
+                  <button
+                    type="button"
+                    onClick={() => setQuery("")}
+                    aria-label="Clear search"
+                    className={cn("absolute right-2 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-lg text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800", FOCUS_RING)}
+                  >
+                    <X className="h-4 w-4" aria-hidden />
+                  </button>
+                )}
+              </form>
+            }
           >
             <div className="mt-5 flex flex-wrap items-center gap-3">
               <a href="#all" className={BTN_PRIMARY}>
@@ -192,12 +237,51 @@ const Studios = () => {
                 </button>
               ))}
               <button type="button" aria-pressed={tab === "sites"} onClick={() => pick("sites")} className={pillClass(tab === "sites")}>
-                Sites <span className="opacity-70">(1 + 2 soon)</span>
+                Sites <span className="opacity-70">({liveSites.length} + {SITES.length - liveSites.length} soon)</span>
               </button>
             </div>
 
             {groups.length === 0 && <EmptyState message="Studios are being added. Check back soon." />}
 
+            {query ? (
+              <section aria-live="polite">
+                <SectionHead
+                  className="mb-5"
+                  title={
+                    <>
+                      Results for “{q.trim()}” <span className="text-base font-normal text-zinc-500 dark:text-zinc-400">({results.length + siteResults.length})</span>
+                    </>
+                  }
+                  action={
+                    <button type="button" onClick={() => setQuery("")} className={BTN_OUTLINE}>
+                      Clear search
+                    </button>
+                  }
+                />
+                {results.length + siteResults.length > 0 ? (
+                  <div className={GRID}>
+                    {results.map((t) => (
+                      <ToolCard key={t.id} tool={t} chip={STUDIO_TABS.find((x) => x.ids.includes(t.id))?.label ?? "Studio"} size="lg" />
+                    ))}
+                    {siteResults.map((s) => (
+                      <ShowcaseCard
+                        key={s.name}
+                        media={<SiteMedia Icon={s.Icon} get={s.get} gradient={s.gradient} />}
+                        title={s.name}
+                        chip={s.to ? "Live" : "Coming soon"}
+                        action={s.to ? "Open" : "Soon"}
+                        to={s.to}
+                        label={s.to ? `${s.name}: open the studio` : `${s.name}, coming soon`}
+                        size="lg"
+                      />
+                    ))}
+                  </div>
+                ) : (
+                  <EmptyState message="No studios match that search." action="Clear search" onAction={() => setQuery("")} />
+                )}
+              </section>
+            ) : (
+            <>
             {!tab && popular.length >= 3 && (
               <section aria-labelledby="popular-h">
                 <SectionHead id="popular-h" className="mb-5" eyebrow="The studios people open first" title="Start with a favourite" />
@@ -215,6 +299,8 @@ const Studios = () => {
               ))}
 
             {(!tab || tab === "sites") && <SitesSection />}
+            </>
+            )}
           </div>
         </div>
 

@@ -30,7 +30,7 @@ export const NAV_SECTIONS: NavSection[] = [
 
 /** The pages under "Earn with us". The header shows them as a small menu, the phone menu as a group. */
 export const EARN_LINKS: { to: string; label: string; line: string; Icon: LucideIcon; color: string }[] = [
-  { to: "/creators", label: "For creators", line: "Share Ezyourlife and earn on every sale you bring.", Icon: Megaphone, color: "hsl(var(--pink))" },
+  { to: "/creators", label: "For creators", line: "Share EZYOURLIFE and earn on every sale you bring.", Icon: Megaphone, color: "hsl(var(--pink))" },
   { to: "/list-your-app", label: "List your app", line: "Put your web app in our store and earn a share when people use it.", Icon: Boxes, color: "hsl(var(--teal))" },
 ];
 
@@ -60,7 +60,7 @@ export const FOOTER_SPECIAL_LINKS: FooterLink[] = [
   { to: "/startup-analyser", label: "Startup Analyser" },
   { to: "/meet-nudge", label: "Meet Nudge — save people you meet" },
   { to: "/notebook", label: "Speedy Notebook" },
-  { to: "/promptmaster", label: "Prompt Master" },
+  { to: "/promptmaster", label: "PromptMaster AI" },
   { to: "/google-business", label: "Google Business kit" },
 ];
 

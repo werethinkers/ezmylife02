@@ -17,7 +17,7 @@ import { buildBrandAssetsZip } from "../output/assetPack";
 import { markdownToBlocks } from "../output/markdown";
 import { extractPalette } from "../output/palette";
 import { useToolsCatalog } from "@/hooks/useToolsCatalog";
-import { downloadText, downloadWord } from "../lib/files";
+import { downloadText, downloadWord, forWhatsApp } from "../lib/files";
 import { useWorkspace } from "../lib/workspace";
 import { useOutputChoice } from "../output/choice";
 import { docFromText } from "../output/buildDoc";
@@ -146,7 +146,7 @@ export function OutputPanel({
   };
 
   const whatsapp = () => {
-    const plain = text.replace(/\*\*(.+?)\*\*/g, "*$1*").replace(/^#+\s*/gm, "").slice(0, 3500);
+    const plain = forWhatsApp(text).slice(0, 3500);
     window.open(`https://wa.me/?text=${encodeURIComponent(plain)}`, "_blank", "noopener,noreferrer");
   };
 

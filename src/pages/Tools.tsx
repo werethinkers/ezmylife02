@@ -8,7 +8,6 @@ import { useRecentTools } from "@/hooks/useRecentTools";
 import { useAuth } from "@/contexts/AuthContext";
 import { useAppCountLabel } from "@/lib/appCount";
 import { GOALS_WITH_MORE, KIND_TEXT, byCategoryOrder, categoriesOf, categoryInfo, goalById, type GoalId } from "@/data/goals";
-import { STUDIO_IDS } from "@/data/studios";
 import { hasTag, tagCounts } from "@/lib/catalogTags";
 import { cn } from "@/lib/utils";
 import { seoFor } from "@/lib/seo/pages";
@@ -20,7 +19,7 @@ import { ToolCard } from "@/components/modern/ToolCard";
 import { DesignCard } from "@/components/modern/DesignCard";
 import { toDesignLite } from "@/components/modern/designLite";
 import { EmptyState, PageHeader, SectionHead } from "@/components/modern/ui";
-import { BTN_OUTLINE, FOCUS_RING, CONTAINER, GOAL_GRADIENT, pillClass, subPillClass } from "@/components/modern/styles";
+import { BTN_OUTLINE, FOCUS_RING, CONTAINER, GOAL_GRADIENT, pillClass, subPillClass, toolChip } from "@/components/modern/styles";
 
 const PER_CATEGORY = 8;
 /** Filter-by-type chips shown before "Show more". */
@@ -90,47 +89,53 @@ const Tools = () => {
     [byCategory],
   );
 
+  const activeGoal = category ? goalById(categoryInfo(category).goal) : goalById(goalId);
+  const inScope = (t: CatalogTool) => {
+    const cats = categoriesOf(t);
+    if (category) return cats.includes(category);
+    if (activeGoal) return cats.some((c) => categoryInfo(c).goal === activeGoal.id);
+    return true;
+  };
+
+  // The search stays inside the goal or category that is on, so the highlighted pill and the results agree.
   const query = q.trim().toLowerCase();
   const results = useMemo(
     () =>
       query
-        ? shown.filter((t) => `${t.name} ${t.description} ${categoriesOf(t).join(" ")} ${(t.tool_types ?? []).join(" ")}`.toLowerCase().includes(query))
+        ? shown.filter((t) => inScope(t) && `${t.name} ${t.description} ${categoriesOf(t).join(" ")} ${(t.tool_types ?? []).join(" ")}`.toLowerCase().includes(query))
         : [],
-    [shown, query],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [shown, query, category, activeGoal],
   );
-  // Websites, cards and invites are found by the same search, so nothing in the store is hidden from it.
+  // Websites, cards and invites are found by the same search when no app filter is on, so nothing in the store is hidden from it.
+  const scoped = !!(activeGoal || category || typeKey);
   const designResults = useMemo(
     () =>
-      query && !typeKey
+      query && !scoped
         ? designs
             .filter((l) => `${l.product.name} ${l.product.tagline ?? ""} ${l.product.category} ${DESIGN_CATEGORIES.find((c) => c.id === l.product.category)?.name ?? ""}`.toLowerCase().includes(query))
             .map(toDesignLite)
         : [],
-    [designs, query, typeKey],
+    [designs, query, scoped],
   );
   // Same picks as the home page's top ten (src/data/placements.ts).
   const hot = useMemo(() => placedIn(live, "home-start"), [live]);
-
-  const activeGoal = category ? goalById(categoryInfo(category).goal) : goalById(goalId);
   const visibleGoals = activeGoal ? goals.filter((g) => g.goal.id === activeGoal.id) : goals;
   const catInfo = category ? categoryInfo(category) : null;
   const catTools = category ? byCategory.get(category) ?? [] : [];
 
   // The "type" chips: tags of the apps in the current goal or category, so every chip leads somewhere.
+  // A tag named like a category already in the row above is left out, so one name never shows twice.
   const tagOptions = useMemo(() => {
-    const inScope = live.filter((t) => {
-      const cats = categoriesOf(t);
-      if (category) return cats.includes(category);
-      if (activeGoal) return cats.some((c) => categoryInfo(c).goal === activeGoal.id);
-      return true;
-    });
-    return tagCounts(inScope).filter((x) => x.count >= TAG_MIN_APPS || x.key === typeKey);
-  }, [live, category, activeGoal, typeKey]);
+    const catNames = new Set((activeGoal ? goals.find((g) => g.goal.id === activeGoal.id)?.cats ?? [] : []).map(([c]) => c.toLowerCase()));
+    return tagCounts(live.filter(inScope)).filter((x) => (x.count >= TAG_MIN_APPS || x.key === typeKey) && !catNames.has(x.label.toLowerCase()));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [live, category, activeGoal, typeKey, goals]);
   const tagsVisible = allTags ? tagOptions : tagOptions.slice(0, TAGS_SHOWN);
 
-  const chipFor = (t: CatalogTool) => (STUDIO_IDS.has(t.id) ? "Studio" : t.category);
+  const chipFor = toolChip;
   // Under a category heading the category chip would repeat on every card; only studios keep a chip there.
-  const chipInCategory = (t: CatalogTool) => (STUDIO_IDS.has(t.id) ? "Studio" : "");
+  const chipInCategory = (t: CatalogTool) => (toolChip(t) === "Studio" ? "Studio" : "");
 
   const searchBox = (
     <form className="relative" role="search" onSubmit={(e) => e.preventDefault()}>
@@ -138,7 +143,7 @@ const Tools = () => {
       <input
         value={q}
         onChange={(e) => set({ q: e.target.value || null })}
-        placeholder="Search apps: invoice, passport photo, salary…"
+        placeholder={category || activeGoal ? `Search in ${category ?? activeGoal?.name}` : "Search: invoice, passport photo…"}
         aria-label="Search apps"
         className="w-full rounded-xl border border-zinc-200 bg-white py-2.5 pl-10 pr-10 text-base placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-orange-500 sm:text-sm dark:border-zinc-800 dark:bg-zinc-900"
       />
@@ -284,13 +289,21 @@ const Tools = () => {
                 className="mb-0"
                 title={
                   <>
-                    Results for “{q.trim()}” <span className="text-base font-normal text-zinc-500 dark:text-zinc-400">({results.length + designResults.length})</span>
+                    Results for “{q.trim()}”{(category || activeGoal) && ` in ${category ?? activeGoal?.name}`}{" "}
+                    <span className="text-base font-normal text-zinc-500 dark:text-zinc-400">({results.length + designResults.length})</span>
                   </>
                 }
                 action={
-                  <button type="button" onClick={() => set({ q: null })} className={BTN_OUTLINE}>
-                    Clear search
-                  </button>
+                  <div className="flex flex-wrap gap-2">
+                    {scoped && (
+                      <button type="button" onClick={() => set({ goal: null, category: null, type: null })} className={BTN_OUTLINE}>
+                        Search all apps
+                      </button>
+                    )}
+                    <button type="button" onClick={() => set({ q: null })} className={BTN_OUTLINE}>
+                      Clear search
+                    </button>
+                  </div>
                 }
               />
               {results.length > 0 && (
@@ -313,7 +326,15 @@ const Tools = () => {
                 </div>
               )}
               {results.length === 0 && designResults.length === 0 && (
-                <EmptyState message="No apps, websites or cards match that search." action="Clear search" onAction={() => set({ q: null })} />
+                scoped ? (
+                  <EmptyState
+                    message={`No apps match that search in ${category ?? activeGoal?.name ?? "this filter"}.`}
+                    action="Search all apps"
+                    onAction={() => set({ goal: null, category: null, type: null })}
+                  />
+                ) : (
+                  <EmptyState message="No apps, websites or cards match that search." action="Clear search" onAction={() => set({ q: null })} />
+                )
               )}
             </section>
           ) : category ? (

@@ -17,7 +17,7 @@ import { cn } from "@/lib/utils";
 const connectorUrl = `${import.meta.env.VITE_SUPABASE_URL ?? ""}/functions/v1/mcp`;
 
 const STEPS = [
-  { h: "Connect", d: "Add the EzYourLife connector in Claude and sign in with your Ezyourlife account." },
+  { h: "Connect", d: "Add the EZYOURLIFE connector in Claude and sign in with your EZYOURLIFE account." },
   { h: "Send", d: "Give Claude your project. It turns it into one file and sends it to us." },
   { h: "Check", d: "Our server checks the size, phone fit and listing, and you get a free live preview." },
   { h: "We review", d: "Our team tries your app, sets the credits per use and your share, and approves it." },
@@ -73,7 +73,7 @@ export default function ListYourApp() {
             <span className="text-transparent bg-clip-text bg-gradient-to-r from-orange-600 via-amber-500 to-rose-500">List it with us.</span>
           </h1>
           <p className="mt-5 max-w-2xl text-lg leading-relaxed text-zinc-600 dark:text-zinc-400">
-            Put your web app in the Ezyourlife store, next to {countLabel} business apps. People pay in credits when they use it, and you earn a share.
+            Put your web app in the EZYOURLIFE store, next to {countLabel} business apps. People pay in credits when they use it, and you earn a share.
           </p>
           <div className="mt-7 flex flex-col gap-3 sm:flex-row">
             <a href="#start" className={cn(BTN_PRIMARY, "h-12 px-6 text-base")}>
@@ -94,7 +94,7 @@ export default function ListYourApp() {
               <h2 className="text-lg font-bold">Say this to Claude</h2>
             </div>
             <p className="rounded-xl border border-zinc-200 bg-zinc-50 px-4 py-3 font-display text-lg font-bold dark:border-zinc-800 dark:bg-zinc-800/60">
-              “Put my app on EzYourLife.”
+              “Put my app on EZYOURLIFE.”
             </p>
             <p className="text-[15px] text-zinc-600 dark:text-zinc-400">
               Claude adapts the code to our rules, sends it, fills in the store listing and runs our checks. You try it, then send it for review.
@@ -150,7 +150,7 @@ export default function ListYourApp() {
           <div className="grid gap-6 lg:grid-cols-2">
             <div className={cn("flex min-w-0 flex-col gap-3 p-5 md:p-6", CARD)}>
               <h3 className="text-xl font-bold">In Claude</h3>
-              <p className="text-[15px] text-zinc-600 dark:text-zinc-400">Add this address as a connector in Claude's settings, sign in, then say “Put my app on EzYourLife”.</p>
+              <p className="text-[15px] text-zinc-600 dark:text-zinc-400">Add this address as a connector in Claude's settings, sign in, then say “Put my app on EZYOURLIFE”.</p>
               <div className="flex flex-col gap-2 rounded-xl border border-zinc-200 bg-white p-2 dark:border-zinc-800 dark:bg-zinc-900 sm:flex-row sm:items-center">
                 <code className="min-w-0 flex-1 break-all px-2 py-1 text-[13px]">{connectorUrl}</code>
                 <button

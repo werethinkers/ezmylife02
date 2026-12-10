@@ -145,7 +145,7 @@ export default function Creators() {
         <div className="min-w-0 lg:col-span-7">
           <span className="inline-flex items-center rounded-full bg-orange-100 px-3 py-1 text-[13px] font-bold text-orange-800 dark:bg-orange-950 dark:text-orange-300">For creators</span>
           <h1 className="mt-5 font-display text-[2.1rem] font-extrabold leading-[1.08] sm:text-5xl xl:text-[3.6rem]">
-            Share Ezyourlife.{" "}
+            Share EZYOURLIFE.{" "}
             <span className="text-transparent bg-clip-text bg-gradient-to-r from-orange-600 via-amber-500 to-rose-500">Earn on every sale.</span>
           </h1>
           <p className="mt-5 max-w-2xl text-lg leading-relaxed text-zinc-600 dark:text-zinc-400">

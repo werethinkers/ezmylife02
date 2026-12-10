@@ -1,4 +1,5 @@
 import { goalOf, type GoalId } from "@/data/goals";
+import { STUDIO_IDS } from "@/data/studios";
 import type { CatalogTool } from "@/hooks/useToolsCatalog";
 import { cn } from "@/lib/utils";
 
@@ -67,6 +68,14 @@ export const KIND_GRADIENT = {
 
 /** Badge and no-picture gradient for an app or studio: its goal's colour (studios span several goals). */
 export const toolGradient = (tool: Pick<CatalogTool, "category">) => GOAL_GRADIENT[goalOf(tool.category).id];
+
+/** Text colour that passes WCAG AA on a gradient: the yellow-orange "business" one needs #111111, the rest take white. */
+export const gradientInk = (gradient: string | undefined): "dark" | "light" => (gradient === GOAL_GRADIENT.business ? "dark" : "light");
+export const toolInk = (tool: Pick<CatalogTool, "category">) => gradientInk(toolGradient(tool));
+
+/** The card chip for an app: "Studio" for studios (the catalogue also has a raw lowercase "studios" category), else its category. */
+export const toolChip = (tool: Pick<CatalogTool, "id" | "category">) =>
+  STUDIO_IDS.has(tool.id) || /^studios?$/i.test(tool.category ?? "") ? "Studio" : tool.category;
 
 /** "440+" style label for a count, like the app count. */
 export const roundedLabel = (n: number) => (n >= 10 ? `${Math.floor(n / 10) * 10}+` : String(n));

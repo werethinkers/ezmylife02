@@ -14,7 +14,8 @@
     "gen:catalog": "node scripts/gen-catalog-migration.mjs",
     "preview": "vite preview",
     "ios:sync": "cap sync ios",
-    "test:business": "esbuild src/business/engine.test.ts --bundle --platform=node --format=esm --alias:@=./src --outfile=node_modules/.cache/business-test.mjs --log-level=warning && node node_modules/.cache/business-test.mjs"
+    "test:business": "esbuild src/business/engine.test.ts --bundle --platform=node --format=esm --alias:@=./src --outfile=node_modules/.cache/business-test.mjs --log-level=warning && node node_modules/.cache/business-test.mjs",
+    "test:tax": "esbuild src/lib/tax/taxEngine.test.ts --bundle --platform=node --format=esm --alias:@=./src --outfile=node_modules/.cache/tax-test.mjs --log-level=warning && node node_modules/.cache/tax-test.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^8.1.0",

@@ -71,7 +71,7 @@ export function ModernHeader({ section }: { section?: SectionId | null }) {
       </div>
 
       <header className="sticky top-0 z-40 border-b border-zinc-200/80 bg-[#F7F6F2]/85 backdrop-blur-[14px] dark:border-zinc-800/80 dark:bg-[#0F1115]/85">
-        <div className={cn(CONTAINER, "flex h-16 items-center justify-between gap-4")}>
+        <div className={cn(CONTAINER, "flex h-16 items-center justify-between gap-2 sm:gap-4")}>
           <Link to="/" aria-label="EZYOURLIFE home" className={cn("shrink-0 rounded-xl", FOCUS_RING)}>
             <ModernLogo />
           </Link>
@@ -112,7 +112,7 @@ export function ModernHeader({ section }: { section?: SectionId | null }) {
             })}
           </nav>
 
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-1.5 sm:gap-2.5">
             <button
               type="button"
               onClick={toggle}
@@ -176,7 +176,7 @@ export function ModernHeader({ section }: { section?: SectionId | null }) {
                 <Link to="/auth" className={cn("hidden rounded-xl px-3 py-2 text-sm font-semibold text-zinc-700 transition hover:text-zinc-950 sm:inline-flex dark:text-zinc-300 dark:hover:text-white", FOCUS_RING)}>
                   Sign in
                 </Link>
-                <Link to="/auth?mode=signup" className={BTN_INK}>
+                <Link to="/auth?mode=signup" className={cn(BTN_INK, "px-3 sm:px-4")}>
                   Sign up free
                 </Link>
               </>

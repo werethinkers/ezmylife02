@@ -190,7 +190,7 @@ const Home = () => {
   }, [live, inTop]);
   const cheapest = live.filter((t) => !STUDIO_IDS.has(t.id) && !inTop.has(t.id) && costOf(t.id) === 1).slice(0, 8);
   const moreTabs = [
-    { id: "new" as const, label: "New in the store", line: "The latest apps we added.", items: newest },
+    { id: "new" as const, label: "New in the store", line: "The latest apps and studios we added.", items: newest },
     { id: "cheap" as const, label: "Cheapest to run", line: "1 credit each time — less than ₹1.", items: cheapest },
   ].filter((t) => t.items.length > 0);
   const moreTab = moreTabs.find((t) => t.id === more) ?? moreTabs[0];
@@ -274,8 +274,9 @@ const Home = () => {
   };
 
   const topGrid = "grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5";
-  // Below md: a single-row snap-scroll strip so #1-#10 peek in from the right; at md+ this is the same grid as topGrid.
-  const topCarousel = "flex overflow-x-auto snap-x snap-mandatory gap-3.5 pb-3 -mx-4 px-4 no-scrollbar md:grid md:gap-4 md:pb-0 md:mx-0 md:px-0 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5";
+  // Below md: a single-row snap-scroll strip so #1-#10 peek in from the right. At md+ a grid of 2 or 5
+  // columns, never 3 or 4, so ten cards always fill whole rows.
+  const topCarousel = "flex overflow-x-auto snap-x snap-mandatory gap-3.5 pb-3 -mx-4 px-4 no-scrollbar md:grid md:gap-4 md:pb-0 md:mx-0 md:px-0 md:grid-cols-2 xl:grid-cols-5";
   const topCardClass = "min-w-[82%] shrink-0 snap-start sm:min-w-[65%] md:min-w-0 h-[230px] min-h-0 md:h-[260px]";
   // Same mobile snap-scroll treatment as the Top 10 strip above, for the "New in the store" / "Cheapest to run" shelf.
   const moreCarousel = "flex overflow-x-auto snap-x snap-mandatory gap-3.5 pb-3 scroll-px-4 -mx-4 px-4 no-scrollbar md:grid md:gap-4 md:pb-0 md:mx-0 md:px-0 md:grid-cols-2 lg:grid-cols-4";
@@ -422,7 +423,7 @@ const Home = () => {
                 {results.length ? (
                   <div className={topGrid}>
                     {results.map((t) => (
-                      <ToolCard key={t.id} tool={t} chip={STUDIO_IDS.has(t.id) ? "Studio" : t.category} />
+                      <ToolCard key={t.id} tool={t} />
                     ))}
                   </div>
                 ) : (
@@ -531,7 +532,7 @@ const Home = () => {
               />
               <div className={moreCarousel}>
                 {moreTab.items.map((t) => (
-                  <ToolCard key={t.id} tool={t} chip={STUDIO_IDS.has(t.id) ? "Studio" : t.category} className={moreCardClass} />
+                  <ToolCard key={t.id} tool={t} className={moreCardClass} />
                 ))}
               </div>
               <Link to="/ai-apps" className={cn(BTN_OUTLINE, "mt-6")}>
@@ -544,7 +545,7 @@ const Home = () => {
         {/* ───────── Earn ───────── */}
         <section id="earn" className="scroll-mt-24 border-t border-zinc-200/80 py-14 dark:border-zinc-800/80">
           <div className={CONTAINER}>
-            <SectionHead eyebrow="Earn with us" title="Earn with Ezyourlife" line="Two ways to earn from what you already have: your followers, or an app you built." />
+            <SectionHead eyebrow="Earn with us" title="Earn with EZYOURLIFE" line="Two ways to earn from what you already have: your followers, or an app you built." />
             <div className="grid gap-4 md:grid-cols-2">
               {EARN_LINKS.map((l, i) => (
                 <Link
