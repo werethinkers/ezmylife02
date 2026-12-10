@@ -154,3 +154,14 @@ export async function loadDetail(handle: string): Promise<Detail | null> {
   const all = await load();
   return all[handle] ?? null;
 }
+
+/** A person known only from the scraped profile (used when their ticket row is not in the loaded list). */
+export function stubPerson(handle: string): Person {
+  const rec = records.get(handle.toLowerCase()) ?? null;
+  return {
+    key: handle, handle, name: rec?.n ?? handle, rows: [], rec, company: "", designation: "", chapter: "", city: "",
+    wants: wantsFromCodes(rec?.codes), role: rec?.role ?? null, gender: rec?.g ?? null, domain: rec?.dom ?? null, inv: rec?.inv ?? [],
+    headline: rec?.hl ?? "", location: rec?.loc ?? "", current: rec?.cur ?? "",
+  };
+}
+const wantsFromCodes = (c: string | undefined): Meeting[] => (c ?? "").split("").filter((x): x is Meeting => "NIMS".includes(x));

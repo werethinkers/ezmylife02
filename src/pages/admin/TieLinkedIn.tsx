@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { BadgeCheck, Briefcase, Download, Globe2, HandCoins, Handshake, Loader2, Users, UserRoundCheck, X } from "lucide-react";
+import { Armchair, BadgeCheck, Briefcase, Download, Globe2, HandCoins, Handshake, Loader2, Users, UserRoundCheck, X } from "lucide-react";
 import { toast } from "sonner";
 import { Navbar } from "@/components/Navbar";
 import { PageSeo } from "@/components/seo/PageSeo";
@@ -140,6 +140,7 @@ export default function TieLinkedIn() {
               </div>
               <div className="flex flex-nowrap items-center gap-2 overflow-x-auto no-scrollbar">
                 <button type="button" onClick={exportCsv} disabled={!people.length} className="inline-flex shrink-0 items-center gap-2 rounded-full border-2 border-ink bg-card px-4 py-2 text-sm font-bold shadow-block-sm hover:bg-sun disabled:opacity-50"><Download className="h-4 w-4" />Download CSV</button>
+                <Link to="/admin/tie-linkedin/matching" className="inline-flex shrink-0 items-center gap-2 rounded-full border-2 border-ink bg-sun px-4 py-2 text-sm font-bold shadow-block-sm hover:bg-lime"><Armchair className="h-4 w-4" />Match hall</Link>
                 {isAdminUser && <Link to="/admin/tie-linkedin/review" className="inline-flex shrink-0 items-center gap-2 rounded-full border-2 border-ink bg-card px-4 py-2 text-sm font-bold shadow-block-sm hover:bg-sky"><UserRoundCheck className="h-4 w-4" />Review queue</Link>}
               </div>
             </header>

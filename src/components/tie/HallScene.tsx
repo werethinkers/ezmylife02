@@ -1,0 +1,204 @@
+import { useEffect, useRef } from "react";
+import * as THREE from "three";
+import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
+import { ROLE_HEX, TABLES, THEMES, type Theme } from "@/lib/tie/matching";
+
+/*
+ * The meeting hall in 3D: 50 round tables in 5 rows of 10, two chairs each. For the chosen slot the
+ * two people of each meeting sit down (coloured by what they are), the table top shows the kind of
+ * meeting, and the tables you are following glow. Drag to orbit, scroll to zoom, tap a table.
+ */
+
+export type Seat = { name: string; role: string };
+export type TableState = { table: number; th: Theme; a: Seat; b: Seat; rejected?: boolean; rematch?: boolean };
+export type HallView = "iso" | "top" | "floor";
+
+const COLS = 10, ROWS = 5, DX = 5.3, DZ = 5.6;
+const tablePos = (n: number) => {
+  const i = n - 1, c = i % COLS, r = Math.floor(i / COLS);
+  return new THREE.Vector3((c - (COLS - 1) / 2) * DX, 0, (r - (ROWS - 1) / 2) * DZ - 1.5);
+};
+
+function label(text: string, opts: { size?: number; bg?: string; fg?: string; round?: boolean; w?: number; h?: number } = {}) {
+  const { size = 120, bg = "#fffdf6", fg = "#14110f", round = true, w = 256, h = 256 } = opts;
+  const c = document.createElement("canvas"); c.width = w; c.height = h;
+  const g = c.getContext("2d")!;
+  g.fillStyle = bg;
+  if (round) { g.beginPath(); g.arc(w / 2, h / 2, Math.min(w, h) / 2 - 8, 0, Math.PI * 2); g.fill(); g.lineWidth = 12; g.strokeStyle = fg; g.stroke(); }
+  else { g.fillRect(0, 0, w, h); }
+  g.fillStyle = fg; g.font = `800 ${size}px Unbounded, system-ui, sans-serif`; g.textAlign = "center"; g.textBaseline = "middle";
+  g.fillText(text, w / 2, h / 2 + 6);
+  const t = new THREE.CanvasTexture(c); t.anisotropy = 4; t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+type Api = { set: (s: TableState[]) => void; follow: (t: Set<number>, sel: number | null) => void; view: (v: HallView) => void };
+
+export function HallScene({ tables, follow, selected, view, onPick, onHover, className }: {
+  tables: TableState[]; follow: Set<number>; selected: number | null; view: HallView; className?: string;
+  onPick: (table: number) => void; onHover: (table: number | null, x: number, y: number) => void;
+}) {
+  const host = useRef<HTMLDivElement>(null);
+  const api = useRef<Api | null>(null);
+  const cb = useRef({ onPick, onHover });
+  cb.current = { onPick, onHover };
+
+  useEffect(() => {
+    const el = host.current!;
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0xf6efdc);
+    scene.fog = new THREE.Fog(0xf6efdc, 70, 150);
+    const camera = new THREE.PerspectiveCamera(42, 1, 0.5, 400);
+    const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    el.appendChild(renderer.domElement);
+    renderer.domElement.style.display = "block"; renderer.domElement.style.touchAction = "none";
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true; controls.maxPolarAngle = Math.PI / 2.05; controls.minDistance = 8; controls.maxDistance = 95;
+
+    scene.add(new THREE.HemisphereLight(0xfff8e6, 0xcdbf9a, 1.05));
+    const sun = new THREE.DirectionalLight(0xffffff, 1.35);
+    sun.position.set(-22, 46, 26); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+    Object.assign(sun.shadow.camera, { left: -45, right: 45, top: 40, bottom: -40, near: 1, far: 140 });
+    scene.add(sun);
+
+    // ── hall shell ──
+    const W = COLS * DX + 10, D = ROWS * DZ + 14;
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(W, D), new THREE.MeshStandardMaterial({ color: 0xe9dfc4, roughness: 0.95 }));
+    floor.rotation.x = -Math.PI / 2; floor.position.z = -1.5; floor.receiveShadow = true; scene.add(floor);
+    const carpet = new THREE.Mesh(new THREE.PlaneGeometry(COLS * DX + 2, ROWS * DZ + 1.5), new THREE.MeshStandardMaterial({ color: 0xf8f1de, roughness: 1 }));
+    carpet.rotation.x = -Math.PI / 2; carpet.position.set(0, 0.01, -1.5); carpet.receiveShadow = true; scene.add(carpet);
+    const grid = new THREE.GridHelper(Math.max(W, D), 28, 0xd9cdab, 0xe3d8bb); grid.position.set(0, 0.015, -1.5); scene.add(grid);
+    const wallMat = new THREE.MeshStandardMaterial({ color: 0xfbf6e8, roughness: 1 });
+    const wall = (w: number, h: number, x: number, z: number, ry = 0) => {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.6), wallMat); m.position.set(x, h / 2, z); m.rotation.y = ry; m.castShadow = true; m.receiveShadow = true; scene.add(m);
+    };
+    wall(W, 5, 0, -D / 2 - 1.5); wall(D, 5, -W / 2, -1.5, Math.PI / 2); wall(D, 5, W / 2, -1.5, Math.PI / 2);
+    const frontL = (W - 12) / 2; wall(frontL, 1.2, -(6 + frontL / 2), D / 2 - 1.5); wall(frontL, 1.2, 6 + frontL / 2, D / 2 - 1.5);
+    const sign = new THREE.Mesh(new THREE.PlaneGeometry(26, 3.6), new THREE.MeshBasicMaterial({ map: label("TiE GLOBAL SUMMIT 2026 · MATCH HALL", { size: 42, bg: "#ffc918", round: false, w: 1024, h: 144 }) }));
+    sign.position.set(0, 3.1, -D / 2 - 1.15); scene.add(sign);
+    const door = new THREE.Mesh(new THREE.PlaneGeometry(9, 1.6), new THREE.MeshBasicMaterial({ map: label("ENTRANCE", { size: 70, bg: "#20c9a8", round: false, w: 640, h: 112 }) }));
+    door.position.set(0, 0.08, D / 2 - 3); door.rotation.x = -Math.PI / 2; scene.add(door);
+    "ABCDE".split("").forEach((l, r) => {
+      const p = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1.5), new THREE.MeshBasicMaterial({ map: label(l, { size: 130, bg: "#14110f", fg: "#fffdf6" }), transparent: true }));
+      p.position.set(-(COLS * DX) / 2 - 1.4, 0.05, tablePos(r * COLS + 1).z); p.rotation.x = -Math.PI / 2; scene.add(p);
+    });
+
+    // ── tables ──
+    const ringGeo = new THREE.TorusGeometry(2.3, 0.1, 10, 56);
+    const topGeo = new THREE.CylinderGeometry(1.15, 1.15, 0.12, 40), legGeo = new THREE.CylinderGeometry(0.12, 0.2, 1.05, 12);
+    const seatGeo = new THREE.CylinderGeometry(0.46, 0.46, 0.12, 20), backGeo = new THREE.BoxGeometry(0.8, 0.7, 0.1);
+    const bodyGeo = new THREE.CylinderGeometry(0.3, 0.4, 0.95, 18), headGeo = new THREE.SphereGeometry(0.27, 18, 14);
+    const legMat = new THREE.MeshStandardMaterial({ color: 0x2b2622, roughness: 0.6 }), chairMat = new THREE.MeshStandardMaterial({ color: 0x3a342d, roughness: 0.7 });
+    const skin = new THREE.MeshStandardMaterial({ color: 0xe8bf9b, roughness: 0.8 });
+
+    type T = { n: number; g: THREE.Group; top: THREE.Mesh; ring: THREE.Mesh; fig: { g: THREE.Group; body: THREE.Mesh; cur: number; tgt: number }[] };
+    const T_: T[] = [];
+    for (let n = 1; n <= TABLES; n++) {
+      const g = new THREE.Group(); g.position.copy(tablePos(n)); scene.add(g);
+      const top = new THREE.Mesh(topGeo, new THREE.MeshStandardMaterial({ color: 0xefe4c8, roughness: 0.5 })); top.position.y = 1.1; top.castShadow = true; top.receiveShadow = true; g.add(top);
+      const leg = new THREE.Mesh(legGeo, legMat); leg.position.y = 0.52; leg.castShadow = true; g.add(leg);
+      const tl = new THREE.Mesh(new THREE.CircleGeometry(0.62, 28), new THREE.MeshBasicMaterial({ map: label(String(n), { size: n > 9 ? 120 : 150, bg: "#fffdf6" }), transparent: true }));
+      tl.rotation.x = -Math.PI / 2; tl.position.y = 1.17; g.add(tl);
+      const spr = new THREE.Sprite(new THREE.SpriteMaterial({ map: label(String(n), { size: 118, bg: "#14110f", fg: "#fffdf6" }), depthWrite: false, transparent: true, opacity: 0.92 }));
+      spr.scale.set(1.15, 1.15, 1); spr.position.y = 3.9; g.add(spr);
+      const ring = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: 0xff4d7d })); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.12; ring.visible = false; g.add(ring);
+      const fig: T["fig"] = [];
+      for (const s of [-1, 1]) {
+        const ch = new THREE.Group(); ch.position.set(0, 0, s * 1.75); g.add(ch);
+        const seat = new THREE.Mesh(seatGeo, chairMat); seat.position.y = 0.62; seat.castShadow = true; ch.add(seat);
+        const back = new THREE.Mesh(backGeo, chairMat); back.position.set(0, 1.0, s * 0.42); back.castShadow = true; ch.add(back);
+        const chl = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.6, 8), legMat); chl.position.y = 0.3; ch.add(chl);
+        const pg = new THREE.Group(); pg.position.set(0, 0.7, s * 0.02); pg.scale.setScalar(0.001); pg.visible = false; ch.add(pg);
+        const body = new THREE.Mesh(bodyGeo, new THREE.MeshStandardMaterial({ color: 0x999999, roughness: 0.7 })); body.position.y = 0.55; body.castShadow = true; pg.add(body);
+        const head = new THREE.Mesh(headGeo, skin); head.position.y = 1.3; head.castShadow = true; pg.add(head);
+        fig.push({ g: pg, body, cur: 0, tgt: 0 });
+      }
+      g.traverse((o) => { o.userData.table = n; });
+      T_.push({ n, g, top, ring, fig });
+    }
+
+    // ── state + view tween ──
+    const views: Record<HallView, [[number, number, number], [number, number, number]]> = { iso: [[0, 33, 41], [0, 0, 0]], top: [[0, 66, 0.01], [0, 0, -1.5]], floor: [[0, 6, 42], [0, 1.4, -4]] };
+    const goal = { p: new THREE.Vector3(...views.iso[0]), t: new THREE.Vector3(...views.iso[1]), on: true };
+    camera.position.copy(goal.p); controls.target.copy(goal.t); controls.update();
+    controls.addEventListener("start", () => { goal.on = false; });
+
+    const follow = new Set<number>(); let selected: number | null = null;
+    const topColor = (t: TableState | undefined) => (t ? (t.rejected ? 0xff8a6b : new THREE.Color(THEMES[t.th].hex).getHex()) : 0xefe4c8);
+
+    api.current = {
+      set(states) {
+        const by = new Map(states.map((s) => [s.table, s]));
+        for (const t of T_) {
+          const s = by.get(t.n);
+          (t.top.material as THREE.MeshStandardMaterial).color.setHex(topColor(s));
+          [s?.a, s?.b].forEach((p, i) => {
+            const f = t.fig[i];
+            if (p && !s?.rejected) { (f.body.material as THREE.MeshStandardMaterial).color.setHex(ROLE_HEX[p.role] ?? 0x999999); f.g.visible = true; f.tgt = 1; if (f.cur > 0.5) f.cur = 0.25; }
+            else f.tgt = 0;
+          });
+        }
+      },
+      follow(t, sel) { follow.clear(); t.forEach((x) => follow.add(x)); selected = sel; },
+      view(v) { goal.p.set(...views[v][0]); goal.t.set(...views[v][1]); goal.on = true; },
+    };
+
+    // ── picking ──
+    const ray = new THREE.Raycaster(), mouse = new THREE.Vector2();
+    let down: [number, number] | null = null;
+    const hit = (e: PointerEvent) => {
+      const r = renderer.domElement.getBoundingClientRect();
+      mouse.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+      ray.setFromCamera(mouse, camera);
+      const h = ray.intersectObjects(T_.flatMap((t) => [t.top, t.fig[0].body, t.fig[1].body]), false).find((i) => i.object.visible);
+      return h ? (h.object.userData.table as number) : null;
+    };
+    const onDown = (e: PointerEvent) => { down = [e.clientX, e.clientY]; };
+    const onUp = (e: PointerEvent) => { if (down && Math.hypot(e.clientX - down[0], e.clientY - down[1]) < 5) { const n = hit(e); if (n) cb.current.onPick(n); } down = null; };
+    const onMove = (e: PointerEvent) => { const n = hit(e); renderer.domElement.style.cursor = n ? "pointer" : "grab"; cb.current.onHover(n, e.clientX, e.clientY); };
+    const onLeave = () => cb.current.onHover(null, 0, 0);
+    renderer.domElement.addEventListener("pointerdown", onDown); renderer.domElement.addEventListener("pointerup", onUp);
+    renderer.domElement.addEventListener("pointermove", onMove); renderer.domElement.addEventListener("pointerleave", onLeave);
+
+    const resize = () => { const w = el.clientWidth, h = el.clientHeight; renderer.setSize(w, h, false); renderer.domElement.style.width = "100%"; renderer.domElement.style.height = "100%"; camera.aspect = w / h; camera.updateProjectionMatrix(); };
+    const ro = new ResizeObserver(resize); ro.observe(el); resize();
+
+    let raf = 0; const clock = new THREE.Clock();
+    const loop = () => {
+      raf = requestAnimationFrame(loop);
+      const t = clock.getElapsedTime();
+      if (goal.on) { camera.position.lerp(goal.p, 0.07); controls.target.lerp(goal.t, 0.07); if (camera.position.distanceTo(goal.p) < 0.05) goal.on = false; }
+      controls.update();
+      for (const x of T_) {
+        const on = follow.has(x.n) || x.n === selected;
+        x.ring.visible = on;
+        if (on) { const s = 1 + Math.sin(t * 4) * 0.05; x.ring.scale.set(s, s, 1); (x.ring.material as THREE.MeshBasicMaterial).color.setHex(x.n === selected ? 0x14110f : 0xff4d7d); }
+        for (const f of x.fig) { f.cur += (f.tgt - f.cur) * 0.14; const s = Math.max(0.001, f.cur); f.g.scale.setScalar(s); if (f.tgt === 0 && f.cur < 0.02) f.g.visible = false; }
+      }
+      renderer.render(scene, camera);
+    };
+    loop();
+
+    return () => {
+      cancelAnimationFrame(raf); ro.disconnect(); controls.dispose();
+      renderer.domElement.removeEventListener("pointerdown", onDown); renderer.domElement.removeEventListener("pointerup", onUp);
+      renderer.domElement.removeEventListener("pointermove", onMove); renderer.domElement.removeEventListener("pointerleave", onLeave);
+      scene.traverse((o) => {
+        const m = o as THREE.Mesh;
+        m.geometry?.dispose?.();
+        const mat = m.material as THREE.Material | THREE.Material[] | undefined;
+        (Array.isArray(mat) ? mat : mat ? [mat] : []).forEach((x) => { (x as THREE.MeshBasicMaterial).map?.dispose?.(); x.dispose(); });
+      });
+      renderer.dispose(); renderer.domElement.remove(); api.current = null;
+    };
+  }, []);
+
+  useEffect(() => { api.current?.set(tables); }, [tables]);
+  useEffect(() => { api.current?.follow(follow, selected); }, [follow, selected]);
+  useEffect(() => { api.current?.view(view); }, [view]);
+
+  return <div ref={host} className={className} />;
+}
