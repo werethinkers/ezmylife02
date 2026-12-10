@@ -65,4 +65,7 @@ const MODERN_PATHS = [
   /^\/make\/.+$/,
 ];
 
-export const isModernPath = (pathname: string) => MODERN_PATHS.some((r) => r.test(pathname));
+/** Older pages drawn inside the modern look by <LegacyShell> (src/components/modern/LegacyShell.tsx). */
+export const LEGACY_PATHS = /^\/(admin|developers?|profile|subscription|my-pages|credits\/(history|success)|refund-policy|terms|privacy)(\/|$)/;
+
+export const isModernPath = (pathname: string) => MODERN_PATHS.some((r) => r.test(pathname)) || LEGACY_PATHS.test(pathname);

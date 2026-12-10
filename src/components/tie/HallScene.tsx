@@ -50,9 +50,14 @@ export function HallScene({ tables, follow, selected, view, seat, onPick, onHove
 
   useEffect(() => {
     const el = host.current!;
+    // On the modern (purple and black) pages the hall is a dark room; elsewhere it keeps the cream look.
+    const dk = !!el.closest(".ez-legacy, .ez-modern");
+    const C = dk
+      ? { bg: 0x0c0c10, floor: 0x1a1a22, carpet: 0x23232d, g1: 0x34343f, g2: 0x2a2a34, wall: 0x2a2a35, top: 0x3a3a48, chair: 0x55556a, leg: 0x15151a, hemi: 0xdcd8ff, hemiG: 0x2c2840, sun: 1.05, hemiI: 0.95, sign: "#7c3aed", signFg: "#ffffff", door: "#7c3aed" }
+      : { bg: 0xf6efdc, floor: 0xe9dfc4, carpet: 0xf8f1de, g1: 0xd9cdab, g2: 0xe3d8bb, wall: 0xfbf6e8, top: 0xefe4c8, chair: 0x3a342d, leg: 0x2b2622, hemi: 0xfff8e6, hemiG: 0xcdbf9a, sun: 1.35, hemiI: 1.05, sign: "#ffc918", signFg: "#14110f", door: "#20c9a8" };
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0xf6efdc);
-    scene.fog = new THREE.Fog(0xf6efdc, 70, 150);
+    scene.background = new THREE.Color(C.bg);
+    scene.fog = new THREE.Fog(C.bg, 70, 150);
     const camera = new THREE.PerspectiveCamera(FOV, 1, 0.3, 400);
     const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -63,31 +68,31 @@ export function HallScene({ tables, follow, selected, view, seat, onPick, onHove
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true; controls.maxPolarAngle = Math.PI / 2.05; controls.minDistance = 8; controls.maxDistance = 95;
 
-    scene.add(new THREE.HemisphereLight(0xfff8e6, 0xcdbf9a, 1.05));
-    const sun = new THREE.DirectionalLight(0xffffff, 1.35);
+    scene.add(new THREE.HemisphereLight(C.hemi, C.hemiG, C.hemiI));
+    const sun = new THREE.DirectionalLight(0xffffff, C.sun);
     sun.position.set(-22, 46, 26); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
     Object.assign(sun.shadow.camera, { left: -45, right: 45, top: 40, bottom: -40, near: 1, far: 140 });
     scene.add(sun);
 
     // ── hall shell ──
     const W = COLS * DX + 7, D = ROWS * DZ + 10;
-    const floor = new THREE.Mesh(new THREE.PlaneGeometry(W, D), new THREE.MeshStandardMaterial({ color: 0xe9dfc4, roughness: 0.95 }));
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(W, D), new THREE.MeshStandardMaterial({ color: C.floor, roughness: 0.95 }));
     floor.rotation.x = -Math.PI / 2; floor.position.z = -1.5; floor.receiveShadow = true; scene.add(floor);
-    const carpet = new THREE.Mesh(new THREE.PlaneGeometry(COLS * DX + 2, ROWS * DZ + 1.5), new THREE.MeshStandardMaterial({ color: 0xf8f1de, roughness: 1 }));
+    const carpet = new THREE.Mesh(new THREE.PlaneGeometry(COLS * DX + 2, ROWS * DZ + 1.5), new THREE.MeshStandardMaterial({ color: C.carpet, roughness: 1 }));
     carpet.rotation.x = -Math.PI / 2; carpet.position.set(0, 0.01, -1.5); carpet.receiveShadow = true; scene.add(carpet);
-    const grid = new THREE.GridHelper(Math.max(W, D), 28, 0xd9cdab, 0xe3d8bb); grid.position.set(0, 0.015, -1.5); scene.add(grid);
-    const wallMat = new THREE.MeshStandardMaterial({ color: 0xfbf6e8, roughness: 1 });
+    const grid = new THREE.GridHelper(Math.max(W, D), 28, C.g1, C.g2); grid.position.set(0, 0.015, -1.5); scene.add(grid);
+    const wallMat = new THREE.MeshStandardMaterial({ color: C.wall, roughness: 1 });
     const wall = (w: number, h: number, x: number, z: number, ry = 0) => {
       const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.6), wallMat); m.position.set(x, h / 2, z); m.rotation.y = ry; m.castShadow = true; m.receiveShadow = true; scene.add(m);
     };
     wall(W, 5, 0, -D / 2 - 1.5); wall(D, 1.1, -W / 2, -1.5, Math.PI / 2); wall(D, 1.1, W / 2, -1.5, Math.PI / 2);
     const frontL = (W - 12) / 2; wall(frontL, 1.1, -(6 + frontL / 2), D / 2 - 1.5); wall(frontL, 1.1, 6 + frontL / 2, D / 2 - 1.5);
-    const sign = new THREE.Mesh(new THREE.PlaneGeometry(26, 3.6), new THREE.MeshBasicMaterial({ map: label("TiE GLOBAL SUMMIT 2026 · MATCH HALL", { size: 42, bg: "#ffc918", round: false, w: 1024, h: 144 }) }));
+    const sign = new THREE.Mesh(new THREE.PlaneGeometry(26, 3.6), new THREE.MeshBasicMaterial({ map: label("TiE GLOBAL SUMMIT 2026 · MATCH HALL", { size: 42, bg: C.sign, fg: C.signFg, round: false, w: 1024, h: 144 }) }));
     sign.position.set(0, 3.1, -D / 2 - 1.15); scene.add(sign);
-    const door = new THREE.Mesh(new THREE.PlaneGeometry(9, 1.6), new THREE.MeshBasicMaterial({ map: label("ENTRANCE", { size: 70, bg: "#20c9a8", round: false, w: 640, h: 112 }) }));
+    const door = new THREE.Mesh(new THREE.PlaneGeometry(9, 1.6), new THREE.MeshBasicMaterial({ map: label("ENTRANCE", { size: 70, bg: C.door, fg: C.signFg, round: false, w: 640, h: 112 }) }));
     door.position.set(0, 0.08, D / 2 - 3); door.rotation.x = -Math.PI / 2; scene.add(door);
     "ABCDE".split("").forEach((l, r) => {
-      const p = new THREE.Sprite(new THREE.SpriteMaterial({ map: label(`Row ${l}`, { size: 90, bg: "#14110f", fg: "#fffdf6", round: false, w: 384, h: 128 }), depthWrite: false }));
+      const p = new THREE.Sprite(new THREE.SpriteMaterial({ map: label(`Row ${l}`, { size: 90, bg: C.sign, fg: C.signFg, round: false, w: 384, h: 128 }), depthWrite: false }));
       p.scale.set(2.6, 0.87, 1); p.position.set(-(COLS * DX) / 2 - 0.6, 0.9, tablePos(r * COLS + 1).z); scene.add(p);
     });
 
@@ -97,7 +102,7 @@ export function HallScene({ tables, follow, selected, view, seat, onPick, onHove
     const seatGeo = new THREE.CylinderGeometry(0.46, 0.46, 0.12, 20), backGeo = new THREE.BoxGeometry(0.8, 0.7, 0.1);
     const torsoGeo = new THREE.CapsuleGeometry(0.3, 0.5, 4, 14), headGeo = new THREE.SphereGeometry(0.25, 20, 16);
     const hairGeo = new THREE.SphereGeometry(0.275, 20, 12, 0, Math.PI * 2, 0, Math.PI * 0.55), thighGeo = new THREE.BoxGeometry(0.36, 0.17, 0.62), shinGeo = new THREE.CylinderGeometry(0.075, 0.075, 0.62, 8);
-    const legMat = new THREE.MeshStandardMaterial({ color: 0x2b2622, roughness: 0.6 }), chairMat = new THREE.MeshStandardMaterial({ color: 0x3a342d, roughness: 0.7 });
+    const legMat = new THREE.MeshStandardMaterial({ color: C.leg, roughness: 0.6 }), chairMat = new THREE.MeshStandardMaterial({ color: C.chair, roughness: 0.7 });
     const skin = new THREE.MeshStandardMaterial({ color: 0xe8bf9b, roughness: 0.8 }), hair = new THREE.MeshStandardMaterial({ color: 0x2a211b, roughness: 0.9 });
     const limb = (a: THREE.Vector3, b: THREE.Vector3, r: number, mat: THREE.Material) => {
       const d = b.clone().sub(a), m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, d.length(), 8), mat);
@@ -109,7 +114,7 @@ export function HallScene({ tables, follow, selected, view, seat, onPick, onHove
     const T_: T[] = [];
     for (let n = 1; n <= TABLES; n++) {
       const g = new THREE.Group(); g.position.copy(tablePos(n)); scene.add(g);
-      const top = new THREE.Mesh(topGeo, new THREE.MeshStandardMaterial({ color: 0xefe4c8, roughness: 0.5 })); top.position.y = 1.1; top.castShadow = true; top.receiveShadow = true; g.add(top);
+      const top = new THREE.Mesh(topGeo, new THREE.MeshStandardMaterial({ color: C.top, roughness: 0.5 })); top.position.y = 1.1; top.castShadow = true; top.receiveShadow = true; g.add(top);
       const leg = new THREE.Mesh(legGeo, legMat); leg.position.y = 0.52; leg.castShadow = true; g.add(leg);
       const tl = new THREE.Mesh(new THREE.CircleGeometry(0.78, 32), new THREE.MeshBasicMaterial({ map: label(String(n), { size: n > 9 ? 124 : 150, bg: "#fffdf6" }), transparent: true }));
       tl.rotation.x = -Math.PI / 2; tl.position.y = 1.17; g.add(tl);
@@ -168,7 +173,7 @@ export function HallScene({ tables, follow, selected, view, seat, onPick, onHove
 
     const follow = new Set<number>(); let selected: number | null = null;
     let seatNow: { table: number; idx: number; yaw: number; pitch: number } | null = null;
-    const topColor = (t: TableState | undefined) => (t ? (t.rejected ? 0xff8a6b : new THREE.Color(THEMES[t.th].hex).getHex()) : 0xefe4c8);
+    const topColor = (t: TableState | undefined) => (t ? (t.rejected ? 0xff8a6b : new THREE.Color(THEMES[t.th].hex).getHex()) : C.top);
 
     api.current = {
       set(states) {

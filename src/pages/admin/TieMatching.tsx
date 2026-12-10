@@ -213,7 +213,7 @@ export default function TieMatching() {
                       })}
                     </HScroll>
                   </div>
-                  <div ref={hallBox} className="relative h-[560px] bg-[#f6efdc]">
+                  <div ref={hallBox} className="relative h-[560px] bg-background">
                     <Suspense fallback={<div className="flex h-full items-center justify-center text-sm text-muted-foreground"><Loader2 className="mr-2 h-4 w-4 animate-spin" />Building the hall…</div>}>
                       <HallScene className="absolute inset-0" tables={tables} follow={follow} selected={pickTable} view={view} seat={seat} onPick={(t, side) => { if (seat) { if (side != null) setSeat({ table: t, side }); } else setPickTable(t); }} onHover={(t, x, y) => setHover(t ? { table: t, x, y } : null)} />
                     </Suspense>

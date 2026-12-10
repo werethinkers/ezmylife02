@@ -5,6 +5,9 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route, useLocation, Navigate } from "react-router-dom";
 import { AuthProvider } from "@/contexts/AuthContext";
 import { ProtectedRoute } from "@/components/ProtectedRoute";
+import { PageLoading, RouteBoundary } from "@/components/RouteBoundary";
+import { LegacyShell } from "@/components/modern/LegacyShell";
+import { LEGACY_PATHS } from "@/components/modern/theme";
 import { ToolAccessGuard } from "@/components/ToolAccessGuard";
 import { AnimatePresence, motion } from "framer-motion";
 import { Suspense, lazy, useEffect, useState, type ReactNode } from "react";
@@ -21,7 +24,7 @@ const CreditPromptHost = lazy(() => import("@/components/wallet/CreditPromptHost
 const DedicatedBulk = lazy(() => import("@/apps/bulk/DedicatedBulk"));
 
 // Delay the loading screen so cached/instant chunks don't flash a spinner.
-const DelayedFallback = () => null;
+const DelayedFallback = PageLoading;
 
 // Build cache buster v2
 
@@ -303,10 +306,10 @@ const AnimatedRoutes = () => {
   // Published pages, product pages and the builder own the whole screen and use fixed action bars, which a
   // transformed ancestor would break, so they render without the page-transition wrapper.
   if (/^\/(p|create|make)\//.test(location.pathname)) {
-    return <Suspense fallback={<DelayedFallback />}>{routes}</Suspense>;
+    return <RouteBoundary><Suspense fallback={<DelayedFallback />}>{routes}</Suspense></RouteBoundary>;
   }
 
-  return (
+  const page = (
     <AnimatePresence mode="wait" initial={false}>
       <motion.div
         key={location.pathname}
@@ -316,12 +319,15 @@ const AnimatedRoutes = () => {
         variants={pageVariants}
         className="will-change-transform"
       >
-        <Suspense fallback={<DelayedFallback />}>
-          {routes}
-        </Suspense>
+        <RouteBoundary>
+          <Suspense fallback={<DelayedFallback />}>
+            {routes}
+          </Suspense>
+        </RouteBoundary>
       </motion.div>
     </AnimatePresence>
   );
+  return LEGACY_PATHS.test(location.pathname) ? <LegacyShell>{page}</LegacyShell> : page;
 };
 
 const App = () => (
