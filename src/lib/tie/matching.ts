@@ -5,14 +5,14 @@
  * and what happens when somebody says no (backups and runner-ups take the freed seat).
  */
 
-export type Theme = "I" | "M" | "N";
+export type Theme = "I" | "L" | "M" | "N";
 export type Pick = { p: string; sc: number; th: Theme; why: string[] };
 export type Meet = Pick & { r: number; s: number; t: number; fill: boolean };
-export type PersonPlan = { m: Meet[]; b: Pick[]; t: Pick[] };
+export type PersonPlan = { m: Meet[]; b: Pick[]; t: Pick[]; ev?: string };
 export type MatchData = {
   meta: {
     people: number; tables: number; slotMinutes: number; meetSlots: number; rounds: number; meetings: number; fills: number;
-    bonus: string[]; leftOut: [number, string][]; coverage: Record<"I" | "M" | "N", [number, number]>; avgScore: number; themes: Record<Theme, number>; unknownYears: number;
+    bonus: string[]; leftOut: [number, string][]; coverage: Record<"I" | "L" | "M" | "N", [number, number]>; avgScore: number; themes: Record<Theme, number>; unknownYears: number;
   };
   p: Record<string, PersonPlan>;
 };
@@ -38,6 +38,7 @@ export const slotTime = (round: number, slot: number) => {
 
 export const THEMES: Record<Theme, { label: string; long: string; hex: string; cls: string }> = {
   I: { label: "Investor", long: "Investor ↔ founder", hex: "#8db3ff", cls: "bg-sky" },
+  L: { label: "LP", long: "Fund ↔ LP (capital)", hex: "#ff7fb5", cls: "bg-pink" },
   M: { label: "Mentor", long: "Mentor ↔ mentee", hex: "#20c9a8", cls: "bg-teal" },
   N: { label: "Networking", long: "Peer networking", hex: "#ffc918", cls: "bg-sun" },
 };

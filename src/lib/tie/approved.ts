@@ -16,7 +16,7 @@ export type Meeting = "N" | "I" | "M" | "S";
 
 export type ProfileRec = {
   h: string; lh: string; n: string; hl: string | null; loc: string; ctry: string | null; role: Role; inv: string[]; dom: string | null;
-  g: Gender; cur: string; fo: number | null; cn: number | null; ph: string | null; otw: boolean; pr: boolean; ids: string[]; codes: string;
+  g: Gender; cur: string; fo: number | null; cn: number | null; ph: string | null; otw: boolean; pr: boolean; ids: string[]; codes: string; ev?: string;
 };
 export type AttendeeRow = {
   id: string; sort_order: number; name: string; email: string | null; phone: string | null; company: string | null; designation: string | null;

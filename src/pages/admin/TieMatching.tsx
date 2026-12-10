@@ -14,7 +14,7 @@ import { TieAccessCodeGate } from "@/components/tie/AccessGate";
 import { Photo, StatTile } from "@/components/tie/parts";
 import { ProfileSheet } from "@/components/tie/ProfileSheet";
 import type { HallView, TableState } from "@/components/tie/HallScene";
-import { buildPeople, ROLE_BY_ID, stubPerson, type AttendeeRow, type Person } from "@/lib/tie/approved";
+import { buildPeople, photoSources, ROLE_BY_ID, stubPerson, type AttendeeRow, type Person } from "@/lib/tie/approved";
 import {
   BUFFER_SLOT, MEET_SLOTS, ROLE_COLOR, ROUNDS, SLOT_MIN, TABLES, THEMES, buildSchedule, loadMatching, matchPct, pairKey, rematch, slotTime,
   type MatchData, type SlotMeeting, type Theme,
@@ -31,7 +31,7 @@ const HallScene = lazy(() => import("@/components/tie/HallScene").then((m) => ({
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- table is not in the generated types yet
 const db = () => supabase.from("tie_attendees" as never) as any;
 const COLS = "id, sort_order, name, email, phone, company, designation, chapter, member_type, ticket, city, interests, linkedin_url";
-const VIEWS: { id: HallView; label: string }[] = [{ id: "iso", label: "Overview" }, { id: "top", label: "From above" }, { id: "floor", label: "Floor level" }];
+const VIEWS: { id: HallView; label: string }[] = [{ id: "iso", label: "Overview" }, { id: "detail", label: "Names & faces" }, { id: "top", label: "From above" }, { id: "floor", label: "Floor level" }];
 const first = (n: string) => n.split(/\s+/)[0];
 
 function Mini({ p, className }: { p: Person; className?: string }) {
@@ -102,7 +102,7 @@ export default function TieMatching() {
 
   const tables: TableState[] = useMemo(() => here.map((m) => {
     const a = P(m.a), b = P(m.b);
-    return { table: m.table, th: m.th, a: { name: a.name, role: a.role ?? "" }, b: { name: b.name, role: b.role ?? "" }, rejected: rejected.has(m.key), rematch: m.kind === "rematch" };
+    return { table: m.table, th: m.th, a: { name: a.name, role: a.role ?? "", photo: photoSources(a)[0], sub: a.current }, b: { name: b.name, role: b.role ?? "", photo: photoSources(b)[0], sub: b.current }, rejected: rejected.has(m.key), rematch: m.kind === "rematch" };
   }), [here, P, rejected]);
 
   const follow = useMemo(() => new Set(who ? here.filter((m) => m.a === who || m.b === who).map((m) => m.table) : []), [who, here]);
@@ -174,6 +174,7 @@ export default function TieMatching() {
                   <StatTile label="People matched" value={data.meta.people} hint="3 meetings each, 2 backups each" tone="sun" icon={<Users className="h-4 w-4" />} />
                   <StatTile label="Meetings planned" value={data.meta.meetings} hint={`${data.meta.rounds} rounds × ${MEET_SLOTS} slots × ${TABLES} tables`} tone="pink" icon={<Armchair className="h-4 w-4" />} />
                   <StatTile label="Asked for investors" value={`${Math.round((data.meta.coverage.I[1] / data.meta.coverage.I[0]) * 100)}%`} hint={`${data.meta.coverage.I[1]} of ${data.meta.coverage.I[0]} meet at least one`} tone="sky" icon={<Sparkles className="h-4 w-4" />} />
+                  <StatTile label="Funds that meet an LP" value={`${data.meta.coverage.L[1]} of ${data.meta.coverage.L[0]}`} hint="funds asking for investors get a likely LP" tone="coral" icon={<Wand2 className="h-4 w-4" />} />
                   <StatTile label="Asked for mentors" value={`${Math.round((data.meta.coverage.M[1] / data.meta.coverage.M[0]) * 100)}%`} hint={`${data.meta.coverage.M[1]} of ${data.meta.coverage.M[0]} meet one`} tone="teal" icon={<Compass className="h-4 w-4" />} />
                   <StatTile label="Average match" value={matchPct(data.meta.avgScore)} hint="score of the 3 planned meetings" tone="lime" icon={<Layers className="h-4 w-4" />} />
                   <StatTile label="Rejections now" value={rejected.size} hint={`${re?.log.length ?? 0} re-seated from backups`} tone="coral" icon={<Ban className="h-4 w-4" />} />
@@ -190,7 +191,7 @@ export default function TieMatching() {
                       ))}
                       <span className="mx-1 h-6 w-px shrink-0 bg-ink/20" />
                       {VIEWS.map((v) => (
-                        <button key={v.id} type="button" onClick={() => setView(v.id)} className={cn("shrink-0 rounded-full border-2 border-ink px-3 py-1.5 text-[12.5px] font-semibold", view === v.id ? "bg-ink text-background" : "bg-card hover:bg-secondary")}>{v.label}</button>
+                        <button key={v.id} type="button" onClick={() => { setView(v.id); setPickTable(null); }} className={cn("shrink-0 rounded-full border-2 border-ink px-3 py-1.5 text-[12.5px] font-semibold", view === v.id ? "bg-ink text-background" : "bg-card hover:bg-secondary")}>{v.label}</button>
                       ))}
                     </HScroll>
                     <HScroll className="items-center gap-1.5 pb-1">
@@ -413,6 +414,7 @@ function Rules({ data }: { data: MatchData }) {
         <p className="mb-2">For each person we first work out how useful the other one is to them, then combine both directions. Mutual benefit counts: a pair scores well only when it helps <b>both</b> sides.</p>
         <ul>
           <li><b>Asked for investors (Investor Connect or a stall):</b> the partner counts as an investor if their LinkedIn shows investing as their main role (full credit), a founder who also invests (80%), or some other investing signal (55%). Multiplied by how close their field is to yours.</li>
+          <li><b>A fund asking for investors needs LPs, not other funds:</b> if a VC, PE, family-office or fund manager asked for investors, the partner is scored as a likely <b>LP</b> (limited partner): someone who has run a large business for a long time, holds a top title (chairman, MD, promoter, founder), shows scale (group, franchisees, listed, crores, thousands of customers) and invests already. Tenure 30+ years counts fully, 20+ years 80%, 15+ years 60%, 10+ years 35%. An operating-business owner who invests counts fully; one who does not invest counts about half; another fund counts 55%. Funds with a longer track record get the scarce LP seats first. In this plan every fund that asked for investors meets at least one likely LP.</li>
           <li><b>Asked for a mentor:</b> the partner's mentoring strength comes from role and years of experience: advisors and coaches 90%, investors 65%, founders 40% to 75% by years in business (10, 15, 20+), senior corporate people with 16+ years. Full credit when they are 8 or more years ahead of you, none if they are behind you. Multiplied by field closeness.</li>
           <li><b>Networking:</b> field closeness 55%, founder-to-founder peers 25%, complements such as founder and advisor or founder and corporate buyer 20%.</li>
           <li><b>What the other person wants from you:</b> investors want founders in their field, advisors and mentors want mentees in their field. This counts up to 70%, so a mentor is seated with people they can really help.</li>
@@ -447,10 +449,11 @@ function Rules({ data }: { data: MatchData }) {
 function Quality({ data }: { data: MatchData }) {
   const rows: { label: string; asked: number; got: number; note: string; cls: string }[] = [
     { label: "Asked for investors", asked: data.meta.coverage.I[0], got: data.meta.coverage.I[1], note: "meet at least one investor", cls: "bg-sky" },
+    { label: "Funds asking for investors", asked: data.meta.coverage.L[0], got: data.meta.coverage.L[1], note: "meet at least one likely LP", cls: "bg-pink" },
     { label: "Asked for mentors", asked: data.meta.coverage.M[0], got: data.meta.coverage.M[1], note: "meet someone clearly more experienced", cls: "bg-teal" },
     { label: "Asked for networking", asked: data.meta.coverage.N[0], got: data.meta.coverage.N[1], note: "meet peers in or near their field", cls: "bg-sun" },
   ];
-  const t = data.meta.themes, tot = t.I + t.M + t.N;
+  const t = data.meta.themes, tot = t.I + t.L + t.M + t.N;
   return (
     <HScroll className="gap-8 pb-3">
       <div className="w-[420px] shrink-0 space-y-3.5">

@@ -91,6 +91,12 @@ export function ProfileSheet({ person, onClose }: { person: Person | null; onClo
 
             <div className="space-y-3 p-5">
               <Accordion type="single" collapsible value={open} onValueChange={setOpen} className="space-y-2.5">
+                {person.rec?.ev && (
+                  <Section id="why" title="Why we call them an investor">
+                    <p className="text-[13px] leading-relaxed">{person.rec.ev}</p>
+                    <p className="mt-2 text-[11.5px] text-muted-foreground">Read from their LinkedIn positions, headline and About text. Labelled: {[person.role ? ROLE_BY_ID[person.role].short : null, ...person.inv].filter(Boolean).join(", ")}.</p>
+                  </Section>
+                )}
                 <Section id="ticket" title="Ticket, contact and meetings asked for">
                   <ContactLines person={person} />
                   <dl className="mt-3 grid grid-cols-[110px_1fr] gap-x-3 gap-y-1.5 text-[13px]">

@@ -9,9 +9,9 @@ import { ROLE_HEX, TABLES, THEMES, type Theme } from "@/lib/tie/matching";
  * meeting, and the tables you are following glow. Drag to orbit, scroll to zoom, tap a table.
  */
 
-export type Seat = { name: string; role: string };
+export type Seat = { name: string; role: string; photo?: string; sub?: string };
 export type TableState = { table: number; th: Theme; a: Seat; b: Seat; rejected?: boolean; rematch?: boolean };
-export type HallView = "iso" | "top" | "floor";
+export type HallView = "iso" | "top" | "floor" | "detail";
 
 const COLS = 10, ROWS = 5, DX = 5.3, DZ = 5.6;
 const tablePos = (n: number) => {
@@ -32,7 +32,7 @@ function label(text: string, opts: { size?: number; bg?: string; fg?: string; ro
   return t;
 }
 
-type Api = { set: (s: TableState[]) => void; follow: (t: Set<number>, sel: number | null) => void; view: (v: HallView) => void };
+type Api = { set: (s: TableState[]) => void; follow: (t: Set<number>, sel: number | null) => void; view: (v: HallView) => void; focus: (n: number) => void };
 
 export function HallScene({ tables, follow, selected, view, onPick, onHover, className }: {
   tables: TableState[]; follow: Set<number>; selected: number | null; view: HallView; className?: string;
@@ -120,8 +120,28 @@ export function HallScene({ tables, follow, selected, view, onPick, onHover, cla
       T_.push({ n, g, top, ring, fig });
     }
 
+    // ── name tags over every seated person (HTML, projected each frame; shown when the camera is close) ──
+    const labelRoot = document.createElement("div");
+    labelRoot.style.cssText = "position:absolute;inset:0;overflow:hidden;pointer-events:none";
+    el.appendChild(labelRoot);
+    type Tag = { box: HTMLDivElement; img: HTMLImageElement; name: HTMLSpanElement; sub: HTMLSpanElement; dot: HTMLSpanElement; tbl: number; side: number; on: boolean };
+    const tags: Tag[] = [];
+    for (let n = 1; n <= TABLES; n++) for (const side of [0, 1]) {
+      const box = document.createElement("div");
+      box.style.cssText = "position:absolute;left:0;top:0;display:none;align-items:center;gap:6px;padding:3px 9px 3px 3px;border:2px solid #14110f;border-radius:999px;background:#fffdf6;box-shadow:2px 2px 0 #14110f;white-space:nowrap;will-change:transform";
+      const img = document.createElement("img"); img.style.cssText = "width:26px;height:26px;border-radius:999px;object-fit:cover;border:1.5px solid #14110f;background:#eee"; img.referrerPolicy = "no-referrer"; img.onerror = () => { img.style.visibility = "hidden"; };
+      const col = document.createElement("div"); col.style.cssText = "display:flex;flex-direction:column;line-height:1.1;text-align:left";
+      const name = document.createElement("span"); name.style.cssText = "font:700 11.5px Hind,system-ui,sans-serif;color:#14110f";
+      const row = document.createElement("span"); row.style.cssText = "display:flex;align-items:center;gap:4px;font:500 9.5px Hind,system-ui,sans-serif;color:#6b6258";
+      const dot = document.createElement("span"); dot.style.cssText = "width:7px;height:7px;border-radius:99px;border:1px solid #14110f";
+      const sub = document.createElement("span"); sub.style.cssText = "max-width:130px;overflow:hidden;text-overflow:ellipsis";
+      row.append(dot, sub); col.append(name, row); box.append(img, col); labelRoot.appendChild(box);
+      tags.push({ box, img, name, sub, dot, tbl: n, side, on: false });
+    }
+    const tv = new THREE.Vector3();
+
     // ── state + view tween ──
-    const views: Record<HallView, [[number, number, number], [number, number, number]]> = { iso: [[0, 33, 41], [0, 0, 0]], top: [[0, 66, 0.01], [0, 0, -1.5]], floor: [[0, 6, 42], [0, 1.4, -4]] };
+    const views: Record<HallView, [[number, number, number], [number, number, number]]> = { iso: [[0, 33, 41], [0, 0, 0]], top: [[0, 66, 0.01], [0, 0, -1.5]], floor: [[0, 6, 42], [0, 1.4, -4]], detail: [[0, 15, 22], [0, 0, -1]] };
     const goal = { p: new THREE.Vector3(...views.iso[0]), t: new THREE.Vector3(...views.iso[1]), on: true };
     camera.position.copy(goal.p); controls.target.copy(goal.t); controls.update();
     controls.addEventListener("start", () => { goal.on = false; });
@@ -137,6 +157,9 @@ export function HallScene({ tables, follow, selected, view, onPick, onHover, cla
           (t.top.material as THREE.MeshStandardMaterial).color.setHex(topColor(s));
           [s?.a, s?.b].forEach((p, i) => {
             const f = t.fig[i];
+            const tg = tags[(t.n - 1) * 2 + i];
+            tg.on = !!p && !s?.rejected;
+            if (p) { tg.name.textContent = p.name; tg.sub.textContent = p.sub ?? p.role; tg.dot.style.background = `#${(ROLE_HEX[p.role] ?? 0x999999).toString(16).padStart(6, "0")}`; if (p.photo) { tg.img.style.visibility = "visible"; if (tg.img.getAttribute("src") !== p.photo) tg.img.src = p.photo; } else tg.img.style.visibility = "hidden"; }
             if (p && !s?.rejected) { (f.body.material as THREE.MeshStandardMaterial).color.setHex(ROLE_HEX[p.role] ?? 0x999999); f.g.visible = true; f.tgt = 1; if (f.cur > 0.5) f.cur = 0.25; }
             else f.tgt = 0;
           });
@@ -144,6 +167,7 @@ export function HallScene({ tables, follow, selected, view, onPick, onHover, cla
       },
       follow(t, sel) { follow.clear(); t.forEach((x) => follow.add(x)); selected = sel; },
       view(v) { goal.p.set(...views[v][0]); goal.t.set(...views[v][1]); goal.on = true; },
+      focus(n) { const q = tablePos(n); goal.p.set(q.x, 6.8, q.z + 9); goal.t.set(q.x, 1.4, q.z); goal.on = true; },
     };
 
     // ── picking ──
@@ -178,6 +202,16 @@ export function HallScene({ tables, follow, selected, view, onPick, onHover, cla
         if (on) { const s = 1 + Math.sin(t * 4) * 0.05; x.ring.scale.set(s, s, 1); (x.ring.material as THREE.MeshBasicMaterial).color.setHex(x.n === selected ? 0x14110f : 0xff4d7d); }
         for (const f of x.fig) { f.cur += (f.tgt - f.cur) * 0.14; const s = Math.max(0.001, f.cur); f.g.scale.setScalar(s); if (f.tgt === 0 && f.cur < 0.02) f.g.visible = false; }
       }
+      const w = el.clientWidth, hgt = el.clientHeight;
+      for (const tg of tags) {
+        if (!tg.on) { tg.box.style.display = "none"; continue; }
+        const q = tablePos(tg.tbl); tv.set(q.x, 3.05, q.z + (tg.side ? 1.75 : -1.75));
+        const dist = camera.position.distanceTo(tv); tv.project(camera);
+        const op = Math.max(0, Math.min(1, (36 - dist) / 9));
+        if (tv.z > 1 || op < 0.05) { tg.box.style.display = "none"; continue; }
+        tg.box.style.display = "flex"; tg.box.style.opacity = String(op);
+        tg.box.style.transform = `translate(${((tv.x + 1) / 2) * w}px, ${((1 - tv.y) / 2) * hgt}px) translate(-50%, -100%)`;
+      }
       renderer.render(scene, camera);
     };
     loop();
@@ -192,13 +226,13 @@ export function HallScene({ tables, follow, selected, view, onPick, onHover, cla
         const mat = m.material as THREE.Material | THREE.Material[] | undefined;
         (Array.isArray(mat) ? mat : mat ? [mat] : []).forEach((x) => { (x as THREE.MeshBasicMaterial).map?.dispose?.(); x.dispose(); });
       });
-      renderer.dispose(); renderer.domElement.remove(); api.current = null;
+      renderer.dispose(); renderer.domElement.remove(); labelRoot.remove(); api.current = null;
     };
   }, []);
 
   useEffect(() => { api.current?.set(tables); }, [tables]);
   useEffect(() => { api.current?.follow(follow, selected); }, [follow, selected]);
-  useEffect(() => { api.current?.view(view); }, [view]);
+  useEffect(() => { if (selected != null) api.current?.focus(selected); else api.current?.view(view); }, [view, selected]);
 
   return <div ref={host} className={className} />;
 }
