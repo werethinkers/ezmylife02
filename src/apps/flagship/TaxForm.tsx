@@ -7,10 +7,13 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
 import { FieldInput } from "../shell/Fields";
+import { CONTROL } from "./softInputs";
+import { FOCUS_RING } from "@/components/modern/styles";
 import type { Field, FormValues } from "../types";
 import {
   amountError,
   compareRegimes,
+  explicitZeroIncome,
   hraExemption,
   inr,
   parseAmount,
@@ -24,6 +27,15 @@ import {
 } from "../../../supabase/functions/_shared/taxEngine";
 
 const NO_STD = "Not salaried (no standard deduction)";
+
+/** The site's SaaS input: soft grey fill, hairline border, white with a pink ring on focus. */
+const TAX_CONTROL = cn(
+  CONTROL,
+  "h-11 border-black/10 px-3.5 py-2.5 focus-visible:ring-2 focus-visible:ring-[#F472D0]/25 focus-visible:ring-offset-0 focus:ring-offset-0",
+);
+/** Selects: tighter right side for the chevron and a slightly smaller font, so "FY 2026-27 (AY 2027-28)"
+ *  fits a half-width column; if a column is narrower still it wraps rather than being cut to "…". */
+const TAX_SELECT = "h-auto min-h-11 gap-1.5 pl-3.5 pr-2.5 text-left text-[13px] md:text-[13px] [&>span]:line-clamp-none [&>span]:whitespace-normal [&>span]:leading-snug";
 
 /** The Income Tax Regime Planner's form: the app's fields plus the tax helpers around them. */
 export default function TaxForm({
@@ -50,23 +62,36 @@ export default function TaxForm({
   const set = (key: string, v: string) => onChange({ ...values, [key]: v });
 
   const noteFor = (key: string) => {
-    if (key === "salary" && std) {
-      return (
-        <p className="inline-flex rounded-md bg-teal/15 px-2 py-0.5 text-[11px] font-semibold text-ink dark:text-white">
-          Auto-applied standard deduction: {inr(std.old)} (Old) / {inr(std.new)} (New)
-        </p>
-      );
-    }
     const h = hints[key as TaxFormKey];
-    return h && !errors[key] ? <p className="text-xs font-medium text-amber-700 dark:text-amber-400">{h}</p> : null;
+    return (
+      <>
+        {key === "hra" && (
+          <button
+            type="button"
+            onClick={() => setHraOpen(true)}
+            disabled={disabled}
+            className={cn("inline-flex items-center gap-1 rounded-md text-xs font-semibold text-pink-hover underline-offset-2 hover:underline disabled:opacity-50", FOCUS_RING)}
+          >
+            <Calculator className="h-3.5 w-3.5" aria-hidden /> Calculate HRA
+          </button>
+        )}
+        {key === "salary" && std && (
+          <p className="inline-flex rounded-md bg-teal/15 px-2 py-0.5 text-[11px] font-semibold text-ink dark:text-white">
+            Auto-applied standard deduction: {inr(std.old)} (Old) / {inr(std.new)} (New)
+          </p>
+        )}
+        {h && !errors[key] && <p className="text-xs font-medium text-amber-700 dark:text-amber-400">{h}</p>}
+      </>
+    );
   };
 
   return (
     <div>
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+      {/* No row gap: each field is three subgrid rows (label, box, help) so boxes side by side line up. */}
+      <div className="grid grid-cols-1 gap-x-4 gap-y-0 sm:grid-cols-2">
         {fields.map((f) =>
           f.key === "noStd" ? (
-            <div key={f.key} className="flex items-start gap-2 sm:col-span-2">
+            <div key={f.key} className="flex items-start gap-2 pb-4 sm:col-span-2">
               <Checkbox
                 id={`${toolId}-noStd`}
                 checked={values.noStd === NO_STD}
@@ -90,18 +115,9 @@ export default function TaxForm({
               onChange={(x) => onChange({ ...values, [f.key]: x })}
               error={errors[f.key]}
               note={noteFor(f.key)}
-              labelAside={
-                f.key === "hra" ? (
-                  <button
-                    type="button"
-                    onClick={() => setHraOpen(true)}
-                    disabled={disabled}
-                    className="inline-flex shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-semibold text-pink-hover underline-offset-2 hover:underline disabled:opacity-50"
-                  >
-                    <Calculator className="h-3.5 w-3.5" aria-hidden /> Calculate HRA
-                  </button>
-                ) : undefined
-              }
+              variant="soft"
+              subgrid
+              controlClassName={cn(TAX_CONTROL, f.type === "select" && TAX_SELECT)}
             />
           ),
         )}
@@ -124,7 +140,10 @@ export default function TaxForm({
 export function TaxLivePanel({ values, className }: { values: FormValues; className?: string }) {
   const deferred = useDeferredValue(values);
   const form = useMemo(() => readTaxForm(deferred as Record<string, unknown>), [deferred]);
-  const c = useMemo(() => (form.entered && !form.invalid.length ? compareRegimes(taxInputFromForm(form.values)) : null), [form]);
+  const c = useMemo(
+    () => ((form.entered || explicitZeroIncome(form.values)) && !form.invalid.length ? compareRegimes(taxInputFromForm(form.values)) : null),
+    [form],
+  );
   const shell = cn("rounded-2xl border-2 border-ink bg-card p-4 shadow-block", className);
 
   if (!c) {
@@ -160,7 +179,7 @@ export function TaxLivePanel({ values, className }: { values: FormValues; classN
         <span className="flex items-center gap-1.5">
           <Sparkles className="h-3.5 w-3.5" aria-hidden /> Live preview · free
         </span>
-        <span>{c.fy.label}</span>
+        <span>{c.fy.short}</span>
       </p>
       <div className={cn("rounded-xl px-3 py-2", v.same ? "bg-sand" : "bg-ink text-white dark:bg-white dark:text-ink")}>
         <p className="text-sm font-bold leading-snug">{v.headline}</p>
@@ -239,7 +258,7 @@ function HraDialog({ open, onOpenChange, onUse }: { open: boolean; onOpenChange:
                 onChange={(e) => setV((x) => ({ ...x, [f.key]: e.target.value }))}
                 onWheel={(e) => e.currentTarget.blur()}
                 aria-invalid={!!errs[f.key]}
-                className={cn(errs[f.key] && "border-destructive")}
+                className={cn(TAX_CONTROL, "[appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none", errs[f.key] && "border-destructive")}
               />
               {errs[f.key] && <p className="text-xs font-medium text-destructive">{errs[f.key]}</p>}
             </div>

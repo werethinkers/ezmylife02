@@ -5,17 +5,21 @@ import {
   amount,
   amountError,
   compareRegimes,
+  explicitZeroIncome,
   hraExemption,
   inr,
   parseAmount,
   readTaxForm,
   renderCalculation,
   renderDeclarationLetter,
+  reportMismatches,
   round10,
+  sec,
   standardDeductionFor,
   taxCapHints,
   taxInputFromForm,
   verifiedAmounts,
+  verdict,
   DEFAULT_FY,
   TAX_FORM,
   TAX_YEARS,
@@ -265,8 +269,8 @@ const SAMPLE = { age: "below60" as const, salary: 1_850_000, otherIncome: 45_000
 test("report: hero verdict first, then one side-by-side table with every row", () => {
   const { c, md } = reportOf(SAMPLE);
   const lines = md.split("\n");
-  assert.match(lines[0], /^# Income tax: old vs new regime, FY 2026-27/);
-  assert.equal(lines[2], "> **Recommended: New Tax Regime · You save ₹21,320/year**  ");
+  assert.equal(lines[0], "# Income tax: old vs new regime, Tax Year 2026-27 (FY 2026-27 / AY 2027-28)");
+  assert.equal(lines[2], "> **Recommended: New Tax Regime — You save ₹21,320/year**  ");
   assert.match(lines[3], /^> Effective tax rate: Old Regime 10\.13% · New Regime 9%/);
   assert.ok(md.includes("| Line item | Old Regime | New Regime ✓ |"));
   for (const label of [
@@ -275,7 +279,7 @@ test("report: hero verdict first, then one side-by-side table with every row", (
     "Other deductions (80C, HRA, 80D, 24(b), NPS)",
     "Net taxable income (rounded u/s 288A)",
     "Base slab tax",
-    "Section 87A rebate",
+    "Rebate (Sec 156 / 87A)",
     "Surcharge",
     "Health & education cess (4%)",
     "**Total tax payable (rounded u/s 288B)**",
@@ -288,17 +292,61 @@ test("report: hero verdict first, then one side-by-side table with every row", (
   assert.ok(md.includes(`| **Total other deductions** | **−₹6,05,000** | **₹0** |`));
 });
 
-test("report: ₹0 rows still shown; identical tax says so with no ✓", () => {
+test("report: ₹0 rows still shown; a ₹0 tie says so with no ✓", () => {
   const { md } = reportOf({ age: "below60", otherIncome: 300_000 });
-  assert.ok(md.includes("> **Both regimes result in identical tax**"));
+  assert.ok(md.includes("> **₹0 tax under both regimes (Tie)**"));
   assert.ok(md.includes("| Line item | Old Regime | New Regime |"));
-  assert.ok(md.includes("| Standard deduction | ₹0 | ₹0 |"));
-  assert.ok(md.includes("| Section 87A rebate |"));
+  assert.ok(md.includes("| Standard deduction (Sec 19 / 16(ia)) | ₹0 | ₹0 |"));
+  assert.ok(md.includes("| Rebate (Sec 156 / 87A) |"));
   assert.ok(md.includes("| Surcharge | ₹0 | ₹0 |"));
 });
 
+test("verdict: identical non-zero tax, and a ₹0 tie", () => {
+  assert.equal(verdict(compareRegimes({ age: "below60", otherIncome: 100_000 })).headline, "₹0 tax under both regimes (Tie)");
+  // 80+ old regime and new regime both nil up to ₹5 L: a tie at ₹0 again; identical non-zero is rare, so build one.
+  const c = compareRegimes({ age: "below60", otherIncome: 400_000 });
+  assert.equal(verdict({ ...c, savings: 0, new: { ...c.new, totalTax: 1000 }, old: { ...c.old, totalTax: 1000 } }).headline, "Both regimes result in identical tax");
+});
+
+test("tax year labels and Income-tax Act, 2025 citations follow the selected year", () => {
+  const y26 = reportOf(SAMPLE).md;
+  assert.ok(y26.includes("Tax Year 2026-27 (FY 2026-27 / AY 2027-28)"));
+  assert.ok(y26.includes("| Standard deduction (Sec 19 / 16(ia)) |"));
+  assert.ok(y26.includes("| Rebate (Sec 156 / 87A) |"));
+  assert.ok(y26.includes("80C investments (Sec 123 / 80C)"));
+  assert.ok(y26.includes("Health insurance (Sec 126 / 80D)"));
+  assert.ok(y26.includes("Own NPS (Sec 124 / 80CCD(1B))"));
+  assert.ok(y26.includes("Sec 202 / 115BAC") && y26.includes("Form 130"));
+  assert.ok(y26.includes("Subject: Choice of tax regime for TDS on salary, Tax Year 2026-27"));
+  assert.ok(!/AY 2026-27|income of FY 2025-26/.test(y26), "no hardcoded other year");
+  const y25 = reportOf({ ...SAMPLE, fy: "2025-26" }).md;
+  assert.ok(y25.includes("# Income tax: old vs new regime, FY 2025-26 (AY 2026-27)"));
+  assert.ok(y25.includes("| Rebate (Sec 87A) |") && y25.includes("80C investments (Sec 80C)"));
+  assert.ok(!y25.includes("Sec 156") && !y25.includes("Tax Year 2026-27"));
+  assert.equal(sec({ act: "2025" }, "24(b)"), "Sec 24(b)"); // unmapped: 1961 number, as the note says
+});
+
+test("report check: totals and verdict must match computed_tax_json", () => {
+  const { c, md } = reportOf(SAMPLE);
+  assert.deepEqual(reportMismatches(md, c), []);
+  const wrongTotal = md.replace("| **₹1,91,880** | **₹1,70,560** |", "| **₹1,91,880** | **₹1,75,000** |");
+  assert.match(reportMismatches(wrongTotal, c).join(), /new regime total/);
+  const wrongVerdict = md.replace("Recommended: New Tax Regime — You save ₹21,320/year", "Recommended: Old Tax Regime — You save ₹21,320/year");
+  assert.match(reportMismatches(wrongVerdict, c).join(), /verdict/);
+  assert.match(reportMismatches(md + "\n\nWe recommend the old regime for you.", c).join(), /recommends the old regime/);
+  assert.deepEqual(reportMismatches(md + "\n\nWe recommend staying in the new regime; the old regime costs more.", c), []);
+});
+
+test("preview: salary typed as 0 is a ₹0 tie, not an empty form", () => {
+  assert.equal(explicitZeroIncome({ salary: "0" }), true);
+  assert.equal(explicitZeroIncome({ salary: "0", other: "" }), true);
+  assert.equal(explicitZeroIncome({ salary: "0", other: "5000" }), false);
+  assert.equal(explicitZeroIncome({ salary: "" }), false);
+  assert.equal(verdict(compareRegimes(taxInputFromForm({ salary: "0" }))).headline, "₹0 tax under both regimes (Tie)");
+});
+
 test("report: marginal relief rows appear only when they apply", () => {
-  assert.ok(reportOf({ age: "below60", salary: 1_285_000 }).md.includes("| Marginal relief on the 87A rebate | ₹0 | −₹51,500 |"));
+  assert.ok(reportOf({ age: "below60", salary: 1_285_000 }).md.includes("| Marginal relief on the rebate | ₹0 | −₹51,500 |"));
   assert.ok(reportOf({ age: "below60", salary: 5_085_000 }).md.includes("| Marginal relief on surcharge |"));
   assert.ok(!reportOf(SAMPLE).md.includes("Marginal relief"));
 });
@@ -323,7 +371,7 @@ test("exports: PDF blocks, Word HTML and WhatsApp carry the same verdict and tab
   assert.match(title ?? "", /Income tax: old vs new regime/);
   const box = blocks[0];
   assert.equal(box.t, "box");
-  assert.match(JSON.stringify(box), /Recommended: New Tax Regime · You save ₹21,320\/year/);
+  assert.match(JSON.stringify(box), /Recommended: New Tax Regime — You save ₹21,320\/year/);
   const table = blocks.find((b) => b.t === "table" && b.head[0] === "Line item");
   assert.ok(table && table.t === "table");
   assert.deepEqual(table.head, ["Line item", "Old Regime", "New Regime ✓"]);
@@ -331,14 +379,14 @@ test("exports: PDF blocks, Word HTML and WhatsApp carry the same verdict and tab
   assert.equal(table.rows.length, 8);
 
   const html = markdownToHtml(md);
-  assert.match(html, /<p style="background:#fff8ec[^>]*><strong>Recommended: New Tax Regime · You save ₹21,320\/year<\/strong>/);
+  assert.match(html, /<p style="background:#fff8ec[^>]*><strong>Recommended: New Tax Regime — You save ₹21,320\/year<\/strong>/);
   assert.match(html, /<th style="background:#f3f4f6;text-align:right">New Regime ✓<\/th>/);
   assert.match(html, /<td style="text-align:left">Gross income<\/td><td style="text-align:right">₹18,95,000<\/td>/);
   assert.ok(!html.includes("&gt; "), "no literal quote marks in Word");
 
   const wa = forWhatsApp(md);
   assert.match(wa, /^\*Income tax: old vs new regime/);
-  assert.match(wa, /\*Recommended: New Tax Regime · You save ₹21,320\/year\*/);
+  assert.match(wa, /\*Recommended: New Tax Regime — You save ₹21,320\/year\*/);
   assert.match(wa, /• Gross income: ₹18,95,000 · ₹18,95,000/);
   assert.match(wa, /• Total tax payable \(rounded u\/s 288B\): ₹1,91,880 · ₹1,70,560/);
   assert.ok(!wa.includes("|"), "no table pipes in WhatsApp");
@@ -349,6 +397,9 @@ test("guard: catches placeholders, allows links, footnotes and checkboxes", () =
   assert.ok(findPlaceholders("Total [Total Tax] due").length);
   assert.ok(findPlaceholders("Your PAN: [...]").length);
   assert.ok(findPlaceholders("Pay ₹XX,XXX by March").length);
+  assert.ok(findPlaceholders("Taxable: [Calculated amount]").length);
+  assert.ok(findPlaceholders("Salary [minus standard deduction]").length);
+  assert.ok(findPlaceholders("Limit [To be confirmed]").length);
   assert.ok(findPlaceholders("Ask HR about [your employer").length);
   assert.deepEqual(findPlaceholders("See [incometax.gov.in](https://www.incometax.gov.in) and note [1]. - [ ] Form 16 - [x] PAN"), []);
 });

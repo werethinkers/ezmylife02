@@ -12,8 +12,10 @@ import {
   commentaryFacts,
   compareRegimes,
   inr,
+  form16Name,
   letterPartyFromForm,
   readTaxForm,
+  reportMismatches,
   renderCalculation,
   renderDeclarationLetter,
   verdict,
@@ -98,22 +100,23 @@ function factsForModel(c: TaxComparison) {
 async function writeAdvice(c: TaxComparison, notes: string, model: string | undefined, instruction?: string, retryReason?: string): Promise<string> {
   const system = [
     "You are a tax adviser who explains Indian income tax for salaried people and small earners clearly.",
-    "You write only the advice sections of a report whose calculation was already done exactly in code. You never calculate anything.",
+    "You write only the advice sections of a report. Every number in it was already computed in code and is given to you as computed_tax_json; you never calculate anything.",
   ].join(" ");
   const rules = [
     `Write exactly these sections, each as a ## heading, in this order: ${ADVICE_SECTIONS.join("; ")}.`,
-    "Use only the facts in the JSON below. Do not add, subtract, multiply or estimate anything.",
-    "Every rupee amount you write must be copied exactly from the JSON (for example ₹1,50,000). If an amount you want is not in the JSON, describe it in words with no number.",
-    "Do not repeat the calculation tables, slab rates or the totals breakdown; the report already shows them. Do not write a letter to the employer; one is added after your text.",
-    "Never write square brackets, placeholders, blanks or template text such as [your name] or ₹XX,XXX. If something must be checked, say in plain words what to check and where (incometax.gov.in, Form 16, the employer's HR or payroll team).",
-    "Ways to save: use unusedOldRegimeLimits with the exact saving each gives; if the new regime is recommended, say plainly whether using those limits would change that, using oldRegimeExtraDeductionsToBreakEven.",
-    "What to do now: which regime to declare to the employer for TDS, and that salaried people with only salary and interest usually file ITR-1 or ITR-2, to be confirmed on incometax.gov.in for their case.",
+    "computed_tax_json is the sole source of truth for every number and for the verdict. Never recompute, re-derive or restate slabs, rebates, marginal relief, surcharge, cess, totals or which regime wins.",
+    "Every rupee amount you write must be copied exactly as it appears in computed_tax_json (for example ₹1,50,000). If an amount you want is not there, describe it in words with no number.",
+    "Never output square brackets, placeholders or template text of any kind: no [Placeholder…], no [To be confirmed], no [your name], no ₹XX,XXX. If something must be checked, say in plain words what to check and where (incometax.gov.in, the employer's HR or payroll team).",
+    "Do not repeat the calculation tables; the report already shows them. Do not write a letter to the employer; one is added after your text.",
+    `Refer to the tax year as "${c.fy.reportLabel}". Cite sections exactly as given in computed_tax_json.sectionCitations, and call the salary certificate "${form16Name(c.fy)}".`,
+    "Ways to save more next year: give the break-even advice first, using oldRegimeExtraDeductionsToBreakEven and the verdict, then tax-saving tips from unusedOldRegimeLimits with the exact saving each gives, and say plainly whether using them would change the verdict.",
+    "What to do now: which regime to declare to the employer for TDS (the verdict's regime), and that salaried people with only salary and interest usually file ITR-1 or ITR-2, to be confirmed on incometax.gov.in for their case.",
     "If the customer mentioned capital gains, donations or other items under 'Customer notes', say they are not included in this calculation (capital gains are taxed at special rates) and should be checked separately.",
     "Next steps: 3 to 5 concrete actions for this week.",
     "Write in the language of the customer's notes (English, Hindi or Hinglish); English if there are none. Use short paragraphs and bullet lists. No preamble, no closing chit-chat, no disclaimer (one is added after your text).",
   ];
   const user = [
-    `Verified facts (JSON):\n${JSON.stringify(factsForModel(c), null, 1)}`,
+    `computed_tax_json:\n${JSON.stringify(factsForModel(c), null, 1)}`,
     notes ? `Customer notes:\n${notes.slice(0, 2000)}` : "",
     instruction ? `The customer asked for this change to the advice: ${instruction.slice(0, 1000)}. The calculation itself cannot change.` : "",
     retryReason ? `Your previous attempt was rejected because it had ${retryReason}. Rewrite it following every rule.` : "",
@@ -131,8 +134,15 @@ function adviceProblems(text: string, allowed: number[]): string | null {
   const bad = unverifiedAmounts(text, allowed);
   if (!text.trim()) return "no text";
   if (ph.length) return `placeholder text (${ph.slice(0, 3).join(", ")})`;
-  if (bad.length) return `rupee amounts that are not in the verified facts (${[...new Set(bad)].slice(0, 4).join(", ")})`;
+  if (bad.length) return `rupee amounts that are not in computed_tax_json (${[...new Set(bad)].slice(0, 4).join(", ")})`;
   return null;
+}
+
+/** Everything wrong with a finished report, checked before it is returned (and so before it is charged). */
+function reportProblems(report: string, c: TaxComparison, allowed: number[]): string | null {
+  const check = checkOutput(report, { allowed, required: [inr(c.new.totalTax), inr(c.old.totalTax), verdict(c).headline] });
+  const problems = [...check.problems, ...reportMismatches(report, c)];
+  return problems.length ? problems.join("; ") : null;
 }
 
 export async function taxFinal(a: Args): Promise<Response> {
@@ -153,36 +163,30 @@ export async function taxFinal(a: Args): Promise<Response> {
     return json({ error: `Enter your salary or other income (or add a Form 16 we can read) so we can work out your tax. ${NOT_CHARGED}` }, 400);
   }
 
+  // The same engine as the free preview, on the server, from the validated inputs: standard deduction
+  // auto-applied (₹75,000 new / ₹50,000 old) unless "Not salaried" was ticked.
   const c = compareRegimes(taxInputFromForm(values));
   const allowed = verifiedAmounts(c);
+  const calculation = renderCalculation(c);
+  const letter = renderDeclarationLetter(c, letterPartyFromForm(values));
   const docNote = readFromDocs.length
     ? `*Read from your document: ${readFromDocs.map((k) => `${TAX_FORM[k].replace(/ \(₹\)$/, "")} ${inr(amount(values[k]))}`).join("; ")}. Check these against the document; if any is wrong, type the right figure in the form and make the report again.*`
     : "";
   const notes = String(a.inputs?.more ?? a.inputs?.["Anything else"] ?? "");
 
-  let advice = await writeAdvice(c, notes, a.model, a.instruction);
-  let problem = adviceProblems(advice, allowed);
-  if (problem) {
-    console.warn(`[flagship-app] ${TAX_APP}: advice rejected (${problem}); retrying once`);
-    advice = await writeAdvice(c, notes, a.model, a.instruction, problem);
-    problem = adviceProblems(advice, allowed);
+  // At most two attempts: the advice is rewritten once with the reason if it, or the finished report, fails a check.
+  let reason: string | undefined;
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    const advice = await writeAdvice(c, notes, a.model, a.instruction, reason);
+    reason = adviceProblems(advice, allowed) ?? undefined;
+    if (!reason) {
+      const report = [calculation, docNote, advice, letter, DISCLAIMER].filter(Boolean).join("\n\n");
+      reason = reportProblems(report, c, allowed) ?? undefined;
+      if (!reason) return json({ ok: true, output: report, computed_tax_json: c });
+    }
+    console.warn(`[flagship-app] ${TAX_APP}: attempt ${attempt} rejected (${reason})`);
   }
-  if (problem) {
-    console.error(`[flagship-app] ${TAX_APP}: advice rejected twice (${problem})`);
-    return json({ error: `We couldn't write advice that matches your verified figures this time, so the report was not finished. ${NOT_CHARGED} Please try again.` }, 422);
-  }
-
-  const letter = renderDeclarationLetter(c, letterPartyFromForm(values));
-  const report = [renderCalculation(c), docNote, advice, letter, DISCLAIMER].filter(Boolean).join("\n\n");
-  const check = checkOutput(report, {
-    allowed,
-    required: [inr(c.new.totalTax), inr(c.old.totalTax), verdict(c).headline],
-  });
-  if (!check.ok) {
-    console.error(`[flagship-app] ${TAX_APP}: final report failed validation: ${check.problems.join("; ")}`);
-    return json({ error: `The report did not pass our accuracy check, so it was not finished. ${NOT_CHARGED} Please try again.` }, 422);
-  }
-  return json({ ok: true, output: report, tax: c });
+  return json({ error: `The report did not pass our accuracy check, so it was not finished. ${NOT_CHARGED} Please try again.` }, 422);
 }
 
 /** Before a section is regenerated: calculated sections are fixed, so refuse them (free). */

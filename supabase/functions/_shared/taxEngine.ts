@@ -18,7 +18,14 @@ interface Slab {
 
 export interface FyRules {
   id: FyId;
+  /** As offered in the form: "FY 2026-27 (AY 2027-28)". */
   label: string;
+  /** As written in the report: "Tax Year 2026-27 (FY 2026-27 / AY 2027-28)". */
+  reportLabel: string;
+  /** For subject lines: "Tax Year 2026-27". */
+  short: string;
+  /** The Act the year falls under: section citations follow it. */
+  act: "1961" | "2025";
   ay: string;
   /** Where these rules come from, and anything the customer should know about the year. */
   source: string;
@@ -108,19 +115,25 @@ export const TAX_YEARS: Record<FyId, FyRules> = {
   "2026-27": {
     id: "2026-27",
     label: "FY 2026-27 (AY 2027-28)",
+    reportLabel: "Tax Year 2026-27 (FY 2026-27 / AY 2027-28)",
+    short: "Tax Year 2026-27",
+    act: "2025",
     ay: "2027-28",
     source: SOURCE,
     note:
-      "From 1 April 2026 the Income-tax Act, 2025 replaces the 1961 Act. Rates, slabs, rebate and limits for FY 2026-27 are the same as FY 2025-26; the section numbers shown here are the familiar 1961 Act ones.",
+      "From 1 April 2026 the Income-tax Act, 2025 replaces the 1961 Act; rates, slabs, rebate and limits are the same as FY 2025-26. Sections are cited as Income-tax Act, 2025 / 1961 Act equivalent (new regime: Sec 202 / 115BAC; Form 16 is now Form 130). Sections not yet mapped here show their 1961 Act number.",
     newSlabs: NEW_SLABS_2025,
     ...COMMON,
   },
   "2025-26": {
     id: "2025-26",
     label: "FY 2025-26 (AY 2026-27)",
+    reportLabel: "FY 2025-26 (AY 2026-27)",
+    short: "FY 2025-26",
+    act: "1961",
     ay: "2026-27",
     source: SOURCE,
-    note: "Rates as set by the Finance Act, 2025.",
+    note: "Rates as set by the Finance Act, 2025, under the Income-tax Act, 1961 (new regime: Sec 115BAC).",
     newSlabs: NEW_SLABS_2025,
     ...COMMON,
   },
@@ -198,7 +211,7 @@ export interface Headroom {
   oldTaxSaving: number;
 }
 export interface TaxComparison {
-  fy: { id: FyId; label: string; ay: string; source: string; note: string };
+  fy: { id: FyId; label: string; reportLabel: string; short: string; act: "1961" | "2025"; ay: string; source: string; note: string };
   input: Required<TaxInput>;
   new: RegimeResult;
   old: RegimeResult;
@@ -461,7 +474,7 @@ export function compareRegimes(raw: TaxInput): TaxComparison {
   if (input.npsEmployer > 0) notes.push("Employer NPS (80CCD(2)) is capped at a share of basic pay plus DA; gross salary is used as the upper limit here.");
 
   return {
-    fy: { id: rules.id, label: rules.label, ay: rules.ay, source: rules.source, note: rules.note },
+    fy: { id: rules.id, label: rules.label, reportLabel: rules.reportLabel, short: rules.short, act: rules.act, ay: rules.ay, source: rules.source, note: rules.note },
     input,
     new: n,
     old: o,
@@ -613,13 +626,30 @@ function slabLabel(s: SlabRow) {
 }
 
 export const REGIME_NAME: Record<Regime, string> = { new: "New regime", old: "Old regime" };
+
+/** Income-tax Act, 2025 section for each 1961 Act section the report cites (as published with the new Act). */
+export const SECTION_2025: Record<string, string> = {
+  "115BAC": "202",
+  "16(ia)": "19",
+  "87A": "156",
+  "80C": "123",
+  "80D": "126",
+  "80CCD(1B)": "124",
+  "80CCD(2)": "124",
+};
+/** "Sec 156 / 87A" for a year under the 2025 Act, "Sec 87A" under the 1961 Act. */
+export const sec = (fy: { act: "1961" | "2025" }, s1961: string) =>
+  fy.act === "2025" && SECTION_2025[s1961] ? `Sec ${SECTION_2025[s1961]} / ${s1961}` : `Sec ${s1961}`;
+/** What the employer's annual salary TDS certificate is called that year. */
+export const form16Name = (fy: { act: "1961" | "2025" }) => (fy.act === "2025" ? "Form 130 (Form 16)" : "Form 16");
 export const REGIME_TITLE: Record<Regime, string> = { new: "New Tax Regime", old: "Old Tax Regime" };
 
 /** The one-line verdict shown at the top of the live preview and the report. */
 export function verdict(c: TaxComparison): { same: boolean; headline: string; rates: string } {
   const rates = `Effective tax rate: Old Regime ${c.old.effectiveRate}% · New Regime ${c.new.effectiveRate}%`;
+  if (c.savings === 0 && c.new.totalTax === 0) return { same: true, headline: "₹0 tax under both regimes (Tie)", rates };
   if (c.savings === 0) return { same: true, headline: "Both regimes result in identical tax", rates };
-  return { same: false, headline: `Recommended: ${REGIME_TITLE[c.recommended]} · You save ${inr(c.savings)}/year`, rates };
+  return { same: false, headline: `Recommended: ${REGIME_TITLE[c.recommended]} — You save ${inr(c.savings)}/year`, rates };
 }
 
 const minus = (n: number) => (n > 0 ? `−${inrExact(n)}` : "₹0");
@@ -636,6 +666,7 @@ const DETAIL: { section: string; label: string }[] = [
 ];
 
 function detailTable(c: TaxComparison, winner: Regime | null): string {
+  const cite = (s: string) => sec(c.fy, s);
   const cell = (r: RegimeResult, section: string) => {
     const ls = r.lines.filter((l) => l.section === section);
     const allowed = r2(ls.reduce((n, l) => n + l.allowed, 0));
@@ -644,7 +675,7 @@ function detailTable(c: TaxComparison, winner: Regime | null): string {
   };
   const rows = DETAIL.filter((d) => [...c.old.lines, ...c.new.lines].some((l) => l.section === d.section && l.claimed > 0)).map((d) => {
     const notes = [...new Set(c.old.lines.filter((l) => l.section === d.section && l.note && l.allowed < l.claimed && l.note !== "Not allowed in the new regime").map((l) => l.note!.toLowerCase()))];
-    return `| ${d.label} (${d.section})${notes.length ? `, ${notes.join("; ")}` : ""} | ${cell(c.old, d.section)} | ${cell(c.new, d.section)} |`;
+    return `| ${d.label} (${cite(d.section)})${notes.length ? `, ${notes.join("; ")}` : ""} | ${cell(c.old, d.section)} | ${cell(c.new, d.section)} |`;
   });
   if (!rows.length) return "";
   return [
@@ -673,12 +704,12 @@ export function comparisonTable(c: TaxComparison): string {
     `| Line item | ${head("old", winner)} | ${head("new", winner)} |`,
     "| --- | ---: | ---: |",
     row("Gross income", ...both((r) => inr(r.grossIncome))),
-    row("Standard deduction", ...both((r) => minus(r.standardDeduction))),
+    row(`Standard deduction (${sec(c.fy, "16(ia)")})`, ...both((r) => minus(r.standardDeduction))),
     row("Other deductions (80C, HRA, 80D, 24(b), NPS)", ...both((r) => minus(r.otherDeductions))),
     row("Net taxable income (rounded u/s 288A)", ...both((r) => inr(r.taxableIncome))),
     row("Base slab tax (slab by slab below)", ...both((r) => inrExact(r.baseTax))),
-    row("Section 87A rebate", ...both((r) => minus(r.rebate87A))),
-    ...(o.marginalRelief87A > 0 || n.marginalRelief87A > 0 ? [row("Marginal relief on the 87A rebate", ...both((r) => minus(r.marginalRelief87A)))] : []),
+    row(`Rebate (${sec(c.fy, "87A")})`, ...both((r) => minus(r.rebate87A))),
+    ...(o.marginalRelief87A > 0 || n.marginalRelief87A > 0 ? [row("Marginal relief on the rebate", ...both((r) => minus(r.marginalRelief87A)))] : []),
     row("Surcharge", ...both(surcharge)),
     ...(o.surchargeMarginalRelief > 0 || n.surchargeMarginalRelief > 0 ? [row("Marginal relief on surcharge", ...both((r) => minus(r.surchargeMarginalRelief)))] : []),
     row("Health & education cess (4%)", ...both((r) => inrExact(r.cess))),
@@ -696,14 +727,14 @@ export function renderCalculation(c: TaxComparison): string {
       ? "The old regime already costs no more than the new one with your deductions."
       : `The old regime would need **${inr(c.breakEvenExtraDeductions)}** more in allowed deductions (beyond what you entered) to cost no more than the new regime's **${inr(c.new.totalTax)}**.`;
   const headroom = c.headroom.length
-    ? ["| Unused limit | Room left | Old-regime tax saved if used |", "| --- | ---: | ---: |", ...c.headroom.map((h) => `| ${h.label} (${h.section}) | ${inr(h.unused)} | ${inr(h.oldTaxSaving)} |`)].join("\n")
+    ? ["| Unused limit | Room left | Old-regime tax saved if used |", "| --- | ---: | ---: |", ...c.headroom.map((h) => `| ${h.label} (${sec(c.fy, h.section)}) | ${inr(h.unused)} | ${inr(h.oldTaxSaving)} |`)].join("\n")
     : "";
   return [
-    `# Income tax: old vs new regime, ${c.fy.label}`,
+    `# Income tax: old vs new regime, ${c.fy.reportLabel}`,
     `> **${v.headline}**  \n> ${v.rates} · Total tax: Old Regime ${inr(c.old.totalTax)} · New Regime ${inr(c.new.totalTax)}`,
     `## Side-by-side comparison`,
     comparisonTable(c),
-    `*Before rounding: net taxable income Old Regime ${inrExact(c.old.taxableIncomeExact)}, New Regime ${inrExact(c.new.taxableIncomeExact)}; total tax Old Regime ${inrExact(c.old.totalBeforeRounding)}, New Regime ${inrExact(c.new.totalBeforeRounding)}. Worked out exactly from your numbers for ${c.fy.label}, as a resident individual (${ageLabel(c.input.age)}). ${c.fy.note} Confirm on ${c.fy.source}.*`,
+    `*Before rounding: net taxable income Old Regime ${inrExact(c.old.taxableIncomeExact)}, New Regime ${inrExact(c.new.taxableIncomeExact)}; total tax Old Regime ${inrExact(c.old.totalBeforeRounding)}, New Regime ${inrExact(c.new.totalBeforeRounding)}. Worked out exactly from your numbers for ${c.fy.reportLabel}, as a resident individual (${ageLabel(c.input.age)}). ${c.fy.note} Confirm on ${c.fy.source}.*`,
     detailTable(c, winner),
     `### Slab-by-slab breakdown`,
     slabTable(c.old, `Old Regime (age ${ageLabel(c.input.age)})`),
@@ -732,11 +763,11 @@ export function renderDeclarationLetter(c: TaxComparison, who: LetterParty): str
   const employer = cleanText(who.employer) || BLANK;
   const id = cleanText(who.employeeId);
   const regime = c.recommended === "old" && c.savings > 0 ? "old" : "new";
-  const fy = c.fy.label.replace(/ \(AY .*\)$/, "");
+  const fy = c.fy.short;
   const body =
     regime === "new"
-      ? `For ${c.fy.label}, I choose the **new tax regime** (the default regime) for the deduction of tax at source (TDS) from my salary. Please do not apply old-regime deductions for me this year.`
-      : `For ${c.fy.label}, I choose the **old tax regime** for the deduction of tax at source (TDS) from my salary. I will submit proof of the deductions I claim (rent receipts for HRA, 80C and 80D receipts, the home loan interest certificate and NPS statements) by the date you set.`;
+      ? `For ${c.fy.reportLabel}, I choose the **new tax regime** (the default regime, ${sec(c.fy, "115BAC")}) for the deduction of tax at source (TDS) from my salary. Please do not apply old-regime deductions for me this year.`
+      : `For ${c.fy.reportLabel}, I choose the **old tax regime** for the deduction of tax at source (TDS) from my salary. I will submit proof of the deductions I claim (rent receipts for HRA, 80C and 80D receipts, the home loan interest certificate and NPS statements) by the date you set.`;
   return [
     `## Declaration letter for your employer`,
     `To  \nThe HR / Payroll Department  \n${employer}`,
@@ -785,23 +816,57 @@ export function commentaryFacts(c: TaxComparison) {
     taxableIncome: r.taxableIncome,
     totalTax: r.totalTax,
     effectiveRatePercent: r.effectiveRate,
-    deductionsAllowed: r.lines.filter((l) => l.allowed > 0).map((l) => ({ item: l.label, section: l.section, amount: l.allowed })),
+    deductionsAllowed: r.lines.filter((l) => l.allowed > 0).map((l) => ({ item: l.label, section: l.section ? sec(c.fy, l.section) : undefined, amount: l.allowed })),
     notAllowed: r.lines.filter((l) => l.allowed === 0 && l.claimed > 0).map((l) => l.label),
     rebate87A: r.rebate87A,
     surcharge: r.surcharge,
     cess: r.cess,
   });
   return {
-    financialYear: c.fy.label,
+    financialYear: c.fy.reportLabel,
+    act: c.fy.act === "2025" ? "Income-tax Act, 2025 (cite as: 2025 section / 1961 equivalent)" : "Income-tax Act, 1961",
+    sectionCitations: Object.fromEntries(["115BAC", "16(ia)", "87A", "80C", "80D", "80CCD(1B)", "80CCD(2)", "10(13A)", "24(b)", "80E"].map((x) => [x, sec(c.fy, x)])),
+    salaryCertificate: form16Name(c.fy),
     age: ageLabel(c.input.age),
-    salaried: c.input.salary > 0,
+    salaried: c.input.salary > 0 && !c.input.noStandardDeduction,
+    standardDeductionApplied: { oldRegime: c.old.standardDeduction, newRegime: c.new.standardDeduction },
     grossIncome: c.new.grossIncome,
     newRegime: brief(c.new),
     oldRegime: brief(c.old),
-    recommended: REGIME_NAME[c.recommended],
+    recommended: c.savings === 0 ? "Either (identical tax)" : REGIME_TITLE[c.recommended],
+    verdict: verdict(c).headline,
     savings: c.savings,
     oldRegimeExtraDeductionsToBreakEven: c.breakEvenExtraDeductions,
-    unusedOldRegimeLimits: c.headroom,
+    unusedOldRegimeLimits: c.headroom.map((h) => ({ ...h, section: sec(c.fy, h.section) })),
     notes: c.notes,
   };
+}
+
+/**
+ * Reads the final totals and the verdict back out of a finished report and compares them with the
+ * engine's result. Returns what does not match (empty when the report agrees with `c`).
+ */
+export function reportMismatches(md: string, c: TaxComparison): string[] {
+  const problems: string[] = [];
+  const money = (t: string) => Number(t.replace(/[^\d.]/g, ""));
+  const totalRow = md.split("\n").find((l) => /^\|\s*\*\*Total tax payable/.test(l));
+  const cells = totalRow?.split("|").map((x) => x.trim()).filter(Boolean) ?? [];
+  if (cells.length < 3) problems.push("final tax row missing");
+  else {
+    if (money(cells[1]) !== c.old.totalTax) problems.push(`old regime total ${cells[1]} ≠ ${inr(c.old.totalTax)}`);
+    if (money(cells[2]) !== c.new.totalTax) problems.push(`new regime total ${cells[2]} ≠ ${inr(c.new.totalTax)}`);
+  }
+  const v = verdict(c).headline;
+  const first = md.split("\n").find((l) => l.startsWith(">"));
+  if (!first?.includes(v)) problems.push(`verdict is not "${v}"`);
+  // Nothing anywhere may recommend the other regime.
+  const other = c.savings === 0 ? null : c.recommended === "new" ? "old" : "new";
+  if (other && new RegExp(`recommend\\w*[:\\s]+(the\\s+)?${other}\\s+(tax\\s+)?regime`, "i").test(md)) problems.push(`report recommends the ${other} regime`);
+  return problems;
+}
+
+/** Salary typed as an explicit 0 with no other income: a real answer (₹0 under both), not an empty form. */
+export function explicitZeroIncome(values: Partial<Record<TaxFormKey, string>>): boolean {
+  const typed = (values.salary ?? "").trim();
+  return typed !== "" && parseAmount(typed) === 0 && (parseAmount(values.other ?? "") ?? 1) === 0;
 }

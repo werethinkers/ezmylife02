@@ -24,6 +24,7 @@ export function FieldInput({
   error,
   labelAside,
   note,
+  subgrid,
 }: {
   field: Field;
   value: string | Rows | undefined;
@@ -43,6 +44,10 @@ export function FieldInput({
   labelAside?: ReactNode;
   /** Shown under the field, above any error (a live hint). */
   note?: ReactNode;
+  /** Lay the field out as three rows of the parent grid (label, control, help) via CSS subgrid, so
+   *  controls side by side line up whatever their labels' or helpers' lengths. The parent must be a
+   *  grid with no row gap (e.g. `grid gap-x-4 gap-y-0`). */
+  subgrid?: boolean;
 }) {
   const id = `${idPrefix}-${field.key.replace(/\W+/g, "-")}`;
   const t = field.type ?? "text";
@@ -58,9 +63,31 @@ export function FieldInput({
     </span>
   ) : null;
 
+  const below = (
+    <>
+      {(field.help || counter) && (
+        <div className="flex items-start gap-2">
+          {field.help && <p className={cn("text-xs text-muted-foreground", hntCls)}>{field.help}</p>}
+          {counter}
+        </div>
+      )}
+      {note}
+      {error && (
+        <p id={errorId} role="alert" className="text-xs font-medium text-destructive">
+          {error}
+        </p>
+      )}
+    </>
+  );
+
   return (
-    <div className={cn("space-y-1.5", field.half ? "sm:col-span-1" : "sm:col-span-2")}>
-      <div className="flex flex-wrap items-end justify-between gap-x-2 gap-y-1">
+    <div
+      className={cn(
+        subgrid ? "row-span-3 grid grid-rows-subgrid gap-y-1.5 pb-4" : "space-y-1.5",
+        field.half ? "sm:col-span-1" : "sm:col-span-2",
+      )}
+    >
+      <div className={cn("flex flex-wrap items-end justify-between gap-x-2 gap-y-1", subgrid && "self-end")}>
         <Label htmlFor={id} className={cn("text-sm font-semibold", lblCls)}>
           {field.label}
           {field.required && <span className="ml-0.5 text-destructive">*</span>}
@@ -144,23 +171,16 @@ export function FieldInput({
           // input does the same in Firefox) — blurring on wheel stops that before it fires a
           // change event, so scrolling past the field never silently edits it or looks like a click.
           onWheel={t === "number" || t === "money" ? (e) => e.currentTarget.blur() : undefined}
-          className={ctrlCls}
+          className={cn(
+            ctrlCls,
+            // No native up/down arrows: they only show on some fields (hover/focus) and the wheel is blocked anyway.
+            (t === "number" || t === "money") && "[appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none",
+          )}
           aria-invalid={!!error}
           aria-describedby={errorId}
         />
       )}
-      {(field.help || counter) && (
-        <div className="flex items-start gap-2">
-          {field.help && <p className={cn("text-xs text-muted-foreground", hntCls)}>{field.help}</p>}
-          {counter}
-        </div>
-      )}
-      {note}
-      {error && (
-        <p id={errorId} role="alert" className="text-xs font-medium text-destructive">
-          {error}
-        </p>
-      )}
+      {subgrid ? <div className="space-y-1.5 self-start">{below}</div> : below}
     </div>
   );
 }
