@@ -1,7 +1,7 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, Armchair, Ban, Clock, Compass, Layers, ListChecks, Loader2, Pause, Play, RotateCcw, Shuffle, SkipBack, SkipForward, Sparkles, Undo2, Users, Wand2 } from "lucide-react";
+import { ArrowLeft, Armchair, Ban, Clock, Compass, Eye, Layers, ListChecks, Loader2, Pause, Play, RotateCcw, Shuffle, SkipBack, SkipForward, Sparkles, Undo2, Users, Wand2 } from "lucide-react";
 import { Navbar } from "@/components/Navbar";
 import { PageSeo } from "@/components/seo/PageSeo";
 import { supabase } from "@/integrations/supabase/client";
@@ -13,7 +13,7 @@ import { HScroll, MerlinBar, Panel } from "@/furniture/ui";
 import { TieAccessCodeGate } from "@/components/tie/AccessGate";
 import { Photo, StatTile } from "@/components/tie/parts";
 import { ProfileSheet } from "@/components/tie/ProfileSheet";
-import type { HallView, TableState } from "@/components/tie/HallScene";
+import type { HallView, SeatPick, TableState } from "@/components/tie/HallScene";
 import { buildPeople, photoSources, ROLE_BY_ID, stubPerson, type AttendeeRow, type Person } from "@/lib/tie/approved";
 import {
   BUFFER_SLOT, MEET_SLOTS, ROLE_COLOR, ROUNDS, SLOT_MIN, TABLES, THEMES, buildSchedule, loadMatching, matchPct, pairKey, rematch, slotTime,
@@ -66,6 +66,8 @@ export default function TieMatching() {
   const [open, setOpen] = useState("");
   const [rejected, setRejected] = useState<Set<string>>(new Set());
   const [pickTable, setPickTable] = useState<number | null>(null);
+  const [seat, setSeat] = useState<SeatPick | null>(null);
+  const hallBox = useRef<HTMLDivElement>(null);
   const [hover, setHover] = useState<{ table: number; x: number; y: number } | null>(null);
   const [q, setQ] = useState("");
   const [who, setWho] = useState<string | null>(null);
@@ -191,8 +193,9 @@ export default function TieMatching() {
                       ))}
                       <span className="mx-1 h-6 w-px shrink-0 bg-ink/20" />
                       {VIEWS.map((v) => (
-                        <button key={v.id} type="button" onClick={() => { setView(v.id); setPickTable(null); }} className={cn("shrink-0 rounded-full border-2 border-ink px-3 py-1.5 text-[12.5px] font-semibold", view === v.id ? "bg-ink text-background" : "bg-card hover:bg-secondary")}>{v.label}</button>
+                        <button key={v.id} type="button" onClick={() => { setView(v.id); setPickTable(null); setSeat(null); }} className={cn("shrink-0 rounded-full border-2 border-ink px-3 py-1.5 text-[12.5px] font-semibold", !seat && view === v.id ? "bg-ink text-background" : "bg-card hover:bg-secondary")}>{v.label}</button>
                       ))}
+                      <button type="button" onClick={() => { const m = here[0]; if (m) { setPickTable(null); setSeat({ table: m.table, side: 0 }); } }} disabled={!here.length} className={cn("inline-flex shrink-0 items-center gap-1.5 rounded-full border-2 border-ink px-3 py-1.5 text-[12.5px] font-semibold disabled:opacity-50", seat ? "bg-ink text-background" : "bg-sun hover:bg-sun/80")}><Eye className="h-3.5 w-3.5" />Seat view</button>
                     </HScroll>
                     <HScroll className="items-center gap-1.5 pb-1">
                       <button type="button" aria-label="Previous slot" onClick={() => { step(-1); setPlaying(false); }} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-2 border-ink bg-card hover:bg-secondary"><SkipBack className="h-4 w-4" /></button>
@@ -210,9 +213,9 @@ export default function TieMatching() {
                       })}
                     </HScroll>
                   </div>
-                  <div className="relative h-[540px] bg-[#f6efdc]">
+                  <div ref={hallBox} className="relative h-[560px] bg-[#f6efdc]">
                     <Suspense fallback={<div className="flex h-full items-center justify-center text-sm text-muted-foreground"><Loader2 className="mr-2 h-4 w-4 animate-spin" />Building the hall…</div>}>
-                      <HallScene className="absolute inset-0" tables={tables} follow={follow} selected={pickTable} view={view} onPick={setPickTable} onHover={(t, x, y) => setHover(t ? { table: t, x, y } : null)} />
+                      <HallScene className="absolute inset-0" tables={tables} follow={follow} selected={pickTable} view={view} seat={seat} onPick={(t, side) => { if (seat) { if (side != null) setSeat({ table: t, side }); } else setPickTable(t); }} onHover={(t, x, y) => setHover(t ? { table: t, x, y } : null)} />
                     </Suspense>
                     <div className="pointer-events-none absolute left-3 top-3 rounded-xl border-2 border-ink bg-card/95 px-3 py-2 shadow-block-sm">
                       <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground"><Clock className="h-3.5 w-3.5" />{st.day}</div>
@@ -224,12 +227,32 @@ export default function TieMatching() {
                       <span className="inline-flex shrink-0 items-center gap-1.5"><span className="h-3 w-3 rounded-sm border border-ink bg-[#ff8a6b]" />Rejected</span>
                     </div>
                     {hover && hoverMeeting && (
-                      <div className="pointer-events-none fixed z-50 max-w-[260px] rounded-xl border-2 border-ink bg-card px-3 py-2 text-[12px] shadow-block-sm" style={{ left: Math.min(hover.x + 14, window.innerWidth - 280), top: hover.y + 14 }}>
+                      <div className="pointer-events-none absolute z-20 w-[240px] rounded-xl border-2 border-ink bg-card px-3 py-2 text-[12px] shadow-block-sm" style={{ left: Math.max(8, Math.min(hover.x + 14, (hallBox.current?.clientWidth ?? 600) - 250)), top: Math.max(8, Math.min(hover.y + 14, (hallBox.current?.clientHeight ?? 400) - 100)) }}>
                         <div className="mb-0.5 flex items-center gap-1.5 font-bold">Table {hoverMeeting.table}<ThemeBadge th={hoverMeeting.th} /></div>
                         <div>{P(hoverMeeting.a).name}</div><div>{P(hoverMeeting.b).name}</div>
-                        <div className="mt-0.5 text-muted-foreground">{matchPct(hoverMeeting.sc)} match · tap for details</div>
+                        <div className="mt-0.5 text-muted-foreground">{matchPct(hoverMeeting.sc)} match · {seat ? "tap a person to sit there" : "tap for details"}</div>
                       </div>
                     )}
+                    {seat && (() => {
+                      const m = here.find((x) => x.table === seat.table);
+                      const me2 = m ? P(seat.side === 0 ? m.a : m.b) : null, other = m ? P(seat.side === 0 ? m.b : m.a) : null;
+                      return (
+                        <div className="absolute bottom-3 right-3 w-[300px] max-w-[calc(100%-1.5rem)] rounded-2xl border-2 border-ink bg-card p-3 shadow-block-sm">
+                          <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground"><Eye className="h-3.5 w-3.5" />Seat view · Table {seat.table}</div>
+                          {me2 && other ? (
+                            <>
+                              <div className="mt-1 text-[13px] font-bold leading-tight">From {me2.name}'s chair</div>
+                              <div className="text-[12px] text-muted-foreground">Across the table: {other.name}{other.current ? `, ${other.current}` : ""}</div>
+                            </>
+                          ) : <div className="mt-1 text-[12.5px] text-muted-foreground">Nobody sits at table {seat.table} in this slot. Click a person to sit there.</div>}
+                          <div className="mt-1.5 text-[11px] text-muted-foreground">Drag to look around · scroll to zoom · click anyone to sit in their chair</div>
+                          <div className="mt-2 flex flex-wrap gap-2">
+                            {m && <button type="button" onClick={() => setSeat({ table: seat.table, side: seat.side === 0 ? 1 : 0 })} className="rounded-full border-2 border-ink bg-sun px-3 py-1 text-[12px] font-bold">Swap chairs</button>}
+                            <button type="button" onClick={() => { setSeat(null); setView("iso"); }} className="rounded-full border-2 border-ink bg-card px-3 py-1 text-[12px] font-bold hover:bg-secondary">Back to the hall</button>
+                          </div>
+                        </div>
+                      );
+                    })()}
                   </div>
                 </section>
 
@@ -281,7 +304,10 @@ export default function TieMatching() {
                                       <span className="font-display text-[15px] font-bold tabular-nums">{t.day} · {t.label}</span>
                                       <span className="text-[12px] font-semibold">Table {m.t}</span>
                                       <ThemeBadge th={m.th} /><span className="text-[12px] font-bold tabular-nums">{matchPct(m.sc)} match</span>
-                                      <button type="button" onClick={() => { setRound(m.r); setSlot(m.s); setPlaying(false); setPickTable(m.t); }} className="ml-auto text-[12px] font-semibold underline">Show in hall</button>
+                                      <span className="ml-auto flex items-center gap-3">
+                                        <button type="button" onClick={() => { setRound(m.r); setSlot(m.s); setPlaying(false); setPickTable(m.t); setSeat(null); }} className="text-[12px] font-semibold underline">Show in hall</button>
+                                        {sm && <button type="button" onClick={() => { setRound(m.r); setSlot(m.s); setPlaying(false); setPickTable(null); setSeat({ table: m.t, side: sm.a === who ? 0 : 1 }); }} className="inline-flex items-center gap-1 text-[12px] font-semibold underline"><Eye className="h-3.5 w-3.5" />View from their seat</button>}
+                                      </span>
                                     </div>
                                     <Mini p={P(m.p)} />
                                     <ul className="mt-2 list-disc space-y-0.5 pl-5 text-[12.5px] leading-snug text-muted-foreground">{m.why.map((w, i) => <li key={i}>{w}</li>)}</ul>
@@ -371,7 +397,10 @@ export default function TieMatching() {
                           <div className="text-[12px] font-bold">Why {first(P(other).name)} is good for {first(p.name)}</div>
                           <ul className="list-disc space-y-1 pl-5 text-[12.5px] leading-snug text-muted-foreground">{(sheetMeeting.why[i === 0 ? 0 : 1].length ? sheetMeeting.why[i === 0 ? 0 : 1] : ["Chosen as the best free partner for this slot."]).map((w, j) => <li key={j}>{w}</li>)}</ul>
                           <div className="text-[12px] text-muted-foreground">Asked for: {p.wants.length ? p.wants.map((w) => ({ N: "networking", I: "investors", M: "mentors", S: "a stall" })[w]).join(", ") : "nothing specific"}</div>
-                          <button type="button" onClick={() => setProfile(p)} className="rounded-full border-2 border-ink bg-sun px-4 py-1.5 text-[12.5px] font-bold shadow-block-sm">Full data</button>
+                          <div className="flex flex-wrap gap-2">
+                            <button type="button" onClick={() => setProfile(p)} className="rounded-full border-2 border-ink bg-sun px-4 py-1.5 text-[12.5px] font-bold shadow-block-sm">Full data</button>
+                            <button type="button" onClick={() => { setSeat({ table: sheetMeeting.table, side: i === 0 ? 0 : 1 }); setPickTable(null); }} className="inline-flex items-center gap-1.5 rounded-full border-2 border-ink bg-card px-4 py-1.5 text-[12.5px] font-bold hover:bg-secondary"><Eye className="h-3.5 w-3.5" />See the hall from {first(p.name)}'s seat</button>
+                          </div>
                         </AccordionContent>
                       </AccordionItem>
                     );
