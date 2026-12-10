@@ -47,6 +47,8 @@ const NOT_CHARGED = "You were not charged.";
 
 interface Args {
   inputs: Record<string, unknown> | undefined;
+  /** The app's own reading of the form (taxInputFromForm), sent alongside the raw inputs. */
+  clientInput?: unknown;
   context: string;
   images: string[];
   model?: string;
@@ -108,7 +110,8 @@ async function writeAdvice(c: TaxComparison, notes: string, model: string | unde
     "Every rupee amount you write must be copied exactly as it appears in computed_tax_json (for example ₹1,50,000). If an amount you want is not there, describe it in words with no number.",
     "Never output square brackets, placeholders or template text of any kind: no [Placeholder…], no [To be confirmed], no [your name], no ₹XX,XXX. If something must be checked, say in plain words what to check and where (incometax.gov.in, the employer's HR or payroll team).",
     "Do not repeat the calculation tables; the report already shows them. Do not write a letter to the employer; one is added after your text.",
-    `Refer to the tax year as "${c.fy.reportLabel}". Cite sections exactly as given in computed_tax_json.sectionCitations, and call the salary certificate "${form16Name(c.fy)}".`,
+    `Refer to the tax year only as "${c.fy.reportLabel}" (or "${c.fy.short}"); never name any other financial, assessment or tax year. Cite sections exactly as given in computed_tax_json.sectionCitations, and call the salary certificate "${form16Name(c.fy)}".`,
+    "The standard deduction is applied automatically (see standardDeductionApplied); never say it was not entered, and never write warnings about missing figures.",
     "Ways to save more next year: give the break-even advice first, using oldRegimeExtraDeductionsToBreakEven and the verdict, then tax-saving tips from unusedOldRegimeLimits with the exact saving each gives, and say plainly whether using them would change the verdict.",
     "What to do now: which regime to declare to the employer for TDS (the verdict's regime), and that salaried people with only salary and interest usually file ITR-1 or ITR-2, to be confirmed on incometax.gov.in for their case.",
     "If the customer mentioned capital gains, donations or other items under 'Customer notes', say they are not included in this calculation (capital gains are taxed at special rates) and should be checked separately.",
@@ -151,6 +154,17 @@ export async function taxFinal(a: Args): Promise<Response> {
   if (form.invalid.length) {
     const names = form.invalid.map((k) => TAX_FORM[k].replace(/ \(₹\)$/, ""));
     return json({ error: `These amounts must be zero or more, in numbers only: ${names.join(", ")}. ${NOT_CHARGED}`, invalid: form.invalid }, 400);
+  }
+  // The app sends its own reading of the form too: if the two disagree on any figure (say ₹50,000 read
+  // as ₹50,00,000), stop before anything is made or charged rather than guess which one is right.
+  if (a.clientInput && typeof a.clientInput === "object") {
+    const server = taxInputFromForm(form.values) as Record<string, unknown>;
+    const client = a.clientInput as Record<string, unknown>;
+    const differ = Object.keys(server).filter((k) => k in client && JSON.stringify(client[k]) !== JSON.stringify(server[k]));
+    if (differ.length) {
+      console.error(`[flagship-app] ${TAX_APP}: client/server inputs differ on ${differ.join(", ")}`);
+      return json({ error: `Your figures did not reach us exactly as typed (${differ.join(", ")}). Please make the report again. ${NOT_CHARGED}` }, 400);
+    }
   }
   const values = { ...form.values };
   let readFromDocs: TaxFormKey[] = [];

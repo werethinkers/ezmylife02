@@ -5929,6 +5929,15 @@ export const API_CATALOG: Record<string, ApiApp> = {
     "help": "Tick only if the amount above is not from an employer or a pension."
    },
    {
+    "key": "nonResident",
+    "label": "Non-resident",
+    "type": "chips",
+    "options": [
+     "Non-resident (NRI) this year"
+    ],
+    "help": "No 87A rebate, and the old-regime exemption does not rise with age."
+   },
+   {
     "key": "hra",
     "label": "HRA exemption you can claim (₹)",
     "type": "money",
@@ -6023,6 +6032,7 @@ export const API_CATALOG: Record<string, ApiApp> = {
    "npsEmployer": "",
    "e80": "",
    "noStd": "",
+   "nonResident": "",
    "more": ""
   }
  },

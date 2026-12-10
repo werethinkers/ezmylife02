@@ -431,9 +431,20 @@ export const flagshipMoney: Record<string, AppDef> = {
         "key": "noStd",
         "label": "Not salaried",
         "type": "chips",
+        "half": true,
         "help": "Tick only if the amount above is not from an employer or a pension.",
         "options": [
           "Not salaried (no standard deduction)"
+        ]
+      },
+      {
+        "key": "nonResident",
+        "label": "Non-resident",
+        "type": "chips",
+        "half": true,
+        "help": "No 87A rebate, and the old-regime exemption does not rise with age.",
+        "options": [
+          "Non-resident (NRI) this year"
         ]
       },
       {
@@ -547,6 +558,7 @@ export const flagshipMoney: Record<string, AppDef> = {
       "npsEmployer": "",
       "e80": "",
       "noStd": "",
+      "nonResident": "",
       "more": ""
     },
     "youGet": [

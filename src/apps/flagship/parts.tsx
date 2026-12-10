@@ -318,6 +318,16 @@ export function ResultView({
 }) {
   const isBrandKit = toolId === "brand-identity-studio";
   const brand = isBrandKit ? brandContextFrom(text, logoState) : undefined;
+  // The tax planner's WhatsApp message is a short summary read from the report's calculated sections.
+  const [waSummary, setWaSummary] = useState<string | undefined>();
+  useEffect(() => {
+    if (toolId !== "income-tax-regime-planner") return setWaSummary(undefined);
+    let live = true;
+    void import("../../../supabase/functions/_shared/taxEngine").then((m) => live && setWaSummary(m.taxWhatsAppSummary(text) ?? undefined));
+    return () => {
+      live = false;
+    };
+  }, [toolId, text]);
   const selectedLogo = logoState?.slots[logoState.selected];
   const selectedLogoUrl = selectedLogo?.status === "ready" ? selectedLogo.url : undefined;
 
@@ -345,6 +355,7 @@ export function ResultView({
         onEdit={onEdit}
         brand={brand}
         logoUrls={logoState?.slots.filter((s) => s.status === "ready" && s.url).map((s) => s.url as string)}
+        whatsappText={waSummary}
       />
       <FollowUp toolId={toolId} result={text} />
       {def.pictures && <Pictures toolId={toolId} label={def.pictures.label} ideas={def.pictures.ideas} />}

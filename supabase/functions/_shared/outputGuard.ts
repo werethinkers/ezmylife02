@@ -3,7 +3,7 @@
 
 const PLACEHOLDER_PATTERNS: RegExp[] = [
   // A bracketed instruction or blank the model left behind: [your PAN], [insert amount], [total tax], [check the official page]
-  /\[[^\]]*(placeholder|insert|total tax|check the official|your |fill in|to be confirmed|tbd|amount|calculated amount|minus standard deduction)[^\]]*\]/i,
+  /\[[^\]]*(placeholder|insert|total tax|check the official|your |fill in|to be confirmed|tbd|amount|calculated amount|minus standard deduction|check official|standard deduction|calculate exact tax|verify on official|assuming)[^\]]*\]/i,
   // An unfinished [...] or […]
   /\[\s*(?:\.{2,}|…)\s*\]/,
   // A bracket opened and never closed on its line

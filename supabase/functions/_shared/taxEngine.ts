@@ -121,7 +121,7 @@ export const TAX_YEARS: Record<FyId, FyRules> = {
     ay: "2027-28",
     source: SOURCE,
     note:
-      "From 1 April 2026 the Income-tax Act, 2025 replaces the 1961 Act; rates, slabs, rebate and limits are the same as FY 2025-26. Sections are cited as Income-tax Act, 2025 / 1961 Act equivalent (new regime: Sec 202 / 115BAC; Form 16 is now Form 130). Sections not yet mapped here show their 1961 Act number.",
+      "From 1 April 2026 the Income-tax Act, 2025 replaces the 1961 Act; rates, slabs, rebate and limits are unchanged from the year before. Sections are cited as Income-tax Act, 2025 / 1961 Act equivalent (new regime: Sec 202 / 115BAC; Form 16 is now Form 130). Sections not yet mapped here show their 1961 Act number.",
     newSlabs: NEW_SLABS_2025,
     ...COMMON,
   },
@@ -160,6 +160,9 @@ export interface TaxInput {
   e80?: number;
   /** The "salary" is not from an employment (or pension), so no standard deduction in either regime. */
   noStandardDeduction?: boolean;
+  /** Resident in India for the year (the default). Non-residents get no 87A rebate, and their
+   *  old-regime basic exemption does not rise at 60 or 80. */
+  resident?: boolean;
 }
 
 export interface Line {
@@ -264,6 +267,7 @@ function normalise(i: TaxInput): Required<TaxInput> {
     npsEmployer: amount(i.npsEmployer),
     e80: amount(i.e80),
     noStandardDeduction: !!i.noStandardDeduction,
+    resident: i.resident !== false,
   };
 }
 
@@ -293,7 +297,8 @@ function surchargeBands(rules: FyRules, regime: Regime): { over: number; rate: n
   return bands;
 }
 
-function tax87A(rules: FyRules, regime: Regime, income: number, base: number) {
+function tax87A(rules: FyRules, regime: Regime, income: number, base: number, resident: boolean) {
+  if (!resident) return { rebate: 0, relief: 0 };
   const r = rules.rebate87A[regime];
   if (income <= r.maxIncome) return { rebate: Math.min(base, r.max), relief: 0 };
   // New regime marginal relief: tax may not exceed the income above the rebate limit.
@@ -305,9 +310,9 @@ function tax87A(rules: FyRules, regime: Regime, income: number, base: number) {
 }
 
 /** Tax on `income` before surcharge (after rebate and its marginal relief). */
-function taxBeforeSurcharge(rules: FyRules, regime: Regime, income: number, slabs: Slab[]) {
+function taxBeforeSurcharge(rules: FyRules, regime: Regime, income: number, slabs: Slab[], resident: boolean) {
   const { rows, tax } = slabTax(income, slabs);
-  const { rebate, relief } = tax87A(rules, regime, income, tax);
+  const { rebate, relief } = tax87A(rules, regime, income, tax, resident);
   return { rows, base: tax, rebate, relief, after: r2(tax - rebate - relief) };
 }
 
@@ -381,8 +386,8 @@ function computeRegime(rules: FyRules, input: Required<TaxInput>, regime: Regime
 
   const taxableExact = Math.max(0, r2(room));
   const taxable = round10(taxableExact);
-  const slabs = regime === "new" ? rules.newSlabs : rules.oldSlabs[input.age];
-  const t = taxBeforeSurcharge(rules, regime, taxable, slabs);
+  const slabs = regime === "new" ? rules.newSlabs : rules.oldSlabs[input.resident ? input.age : "below60"];
+  const t = taxBeforeSurcharge(rules, regime, taxable, slabs, input.resident);
 
   // Surcharge, then marginal relief: tax + surcharge may not rise by more than the income above the threshold.
   const bands = surchargeBands(rules, regime);
@@ -394,7 +399,7 @@ function computeRegime(rules: FyRules, input: Required<TaxInput>, regime: Regime
   if (band >= 0) {
     const threshold = bands[band].over;
     const rateAtThreshold = band > 0 ? bands[band - 1].rate : 0;
-    const atThreshold = taxBeforeSurcharge(rules, regime, threshold, slabs).after;
+    const atThreshold = taxBeforeSurcharge(rules, regime, threshold, slabs, input.resident).after;
     const ceiling = atThreshold * (1 + rateAtThreshold) + (taxable - threshold);
     relief = r2(Math.min(surchargeBefore, Math.max(0, t.after + surchargeBefore - ceiling)));
   }
@@ -470,6 +475,7 @@ export function compareRegimes(raw: TaxInput): TaxComparison {
   const notes: string[] = [];
   if (input.salary === 0) notes.push("No salary entered, so no standard deduction applies in either regime.");
   else if (input.noStandardDeduction) notes.push("Marked as not salaried, so no standard deduction is applied in either regime.");
+  if (!input.resident) notes.push("Non-resident for the year: no rebate under section 87A, and the old-regime basic exemption stays at ₹2,50,000 whatever the age.");
   if (o.surchargeRate > 0 || n.surchargeRate > 0) notes.push("Surcharge applies because taxable income is above ₹50 lakh.");
   if (input.npsEmployer > 0) notes.push("Employer NPS (80CCD(2)) is capped at a share of basic pay plus DA; gross salary is used as the upper limit here.");
 
@@ -503,6 +509,7 @@ export const TAX_FORM = {
   npsEmployer: "Employer NPS u/s 80CCD(2) (₹)",
   e80: "Education loan interest, 80E (₹)",
   noStd: "Not salaried",
+  nonResident: "Non-resident",
   name: "Your name (for the employer letter)",
   employer: "Employer / company name",
   empId: "Employee ID",
@@ -557,6 +564,7 @@ export function taxInputFromForm(values: Partial<Record<TaxFormKey, string>>): T
     npsEmployer: amount(values.npsEmployer),
     e80: amount(values.e80),
     noStandardDeduction: !!values.noStd && !/^(no|false|0)$/i.test(values.noStd),
+    resident: !(values.nonResident && !/^(no|false|0)$/i.test(values.nonResident)),
   };
 }
 
@@ -734,10 +742,10 @@ export function renderCalculation(c: TaxComparison): string {
     `> **${v.headline}**  \n> ${v.rates} · Total tax: Old Regime ${inr(c.old.totalTax)} · New Regime ${inr(c.new.totalTax)}`,
     `## Side-by-side comparison`,
     comparisonTable(c),
-    `*Before rounding: net taxable income Old Regime ${inrExact(c.old.taxableIncomeExact)}, New Regime ${inrExact(c.new.taxableIncomeExact)}; total tax Old Regime ${inrExact(c.old.totalBeforeRounding)}, New Regime ${inrExact(c.new.totalBeforeRounding)}. Worked out exactly from your numbers for ${c.fy.reportLabel}, as a resident individual (${ageLabel(c.input.age)}). ${c.fy.note} Confirm on ${c.fy.source}.*`,
+    `*Before rounding: net taxable income Old Regime ${inrExact(c.old.taxableIncomeExact)}, New Regime ${inrExact(c.new.taxableIncomeExact)}; total tax Old Regime ${inrExact(c.old.totalBeforeRounding)}, New Regime ${inrExact(c.new.totalBeforeRounding)}. Worked out exactly from your numbers for ${c.fy.reportLabel}, as ${c.input.resident ? "a resident" : "a non-resident"} individual (${ageLabel(c.input.age)}). ${c.fy.note} Confirm on ${c.fy.source}.*`,
     detailTable(c, winner),
     `### Slab-by-slab breakdown`,
-    slabTable(c.old, `Old Regime (age ${ageLabel(c.input.age)})`),
+    slabTable(c.old, c.input.resident ? `Old Regime (age ${ageLabel(c.input.age)})` : "Old Regime (non-resident)"),
     slabTable(c.new, "New Regime"),
     `## Break-even: deductions needed for the old regime to win`,
     breakEvenText,
@@ -828,6 +836,7 @@ export function commentaryFacts(c: TaxComparison) {
     sectionCitations: Object.fromEntries(["115BAC", "16(ia)", "87A", "80C", "80D", "80CCD(1B)", "80CCD(2)", "10(13A)", "24(b)", "80E"].map((x) => [x, sec(c.fy, x)])),
     salaryCertificate: form16Name(c.fy),
     age: ageLabel(c.input.age),
+    residentialStatus: c.input.resident ? "Resident" : "Non-resident",
     salaried: c.input.salary > 0 && !c.input.noStandardDeduction,
     standardDeductionApplied: { oldRegime: c.old.standardDeduction, newRegime: c.new.standardDeduction },
     grossIncome: c.new.grossIncome,
@@ -859,6 +868,14 @@ export function reportMismatches(md: string, c: TaxComparison): string[] {
   const v = verdict(c).headline;
   const first = md.split("\n").find((l) => l.startsWith(">"));
   if (!first?.includes(v)) problems.push(`verdict is not "${v}"`);
+  // Every figure is a number, and only the selected year is named.
+  if (/\bNaN\b|Infinity|undefined/.test(md)) problems.push("a figure is not a number");
+  if (![c.old.totalTax, c.new.totalTax, c.savings].every(Number.isFinite)) problems.push("totals are not finite");
+  for (const other of Object.values(TAX_YEARS).filter((y) => y.id !== c.fy.id)) {
+    const mention = new RegExp(`(FY|Tax Year)\\s*${other.id}|AY\\s*${other.ay}`, "i").exec(md);
+    if (mention) problems.push(`mentions another year (${mention[0]})`);
+  }
+  if (/no standard deduction (was |has been )?entered|standard deduction (was |is )?not entered/i.test(md)) problems.push("says no standard deduction was entered");
   // Nothing anywhere may recommend the other regime.
   const other = c.savings === 0 ? null : c.recommended === "new" ? "old" : "new";
   if (other && new RegExp(`recommend\\w*[:\\s]+(the\\s+)?${other}\\s+(tax\\s+)?regime`, "i").test(md)) problems.push(`report recommends the ${other} regime`);
@@ -869,4 +886,46 @@ export function reportMismatches(md: string, c: TaxComparison): string[] {
 export function explicitZeroIncome(values: Partial<Record<TaxFormKey, string>>): boolean {
   const typed = (values.salary ?? "").trim();
   return typed !== "" && parseAmount(typed) === 0 && (parseAmount(values.other ?? "") ?? 1) === 0;
+}
+
+/**
+ * The WhatsApp message for a finished report: verdict, both totals, savings and the key deductions,
+ * read from the report's own code-rendered sections (so it also works for a report reopened from history).
+ * Null when `md` is not one of these reports.
+ */
+export function taxWhatsAppSummary(md: string): string | null {
+  const lines = md.replace(/\r\n?/g, "\n").split("\n");
+  const title = lines.find((l) => l.startsWith("# Income tax: old vs new regime, "));
+  const headline = lines.find((l) => l.startsWith("> **"))?.replace(/^>\s*\*\*|\*\*\s*$/g, "").trim();
+  const row = (start: RegExp) => {
+    const l = lines.find((x) => start.test(x));
+    return l ? l.split("|").map((c) => c.replace(/\*\*/g, "").trim()).filter(Boolean) : null;
+  };
+  const total = row(/^\|\s*\*\*Total tax payable/);
+  if (!title || !headline || !total || total.length < 3) return null;
+  const year = title.replace("# Income tax: old vs new regime, ", "");
+  const std = row(/^\|\s*Standard deduction/);
+  const saves = /You save (₹[\d,]+)\/year/.exec(headline)?.[1] ?? "₹0";
+  // Deductions actually allowed in the old regime, from the detail table.
+  const start = lines.findIndex((l) => l.startsWith("| Deduction |"));
+  const detail: string[] = [];
+  for (let i = start + 2; start >= 0 && i < lines.length && lines[i].startsWith("|"); i++) {
+    const cells = lines[i].split("|").map((c) => c.replace(/\*\*/g, "").trim()).filter(Boolean);
+    if (/^Total/.test(cells[0]) || !/₹[1-9]/.test(cells[1] ?? "")) continue;
+    detail.push(`• ${cells[0].replace(/,\s.*$/, "")}: ${cells[1].replace("−", "")}`);
+  }
+  return [
+    "*Income tax: Old vs New regime*",
+    year,
+    "",
+    `*${headline}*`,
+    "",
+    `Old Regime tax: ${total[1]}`,
+    `New Regime tax: ${total[2]}`,
+    `Annual savings: ${saves}`,
+    ...(std && std.length >= 3 ? ["", `Standard deduction: ${std[1].replace("−", "")} (Old) / ${std[2].replace("−", "")} (New)`] : []),
+    ...(detail.length ? ["", "*Key deductions (Old Regime)*", ...detail] : []),
+    "",
+    "Worked out exactly from your numbers. Made with ezyourlife.com",
+  ].join("\n");
 }

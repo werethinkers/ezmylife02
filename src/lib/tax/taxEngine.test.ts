@@ -14,6 +14,7 @@ import {
   renderDeclarationLetter,
   reportMismatches,
   round10,
+  taxWhatsAppSummary,
   sec,
   standardDeductionFor,
   taxCapHints,
@@ -392,7 +393,87 @@ test("exports: PDF blocks, Word HTML and WhatsApp carry the same verdict and tab
   assert.ok(!wa.includes("|"), "no table pipes in WhatsApp");
 });
 
+// The two acceptance profiles, entered exactly as the app sends them (field labels → typed text).
+const PROFILE_A = { [TAX_FORM.fy]: "FY 2026-27 (AY 2027-28)", [TAX_FORM.age]: "Below 60", [TAX_FORM.salary]: "1000000", [TAX_FORM.c80]: "150000", [TAX_FORM.d80]: "25000" };
+const PROFILE_C = { [TAX_FORM.fy]: "FY 2026-27 (AY 2027-28)", [TAX_FORM.age]: "Below 60", [TAX_FORM.salary]: "5000000", [TAX_FORM.c80]: "150000", [TAX_FORM.npsOwn]: "50000" };
+const fromForm = (f: Record<string, string>) => compareRegimes(taxInputFromForm(readTaxForm(f).values));
+
+test("Profile A: New wins, ₹0 New vs ₹70,200 Old, saves ₹70,200; ₹75k / ₹50k standard deduction", () => {
+  const c = fromForm(PROFILE_A);
+  assert.equal(c.new.totalTax, 0);
+  assert.equal(c.old.totalTax, 70_200);
+  assert.equal(c.savings, 70_200);
+  assert.equal(c.recommended, "new");
+  assert.equal(c.new.standardDeduction, 75_000);
+  assert.equal(c.old.standardDeduction, 50_000);
+  assert.equal(verdict(c).headline, "Recommended: New Tax Regime — You save ₹70,200/year");
+});
+
+test("Profile C: New wins, ₹10,99,800 New vs ₹12,87,000 Old, saves ₹1,87,200; own NPS read as ₹50,000", () => {
+  const c = fromForm(PROFILE_C);
+  assert.equal(c.input.npsOwn, 50_000); // never ₹50,00,000
+  assert.equal(c.new.totalTax, 1_099_800);
+  assert.equal(c.old.totalTax, 1_287_000);
+  assert.equal(c.savings, 187_200);
+  assert.equal(c.recommended, "new");
+  assert.equal(c.old.surcharge, 0); // taxable ₹47,50,000 and ₹49,25,000: under the ₹50 lakh surcharge line
+  assert.equal(c.new.surcharge, 0);
+  assert.equal(c.old.taxableIncome, 4_750_000);
+  assert.equal(c.new.taxableIncome, 4_925_000);
+  assert.equal(parseAmount("50,00,000"), 5_000_000);
+  assert.equal(parseAmount("50000"), 50_000);
+});
+
+test("WhatsApp summary: deterministic, from the report itself, no placeholders", () => {
+  for (const [f, old, nw, save] of [
+    [PROFILE_A, "₹70,200", "₹0", "₹70,200"],
+    [PROFILE_C, "₹12,87,000", "₹10,99,800", "₹1,87,200"],
+  ] as const) {
+    const c = fromForm(f);
+    const wa = taxWhatsAppSummary([renderCalculation(c), renderDeclarationLetter(c, {})].join("\n\n"))!;
+    assert.ok(wa, "summary made");
+    assert.ok(wa.includes("Tax Year 2026-27 (FY 2026-27 / AY 2027-28)"));
+    assert.ok(wa.includes(`*Recommended: New Tax Regime — You save ${save}/year*`));
+    assert.ok(wa.includes(`Old Regime tax: ${old}`) && wa.includes(`New Regime tax: ${nw}`) && wa.includes(`Annual savings: ${save}`));
+    assert.ok(wa.includes("Standard deduction: ₹50,000 (Old) / ₹75,000 (New)"));
+    assert.equal(findPlaceholders(wa).length, 0);
+    assert.ok(!/\||NaN|AY 2026-27/.test(wa));
+  }
+  const wa = taxWhatsAppSummary(renderCalculation(fromForm(PROFILE_C)))!;
+  assert.ok(wa.includes("• Own NPS (Sec 124 / 80CCD(1B)): ₹50,000"));
+  assert.ok(wa.includes("• 80C investments (Sec 123 / 80C): ₹1,50,000"));
+  assert.equal(taxWhatsAppSummary("# Some other report\n\nHello"), null);
+});
+
+test("residency: non-residents get no 87A rebate and no age-based old-regime exemption", () => {
+  const r = compareRegimes({ age: "60to79", salary: 1_275_000 });
+  const nr = compareRegimes({ age: "60to79", salary: 1_275_000, resident: false });
+  assert.equal(r.new.totalTax, 0);
+  assert.equal(nr.new.rebate87A, 0);
+  assert.equal(nr.new.totalTax, 62_400); // ₹60,000 + 4% cess
+  assert.equal(nr.old.slabs[0].to, 250_000);
+  assert.equal(taxInputFromForm(readTaxForm({ nonResident: "Non-resident (NRI) this year" }).values).resident, false);
+  assert.equal(taxInputFromForm(readTaxForm({}).values).resident, true);
+  assert.match(renderCalculation(nr), /as a non-resident individual/);
+});
+
+test("report check: other year's labels, NaN and 'not entered' warnings are rejected", () => {
+  const c = fromForm(PROFILE_A);
+  const md = renderCalculation(c);
+  assert.deepEqual(reportMismatches(md, c), []);
+  assert.match(reportMismatches(md + "\n\nFile by July for AY 2026-27.", c).join(), /another year \(AY 2026-27\)/);
+  assert.match(reportMismatches(md + "\n\nUnder FY 2025-26 rules…", c).join(), /another year/);
+  assert.match(reportMismatches(md + "\n\nTotal: ₹NaN", c).join(), /not a number/);
+  assert.match(reportMismatches(md + "\n\nNo standard deduction entered.", c).join(), /standard deduction/);
+  const c25 = compareRegimes({ ...c.input, fy: "2025-26" });
+  assert.deepEqual(reportMismatches(renderCalculation(c25), c25), []);
+  assert.match(reportMismatches(renderCalculation(c25) + "\nTax Year 2026-27", c25).join(), /another year/);
+});
+
 test("guard: catches placeholders, allows links, footnotes and checkboxes", () => {
+  for (const p of ["[Check official page]", "[standard deduction: check]", "[calculate exact tax here]", "[verify on official site]", "[assuming 30% slab]", "[Insert PAN]", "[Placeholder: total]"]) {
+    assert.ok(findPlaceholders(`Text ${p} more`).length, p);
+  }
   assert.ok(findPlaceholders("Standard deduction [standard deduction: check the official page]").length);
   assert.ok(findPlaceholders("Total [Total Tax] due").length);
   assert.ok(findPlaceholders("Your PAN: [...]").length);

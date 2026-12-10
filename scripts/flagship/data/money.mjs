@@ -136,7 +136,8 @@ export const apps = [
       sel("age", "Age", ["Below 60", "60 to 79", "80 and above"], { req: 1, half: 1 }),
       money("salary", "Gross salary for the year (₹)", { half: 1, help: "Include any employer NPS contribution. Pension from a former employer counts as salary." }),
       money("other", "Other income: interest, rent, freelance, business (₹)", { half: 1 }),
-      chips("noStd", "Not salaried", ["Not salaried (no standard deduction)"], { help: "Tick only if the amount above is not from an employer or a pension." }),
+      chips("noStd", "Not salaried", ["Not salaried (no standard deduction)"], { half: 1, help: "Tick only if the amount above is not from an employer or a pension." }),
+      chips("nonResident", "Non-resident", ["Non-resident (NRI) this year"], { half: 1, help: "No 87A rebate, and the old-regime exemption does not rise with age." }),
       money("hra", "HRA exemption you can claim (₹)", { half: 1, help: "Old regime only." }),
       money("c80", "80C investments: PF, PPF, ELSS, life cover, tuition (₹)", { half: 1, help: "Old regime only. Limit ₹1,50,000." }),
       money("d80", "80D health insurance: self and family (₹)", { half: 1, help: "Old regime only." }),
@@ -151,7 +152,7 @@ export const apps = [
       t("empId", "Employee ID", { half: 1, max: 40 }),
       ta("more", "Anything else", { rows: 2, ph: "e.g. capital gains, donations (mentioned in the advice, not included in the tax worked out)" }),
     ],
-    sample: { fy: "FY 2026-27 (AY 2027-28)", age: "Below 60", salary: "1850000", other: "45000", hra: "180000", c80: "150000", d80: "25000", d80Parents: "", parentsAge: "", homeInterest: "200000", npsOwn: "50000", npsEmployer: "", e80: "", noStd: "", more: "" },
+    sample: { fy: "FY 2026-27 (AY 2027-28)", age: "Below 60", salary: "1850000", other: "45000", hra: "180000", c80: "150000", d80: "25000", d80Parents: "", parentsAge: "", homeInterest: "200000", npsOwn: "50000", npsEmployer: "", e80: "", noStd: "", nonResident: "", more: "" },
     youGet: [
       "Verdict and one side-by-side table: every line, both regimes",
       "Slab-by-slab working you can check",

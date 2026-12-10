@@ -66,6 +66,7 @@ export function OutputPanel({
   pdfDoc,
   brand,
   logoUrls,
+  whatsappText,
 }: {
   toolId: string;
   text: string;
@@ -84,6 +85,8 @@ export function OutputPanel({
   brand?: BrandContext;
   /** Ready logo concept images (if any), included in the "Download Brand Assets" .zip's logos/ folder. */
   logoUrls?: string[];
+  /** The WhatsApp message, when the app builds its own (a short summary). Default: the result made WhatsApp-ready. */
+  whatsappText?: string;
 }) {
   const [copied, setCopied] = useState(false);
   const [instruction, setInstruction] = useState("");
@@ -103,8 +106,10 @@ export function OutputPanel({
     [offersPdf, pdfDoc, toolId, text, title, fileName, profile],
   );
   const prepared = usePreparedPdf(doc);
-  const [view, setView] = useState<"text" | "pdf">(choice === "pdf" && offersPdf ? "pdf" : "text");
-  useEffect(() => setView(choice === "pdf" && offersPdf ? "pdf" : "text"), [choice, offersPdf]);
+  const firstView = choice === "pdf" && offersPdf ? "pdf" : choice === "whatsapp" ? "whatsapp" : "text";
+  const [view, setView] = useState<"text" | "pdf" | "whatsapp">(firstView);
+  useEffect(() => setView(firstView), [firstView]);
+  const waMessage = useMemo(() => whatsappText ?? forWhatsApp(text).slice(0, 3500), [whatsappText, text]);
   const showPdf = view === "pdf" && !editing;
   const savePdf = () => {
     if (prepared.state === "ready") void saveFile(prepared.pdf.blob, `${fileName}.pdf`, title);
@@ -145,9 +150,19 @@ export function OutputPanel({
     setInstruction("");
   };
 
+  // The toolbar's WhatsApp opens the preview tab; sharing happens from there, once the message has been seen.
   const whatsapp = () => {
-    const plain = forWhatsApp(text).slice(0, 3500);
-    window.open(`https://wa.me/?text=${encodeURIComponent(plain)}`, "_blank", "noopener,noreferrer");
+    setEditing(false);
+    setView("whatsapp");
+  };
+  const shareWhatsApp = () => window.open(`https://wa.me/?text=${encodeURIComponent(waMessage)}`, "_blank", "noopener,noreferrer");
+  const copyWhatsApp = async () => {
+    try {
+      await navigator.clipboard.writeText(waMessage);
+      toast.success("WhatsApp text copied.");
+    } catch {
+      toast.error("Copy failed — select the text and copy it manually.");
+    }
   };
 
   /** Opens the person's mail app with the result in the body, to the saved client if there is one. */
@@ -372,7 +387,7 @@ export function OutputPanel({
 
       {offersPdf && !editing && (
         <div className="flex gap-1 border-b-2 border-ink/10 px-4 pt-3 sm:px-6" role="tablist" aria-label="Show the result as">
-          {(["text", "pdf"] as const).map((v) => (
+          {(["text", "pdf", "whatsapp"] as const).map((v) => (
             <button
               key={v}
               type="button"
@@ -384,7 +399,7 @@ export function OutputPanel({
                 view === v ? "border-ink bg-card" : "border-transparent text-muted-foreground hover:text-foreground",
               )}
             >
-              {v === "text" ? "Text" : "PDF pages"}
+              {v === "text" ? "Text" : v === "pdf" ? "PDF pages" : "WhatsApp"}
             </button>
           ))}
         </div>
@@ -395,6 +410,8 @@ export function OutputPanel({
       <div className="px-4 py-4 sm:max-h-[70vh] sm:overflow-y-auto sm:px-6">
         {showPdf ? (
           <PdfView prepared={prepared} fileName={fileName} title={title} />
+        ) : view === "whatsapp" && !editing ? (
+          <WhatsAppPreview message={waMessage} onCopy={copyWhatsApp} onShare={shareWhatsApp} />
         ) : editing && onEdit ? (
           <SectionEditor text={text} onChange={onEdit} />
         ) : (
@@ -442,6 +459,38 @@ export function OutputPanel({
           <p className="text-xs text-muted-foreground">Each change rewrites the whole result and costs the app's price again, same as the first run.</p>
         </div>
       )}
+    </div>
+  );
+}
+
+/** WhatsApp's *bold* shown as bold, everything else as plain text (React escapes it). */
+function waLine(line: string, key: number) {
+  const parts = line.split(/(\*[^*\n]+\*)/g);
+  return (
+    <span key={key}>
+      {parts.map((p, i) => (/^\*[^*]+\*$/.test(p) ? <strong key={i}>{p.slice(1, -1)}</strong> : p))}
+      {"\n"}
+    </span>
+  );
+}
+
+/** The WhatsApp message as it will be sent, with copy and share. */
+function WhatsAppPreview({ message, onCopy, onShare }: { message: string; onCopy: () => void; onShare: () => void }) {
+  return (
+    <div className="space-y-3">
+      <div className="rounded-2xl bg-[#ECE5DD] p-3 dark:bg-[#0B141A]">
+        <div className="ml-auto max-w-[min(100%,28rem)] whitespace-pre-wrap break-words rounded-xl rounded-tr-sm bg-[#DCF8C6] px-3 py-2 text-[13px] leading-relaxed text-[#111111] shadow-sm dark:bg-[#005C4B] dark:text-white">
+          {message.split("\n").map(waLine)}
+        </div>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <Button size="sm" variant="outline" className="min-h-[44px] gap-1.5" onClick={onCopy}>
+          <Copy className="h-4 w-4" aria-hidden /> Copy WhatsApp Text
+        </Button>
+        <Button size="sm" className="min-h-[44px] gap-1.5 bg-[#25D366] text-[#111111] hover:bg-[#1ebe5b]" onClick={onShare}>
+          <Share2 className="h-4 w-4" aria-hidden /> Share on WhatsApp
+        </Button>
+      </div>
     </div>
   );
 }

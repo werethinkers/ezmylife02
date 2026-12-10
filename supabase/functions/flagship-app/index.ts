@@ -46,6 +46,8 @@ interface Body {
   previous?: string;
   /** "section" only: the exact heading text of the one section to regenerate. */
   section?: string;
+  /** Income Tax Regime Planner: the app's own normalised reading of the form, cross-checked on the server. */
+  tax_input?: unknown;
 }
 
 const specOf = (id: unknown): FlagshipSpec | null => {
@@ -222,6 +224,7 @@ Deno.serve(
             if (toolId === TAX_APP) {
               return await taxFinal({
                 inputs: body.inputs,
+                clientInput: body.tax_input,
                 context,
                 images: imgs,
                 model: spec.model,

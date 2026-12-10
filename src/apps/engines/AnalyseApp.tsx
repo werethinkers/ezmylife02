@@ -137,8 +137,11 @@ export default function AnalyseApp({ toolId, def }: { toolId: string; def: Analy
     if (def.upload.required && !hasInput) return toast.error(`Add ${def.upload.label.toLowerCase()} first.`);
     setBusy(instruction ? "refine" : "final");
     try {
+      // The tax planner also sends the engine's own reading of the form; the server cross-checks it.
+      const taxInput = isTax ? await import("../../../supabase/functions/_shared/taxEngine").then((m) => m.taxInputFromForm(m.readTaxForm(values as Record<string, unknown>).values)) : undefined;
       const { output } = await runFlagship<string>(toolId, "final", {
         inputs: inputsOf(def.fields, values),
+        ...(taxInput ? { tax_input: taxInput } : {}),
         context: context(),
         images: items.filter((i) => i.kind === "image" && i.data).map((i) => i.data),
         audio: items.find((i) => i.kind === "audio")?.data,

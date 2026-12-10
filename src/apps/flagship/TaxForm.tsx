@@ -26,7 +26,8 @@ import {
   type TaxFormKey,
 } from "../../../supabase/functions/_shared/taxEngine";
 
-const NO_STD = "Not salaried (no standard deduction)";
+/** Yes/no fields shown as a checkbox: the field's one option is its "yes" value. */
+const CHECKBOXES = new Set(["noStd", "nonResident"]);
 
 /** The site's SaaS input: soft grey fill, hairline border, white with a pink ring on focus. */
 const TAX_CONTROL = cn(
@@ -90,18 +91,18 @@ export default function TaxForm({
       {/* No row gap: each field is three subgrid rows (label, box, help) so boxes side by side line up. */}
       <div className="grid grid-cols-1 gap-x-4 gap-y-0 sm:grid-cols-2">
         {fields.map((f) =>
-          f.key === "noStd" ? (
-            <div key={f.key} className="flex items-start gap-2 pb-4 sm:col-span-2">
+          CHECKBOXES.has(f.key) ? (
+            <div key={f.key} className={cn("flex items-start gap-2 pb-4", f.half ? "sm:col-span-1" : "sm:col-span-2")}>
               <Checkbox
-                id={`${toolId}-noStd`}
-                checked={values.noStd === NO_STD}
-                onCheckedChange={(on) => set("noStd", on === true ? NO_STD : "")}
+                id={`${toolId}-${f.key}`}
+                checked={!!values[f.key] && values[f.key] === f.options?.[0]}
+                onCheckedChange={(on) => set(f.key, on === true ? f.options?.[0] ?? "yes" : "")}
                 disabled={disabled}
                 className="mt-0.5"
               />
               <div>
-                <Label htmlFor={`${toolId}-noStd`} className="text-sm font-semibold">
-                  {NO_STD}
+                <Label htmlFor={`${toolId}-${f.key}`} className="text-sm font-semibold">
+                  {f.options?.[0] ?? f.label}
                 </Label>
                 {f.help && <p className="text-xs text-muted-foreground">{f.help}</p>}
               </div>
