@@ -1,11 +1,11 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { cn } from "@/lib/utils";
-import { FOCUS_RING, gradientInk } from "./styles";
+import { FOCUS_RING } from "./styles";
 
 /**
- * The modern catalogue card: a picture fills the card, a number and a chip sit on top, and a dark
- * fade at the bottom carries the price, the name and one white button.
+ * The modern catalogue card: the picture on top, and under it a plain bar with the group and price,
+ * the name and one white button.
  *
  * It works one of three ways:
  * - `onOpen`: the whole card is one button (apps open Quick Look);
@@ -20,14 +20,12 @@ export function ShowcaseCard({
   price,
   chip,
   rank,
-  gradient,
   action,
   onOpen,
   to,
   actionTo,
   label,
   size = "md",
-  chipRow = "overlay",
   className,
 }: {
   media: ReactNode;
@@ -35,7 +33,7 @@ export function ShowcaseCard({
   price?: ReactNode;
   chip?: string;
   rank?: number;
-  /** Gradient classes for the number badge, e.g. "from-amber-500 to-orange-600". */
+  /** Gradient classes for the number badge (kept for older callers; the badge is now a quiet glass pill). */
   gradient?: string;
   action: string;
   onOpen?: () => void;
@@ -44,61 +42,51 @@ export function ShowcaseCard({
   /** Accessible name of the card. */
   label: string;
   size?: "md" | "lg";
-  /** "header": the number and chip get their own solid row and the picture starts below it, for
-   *  pictures (design screenshots) whose own heading sits right at the top. */
-  chipRow?: "overlay" | "header";
   className?: string;
 }) {
-  const header = chipRow === "header";
   const split = !!to && !!actionTo;
   const still = !onOpen && !to;
   const actionClass = still
-    ? "shrink-0 rounded-xl bg-white/15 px-3 py-1.5 text-xs font-bold text-white"
-    : "shrink-0 rounded-xl bg-white px-3 py-1.5 text-xs font-bold text-zinc-950 transition";
+    ? "shrink-0 rounded-full bg-white/15 px-3 py-1.5 text-xs font-semibold text-white"
+    : "shrink-0 rounded-full bg-white px-3.5 py-1.5 text-xs font-semibold text-zinc-950 transition";
   const box = cn(
     !still && "ez-lift",
-    "group relative flex flex-col justify-between overflow-hidden rounded-2xl border border-zinc-200 bg-zinc-100 text-left shadow-soft-sm dark:border-zinc-800 dark:bg-zinc-900",
+    "group relative flex flex-col overflow-hidden rounded-[20px] border border-white/[0.07] bg-[#0d0b13] text-left shadow-soft-sm transition-[transform,box-shadow,border-color] duration-300 hover:border-violet-400/40 hover:shadow-soft-xl",
     size === "lg" ? "min-h-[260px]" : "min-h-[240px]",
     className,
   );
 
   const content = (
     <>
-      {/* The rows have no z-index on purpose: they paint over the picture in source order, and the
-          card link (z-20) and its button (z-30) stay in one stacking context so the button stays clickable. */}
-      <div className={cn("pointer-events-none absolute inset-x-0 bottom-0", header ? "top-11" : "top-0")}>{media}</div>
-      <div
-        className={cn(
-          "relative flex items-center justify-between gap-2",
-          header ? "h-11 shrink-0 border-b border-zinc-200 bg-white px-3 dark:border-zinc-800 dark:bg-zinc-900" : "p-3",
-        )}
-      >
-        {rank != null ? (
-          <span
-            className={cn(
-              "inline-flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br font-display text-xs font-bold shadow-soft",
-              gradientInk(gradient) === "dark" ? "text-zinc-950" : "text-white",
-              gradient,
-            )}
-          >
-            #{rank}
+      {/* The picture has its own area, and the name, price and button sit on a plain bar under it,
+          so nothing is ever printed over the picture. The card link (z-20) and its button (z-30)
+          stay in one stacking context so the button stays clickable. */}
+      <div className="relative min-h-0 flex-1 overflow-hidden">
+        <div className="pointer-events-none absolute inset-0 transition-transform duration-700 ease-out group-hover:scale-[1.03]">{media}</div>
+        {rank != null && (
+          <span className="absolute bottom-2.5 left-2.5 inline-flex h-7 min-w-[28px] items-center justify-center rounded-full border border-white/15 bg-zinc-950/80 px-2 font-display text-[11px] font-semibold tabular-nums text-white backdrop-blur-md">
+            {String(rank).padStart(2, "0")}
           </span>
-        ) : (
-          <span />
         )}
-        {chip && <span className="truncate rounded-full bg-zinc-950/75 px-2 py-0.5 text-[11px] font-semibold text-white backdrop-blur-sm">{chip}</span>}
       </div>
-      <div className="relative flex items-end justify-between gap-2 bg-gradient-to-t from-zinc-950 via-zinc-950 via-50% to-transparent p-3.5 pt-14 text-white">
+      <div className="relative flex shrink-0 items-center justify-between gap-3 border-t border-white/[0.06] px-4 py-3 text-white">
         <div className="min-w-0">
-          {price && <span className="block text-[10px] font-bold text-amber-300">{price}</span>}
-          <h3 className={cn("line-clamp-2 font-display font-bold leading-snug", size === "lg" ? "text-base" : "text-sm")}>{title}</h3>
+          <span className="block truncate text-[10px] font-semibold uppercase tracking-[0.08em] text-violet-300/90">
+            {[chip, price].filter(Boolean).map((x, i) => (
+              <span key={i}>
+                {i > 0 && <span className="text-white/30"> · </span>}
+                {x}
+              </span>
+            ))}
+          </span>
+          <h3 className={cn("mt-0.5 truncate font-display font-semibold leading-snug tracking-[-0.01em]", size === "lg" ? "text-base" : "text-sm")}>{title}</h3>
         </div>
         {split ? (
-          <Link to={actionTo!} className={cn(actionClass, "relative z-30 hover:bg-primary hover:text-primary-foreground", FOCUS_RING)}>
+          <Link to={actionTo!} className={cn(actionClass, "relative z-30 hover:bg-ember hover:text-zinc-950", FOCUS_RING)}>
             {action}
           </Link>
         ) : (
-          <span aria-hidden={!still} className={cn(actionClass, !still && "group-hover:bg-primary group-hover:text-primary-foreground")}>
+          <span aria-hidden={!still} className={cn(actionClass, !still && "group-hover:bg-ember group-hover:text-zinc-950")}>
             {action}
           </span>
         )}
@@ -128,7 +116,7 @@ export function ShowcaseCard({
   if (split) {
     return (
       <div className={box}>
-        <Link to={to!} aria-label={label} className={cn("absolute inset-0 z-20 rounded-2xl", FOCUS_RING)} />
+        <Link to={to!} aria-label={label} className={cn("absolute inset-0 z-20 rounded-[20px]", FOCUS_RING)} />
         {content}
       </div>
     );

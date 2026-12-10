@@ -12,13 +12,15 @@
 CREATE EXTENSION IF NOT EXISTS pg_cron WITH SCHEMA extensions;
 CREATE EXTENSION IF NOT EXISTS pg_net WITH SCHEMA extensions;
 
--- Replace <project-ref> with this project's ref (the subdomain in its Supabase URL) before running.
+-- Live project ref: cmwnjexfpcfpoeyemxhb (ezyourlife.com's Supabase project). Change it if this runs elsewhere.
+-- Safe to re-run: an existing job of the same name is removed first.
+SELECT cron.unschedule(jobid) FROM cron.job WHERE jobname = 'mail-brain-run-tasks';
 SELECT cron.schedule(
   'mail-brain-run-tasks',
   '*/5 * * * *',
   $$
   SELECT net.http_post(
-    url := 'https://<project-ref>.supabase.co/functions/v1/run-mail-brain-tasks',
+    url := 'https://cmwnjexfpcfpoeyemxhb.supabase.co/functions/v1/run-mail-brain-tasks',
     headers := jsonb_build_object(
       'Content-Type', 'application/json',
       'Authorization', 'Bearer ' || (SELECT decrypted_secret FROM vault.decrypted_secrets WHERE name = 'mail_brain_cron_service_role')

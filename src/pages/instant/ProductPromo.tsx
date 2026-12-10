@@ -127,7 +127,7 @@ export default function ProductPromo({ productIdOverride, pathOverride }: { prod
           <div className={device === "laptop" ? "grid gap-8 p-6 md:p-10" : "grid items-center gap-10 p-6 md:grid-cols-[1.1fr_1fr] md:p-10"}>
             <div className="min-w-0">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="inline-flex items-center whitespace-nowrap rounded-full border-[1.5px] border-foreground bg-primary px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-primary-foreground">
+                <span className="inline-flex items-center whitespace-nowrap rounded-full bg-ember px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-zinc-950">
                   {isSite ? "Website" : "Card & invite"}
                 </span>
                 <div className="flex items-center gap-2">
@@ -297,7 +297,7 @@ export default function ProductPromo({ productIdOverride, pathOverride }: { prod
           app/studio sticky bar does. */}
       <div
         className={cn(
-          "z-40 flex items-center gap-3 border-zinc-200 bg-[#F7F6F2]/95 backdrop-blur-[14px] dark:border-zinc-800 dark:bg-[#0F1115]/95 md:hidden",
+          "z-40 flex items-center gap-3 border-zinc-200 bg-[#FAF7F0]/95 backdrop-blur-[14px] dark:border-zinc-800 dark:bg-[#17130F]/95 md:hidden",
           pathOverride
             ? "sticky bottom-[76px] mx-4 mb-4 rounded-2xl border p-2.5 pl-4 shadow-soft"
             : "fixed inset-x-0 bottom-0 border-t px-4 pb-[calc(12px+env(safe-area-inset-bottom,0px))] pt-3",

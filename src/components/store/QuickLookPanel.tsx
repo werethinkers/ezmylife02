@@ -58,11 +58,11 @@ export default function QuickLookPanel({ toolId, onClose }: { toolId: string | n
   const onOpenChange = (v: boolean) => !v && onClose();
   return isMobile ? (
     <Drawer open={open} onOpenChange={onOpenChange} shouldScaleBackground={false}>
-      <DrawerContent className="max-h-[92dvh] bg-[#F7F6F2]">{toolId && <QuickLookBody toolId={toolId} onClose={onClose} mobile />}</DrawerContent>
+      <DrawerContent className="max-h-[92dvh] bg-[#FAF7F0]">{toolId && <QuickLookBody toolId={toolId} onClose={onClose} mobile />}</DrawerContent>
     </Drawer>
   ) : (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent side="right" className="w-full overflow-y-auto bg-[#F7F6F2] p-0 sm:max-w-lg">{toolId && <QuickLookBody toolId={toolId} onClose={onClose} />}</SheetContent>
+      <SheetContent side="right" className="w-full overflow-y-auto bg-[#FAF7F0] p-0 sm:max-w-lg">{toolId && <QuickLookBody toolId={toolId} onClose={onClose} />}</SheetContent>
     </Sheet>
   );
 }
@@ -142,7 +142,7 @@ function QuickLookBody({ toolId, onClose, mobile }: { toolId: string; onClose: (
             <AppIcon toolId={toolId} category={category} name={tool.name} size="lg" />
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="inline-flex items-center whitespace-nowrap rounded-full border-[1.5px] border-foreground bg-primary px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-primary-foreground">
+                <span className="inline-flex items-center whitespace-nowrap rounded-full bg-ember px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-zinc-950">
                   {isStudio ? "Studio" : "Business app"}
                 </span>
                 <span className="text-xs font-semibold text-zinc-400">By EZYOURLIFE</span>

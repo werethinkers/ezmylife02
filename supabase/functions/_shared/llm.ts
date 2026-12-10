@@ -193,12 +193,14 @@ function pngDimensions(base64: string): { width: number; height: number } | null
  *  API — on the chance that path is reachable. In practice this project's own Gemini keys have no
  *  image-generation quota (free tier, limit 0), so the gateway below is the path that actually
  *  works, and its own aspect-ratio passthrough is undocumented either way — a requested ratio is
- *  not currently guaranteed; see the note where ai-app/index.ts calls this. */
-export async function image(prompt: string, inputImages: string[] = [], model = "google/gemini-2.5-flash-image", aspectRatio?: string): Promise<string> {
+ *  not currently guaranteed; see the note where ai-app/index.ts calls this.
+ *  Pass skipGateway:true to go straight to the Gemini API (bypasses the Lovable gateway).
+ *  Use this when the model is not supported by the gateway (e.g. gemini-3.1-flash-lite-image). */
+export async function image(prompt: string, inputImages: string[] = [], model = "google/gemini-2.5-flash-image", aspectRatio?: string, skipGateway = false): Promise<string> {
   const content: Part[] = [{ type: "text", text: prompt }, ...inputImages.map((url) => ({ type: "image_url", image_url: { url } }) as Part)];
   let lastStatus = 0;
 
-  if (LOVABLE_API_KEY) {
+  if (!skipGateway && LOVABLE_API_KEY) {
     try {
       const r = await fetch(GATEWAY, {
         method: "POST",

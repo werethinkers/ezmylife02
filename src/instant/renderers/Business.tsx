@@ -429,7 +429,7 @@ const CSS = `
 /* hero */
 .biz-hero{position:relative;overflow:hidden;padding-block:clamp(36px,8cqi,96px) clamp(36px,7cqi,80px)}
 .biz-hero-in{position:relative;display:grid;gap:clamp(24px,5cqi,48px);align-items:center}
-.biz-copy{display:grid;gap:18px;container-type:inline-size;min-width:0;width:100%;justify-self:stretch}
+.biz-copy{display:grid;gap:18px;container-type:inline-size;min-width:0;width:100%;justify-self:stretch;position:relative;z-index:1}
 .biz-eye{display:inline-flex;align-items:center;gap:10px;font:700 .74rem/1.2 var(--fb);letter-spacing:.16em;text-transform:uppercase;color:var(--ac);margin:0}
 .biz-eye::before{content:"";width:22px;height:2px;background:currentColor;flex:none}
 .biz-h1{font-family:var(--fd);font-weight:900;margin:0;line-height:.95;letter-spacing:-.015em;overflow-wrap:normal;word-break:normal;hyphens:none}
@@ -454,7 +454,7 @@ const CSS = `
 }
 
 /* bold: oversized type, outlined second word, a giant letter behind */
-.s-bold .biz-mark{position:absolute;right:-4%;top:-8%;font:900 clamp(16rem,60cqi,34rem)/1 var(--fd);color:transparent;-webkit-text-stroke:2px color-mix(in srgb,var(--ac) 40%,transparent);pointer-events:none;user-select:none}
+.s-bold .biz-mark{position:absolute;right:-4%;top:-8%;font:900 clamp(16rem,60cqi,34rem)/1 var(--fd);z-index:0;color:transparent;-webkit-text-stroke:2px color-mix(in srgb,var(--ac) 40%,transparent);pointer-events:none;user-select:none}
 .s-bold.dark .biz-h1 .c{color:transparent;-webkit-text-stroke:2px var(--tx)}
 .s-bold:not(.dark) .biz-h1 .c{color:var(--ac2);-webkit-text-stroke:2px var(--tx);paint-order:stroke fill}
 .s-bold .biz-media{transform:rotate(1.2deg);box-shadow:12px 12px 0 var(--ac)}
@@ -638,7 +638,7 @@ const CSS = `
    rows that stay on one line and swipe, moving chips, stacked reviews and details that fold shut. */
 .ipr-biz.s-prime{--rad:16px;--hmax:5.8rem}
 .s-prime .biz-grid{position:absolute;inset:0;background-image:linear-gradient(var(--line) 1px,transparent 1px),linear-gradient(90deg,var(--line) 1px,transparent 1px);background-size:34px 34px;opacity:.5;-webkit-mask:radial-gradient(ellipse at 50% 0%,#000 20%,transparent 72%);mask:radial-gradient(ellipse at 50% 0%,#000 20%,transparent 72%);pointer-events:none}
-.s-prime .biz-mark{position:absolute;right:-4%;top:-10%;font:900 clamp(15rem,58cqi,32rem)/1 var(--fd);color:var(--sf);pointer-events:none;user-select:none}
+.s-prime .biz-mark{position:absolute;right:-4%;top:-10%;z-index:0;font:900 clamp(15rem,58cqi,32rem)/1 var(--fd);color:var(--sf);opacity:.6;pointer-events:none;user-select:none}
 .s-prime .biz-h1 .nm>span{display:inline-block;animation:biz-rise .6s ease both}
 .s-prime .biz-h1 .nm>span:not(:last-child){margin-right:.22em}
 .s-prime .biz-h1 .nm>span:nth-child(2){animation-delay:.12s}

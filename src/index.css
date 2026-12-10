@@ -111,72 +111,125 @@ html {
     --sidebar-border: 0 0% 7%;
     --sidebar-ring: 221 100% 55%;
 
+    /* The orange/amber Tailwind scales read these (tailwind.config.ts). Outside the modern look they
+       stay the brand pink and yellow; .ez-modern swaps them for ember and gold. */
+    --orange-50: 249 246 248;
+    --orange-100: 245 234 242;
+    --orange-200: 242 212 234;
+    --orange-300: 241 177 223;
+    --orange-400: 243 145 215;
+    --orange-500: 245 128 212;
+    --orange-600: 244 114 207;
+    --orange-700: 232 91 192;
+    --orange-800: 222 53 174;
+    --orange-900: 188 36 145;
+    --orange-950: 122 31 96;
+    --amber-50: 254 251 240;
+    --amber-100: 254 247 221;
+    --amber-200: 253 241 191;
+    --amber-300: 252 232 151;
+    --amber-400: 252 218 85;
+    --amber-500: 250 204 21;
+    --amber-600: 231 187 8;
+    --amber-700: 189 154 15;
+    --amber-800: 154 127 19;
+    --amber-900: 117 98 21;
+    --amber-950: 73 62 18;
+    --shadow-soft-sm: var(--shadow-block-sm);
+    --shadow-soft: var(--shadow-block);
+    --shadow-soft-lg: var(--shadow-block-lg);
+
     color-scheme: light;
   }
 
   /*
-   * The modern look: Home, Business apps, Websites & cards and Studios (src/components/modern/).
-   * Same neo-brutalist brand palette as the base theme above — warm cream page, white cards, thick
-   * ink borders and hard offset shadows, pink CTAs, yellow highlights — just with Space Grotesk /
-   * Inter type instead of Unbounded / Hind. ModernPage puts these classes on its wrapper.
+   * The modern look (Dec 2026 redesign, "purple and black"): Home, Business apps, Websites & cards,
+   * Studios, Prices, Sign in and the other pages wrapped in <ModernPage>. Black page, hairline
+   * borders, soft shadows, purple actions and glows. Space Grotesk headings, Inter body, Instrument
+   * Serif italic for one accent word (.font-serif-accent). `orange-*` and `amber-*` classes resolve to
+   * violet and purple here, and `--ember` is the accent purple. ModernPage puts these classes on its
+   * wrapper (always with .dark), so pages outside it keep the block look untouched.
    */
-  .ez-modern {
-    --background: 42 50% 96.1%;         /* #FAF7F0 */
-    --foreground: 0 0% 6.7%;            /* #111111 */
-    --card: 0 0% 100%;                  /* #FFFFFF */
-    --card-foreground: 0 0% 6.7%;
-    --popover: 0 0% 100%;
-    --popover-foreground: 0 0% 6.7%;
-    --primary: 317 85.5% 70.2%;         /* #F472D0 */
-    --primary-foreground: 0 0% 6.7%;
-    --secondary: 42 35.1% 92.7%;        /* #F3EFE6 */
-    --secondary-foreground: 0 0% 6.7%;
-    --muted: 42 35.1% 92.7%;            /* #F3EFE6 */
-    --muted-foreground: 0 0% 29.4%;     /* #4B4B4B */
-    --accent: 48 95.8% 53.1%;           /* #FACC15 */
-    --accent-foreground: 0 0% 6.7%;
-    --border: 0 0% 6.7%;                /* #111111 */
-    --input: 0 0% 6.7%;
-    --ring: 317 85.5% 70.2%;            /* #F472D0 */
+  .ez-modern,
+  .ez-modern.dark {
+    --background: 240 10% 4%;            /* #0A0A0C */
+    --foreground: 240 10% 96%;           /* #F4F4F7 */
+    --card: 240 9% 7.5%;                 /* #121216 */
+    --card-foreground: 240 10% 96%;
+    --popover: 240 9% 8.5%;
+    --popover-foreground: 240 10% 96%;
+    --primary: 262 83% 58%;              /* #7C3AED purple actions, white text */
+    --primary-foreground: 0 0% 100%;
+    --secondary: 240 8% 11.5%;           /* #1A1A20 */
+    --secondary-foreground: 240 10% 96%;
+    --muted: 240 8% 11.5%;
+    --muted-foreground: 240 6% 66%;      /* #A3A3AE */
+    --accent: 240 8% 12.5%;
+    --accent-foreground: 240 10% 96%;
+    --border: 240 7% 15%;                /* #24242B hairline */
+    --input: 240 7% 19%;
+    --ring: 258 90% 66%;
+    --pink-hover: 262 83% 64%;
+    --accent-lime: 262 60% 16%;
+    --ember: 258 90% 66%;                /* #8B5CF6 accent dot / glow */
+    --ember-ink: 255 92% 76%;            /* #A78BFA purple text on black */
+    --glow2: 292 84% 61%;                /* #D946EF the second glow colour */
+    --orange-50: 245 243 255;
+    --orange-100: 237 233 254;
+    --orange-200: 221 214 254;
+    --orange-300: 196 181 253;
+    --orange-400: 167 139 250;
+    --orange-500: 139 92 246;
+    --orange-600: 124 58 237;
+    --orange-700: 109 40 217;
+    --orange-800: 91 33 182;
+    --orange-900: 76 29 149;
+    --orange-950: 46 16 101;
+    --amber-50: 250 245 255;
+    --amber-100: 243 232 255;
+    --amber-200: 233 213 255;
+    --amber-300: 216 180 254;
+    --amber-400: 192 132 252;
+    --amber-500: 168 85 247;
+    --amber-600: 147 51 234;
+    --amber-700: 126 34 206;
+    --amber-800: 107 33 168;
+    --amber-900: 88 28 135;
+    --amber-950: 59 7 100;
 
     --font-display: 'Space Grotesk', 'Inter', 'Hind', system-ui, sans-serif;
     --font-body: 'Inter', 'Hind', system-ui, -apple-system, 'Segoe UI', sans-serif;
+    --font-serif: 'Instrument Serif', 'Hind', Georgia, serif;
 
-    --shadow-block-sm: 2px 2px 0 0 #111111;
-    --shadow-block: 3px 3px 0 0 #111111;
-    --shadow-block-lg: 5px 5px 0 0 #111111;
+    --shadow-block-sm: 0 1px 2px rgb(0 0 0 / 0.5);
+    --shadow-block: 0 8px 24px -8px rgb(0 0 0 / 0.6);
+    --shadow-block-lg: 0 30px 60px -20px rgb(0 0 0 / 0.75);
+    --shadow-soft-sm: var(--shadow-block-sm);
+    --shadow-soft: var(--shadow-block);
+    --shadow-soft-lg: var(--shadow-block-lg);
 
     background-color: hsl(var(--background));
     color: hsl(var(--foreground));
     font-family: var(--font-body);
-    color-scheme: light;
-  }
-
-  .ez-modern.dark {
-    --background: 30 21.1% 7.5%;        /* #17130F dark warm near-black page */
-    --foreground: 44 42.9% 93.1%;       /* #F5F1E6 cream text */
-    --card: 30 21.4% 11%;               /* #221C16 */
-    --card-foreground: 44 42.9% 93.1%;
-    --popover: 30 21.4% 11%;
-    --popover-foreground: 44 42.9% 93.1%;
-    --secondary: 30 20% 13.7%;          /* #2A231C */
-    --secondary-foreground: 44 42.9% 93.1%;
-    --muted: 30 20% 13.7%;
-    --muted-foreground: 38 14.5% 67.5%; /* #B8AFA0 */
-    --accent: 48 95.8% 53.1%;           /* same yellow as light mode */
-    --accent-foreground: 0 0% 6.7%;
-    --border: 44 42.9% 93.1%;           /* white-ish border, swapped for black on dark */
-    --input: 44 42.9% 93.1%;
-    /* A black offset shadow would vanish against a dark page, so dark mode gets a light one instead. */
-    --shadow-block-sm: 2px 2px 0 0 #f5f1e6;
-    --shadow-block: 3px 3px 0 0 #f5f1e6;
-    --shadow-block-lg: 5px 5px 0 0 #f5f1e6;
     color-scheme: dark;
   }
 
+  /* A panel that is always dark (closing bands, the footer stage): buttons inside follow it. */
+  .ez-modern .ez-on-dark {
+    --border: 240 7% 18%;
+  }
+
+  /* A dark panel lit by an ember glow in one corner (feature panels on About, Auth, Promo, Creators). */
+  .ez-modern .ez-lit {
+    background-color: #0E0E12;
+    background-image:
+      radial-gradient(60% 80% at 100% 0%, hsl(var(--ember) / 0.40), transparent 60%),
+      radial-gradient(50% 60% at 0% 100%, hsl(var(--glow2) / 0.18), transparent 60%);
+  }
+
   .ez-modern ::selection {
-    background: hsl(var(--accent));
-    color: hsl(var(--accent-foreground));
+    background: hsl(var(--primary));
+    color: #ffffff;
   }
 
   /* My Business (/business/app): wrapped in .ez-modern for its dark-mode toggle, but its own
@@ -562,16 +615,11 @@ html {
  * progressive (no support = shown as before).
  * ─────────────────────────────────────────────────────────────────────────── */
 @layer base {
-  /* Graph-paper dots that drift slowly behind every page. Faint, so text stays crisp. */
-  body::before {
-    content: "";
-    position: fixed;
-    inset: -48px;
-    z-index: -1;
-    pointer-events: none;
+  /* Graph-paper dots behind every page. Faint, so text stays crisp. Static on purpose: a full-screen
+     fixed layer that animates forever made phones repaint constantly, glitch and reload the page. */
+  body {
     background-image: radial-gradient(hsl(var(--ink) / 0.09) 1.2px, transparent 1.6px);
     background-size: 24px 24px;
-    animation: fx-drift 60s linear infinite;
   }
 
   /* Cards lift with a springier ease and the ink shadow grows under them. */
@@ -583,65 +631,65 @@ html {
     box-shadow: 8px 8px 0 0 hsl(var(--ink));
   }
 
-  /* Tilt + pointer sheen (TiltCard / useTilt, from 21st.dev). */
-  .fx-tilt {
-    position: relative;
-    transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
-  }
-  .block-lift.fx-tilt:hover {
-    transform: perspective(900px) translate(-3px, -3px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
-  }
-  .block-lift.fx-tilt:active {
-    transform: perspective(900px) translate(2px, 2px);
-  }
-  /* White light under the pointer: brightens the card's own colour, adds none. */
-  .fx-tilt::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    z-index: 20;
-    pointer-events: none;
-    border-radius: inherit;
-    opacity: 0;
-    transition: opacity 0.3s ease;
-    background: radial-gradient(220px circle at var(--px, 50%) var(--py, 50%), hsl(0 0% 100% / 0.55), transparent 70%);
-    mix-blend-mode: soft-light;
-  }
-  /* A thin scan line that crosses the card once when the pointer arrives. */
-  .fx-tilt::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    z-index: 21;
-    pointer-events: none;
-    border-radius: inherit;
-    background: linear-gradient(105deg, transparent 42%, hsl(0 0% 100% / 0.7) 49%, hsl(0 0% 100% / 0.7) 51%, transparent 58%);
-    background-size: 250% 100%;
-    background-position: 130% 0;
-    opacity: 0;
-  }
-  @media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  /* Tilt + pointer sheen (TiltCard / useTilt, from 21st.dev) and the button light sweep.
+     Mouse computers only. On phones every tile and button used to carry a 3D transform plus a
+     blended overlay, hundreds per page, which ate the browser's memory and made pages glitch and
+     reload. Phones now get plain cards. */
+  .fx-tilt { position: relative; }
+  .fx-sheen { position: relative; }
+  @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+    .fx-tilt {
+      transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
+    }
+    .block-lift.fx-tilt:hover {
+      transform: perspective(900px) translate(-3px, -3px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
+    }
+    .block-lift.fx-tilt:active {
+      transform: perspective(900px) translate(2px, 2px);
+    }
+    /* White light under the pointer: brightens the card's own colour, adds none. */
+    .fx-tilt::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      z-index: 20;
+      pointer-events: none;
+      border-radius: inherit;
+      opacity: 0;
+      transition: opacity 0.3s ease;
+      background: radial-gradient(220px circle at var(--px, 50%) var(--py, 50%), hsl(0 0% 100% / 0.55), transparent 70%);
+      mix-blend-mode: soft-light;
+    }
     .fx-tilt:hover::after { opacity: 1; }
+    /* A thin scan line that crosses the card once when the pointer arrives. */
+    .fx-tilt::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      z-index: 21;
+      pointer-events: none;
+      border-radius: inherit;
+      background: linear-gradient(105deg, transparent 42%, hsl(0 0% 100% / 0.7) 49%, hsl(0 0% 100% / 0.7) 51%, transparent 58%);
+      background-size: 250% 100%;
+      background-position: 130% 0;
+      opacity: 0;
+    }
     .fx-tilt:hover::before { animation: fx-scan 0.9s cubic-bezier(0.25, 0.8, 0.25, 1) 1; }
-  }
 
-  /* The same light sweep for main buttons. */
-  .fx-sheen {
-    position: relative;
-    overflow: hidden;
-    isolation: isolate;
-  }
-  .fx-sheen::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    z-index: -1;
-    pointer-events: none;
-    background: linear-gradient(105deg, transparent 35%, hsl(0 0% 100% / 0.65) 50%, transparent 65%);
-    background-size: 250% 100%;
-    background-position: 130% 0;
-  }
-  @media (hover: hover) and (prefers-reduced-motion: no-preference) {
+    .fx-sheen {
+      overflow: hidden;
+      isolation: isolate;
+    }
+    .fx-sheen::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      pointer-events: none;
+      background: linear-gradient(105deg, transparent 35%, hsl(0 0% 100% / 0.65) 50%, transparent 65%);
+      background-size: 250% 100%;
+      background-position: 130% 0;
+    }
     .fx-sheen:hover::after { animation: fx-scan 0.7s ease-out 1; }
   }
 
@@ -654,25 +702,12 @@ html {
     .marker { animation: fx-marker 0.9s cubic-bezier(0.65, 0, 0.35, 1) 0.15s backwards; }
   }
 
-  /* Cards rise into place as they scroll into view. Uses the separate translate/scale/opacity
-     properties with fill "backwards" only, so hover transforms and opacity classes are untouched
-     once a card is in place. Browsers without scroll timelines simply show the card. */
-  @supports (animation-timeline: view()) {
-    @media (prefers-reduced-motion: no-preference) {
-      .block-card:not([role="dialog"] *) {
-        animation: fx-rise linear backwards;
-        animation-timeline: view();
-        animation-range: entry 0% entry 70%;
-      }
-    }
-  }
-
   /* Focus outlines that are easy to see on every goal colour. */
   :focus-visible {
     outline-offset: 3px;
   }
 
-  /* Animated grid backdrop (AnimatedGrid, from 21st.dev). */
+  /* Grid backdrop (AnimatedGrid, from 21st.dev). Still, not drifting: see the note on body above. */
   .fx-grid {
     -webkit-mask-image: radial-gradient(ellipse at center, #000 30%, transparent 78%);
     mask-image: radial-gradient(ellipse at center, #000 30%, transparent 78%);
@@ -681,8 +716,7 @@ html {
   .fx-grid::after {
     content: "";
     position: absolute;
-    inset: -96px;
-    animation: fx-grid-drift 30s linear infinite;
+    inset: 0;
   }
   .fx-grid::before {
     background-image:
@@ -697,19 +731,131 @@ html {
     background-size: 96px 96px;
   }
   @media (forced-colors: active) {
-    .fx-grid, body::before { display: none; }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    body::before, .fx-grid::before, .fx-grid::after { animation: none; }
+    .fx-grid { display: none; }
   }
 }
 
-@keyframes fx-drift { to { transform: translate(24px, 24px); } }
-@keyframes fx-grid-drift { to { transform: translate(96px, 96px); } }
 @keyframes fx-scan {
   0% { opacity: 1; background-position: 130% 0; }
   100% { opacity: 1; background-position: -30% 0; }
 }
 @keyframes fx-marker { from { background-size: 0% 100%; } }
-@keyframes fx-rise { from { opacity: 0; translate: 0 28px; scale: 0.97; } }
+
+/* ── Modern look ("Noir & Ember") pieces ─────────────────────────────────────────────── */
+@layer components {
+  /* One italic serif word inside a heading: "Think it. <em>Done.</em>" */
+  .font-serif-accent {
+    font-family: var(--font-serif);
+    font-style: italic;
+    font-weight: 400;
+    letter-spacing: -0.01em;
+  }
+
+  .ez-ember-text {
+    color: hsl(var(--ember-ink));
+  }
+
+  /* Slow drifting light behind a hero. Uses its own class: the old `[aria-hidden].blur-*` rule hides blobs. */
+  .ez-aurora {
+    position: absolute;
+    inset: -20% -10% auto -10%;
+    height: 760px;
+    pointer-events: none;
+    background:
+      radial-gradient(38% 42% at 26% 36%, hsl(var(--ember) / 0.38), transparent 70%),
+      radial-gradient(34% 40% at 74% 30%, hsl(var(--glow2) / 0.22), transparent 70%),
+      radial-gradient(30% 30% at 50% 72%, hsl(var(--ember) / 0.16), transparent 70%);
+    filter: blur(40px);
+    animation: ez-aurora-drift 18s ease-in-out infinite alternate;
+  }
+
+  @keyframes ez-aurora-drift {
+    0% { transform: translate3d(-2%, 0, 0) scale(1); }
+    100% { transform: translate3d(2%, 3%, 0) scale(1.08); }
+  }
+
+  /* Fine grid that fades out towards the edges. */
+  .ez-grid {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background-image:
+      linear-gradient(to right, hsl(var(--foreground) / 0.05) 1px, transparent 1px),
+      linear-gradient(to bottom, hsl(var(--foreground) / 0.05) 1px, transparent 1px);
+    background-size: 56px 56px;
+    mask-image: radial-gradient(ellipse 70% 60% at 50% 30%, #000 30%, transparent 75%);
+    -webkit-mask-image: radial-gradient(ellipse 70% 60% at 50% 30%, #000 30%, transparent 75%);
+  }
+
+  /* Edges of a moving strip fade into the page. */
+  .ez-fade-x {
+    mask-image: linear-gradient(to right, transparent, #000 8%, #000 92%, transparent);
+    -webkit-mask-image: linear-gradient(to right, transparent, #000 8%, #000 92%, transparent);
+  }
+
+  .ez-marquee {
+    display: flex;
+    width: max-content;
+    animation: ez-marquee var(--ez-marquee-speed, 60s) linear infinite;
+  }
+
+  .ez-marquee[data-reverse="true"] {
+    animation-direction: reverse;
+  }
+
+  .ez-fade-x:hover .ez-marquee {
+    animation-play-state: paused;
+  }
+
+  @keyframes ez-marquee {
+    from { transform: translate3d(0, 0, 0); }
+    to { transform: translate3d(-50%, 0, 0); }
+  }
+
+  /* A hairline card that catches a little light where the pointer is (set --mx/--my from JS). */
+  .ez-spot {
+    position: relative;
+    isolation: isolate;
+  }
+
+  .ez-spot::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    z-index: -1;
+    opacity: 0;
+    transition: opacity 0.3s ease;
+    background: radial-gradient(420px circle at var(--mx, 50%) var(--my, 50%), hsl(var(--ember) / 0.14), transparent 45%);
+  }
+
+  .ez-spot:hover::before {
+    opacity: 1;
+  }
+
+  /* Subtle film grain over dark heroes. */
+  .ez-grain::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    opacity: 0.05;
+    mask-image: linear-gradient(to bottom, #000 60%, transparent);
+    -webkit-mask-image: linear-gradient(to bottom, #000 60%, transparent);
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+  }
+}
+
+/* While the phone menu is open it covers the page: the tab bar and the help button step aside. */
+body[data-ez-menu="open"] nav[aria-label="Quick navigation"],
+body[data-ez-menu="open"] button[aria-label^="Get help"] {
+  display: none;
+}
+
+/* Tik, the website guide (src/components/guide/Tik.tsx). */
+@keyframes tik-bob { 0%, 100% { transform: translateY(0) rotate(0deg); } 50% { transform: translateY(-3px) rotate(-2deg); } }
+@keyframes tik-shake { 0%, 100% { transform: rotate(0deg); } 25% { transform: rotate(-4deg); } 75% { transform: rotate(4deg); } }
+@keyframes tik-blink { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(0.1); } }
+@keyframes tik-wave { 0%, 100% { transform: rotate(0deg); } 50% { transform: rotate(-18deg); } }
+@keyframes ez-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-12px); } }
+@keyframes ez-col { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(0, calc(-50% - 8px), 0); } }

@@ -84,7 +84,7 @@ export function NextApps({
   const { data: catalog = [] } = useToolsCatalog();
   const [hidden, setHidden] = useState(false);
   const live = (id: string) => catalog.some((t) => t.id === id && t.is_live);
-  const next = pinned ? pinned.filter(live).map((id) => ({ id, learned: false })) : suggestNext(toolId, j, live);
+  const next = pinned ? pinned.filter(live).map((id) => ({ id, learned: false, why: undefined as string | undefined })) : suggestNext(toolId, j, live);
   const rolesHere = ROLES.filter((r) => r.steps.some((s) => s.toolId === toolId));
   if (hidden || !next.length) return null;
   const carry = CONTEXT_AWARE.has(toolId);
