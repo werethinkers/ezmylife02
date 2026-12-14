@@ -25,7 +25,7 @@ import type { Field, FormValues } from "../types";
 import type { PlanDef } from "../flagship/types";
 import { runFlagship } from "../flagship/api";
 import { ResultView, emptyValues, inputsOf, missingFields } from "../flagship/parts";
-import { AmbientGlow, CONTROL, HINT, LABEL, SyncChip, UNBOUNDED, WhatYouGet, WorksWellWith, splitLabel } from "../flagship/studioUi";
+import { AmbientGlow, CONTROL, HINT, LABEL, SyncChip, UNBOUNDED, WhatYouGet, WorksWellWith, fieldLabelParts } from "../flagship/studioUi";
 import { OutputChoice } from "../output/OutputChoice";
 import { useResults } from "../flagship/useResults";
 import type { LogoState } from "../output/logoConcepts";
@@ -130,7 +130,7 @@ export default function PlanApp({ toolId, def }: { toolId: string; def: PlanDef 
     for (const f of miss) errs[f.key] = "This is needed.";
     for (const f of trivial) if (!errs[f.key]) errs[f.key] = "Tell us a bit more here — a few real words.";
     setFieldErrors((e) => ({ ...e, ...errs }));
-    const msg = miss.length ? `Please fill: ${miss.map((f) => splitLabel(f.label).label).join(", ")}` : "Tell us a bit more about your business.";
+    const msg = miss.length ? `Please fill: ${miss.map((f) => fieldLabelParts(f).label).join(", ")}` : "Tell us a bit more about your business.";
     setFormError(msg);
     toast.error(msg);
     return bad;
@@ -278,22 +278,26 @@ export default function PlanApp({ toolId, def }: { toolId: string; def: PlanDef 
                   ))}
                 </div>
 
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:items-end">
+                {/* No row gap: each field is three subgrid rows (label, box, help), so the two boxes in a
+                    half-width pair sit on the same line whether a label or helper wraps or not. */}
+                <div className="grid grid-cols-1 gap-x-4 gap-y-0 sm:grid-cols-2">
                   {pageFields.map((f: Field) => {
-                    const { label, hint } = splitLabel(f.label);
+                    const { label, hint, prefix, suffix } = fieldLabelParts(f);
                     return (
-                      <div key={f.key} className={cn(f.half ? "sm:col-span-1" : "sm:col-span-2")}>
-                        <FieldInput
-                          field={{ ...f, half: false, label, help: f.help ?? hint }}
-                          idPrefix={toolId}
-                          value={values[f.key]}
-                          onChange={(x) => setField(f.key, x)}
-                          controlClassName={CONTROL}
-                          labelClassName={LABEL}
-                          hintClassName={HINT}
-                          error={fieldErrors[f.key]}
-                        />
-                      </div>
+                      <FieldInput
+                        key={f.key}
+                        field={{ ...f, label, help: f.help ?? hint }}
+                        idPrefix={toolId}
+                        value={values[f.key]}
+                        onChange={(x) => setField(f.key, x)}
+                        controlClassName={CONTROL}
+                        labelClassName={LABEL}
+                        hintClassName={HINT}
+                        error={fieldErrors[f.key]}
+                        prefix={prefix}
+                        suffix={suffix}
+                        subgrid
+                      />
                     );
                   })}
                 </div>

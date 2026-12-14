@@ -38,6 +38,9 @@ export function OutputChoice({
         {formats.map((f) => {
           const Icon = ICON[f];
           const on = f === choice;
+          // The selected block card is solid lime in light and dark mode alike, so its text is
+          // always dark — inheriting dark mode's white made it unreadable.
+          const onLime = on && !soft;
           return (
             <button
               key={f}
@@ -51,13 +54,13 @@ export function OutputChoice({
                   ? on
                     ? "border-[1.5px] border-[#111111] bg-[#C8E967]/30 dark:border-white/70 dark:bg-white/10"
                     : "border border-black/12 bg-[#FAF7F2] dark:border-white/15 dark:bg-[#1F1F24]"
-                  : cn("border-2 border-ink", on ? "bg-lime shadow-block-sm" : "bg-card hover:bg-sand"),
+                  : cn("border-2 border-ink", on ? "bg-[#C8E967] shadow-block-sm" : "bg-card hover:bg-sand"),
               )}
             >
-              <Icon className={cn("mt-0.5 h-4 w-4 shrink-0", soft && "text-[#111111] dark:text-white")} aria-hidden />
+              <Icon className={cn("mt-0.5 h-4 w-4 shrink-0", onLime ? "text-[#111111] dark:text-[#111111]" : soft && "text-[#111111] dark:text-white")} aria-hidden />
               <span className="min-w-0">
-                <span className={cn("block text-[13px] font-bold leading-tight", soft && "text-[#111111] dark:text-white")}>{FORMAT_TEXT[f].label}</span>
-                {!compact && <span className="block text-[11px] leading-snug text-muted-foreground">{FORMAT_TEXT[f].line}</span>}
+                <span className={cn("block text-[13px] font-bold leading-tight", onLime ? "text-[#111111] dark:text-[#111111]" : soft && "text-[#111111] dark:text-white")}>{FORMAT_TEXT[f].label}</span>
+                {!compact && <span className={cn("block text-[11px] leading-snug", onLime ? "text-[#111111]/75 dark:text-[#111111]/75" : "text-muted-foreground")}>{FORMAT_TEXT[f].line}</span>}
               </span>
             </button>
           );

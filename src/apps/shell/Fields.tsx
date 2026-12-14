@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -25,6 +25,8 @@ export function FieldInput({
   labelAside,
   note,
   subgrid,
+  prefix,
+  suffix,
 }: {
   field: Field;
   value: string | Rows | undefined;
@@ -48,6 +50,9 @@ export function FieldInput({
    *  controls side by side line up whatever their labels' or helpers' lengths. The parent must be a
    *  grid with no row gap (e.g. `grid gap-x-4 gap-y-0`). */
   subgrid?: boolean;
+  /** A unit shown inside a text/number box: prefix on the left (₹), suffix on the right (%, "/ month"). */
+  prefix?: string;
+  suffix?: string;
 }) {
   const id = `${idPrefix}-${field.key.replace(/\W+/g, "-")}`;
   const t = field.type ?? "text";
@@ -90,6 +95,7 @@ export function FieldInput({
       <div className={cn("flex flex-wrap items-end justify-between gap-x-2 gap-y-1", subgrid && "self-end")}>
         <Label htmlFor={id} className={cn("text-sm font-semibold", lblCls)}>
           {field.label}
+          {(prefix || suffix) && <span className="sr-only"> ({prefix ?? suffix})</span>}
           {field.required && <span className="ml-0.5 text-destructive">*</span>}
         </Label>
         {labelAside}
@@ -155,34 +161,48 @@ export function FieldInput({
         </div>
       ) : t === "rows" ? (
         <RowsEditor columns={field.columns ?? []} rows={Array.isArray(value) ? value : field.defaultRows ?? []} onChange={onChange} variant={variant} />
+      ) : prefix || suffix ? (
+        <div className="relative">
+          {prefix && <span aria-hidden className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm font-semibold text-black/45 dark:text-white/45">{prefix}</span>}
+          {textInput(cn(prefix && "pl-7"), suffix ? { paddingRight: `${1.25 + 0.5 * suffix.length}rem` } : undefined)}
+          {suffix && <span aria-hidden className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sm font-semibold text-black/45 dark:text-white/45">{suffix}</span>}
+        </div>
       ) : (
-        <Input
-          id={id}
-          type={t === "number" || t === "money" ? "number" : t === "date" ? "date" : "text"}
-          inputMode={t === "number" || t === "money" ? "decimal" : undefined}
-          // Rupees can have paise: the default step of 1 makes the browser refuse 50000.50 on submit.
-          step={t === "money" || t === "number" ? "any" : undefined}
-          min={t === "money" ? 0 : undefined}
-          value={str}
-          placeholder={field.placeholder}
-          maxLength={field.maxLength}
-          onChange={(e) => onChange(e.target.value)}
-          // A focused number input scrolls its value on the mouse wheel in Chrome (and a range
-          // input does the same in Firefox) — blurring on wheel stops that before it fires a
-          // change event, so scrolling past the field never silently edits it or looks like a click.
-          onWheel={t === "number" || t === "money" ? (e) => e.currentTarget.blur() : undefined}
-          className={cn(
-            ctrlCls,
-            // No native up/down arrows: they only show on some fields (hover/focus) and the wheel is blocked anyway.
-            (t === "number" || t === "money") && "[appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none",
-          )}
-          aria-invalid={!!error}
-          aria-describedby={errorId}
-        />
+        textInput()
       )}
       {subgrid ? <div className="space-y-1.5 self-start">{below}</div> : below}
     </div>
   );
+
+  function textInput(extraCls?: string, style?: CSSProperties) {
+    return (
+      <Input
+        id={id}
+        type={t === "number" || t === "money" ? "number" : t === "date" ? "date" : "text"}
+        inputMode={t === "number" || t === "money" ? "decimal" : undefined}
+        // Rupees can have paise: the default step of 1 makes the browser refuse 50000.50 on submit.
+        step={t === "money" || t === "number" ? "any" : undefined}
+        min={t === "money" ? 0 : undefined}
+        value={str}
+        placeholder={field.placeholder}
+        maxLength={field.maxLength}
+        onChange={(e) => onChange(e.target.value)}
+        // A focused number input scrolls its value on the mouse wheel in Chrome (and a range
+        // input does the same in Firefox) — blurring on wheel stops that before it fires a
+        // change event, so scrolling past the field never silently edits it or looks like a click.
+        onWheel={t === "number" || t === "money" ? (e) => e.currentTarget.blur() : undefined}
+        className={cn(
+          ctrlCls,
+          // No native up/down arrows: they only show on some fields (hover/focus) and the wheel is blocked anyway.
+          (t === "number" || t === "money") && "[appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none",
+          extraCls,
+        )}
+        style={style}
+        aria-invalid={!!error}
+        aria-describedby={errorId}
+      />
+    );
+  }
 }
 
 /** A small editable table inside a form (line items, criteria, staff…). */
