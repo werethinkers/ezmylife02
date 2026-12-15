@@ -151,7 +151,16 @@ export async function chat(messages: ChatMessage[], opts: ChatOptions = {}): Pro
       lastText = String(e);
     }
   }
-  throw new ModelError(lastStatus === 429 ? 429 : 502, `AI request failed${lastStatus ? ` (${lastStatus})` : ""}: ${lastText}`);
+  // Keep Google's raw reply in the function logs for us, but never show it to the person using the
+  // app: a 402 "prepayment credits are depleted" or a 429 quota reply is our billing problem, not theirs.
+  console.error(`[chat] AI request failed${lastStatus ? ` (${lastStatus})` : ""}: ${lastText}`);
+  const busy = lastStatus === 402 || lastStatus === 429;
+  throw new ModelError(
+    lastStatus === 429 ? 429 : 502,
+    busy
+      ? "Our AI is busy right now, so nothing was made. You were not charged. Please try again in a little while."
+      : "The AI could not answer this time. You were not charged. Please try again.",
+  );
 }
 
 /** Parses a JSON object out of model text (tolerates code fences / surrounding prose). */
