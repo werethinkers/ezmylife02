@@ -91,19 +91,19 @@ function SignIn() {
 
   if (checkEmail) {
     return (
-      <div className="min-h-screen bg-[#FFF8EB] text-[#121212] flex items-center justify-center p-4">
+      <main id="main-content" className="min-h-screen bg-[#FFF8EB] text-[#121212] flex items-center justify-center p-4">
         <div className="w-full max-w-sm border-2 border-[#121212] bg-white p-6 shadow-[6px_6px_0_#121212] space-y-3">
           <h1 className="font-bold text-2xl">Check your email</h1>
           <p className="text-sm text-neutral-700">
             We sent a link to {email.trim()}. Open it and you land straight back here, ready to set up your page.
           </p>
         </div>
-      </div>
+      </main>
     );
   }
 
   return (
-    <div className="min-h-screen bg-[#FFF8EB] text-[#121212] flex items-center justify-center p-4">
+    <main id="main-content" className="min-h-screen bg-[#FFF8EB] text-[#121212] flex items-center justify-center p-4">
       <form onSubmit={submit} className="w-full max-w-sm border-2 border-[#121212] bg-white p-6 shadow-[6px_6px_0_#121212] space-y-4">
         <div>
           <h1 className="font-bold text-2xl">{mode === "in" ? "Creator sign in" : "Join as a creator"}</h1>
@@ -139,7 +139,7 @@ function SignIn() {
         </button>
         <p className="text-xs text-neutral-600">Bookmark this page: ezyourlife.com/influencer. It is where you come back every time.</p>
       </form>
-    </div>
+    </main>
   );
 }
 
@@ -159,7 +159,7 @@ function Register({ email, defaultName }: { email: string | undefined; defaultNa
   };
 
   return (
-    <div className="min-h-screen bg-[#FFF8EB] text-[#121212] flex items-center justify-center p-4">
+    <main id="main-content" className="min-h-screen bg-[#FFF8EB] text-[#121212] flex items-center justify-center p-4">
       <form onSubmit={submit} className="w-full max-w-sm border-2 border-[#121212] bg-white p-6 shadow-[6px_6px_0_#121212] space-y-4">
         <div>
           <h1 className="font-bold text-2xl">Set up your creator page</h1>
@@ -171,7 +171,7 @@ function Register({ email, defaultName }: { email: string | undefined; defaultNa
         <Button type="submit" disabled={busy} className="w-full border-2 border-[#121212]">{busy ? "Saving…" : "Open my dashboard"}</Button>
         <button type="button" onClick={() => supabase.auth.signOut()} className="text-sm underline underline-offset-4">Sign out</button>
       </form>
-    </div>
+    </main>
   );
 }
 
@@ -376,7 +376,7 @@ export default function InfluencerPortal() {
 
   return (
     <div className="min-h-screen bg-[#FFF8EB] text-[#121212]">
-      <main className="mx-auto max-w-5xl px-4 py-6 space-y-6">
+      <main id="main-content" className="mx-auto max-w-5xl px-4 py-6 space-y-6">
         <header className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h1 className="font-bold text-3xl">Hi {d.name.split(" ")[0]} 👋</h1>

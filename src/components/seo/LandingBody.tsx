@@ -42,7 +42,7 @@ export function LandingBody({
     <>
       <main className="mx-auto max-w-7xl px-4 pb-16 pt-6 md:pt-10">
         <nav aria-label="Breadcrumb" className="mb-3 text-sm font-medium text-muted-foreground">
-          <Link to="/explore" className="underline underline-offset-4 hover:text-ink">Find by business</Link>
+          <Link to="/explore" className="-my-1.5 inline-flex min-h-6 items-center py-1.5 underline underline-offset-4 hover:text-ink">Find by business</Link>
           <span aria-hidden> › </span>
           <span>{topic}</span>
         </nav>
@@ -66,9 +66,9 @@ export function LandingBody({
               </div>
             </div>
           ) : (
-            <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
               {tools.map((t) => (
-                <Link key={t.id} to={`/tool/${t.id}`} className="block-card block-lift group flex flex-col gap-3 p-5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                <Link key={t.id} to={`/tool/${t.id}`} className="block-card block-lift group flex min-w-0 flex-col gap-3 break-words p-5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
                   <div className="flex items-center gap-3">
                     <AppIcon toolId={t.id} category={t.category ?? undefined} name={t.name} size="sm" />
                     <div className="min-w-0">

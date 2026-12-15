@@ -89,3 +89,48 @@ export async function loadModules(files) {
     await server.close();
   }
 }
+
+/** Where an app's page lives: its own page when it has one (dedicatedRoute), else /tool/<id>. */
+export const hrefOf = (app) => app.dedicatedRoute ?? `/tool/${encodeURIComponent(app.id)}`;
+
+/**
+ * Live apps from outside developers (ids "dev-*"). They exist only in the database, not in the
+ * catalogue files, so the build reads them with the public key to give each its own page and sitemap
+ * entry. Never fails a build: on any problem it warns and returns [] (the apps still work, they just
+ * miss this build's sitemap).
+ */
+let devAppsOnce;
+export function loadLiveDevApps(opts) {
+  devAppsOnce ??= fetchLiveDevApps(opts);
+  return devAppsOnce;
+}
+
+async function fetchLiveDevApps({ log = console.warn } = {}) {
+  const env = { ...readDotEnv(), ...process.env };
+  // Same public fallbacks as src/integrations/supabase/client.ts.
+  const url = (env.VITE_SUPABASE_URL || "https://cmwnjexfpcfpoeyemxhb.supabase.co").replace(/\/+$/, "");
+  const key = env.VITE_SUPABASE_PUBLISHABLE_KEY || "sb_publishable_0d1Osr0mqhLIlJHUW-nJqQ_g65tRdbr";
+  try {
+    const res = await fetch(`${url}/rest/v1/tools_catalog?select=id,name,description,category,tool_types&is_live=eq.true&id=like.dev-*&order=id`, {
+      headers: { apikey: key, Authorization: `Bearer ${key}` },
+      signal: AbortSignal.timeout(5000),
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const rows = await res.json();
+    return rows
+      .filter((r) => typeof r.id === "string" && /^dev-[a-z0-9-]+$/.test(r.id) && r.name)
+      .map((r) => ({ id: r.id, name: r.name, description: r.description ?? "", category: r.category ?? "", toolType: r.tool_types ?? [], isLive: true, source: "developer" }));
+  } catch (e) {
+    log(`Developer apps not read for the sitemap (${e.message}); they still work, and join the sitemap at the next build.`);
+    return [];
+  }
+}
+
+function readDotEnv() {
+  try {
+    const text = fs.readFileSync(path.join(ROOT, ".env"), "utf8");
+    return Object.fromEntries([...text.matchAll(/^\s*([A-Z0-9_]+)\s*=\s*"?([^"\r\n]*)"?\s*$/gm)].map((m) => [m[1], m[2]]));
+  } catch {
+    return {};
+  }
+}

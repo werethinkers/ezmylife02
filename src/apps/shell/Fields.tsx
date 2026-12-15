@@ -151,7 +151,7 @@ export function FieldInput({
                           ? "border-[1.5px] border-[#111111] bg-[#C8E967]/40 text-[#111111] dark:border-white/70 dark:bg-white/15 dark:text-white"
                           : "border-black/15 bg-white text-[#111111] hover:border-[#111111] dark:border-white/20 dark:bg-[#1F1F24] dark:text-white",
                       )
-                    : cn("border-2", on ? "border-ink bg-sun text-ink" : "border-ink/30 bg-card text-ink hover:border-ink"),
+                    : cn("border-2", on ? "border-ink bg-sun text-ink" : "border-ink/30 bg-card text-card-foreground hover:border-ink"),
                 )}
               >
                 {o}

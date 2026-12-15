@@ -196,7 +196,7 @@ export function OutputPanel({
     <div className={cn("overflow-hidden rounded-2xl border-2 border-ink bg-card shadow-block", className)}>
       <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-ink bg-lime px-4 py-2.5">
         <p className="flex min-w-0 items-center gap-2 text-[15px] font-bold">
-          <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 border-ink bg-sun text-xs" aria-hidden>3</span>
+          <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 border-ink bg-sun text-xs text-ink" aria-hidden>3</span>
           <span className="truncate">Your result · {title}</span>
         </p>
         <div className="flex flex-wrap items-center gap-1.5" aria-label="Save or share">
@@ -429,7 +429,7 @@ export function OutputPanel({
                   type="button"
                   disabled={refining}
                   onClick={() => refine(c)}
-                  className="rounded-full border-2 border-ink bg-card px-2.5 py-1 text-xs font-semibold transition-colors hover:bg-sun disabled:opacity-50"
+                  className="rounded-full border-2 border-ink bg-card px-2.5 py-1 text-xs font-semibold transition-colors hover:bg-sun hover:text-ink disabled:opacity-50"
                 >
                   {c}
                 </button>

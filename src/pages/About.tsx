@@ -123,7 +123,7 @@ const About = () => {
 
   return (
     <MotionConfig reducedMotion="user">
-      <ModernPage section="about" className="overflow-x-hidden">
+      <ModernPage main section="about" className="overflow-x-hidden">
         <SEOHead
           {...seoFor("/about", countLabel)}
           keywords="what is ezyourlife, about ezyourlife, ezyourlife ai platform, ai app store mission, ezyourlife story, ezyourlife founders"
@@ -252,7 +252,7 @@ const About = () => {
                       transition={{ ...fadeUp.transition, delay: i * 0.08 }}
                       className={cn("relative p-5", CARD)}
                     >
-                      <span className="absolute right-4 top-4 font-display text-sm font-semibold text-zinc-400 dark:text-zinc-600">
+                      <span className="absolute right-4 top-4 font-display text-sm font-semibold text-zinc-600 dark:text-zinc-300">
                         0{i + 1}
                       </span>
                       <div className="mb-4 flex h-11 w-11 items-center justify-center rounded-xl bg-orange-100 dark:bg-orange-950">

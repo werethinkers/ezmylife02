@@ -206,15 +206,15 @@ export const ContentWorkflow = () => {
       {/* Header */}
       <Card className="border-border/50 bg-sand">
         <CardContent className="p-6">
-          <div className="flex items-center justify-between mb-4">
-            <div>
+          <div className="flex items-start justify-between gap-3 mb-4">
+            <div className="min-w-0">
               <h2 className="text-2xl font-bold flex items-center gap-2">
                 <Wand2 className="h-6 w-6 text-primary" />
                 Content Creation Workflow
               </h2>
               <p className="text-muted-foreground">From idea to published post in minutes</p>
             </div>
-            <Button variant="outline" size="sm" onClick={resetWorkflow}>
+            <Button variant="outline" size="sm" className="shrink-0" onClick={resetWorkflow}>
               <RotateCcw className="h-4 w-4 mr-2" />
               Reset
             </Button>
@@ -233,7 +233,8 @@ export const ContentWorkflow = () => {
                   <button
                     key={step.id}
                     onClick={() => goToStep(step.id as WorkflowStep)}
-                    className={`flex items-center gap-1 text-xs transition-colors ${
+                    aria-label={step.label}
+                    className={`-m-1 flex items-center gap-1 p-1 text-xs transition-colors ${
                       isCompleted ? "text-primary" : isCurrent ? "text-foreground" : "text-muted-foreground"
                     }`}
                   >

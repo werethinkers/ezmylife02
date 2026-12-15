@@ -7,7 +7,7 @@ import SEOFooter from "@/components/SEOFooter";
 import { Button } from "@/components/ui/button";
 import { PageSeo } from "@/components/seo/PageSeo";
 import { seoFor, sitePage, withCount } from "@/lib/seo/pages";
-import { APP_COUNT_FALLBACK } from "@/lib/appCount";
+import { APP_COUNT } from "@/config/site";
 
 interface ProtectedRouteProps {
   children: ReactNode;
@@ -38,10 +38,10 @@ export const ProtectedRoute = ({ children }: ProtectedRouteProps) => {
 
 function SignedOutIntro({ path }: { path: string }) {
   const page = sitePage(path)!;
-  const t = (s: string) => withCount(s, APP_COUNT_FALLBACK);
+  const t = (s: string) => withCount(s, APP_COUNT);
   return (
     <div className="min-h-screen bg-background">
-      <PageSeo {...seoFor(page.path, APP_COUNT_FALLBACK)} />
+      <PageSeo {...seoFor(page.path, APP_COUNT)} />
       <Navbar />
       <main className="mx-auto max-w-3xl px-4 py-12 md:py-16">
         <div className="rounded-3xl border-2 border-ink bg-card p-6 shadow-block-lg md:p-10">

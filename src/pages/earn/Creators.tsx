@@ -137,7 +137,7 @@ export default function Creators() {
   const mailHref = `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent("I want to join as a creator")}&body=${encodeURIComponent("CREATOR\n\nMy name:\nMy Instagram or website:\nAbout me:\n")}`;
 
   return (
-    <ModernPage section="earn" className="overflow-x-hidden">
+    <ModernPage main section="earn" className="overflow-x-hidden">
       <PageSeo {...seoFor("/creators", countLabel)} />
 
       {/* Hero */}

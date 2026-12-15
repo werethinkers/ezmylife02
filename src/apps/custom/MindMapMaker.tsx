@@ -348,7 +348,7 @@ export default function MindMapMaker({ toolId }: { toolId: string }) {
         )}
       </section>
 
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,4fr)_minmax(0,8fr)]">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,4fr)_minmax(0,8fr)]">
         {/* Editor */}
         <div className="space-y-4">
           <div className="block-card space-y-2 bg-card p-4">

@@ -10,6 +10,9 @@ import { Backdrop, FlipCount, FormFold, SIG_CSS, sigClass, usePointerFx } from "
 const ART: Record<string, string> = { rings: "💍", floral: "🌸", mic: "🎤", ribbon: "🎀", home: "🏡", baby: "🍼", diya: "🪔", balloon: "🎈", spark: "✦" };
 
 export default function Event({ product, theme, content: c, mode, slug }: RenderProps) {
+  // The page title is an h1 and the body a main landmark on the published page; inside a preview on another page
+  // (the /make sample, the editor) they step down so that page keeps a single h1 and main.
+  const H1 = mode === "preview" ? "h2" : "h1";
   useThemeFonts(theme);
   const o = product.opts;
   const when = c.date ? new Date(`${c.date}T${c.time || "00:00"}:00`) : null;
@@ -44,7 +47,7 @@ export default function Event({ product, theme, content: c, mode, slug }: Render
             <span className="ev-art" aria-hidden="true">{ART[o.art]}</span>
             {guest && <p className="ev-kick ev-guest">Dear {guest}, you're invited</p>}
             <p className="ev-kick">{o.kicker}</p>
-            <h1 className={"ev-h" + (prime ? " sig-h" : "")} style={fitWords(String(c.hosts ?? ""))}>{c.hosts}</h1>
+            <H1 className={"ev-h" + (prime ? " sig-h" : "")} style={fitWords(String(c.hosts ?? ""))}>{c.hosts}</H1>
             {c.tagline && <p className="ev-tag">{c.tagline}</p>}
             <div className="ev-rule" aria-hidden="true"><i /><b /><i /></div>
             {c.date && <p className="ev-date">{fmtDate(c.date)}{c.time ? ` · ${t12(c.time)}` : ""}</p>}
@@ -225,7 +228,7 @@ const CSS = `
 
 .ev-sec{padding-block:clamp(36px,8cqi,64px) 0}
 .ev-sec .ip-wrap{max-width:820px}
-.ev-label{font:700 .76rem/1 var(--fb);letter-spacing:.22em;text-transform:uppercase;color:var(--ac);margin:0 0 14px;text-align:center}
+.ev-label{font:700 .76rem/1 var(--fb);letter-spacing:.22em;text-transform:uppercase;color:var(--act,var(--ac));margin:0 0 14px;text-align:center}
 .ev-story{font:400 clamp(1.15rem,4.6cqi,1.35rem)/1.6 var(--fd);text-align:center;margin:0 auto;max-width:34ch;white-space:pre-line}
 .ev-dress{text-align:center;margin:18px 0 0;color:var(--mu)}
 .ev-dress b{display:inline-block;margin-right:8px;padding:4px 10px;border-radius:999px;background:var(--sf);color:var(--tx);font-size:.8rem;letter-spacing:.06em;text-transform:uppercase;box-shadow:inset 0 0 0 1px var(--line)}

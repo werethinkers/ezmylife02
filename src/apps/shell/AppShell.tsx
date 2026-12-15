@@ -50,7 +50,7 @@ export function AppShell({
         </div>
         <div className="flex flex-wrap items-center gap-2 sm:justify-end">
           {preview ? (
-            <span className="rounded-full border-2 border-ink bg-sun px-2.5 py-0.5 text-xs font-bold">Preview · price is set when the team approves</span>
+            <span className="rounded-full border-2 border-ink bg-sun px-2.5 py-0.5 text-xs font-bold text-ink">Preview · price is set when the team approves</span>
           ) : (
             <CreditCostBadge toolId={toolId} />
           )}
@@ -62,10 +62,10 @@ export function AppShell({
       {category && <GiveGet className="mt-4 max-w-2xl" {...appGiveGetOf(toolId, category)} time={null} />}
 
       {steps && steps.length > 0 && (
-        <ol className="mt-4 flex snap-x gap-2 overflow-x-auto pb-1 text-[13px] font-semibold text-ink no-scrollbar" aria-label="How to use it">
+        <ol className="mt-4 flex min-w-0 max-w-full snap-x gap-2 overflow-x-auto pb-1 text-[13px] font-semibold text-foreground no-scrollbar" aria-label="How to use it">
           {steps.map((s, i) => (
-            <li key={s} className="flex shrink-0 snap-start items-center gap-2 rounded-full border-2 border-ink bg-card px-3 py-1.5">
-              <span className="flex h-5 w-5 items-center justify-center rounded-full border-2 border-ink bg-sun text-[11px] font-bold">{i + 1}</span>
+            <li key={s} className="flex shrink-0 snap-start items-center gap-2 rounded-full border-2 border-ink bg-card px-3 py-1.5 text-card-foreground">
+              <span className="flex h-5 w-5 items-center justify-center rounded-full border-2 border-ink bg-sun text-[11px] font-bold text-ink">{i + 1}</span>
               {s}
             </li>
           ))}

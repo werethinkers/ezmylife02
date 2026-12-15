@@ -79,11 +79,11 @@ export const ContentIdeaGenerator = () => {
 
   const getFormatColor = (format: string) => {
     const colors: Record<string, string> = {
-      "Reel": "bg-pink-500/20 text-pink-400",
-      "Carousel": "bg-blue-500/20 text-blue-400",
-      "Story": "bg-purple-500/20 text-purple-400",
-      "Video": "bg-red-500/20 text-red-400",
-      "Blog": "bg-green-500/20 text-green-400",
+      "Reel": "bg-pink/20 text-foreground",
+      "Carousel": "bg-blue-500/20 text-blue-800",
+      "Story": "bg-purple-500/20 text-purple-800",
+      "Video": "bg-red-500/20 text-red-800",
+      "Blog": "bg-green-500/20 text-green-800",
     };
     return colors[format] || "bg-muted text-muted-foreground";
   };

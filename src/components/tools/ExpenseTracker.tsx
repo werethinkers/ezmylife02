@@ -132,7 +132,7 @@ export const ExpenseTracker = () => {
           <CardContent className="p-4">
             <div className="flex items-center gap-2 text-blue-500 mb-1">
               <Wallet className="h-4 w-4" />
-              <span className="text-xs font-medium">Total Expenses</span>
+              <span className="text-xs font-medium text-blue-700">Total Expenses</span>
             </div>
             <div className="text-2xl font-bold">₹{getTotalExpenses().toFixed(2)}</div>
           </CardContent>
@@ -142,7 +142,7 @@ export const ExpenseTracker = () => {
           <CardContent className="p-4">
             <div className="flex items-center gap-2 text-green-500 mb-1">
               <TrendingUp className="h-4 w-4" />
-              <span className="text-xs font-medium">Entries</span>
+              <span className="text-xs font-medium text-green-700">Entries</span>
             </div>
             <div className="text-2xl font-bold">{expenses.length}</div>
           </CardContent>
@@ -152,7 +152,7 @@ export const ExpenseTracker = () => {
           <CardContent className="p-4">
             <div className="flex items-center gap-2 text-purple-500 mb-1">
               <PiggyBank className="h-4 w-4" />
-              <span className="text-xs font-medium">Budget</span>
+              <span className="text-xs font-medium text-purple-700">Budget</span>
             </div>
             <Input
               type="number"
@@ -169,7 +169,7 @@ export const ExpenseTracker = () => {
             <CardContent className="p-4">
               <div className={`flex items-center gap-2 ${budgetRemaining >= 0 ? 'text-emerald-500' : 'text-red-500'} mb-1`}>
                 <TrendingDown className="h-4 w-4" />
-                <span className="text-xs font-medium">Remaining</span>
+                <span className={`text-xs font-medium ${budgetRemaining >= 0 ? 'text-emerald-700' : 'text-red-700'}`}>Remaining</span>
               </div>
               <div className="text-2xl font-bold">₹{budgetRemaining.toFixed(2)}</div>
             </CardContent>
@@ -304,7 +304,7 @@ export const ExpenseTracker = () => {
                       <span className="font-medium">{expense.description}</span>
                     </div>
                     <div className="flex gap-2 mt-1">
-                      <span className="text-xs px-2 py-0.5 rounded bg-primary/10 text-primary">{expense.category}</span>
+                      <span className="text-xs px-2 py-0.5 rounded bg-primary/10 text-foreground">{expense.category}</span>
                       <span className="text-xs text-muted-foreground">{expense.paymentMethod}</span>
                     </div>
                   </div>

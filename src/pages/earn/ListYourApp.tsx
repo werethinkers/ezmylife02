@@ -61,7 +61,7 @@ export default function ListYourApp() {
   };
 
   return (
-    <ModernPage section="earn" className="overflow-x-hidden">
+    <ModernPage main section="earn" className="overflow-x-hidden">
       <PageSeo {...seoFor("/list-your-app", countLabel)} />
 
       {/* Hero */}

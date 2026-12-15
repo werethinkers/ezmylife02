@@ -98,6 +98,20 @@ const ToolViewer = () => {
 
   const hasLoggedRef = useRef(false);
 
+  // The sub-header shows the app's name. It is the page's <h1> unless the app draws its own (engine
+  // apps, most image tools), so every app page has exactly one. Watched live: apps load lazily.
+  const mainRef = useRef<HTMLElement>(null);
+  const [appHasH1, setAppHasH1] = useState(false);
+  useEffect(() => {
+    const el = mainRef.current;
+    if (!el) return;
+    const check = () => setAppHasH1([...el.querySelectorAll("h1")].some((h) => !h.closest("[aria-hidden='true']")));
+    check();
+    const mo = new MutationObserver(check);
+    mo.observe(el, { childList: true, subtree: true });
+    return () => mo.disconnect();
+  }, [toolId, isLoading, isFullscreen]);
+
   // Check if tool has a dedicated route or uploaded files in the catalog
   useEffect(() => {
     if (!toolId) return;
@@ -218,14 +232,14 @@ const ToolViewer = () => {
     return (
       <div className="min-h-screen bg-background">
         <div className={cn("ez-modern", dark && "dark")}><ModernHeader /></div>
-        <div className="flex flex-col items-center justify-center min-h-[80vh] gap-4">
+        <main id="main-content" className="flex flex-col items-center justify-center min-h-[80vh] gap-4">
           <AlertCircle className="h-16 w-16 text-destructive" />
           <h1 className="text-2xl font-bold text-foreground">We couldn't find that app</h1>
           <p className="text-muted-foreground">It may have been renamed. Browse the apps to find it.</p>
           <Button onClick={() => navigate("/ai-apps")} variant="outline">
             <ArrowLeft className="mr-2 h-4 w-4" /> See all apps
           </Button>
-        </div>
+        </main>
       </div>
     );
   }
@@ -268,9 +282,9 @@ const ToolViewer = () => {
             <span className="hidden sm:inline">Exit full screen</span>
           </Button>
         </div>
-        <div className="pt-14 h-full overflow-auto">
+        <main id="main-content" className="pt-14 h-full overflow-auto">
           {renderContent()}
-        </div>
+        </main>
       </div>
     );
   }
@@ -297,7 +311,7 @@ const ToolViewer = () => {
   const studioTab = isStudioTool ? studioTabOf(toolId ?? "") : undefined;
 
   return (
-    <div className={cn("min-h-screen flex flex-col", refinedChrome && "ez-modern", refinedChrome && dark && "dark")}>
+    <div className={cn("min-h-screen flex flex-col overflow-x-clip", refinedChrome && "ez-modern", refinedChrome && dark && "dark")}>
       <PageSeo
         title={appSeoTitle(seoName, catalogInfo?.description || tool?.description || "")}
         description={seoDesc}
@@ -315,7 +329,7 @@ const ToolViewer = () => {
             <button
               type="button"
               onClick={onBackClick}
-              className="flex min-w-0 items-center gap-1.5 text-sm text-black/50 transition hover:text-[#111111] dark:text-white/50 dark:hover:text-white"
+              className="-my-2 flex min-w-0 items-center gap-1.5 py-2 text-sm text-black/50 transition hover:text-[#111111] dark:text-white/50 dark:hover:text-white"
             >
               <ArrowLeft className="h-3.5 w-3.5 shrink-0" />
               <span className="truncate">Business apps{toolCategory ? ` / ${toolCategory}` : ""}</span>
@@ -339,7 +353,11 @@ const ToolViewer = () => {
               </Button>
               <AppIcon toolId={toolId ?? ""} category={toolCategory} name={toolTitle} size="sm" className="hidden h-10 w-10 sm:block" />
               <div className="min-w-0">
-                <p className="truncate font-bold leading-tight">{toolTitle}</p>
+                {appHasH1 ? (
+                  <p className="truncate font-bold leading-tight">{toolTitle}</p>
+                ) : (
+                  <h1 className="truncate font-sans text-base font-bold leading-tight tracking-normal">{toolTitle}</h1>
+                )}
                 <p className="truncate text-xs text-muted-foreground">
                   {studioTab ? studioTab.tab.label : toolCategory ? `${goalOf(toolCategory).name} · ${toolCategory}` : "App"}
                 </p>
@@ -359,6 +377,7 @@ const ToolViewer = () => {
         </div>
       )}
 
+      <main id="main-content" ref={mainRef} className="flex-1">
       {/* Older apps don't carry the shared app frame, so show what they do in plain words here.
           Refined-chrome native tools (e.g. tool-1) build their own version of this inside their
           own screen, so they're excluded here too even though they aren't an engine app. */}
@@ -393,6 +412,8 @@ const ToolViewer = () => {
       />}
 
       {toolId && !isHosted && seoCategory && !isLoading && <AppAbout toolId={toolId} name={seoName} description={seoIntro} category={seoCategory} wide={refinedChrome} />}
+
+      </main>
 
       {refinedChrome && !isLoading && (
         <>

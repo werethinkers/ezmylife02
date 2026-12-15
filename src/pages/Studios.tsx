@@ -17,7 +17,7 @@ import { BTN_OUTLINE, BTN_PRIMARY, CONTAINER, FOCUS_RING, pillClass, roundedLabe
 
 /** Studios per group before "See all" when every group is shown. */
 const PER_GROUP = 6;
-const GRID = "grid gap-5 sm:grid-cols-2 lg:grid-cols-3";
+const GRID = "grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3";
 
 const STEPS = [
   { Icon: MessageSquareText, h: "Answer a few questions", d: "Plain questions about your business or your job. Speak or type." },
@@ -27,9 +27,9 @@ const STEPS = [
 
 /** The Sites group: apps for roads, solar plants and construction. Not in the catalogue yet, so it is listed here. */
 const SITES = [
-  { name: "Site Watch", get: "Problems spotted, tasks sent and proof of work", to: "/studios/site-watch", Icon: ScanEye, gradient: "from-emerald-500 to-green-600" },
-  { name: "Site Attendance", get: "Who was on site, when, with proof", Icon: HardHat, gradient: "from-blue-500 to-indigo-600" },
-  { name: "Material Tracker", get: "Stock counts from photos", Icon: Package, gradient: "from-amber-500 to-orange-600" },
+  { name: "Site Watch", get: "Problems spotted, tasks sent and proof of work", to: "/studios/site-watch", Icon: ScanEye, gradient: "from-emerald-700 to-green-800" },
+  { name: "Site Attendance", get: "Who was on site, when, with proof", Icon: HardHat, gradient: "from-blue-600 to-indigo-700" },
+  { name: "Material Tracker", get: "Stock counts from photos", Icon: Package, gradient: "from-amber-600 to-orange-700" },
 ];
 
 function SiteMedia({ Icon, get, gradient }: { Icon: typeof ScanEye; get: string; gradient: string }) {
@@ -38,7 +38,7 @@ function SiteMedia({ Icon, get, gradient }: { Icon: typeof ScanEye; get: string;
       <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/20">
         <Icon className="h-5 w-5" aria-hidden />
       </span>
-      <p className="mt-3 max-w-[16rem] text-sm font-semibold leading-snug text-white/90">You get: {get.toLowerCase()}</p>
+      <p className="mt-3 max-w-[16rem] text-sm font-semibold leading-snug text-white">You get: {get.toLowerCase()}</p>
     </div>
   );
 }
@@ -84,7 +84,7 @@ function GroupSection({ id, label, line, tools, capped, onSeeAll }: { id: string
         line={line}
         action={
           capped && tools.length > PER_GROUP ? (
-            <button type="button" onClick={onSeeAll} className={cn("inline-flex shrink-0 items-center gap-1 rounded text-xs font-semibold text-orange-700 underline-offset-4 hover:underline dark:text-orange-400", FOCUS_RING)}>
+            <button type="button" onClick={onSeeAll} className={cn("-my-1.5 inline-flex min-h-6 shrink-0 items-center gap-1 rounded py-1.5 text-xs font-semibold text-orange-700 underline-offset-4 hover:underline dark:text-orange-400", FOCUS_RING)}>
               See all {tools.length} <ArrowRight className="h-3.5 w-3.5" aria-hidden />
             </button>
           ) : (

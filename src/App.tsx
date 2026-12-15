@@ -13,6 +13,7 @@ import { usePageTracking } from "@/hooks/usePageTracking";
 import { useRefCapture } from "@/hooks/useRefCapture";
 import { QuickLookProvider } from "@/components/store/QuickLook";
 import { MobileDock } from "@/components/MobileDock";
+import { SkipLink } from "@/components/SkipLink";
 import { featureRoutes } from "./featureRoutes";
 // Tik, the website guide (help, "do it for me" agent and chat). Replaces the old help button.
 const Guide = lazy(() => import("@/components/guide/Guide").then((m) => ({ default: m.Guide })));
@@ -354,6 +355,7 @@ const App = () => (
   <QueryClientProvider client={queryClient}>
     <TooltipProvider>
       <BrowserRouter>
+        <SkipLink />
         <Toaster />
         <Sonner />
         <AuthProvider>

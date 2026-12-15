@@ -287,7 +287,7 @@ export function Guide() {
                   Not now
                 </button>
               </div>
-              <button type="button" aria-label="Close tip" onClick={() => setTip(null)} className="absolute right-2 top-2 rounded-full p-1 text-muted-foreground hover:text-foreground">
+              <button type="button" aria-label="Close tip" onClick={() => setTip(null)} className="absolute right-2 top-2 -m-1 rounded-full p-2 text-muted-foreground hover:text-foreground">
                 <X className="h-3.5 w-3.5" />
               </button>
               <span aria-hidden className="absolute -bottom-1.5 right-8 h-3 w-3 rotate-45 border-b border-r border-border bg-card" />

@@ -406,7 +406,7 @@ const Tools = () => {
                             </span>
                           </h3>
                           {tools.length > PER_CATEGORY && (
-                            <button type="button" className={cn("inline-flex items-center gap-1 text-xs", linkish)} onClick={() => set({ goal: goal.id, category: c })}>
+                            <button type="button" className={cn("-my-1.5 inline-flex min-h-6 items-center gap-1 py-1.5 text-xs", linkish)} onClick={() => set({ goal: goal.id, category: c })}>
                               See all {tools.length} <ArrowRight className="h-3.5 w-3.5" aria-hidden />
                             </button>
                           )}

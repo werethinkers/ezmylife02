@@ -249,7 +249,7 @@ function Pictures({ toolId, label, ideas }: { toolId: string; label: string; ide
       <p className="mt-0.5 text-xs text-muted-foreground">Optional. 30 credits a picture, charged only when it is made.</p>
       <div className="mt-3 flex flex-wrap gap-1.5">
         {ideas.map((i) => (
-          <button key={i} type="button" onClick={() => setPrompt(i)} className="rounded-full border-2 border-ink/30 px-3 py-1 text-xs font-semibold hover:border-ink hover:bg-sun">
+          <button key={i} type="button" onClick={() => setPrompt(i)} className="rounded-full border-2 border-ink/30 px-3 py-1 text-xs font-semibold hover:border-ink hover:bg-sun hover:text-ink">
             {i}
           </button>
         ))}

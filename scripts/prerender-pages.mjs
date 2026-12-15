@@ -14,8 +14,8 @@
 // Runs inside "vite build" after the app pages. Check without building: npm run check:seo
 import fs from "node:fs";
 import path from "node:path";
-import { loadApps, loadModules, ROOT } from "./lib/load-apps.mjs";
-import { pageFor as appPageFor, render } from "./prerender-apps.mjs";
+import { hrefOf, loadApps, loadLiveDevApps, loadModules, ROOT } from "./lib/load-apps.mjs";
+import { pageFor as appPageFor, publicPagePaths, render } from "./prerender-apps.mjs";
 
 const SITE = "https://ezyourlife.com";
 const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -44,15 +44,20 @@ const itemList = (name, items) => ({
 /** Every page this script owns, as { path, title, description, keywords?, body, jsonLd, noindex? }. */
 export async function sitePages({ d } = {}) {
   d ??= await loadApps();
-  const m = await loadModules(["src/lib/seo/pages.ts", "src/lib/seoData.ts", "src/instant/catalog/index.ts", "src/instant/promo.ts"]);
+  const m = await loadModules(["src/lib/seo/pages.ts", "src/lib/seoData.ts", "src/instant/catalog/index.ts", "src/instant/promo.ts", "src/config/site.ts"]);
   const { SITE_PAGES, seoFor, withCount, MIN_LANDING_APPS } = m["src/lib/seo/pages.ts"];
   const seo = m["src/lib/seoData.ts"];
   const { CATALOG, CATEGORIES } = m["src/instant/catalog/index.ts"];
   const { promoFor, promoSeo } = m["src/instant/promo.ts"];
 
   const live = d.catalogue.filter((t) => t.isLive && !d.REMOVED_APPS.has(t.id));
-  const count = `${Math.floor(live.length / 5) * 5}+`;
-  const appLi = (t) => li(`/tool/${encodeURIComponent(t.id)}`, t.name, t.description);
+  // One count everywhere (src/config/site.ts), so pre-rendered titles match what the pages say.
+  const count = m["src/config/site.ts"].APP_COUNT;
+  const fromFiles = Math.floor(live.length / 5) * 5;
+  if (parseInt(count, 10) !== fromFiles) {
+    console.warn(`App count: src/config/site.ts says ${count}, the catalogue files have ${live.length} live apps (${fromFiles}+). Update APP_COUNT, or apply the catalogue migration if the store has fewer.`);
+  }
+  const appLi = (t) => li(hrefOf(t), t.name, t.description);
   const WEBSITE_CATS = ["business", "menus", "profiles"];
   const productsFor = (cats) => CATALOG.filter((p) => cats.includes(p.category));
   const productLi = (p) => li(`/make/${encodeURIComponent(p.id)}`, p.name, p.tagline);
@@ -236,8 +241,12 @@ export async function prerenderPages({ dist = path.join(ROOT, "dist"), log = con
   const template = fs.readFileSync(templateFile, "utf8");
   const d = await loadApps();
   const { pages, live } = await sitePages({ d });
-  const byId = new Map(live.map((t) => [t.id, t]));
-  const appPages = live.map((app) => ({ path: `/tool/${app.id}`, ...appPageFor(d, app, byId) }));
+  // Apps the sitemap lists at /tool/<id>: catalogue apps without a page of their own, plus live developer apps.
+  // An app with a dedicatedRoute is listed at that route (a fixed page), never twice.
+  const apps = [...live, ...(await loadLiveDevApps({ log }))];
+  const byId = new Map(apps.map((t) => [t.id, t]));
+  const publicPaths = await publicPagePaths();
+  const appPages = apps.map((app) => ({ path: `/tool/${app.id}`, ...appPageFor(d, app, byId, publicPaths) }));
 
   const { errors, warnings } = await checkPages(pages, appPages);
   for (const w of warnings) log(`SEO warning: ${w}`);
@@ -261,7 +270,7 @@ export async function prerenderPages({ dist = path.join(ROOT, "dist"), log = con
   const listed = pages.filter((p) => !p.noindex && !p.canonicalPath).map((p) => p.path);
   const indexable = [
     ...listed.filter((p) => rank(p) === 0),
-    ...live.map((t) => `/tool/${t.id}`),
+    ...apps.filter((t) => !t.dedicatedRoute).map((t) => `/tool/${t.id}`),
     ...listed.filter((p) => rank(p) === 2),
     ...listed.filter((p) => rank(p) === 4),
     ...listed.filter((p) => rank(p) === 3),
