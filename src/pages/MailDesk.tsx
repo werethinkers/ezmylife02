@@ -156,8 +156,20 @@ const MailDesk = () => {
     try {
       let added = 0;
       for (const a of targets) {
+        let waits = 0;
         for (let i = 0; i < 60; i++) {
-          const r = await callFunction<{ added: number; more: boolean }>("mail-desk", { action: "sync", account_id: a.id });
+          let r: { added: number; more: boolean };
+          try {
+            r = await callFunction<{ added: number; more: boolean }>("mail-desk", { action: "sync", account_id: a.id });
+          } catch (e) {
+            // Gmail asked us to slow down: wait as long as it said, then carry on from the same page.
+            const d = (e as { data?: { error?: string; retry_after?: number } }).data;
+            if (d?.error !== "gmail_busy" || waits >= 4) throw e;
+            waits++;
+            await new Promise((res) => setTimeout(res, Math.min(60, d.retry_after ?? 15) * 1000));
+            i--;
+            continue;
+          }
           added += r.added;
           if (!r.more) break;
         }
