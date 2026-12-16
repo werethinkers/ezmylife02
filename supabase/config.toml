@@ -146,3 +146,6 @@ verify_jwt = false
 
 [functions.app-agent]
 verify_jwt = false
+
+[functions.connected-apps]
+verify_jwt = false

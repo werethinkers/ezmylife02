@@ -60,6 +60,7 @@ const MODERN_PATHS = [
   /^\/auth\/?$/,
   /^\/creators\/?$/,
   /^\/list-your-app\/?$/,
+  /^\/connected-apps\/?$/,
   /^\/explore\/?$/,
   /^\/promo\/.+$/,
   /^\/make\/.+$/,

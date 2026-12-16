@@ -91,6 +91,17 @@ export const SITE_PAGES: SitePage[] = [
     links: [["See the ₹999 kit", "/kit"], ["List your app", "/list-your-app"], ["Creator sign in", "/influencer"], ...MAIN_LINKS],
   },
   {
+    path: "/connected-apps",
+    title: "Connect your apps to EZYOURLIFE",
+    description: "Link Notion, Canva, Razorpay, Shopify and hundreds more apps you already use, then send any EZYOURLIFE result or workflow step straight into them.",
+    h1: "Connect your apps",
+    text: [
+      "Link the apps your business already uses, from Notion and Canva to Razorpay, Shopify and Calendly. Each one connects straight to its maker's own server, with your sign-in.",
+      "Then send any EZYOURLIFE result into them: save an invoice, add a client, draft a design. You see each change before it happens, and you can disconnect at any time.",
+    ],
+    links: [["List your app", "/list-your-app"], ...MAIN_LINKS],
+  },
+  {
     path: "/list-your-app",
     title: "List your app on EZYOURLIFE and earn a share",
     description: "Built a web app? Put it in the EZYOURLIFE store through Claude or the website. We review it, set the price in credits, and you earn a share when people use it.",
