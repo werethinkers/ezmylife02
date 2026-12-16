@@ -10,6 +10,7 @@ import { ModernPage } from "@/components/modern/ModernPage";
 import { CtaBand, PageHeader, SectionHead } from "@/components/modern/ui";
 import { BTN_OUTLINE, BTN_PRIMARY, CARD, CONTAINER, FOCUS_RING, pillClass } from "@/components/modern/styles";
 import { WorkflowFigure } from "@/components/workflows/WorkflowFigure";
+import { WorkflowRunner } from "@/components/workflows/WorkflowRunner";
 import {
   BEHIND_ONE_SENTENCE,
   BUILDING_BLOCKS,
@@ -174,11 +175,11 @@ export default function Workflows() {
             line={`Every one of our ${count} apps does one job well. Workflows put them in order, so a single request turns into finished work. Here is every workflow we have, what works today, and what we are building next.`}
           >
             <div className="mt-5 flex flex-wrap items-center gap-3">
-              <a href="#live" className={BTN_PRIMARY}>
-                See what works today <ArrowRight className="h-4 w-4" aria-hidden />
+              <a href="#by-category" className={BTN_PRIMARY}>
+                Your profession's flow <ArrowRight className="h-4 w-4" aria-hidden />
               </a>
-              <a href="#next" className={BTN_OUTLINE}>
-                What's coming
+              <a href="#live" className={BTN_OUTLINE}>
+                Live today
               </a>
             </div>
           </PageHeader>
@@ -193,6 +194,16 @@ export default function Workflows() {
           </section>
 
           <RoleWorkflows />
+
+          <section id="by-category" aria-labelledby="by-category-h" className="scroll-mt-28">
+            <SectionHead
+              id="by-category-h"
+              eyebrow="End-to-end by profession"
+              title="One request. The whole job done."
+              line="Pick your profession or business type to see the full flow — every step, in order, with the right app for each one."
+            />
+            <WorkflowRunner />
+          </section>
 
           <section id="next" aria-labelledby="next-h" className="scroll-mt-28">
             <SectionHead
