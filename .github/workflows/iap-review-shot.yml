@@ -1,0 +1,20 @@
+# One-off: renders the live /credits page as the iOS app shows it (Apple packs at their App Store prices)
+# for the App Review screenshot of the credit-pack in-app purchases. Delete this branch afterwards.
+name: IAP review screenshot
+on:
+  push:
+    branches: [claude/iap-review-screenshot]
+jobs:
+  shot:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm i --no-save playwright@1 && npx playwright install --with-deps chromium
+      - run: node scripts/iap-review-shot.cjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: packs
+          path: packs.png
