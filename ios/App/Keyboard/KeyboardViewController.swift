@@ -11,6 +11,7 @@ import Photos
  * Type "/" (or "\") and a few letters in any app, and the strip shows your shortcuts and Ezyourlife apps:
  *   /pm             -> tap "pm" and its text replaces "/pm"
  *   /invo           -> tap "Proforma Invoice": a details card opens with your saved business details filled in
+ *   /workflow clinic -> tap "Doctor / Clinic": the link to that end-to-end workflow replaces the command
  *   / + the mic     -> say "proforma invoice for Rahul Traders, 2 chairs at 1500": the card opens filled from your words
  * On the card: tap a box to type in it (or say more after the command), then Generate: the result replaces the command.
  * A result made with Siri or the Action Button ("Ask EZYOURLIFE") shows first, ready to tap in.
@@ -908,6 +909,30 @@ final class KeyboardViewController: UIInputViewController {
         let shown = Set(items.compactMap { item -> String? in if case .app(let a, _) = item { return a.id } else { return nil } })
         items += apps.prefix(8).filter { !shown.contains($0.id) }.map { PickItem.app($0, nil) }
         items += shortcutHits.filter { !exact.contains($0) }.map { PickItem.shortcut($0) }
+        // Workflows: "/" alone offers a Workflows chip; "/workflow" (or "/flow", "/wf") lists the end-to-end
+        // workflow for each kind of work and "/workflow clinic" narrows it. A tap types the link to that
+        // workflow on ezyourlife.com/workflows (opens in the app or a browser).
+        if first.isEmpty {
+            addChip("🧭 Workflows", style: .app) { [weak self] in
+                self?.textDocumentProxy.insertText("workflow ")
+                self?.afterTyping()
+            }
+            addStripSeparator()
+        } else if EzyWorkflows.isCommand(first) {
+            let found = EzyWorkflows.matching(details)
+            addHeader(details.isEmpty ? "Workflows" : "Workflows for \(details)")
+            if found.isEmpty {
+                addChip("All workflows", style: .app) { [weak self] in
+                    self?.replaceCommand(with: "Ezyourlife workflows: \(EzyWorkflows.link(nil))")
+                }
+            }
+            for w in found {
+                addChip("\(w.emoji) \(w.label)", style: .app) { [weak self] in
+                    self?.replaceCommand(with: "\(w.label) workflow on Ezyourlife: \(EzyWorkflows.link(w.id))")
+                }
+            }
+            addStripSeparator()
+        }
         // Show pre-made cards and business website chips: all when "/" alone, matching ones when text follows.
         let allCards = EzyShared.instantCards
         let matchingCards = first.isEmpty ? allCards : allCards.filter {
@@ -2485,6 +2510,59 @@ final class KeyboardViewController: UIInputViewController {
         chip.isUserInteractionEnabled = action != nil
         chip.addTarget(chip, action: #selector(ChipButton.tapped), for: .touchUpInside)
         stripStack.addArrangedSubview(chip)
+    }
+}
+
+// MARK: - Workflows
+
+/// The end-to-end workflow for each kind of work, as on ezyourlife.com/workflows.
+/// Keep in step with ROLES and CATEGORY_WORKFLOWS in src/apps/workflows.ts (same ids, emoji and labels).
+enum EzyWorkflows {
+    struct Item { let id: String; let emoji: String; let label: String; let words: String }
+
+    static let all: [Item] = [
+        Item(id: "ecommerce", emoji: "🛍️", label: "D2C & e-commerce seller", words: "ecommerce online store amazon flipkart d2c shopify"),
+        Item(id: "retail", emoji: "🏪", label: "Shop owner / Retailer", words: "shop store kirana retail"),
+        Item(id: "food", emoji: "🍛", label: "Restaurant / Food business", words: "restaurant cafe tiffin cloud kitchen food"),
+        Item(id: "gst-accountant", emoji: "🧾", label: "GST Accountant / CA", words: "ca accountant gst tax bookkeeping"),
+        Item(id: "founder", emoji: "🚀", label: "Founder / Startup", words: "startup founder"),
+        Item(id: "marketer", emoji: "📣", label: "Marketer / Agency", words: "marketing agency ads"),
+        Item(id: "hr", emoji: "🧑\u{200D}💼", label: "HR / People manager", words: "hr hiring recruiter people"),
+        Item(id: "creator", emoji: "🎬", label: "Content creator", words: "creator youtube instagram influencer"),
+        Item(id: "freelancer", emoji: "💻", label: "Freelancer / Independent consultant", words: "freelance consultant"),
+        Item(id: "real-estate", emoji: "🏠", label: "Real estate agent / developer", words: "property realty broker builder"),
+        Item(id: "clinic", emoji: "🩺", label: "Doctor / Clinic", words: "doctor clinic hospital dentist health"),
+        Item(id: "hospitality", emoji: "🏨", label: "Hotel / Stay / Hospitality", words: "hotel homestay resort stay"),
+        Item(id: "legal", emoji: "⚖️", label: "Lawyer / Legal firm", words: "lawyer advocate legal law"),
+        Item(id: "manufacturer", emoji: "🏭", label: "Manufacturer / Factory owner", words: "factory manufacturing msme"),
+        Item(id: "construction", emoji: "🏗️", label: "Contractor / Builder", words: "contractor construction civil"),
+        Item(id: "event-planner", emoji: "🎉", label: "Event planner / Wedding planner", words: "event wedding party"),
+        Item(id: "travel", emoji: "✈️", label: "Travel agent / Tour operator", words: "travel tour tours trip"),
+        Item(id: "agricultural", emoji: "🌾", label: "Farmer / Agricultural business", words: "farmer farm agriculture kisan"),
+        Item(id: "student", emoji: "🎓", label: "Student", words: "student exam college school"),
+        Item(id: "teacher", emoji: "👩\u{200D}🏫", label: "Teacher", words: "teacher tutor coaching"),
+    ]
+
+    /// "/workflow", "/workflows", "/flow" or "/wf" (and the start of "workflow" from "wor").
+    static func isCommand(_ word: String) -> Bool {
+        let w = word.lowercased()
+        if w == "wf" || w == "flow" || w == "flows" { return true }
+        return w.count >= 3 && ("workflows".hasPrefix(w) || w.hasPrefix("workflow"))
+    }
+
+    /// All workflows, or the ones whose name or keywords contain any typed word.
+    static func matching(_ text: String) -> [Item] {
+        let words = text.lowercased().split(separator: " ").map(String.init).filter { $0.count >= 2 }
+        guard !words.isEmpty else { return all }
+        return all.filter { item in
+            let hay = (item.label + " " + item.id + " " + item.words).lowercased()
+            return words.contains { hay.contains($0) }
+        }
+    }
+
+    static func link(_ id: String?) -> String {
+        guard let id else { return EzyShared.site + "/workflows" }
+        return EzyShared.site + "/workflows?for=" + id + "#by-category"
     }
 }
 

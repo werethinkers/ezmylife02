@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import * as NavMenu from "@radix-ui/react-navigation-menu";
 import { AnimatePresence, motion } from "framer-motion";
-import { ArrowRight, ChevronDown, Compass, LayoutGrid, LogOut, Menu, Sparkles, X } from "lucide-react";
+import { ArrowRight, ChevronDown, Compass, LayoutGrid, LogOut, Menu, Sparkles, Workflow, X } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useAuth } from "@/contexts/AuthContext";
 import { authService } from "@/lib/supabase";
@@ -164,6 +164,12 @@ export function ModernHeader({ section }: { section?: SectionId | null }) {
                           <Sparkles className="relative mb-auto h-5 w-5 text-amber-300" aria-hidden />
                           <span className="relative mt-8 block font-display text-base font-semibold">Studios{studios > 0 ? ` · ${roundedLabel(studios)}` : ""}</span>
                           <span className="relative block text-[12.5px] leading-snug text-white/60">Big jobs finished step by step: a business plan, catalogue photos, a family book.</span>
+                        </Link>
+                      </NavMenu.Link>
+                      <NavMenu.Link asChild>
+                        <Link to="/workflows" className={cn("flex items-center gap-3 rounded-xl border border-border p-3 transition hover:bg-secondary", FOCUS_RING)}>
+                          <Workflow className="h-4 w-4 text-muted-foreground" aria-hidden />
+                          <span className="text-sm font-semibold">Workflows</span>
                         </Link>
                       </NavMenu.Link>
                       <NavMenu.Link asChild>
@@ -357,6 +363,12 @@ export function ModernHeader({ section }: { section?: SectionId | null }) {
                     </motion.li>
                   );
                 })}
+                <li>
+                  <Link to="/workflows" className={cn("flex items-center gap-3 rounded-2xl px-4 py-3 text-sm font-medium text-muted-foreground transition hover:bg-secondary hover:text-foreground", FOCUS_RING)}>
+                    <Workflow className="h-4 w-4" aria-hidden />
+                    Workflows: one request, the whole job
+                  </Link>
+                </li>
                 <li>
                   <Link to="/explore" className={cn("flex items-center gap-3 rounded-2xl px-4 py-3 text-sm font-medium text-muted-foreground transition hover:bg-secondary hover:text-foreground", FOCUS_RING)}>
                     <Compass className="h-4 w-4" aria-hidden />

@@ -55,6 +55,7 @@ const MODERN_PATHS = [
   /^\/cards\/?$/,
   /^\/create\/?$/,
   /^\/studios\/?$/,
+  /^\/workflows\/?$/,
   /^\/credits\/?$/,
   /^\/about\/?$/,
   /^\/auth\/?$/,
