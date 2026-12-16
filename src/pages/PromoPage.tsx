@@ -33,7 +33,7 @@ import { MetricsStrip } from "@/components/modern/MetricsStrip";
 import { AboutCard } from "@/components/modern/AboutCard";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { BTN_PRIMARY, BTN_OUTLINE, CARD, CONTAINER, FOCUS_RING } from "@/components/modern/styles";
-import { categoryInfo, goalOf, inCategory, KIND_TEXT } from "@/data/goals";
+import { appInfo, goalOf, inCategory, KIND_TEXT } from "@/data/goals";
 import { appIntroOf, appKindOf, appStepsOf } from "@/data/appKind";
 import { STUDIO_IDS } from "@/data/studios";
 import { OUTPUT_FORMAT } from "@/data/outputFormat";
@@ -260,7 +260,7 @@ export default function PromoPage() {
   );
 
   const goal = goalOf(category);
-  const info = categoryInfo(category);
+  const info = appInfo(category, toolId);
   const kind = KIND_TEXT[appKindOf(toolId, category)];
   const intro = row?.hero_subtitle ?? appIntroOf(toolId) ?? tool?.description ?? "";
   const engineSteps = appStepsOf(toolId);

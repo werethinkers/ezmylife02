@@ -20,7 +20,7 @@ import { Logo } from "@/components/brand/Logo";
 import { FlowSteps } from "@/components/brand/FlowSteps";
 import { AppIcon } from "@/components/store/AppIcon";
 import { GiveGet } from "@/components/brand/GiveGet";
-import { categoryInfo, goalOf } from "@/data/goals";
+import { appInfo, goalOf } from "@/data/goals";
 import { appIntroOf } from "@/data/appKind";
 import { appSeoDescription, appSeoKeywords, appSeoTitle, sentence } from "@/lib/appSeo";
 import { AppAbout } from "@/components/tools/AppAbout";
@@ -288,7 +288,7 @@ const ToolViewer = () => {
   // Same words as the page written for search engines at build time (scripts/prerender-apps.mjs).
   const seoName = catalogInfo?.name || tool?.title || toolTitle;
   const seoCategory = catalogInfo?.category || tool?.category || "";
-  const seoInfo = categoryInfo(seoCategory);
+  const seoInfo = appInfo(seoCategory, toolId);
   const seoIntro = appIntroOf(toolId) || catalogInfo?.description || tool?.description || "";
   const seoDesc = appSeoDescription(seoName, seoIntro, seoInfo.give, seoInfo.get);
   const seoKeywords = appSeoKeywords(seoName, seoCategory);
@@ -379,7 +379,7 @@ const ToolViewer = () => {
           own screen, so they're excluded here too even though they aren't an engine app. */}
       {isNativeTool && !uploadedToolUrl && toolCategory && !hasEngineApp(toolId ?? "") && !refinedChrome && (
         <div className="mx-auto w-full max-w-4xl px-4 pt-6">
-          <GiveGet give={categoryInfo(toolCategory).give} get={categoryInfo(toolCategory).get} time={null} className={cn("max-w-2xl", SOFT_BTN)} />
+          <GiveGet give={appInfo(toolCategory, toolId).give} get={appInfo(toolCategory, toolId).get} time={null} className={cn("max-w-2xl", SOFT_BTN)} />
         </div>
       )}
 

@@ -16,6 +16,19 @@ export function downloadBlob(blob: Blob, name: string) {
 export const downloadText = (text: string, name: string, type = "text/plain") =>
   downloadBlob(new Blob([text], { type: `${type};charset=utf-8` }), name);
 
+/** "a PDF, TXT, PNG, or JPG file": the formats an upload box takes, for error messages. */
+export function acceptedFormats(kinds: string[]): string {
+  const f = [
+    ...(kinds.includes("pdf") ? ["PDF"] : []),
+    ...(kinds.includes("pdf") || kinds.includes("text") ? ["TXT"] : []),
+    ...(kinds.includes("photo") ? ["PNG", "JPG"] : []),
+    ...(kinds.includes("audio") ? ["MP3", "M4A", "WAV"] : []),
+  ];
+  const list = f.length <= 2 ? f.join(" or ") : `${f.slice(0, -1).join(", ")}, or ${f[f.length - 1]}`;
+  // "an" before letters said with a vowel sound (M is "em", so "an MP3").
+  return `${/^[AEFHILMNORSX]/.test(list) ? "an" : "a"} ${list} file`;
+}
+
 export const slug = (s: string) =>
   s
     .toLowerCase()
@@ -144,9 +157,85 @@ export function forWhatsApp(md: string): string {
 const docShell = (title: string, body: string) =>
   `<!doctype html><html><head><meta charset="utf-8"><title>${esc(title)}</title><style>body{font-family:Calibri,Arial,sans-serif;font-size:11pt;line-height:1.5;color:#111;max-width:800px;margin:24px auto;padding:0 16px}h1,h2,h3{color:#111;margin:16px 0 8px}table{margin:8px 0}td,th{vertical-align:top;font-size:10pt}code{background:#f3f4f6;padding:0 3px}</style></head><body>${body}</body></html>`;
 
-/** Saves Markdown as a .doc file that Word / Google Docs open with formatting. */
-export const downloadWord = (md: string, name: string, title = name) =>
-  downloadBlob(new Blob(["﻿", docShell(title, markdownToHtml(md))], { type: "application/msword" }), `${name}.doc`);
+/** Saves Markdown as a real Word document (.docx, see ./docx.ts). Resolves to the file name saved.
+ *  If the .docx writer cannot load (e.g. offline before it was cached), falls back to the older
+ *  HTML-based .doc, which Word and Google Docs still open with formatting. */
+export async function downloadWord(md: string, name: string, title = name): Promise<string> {
+  try {
+    const { markdownToDocx } = await import("./docx");
+    downloadBlob(await markdownToDocx(md, title), `${name}.docx`);
+    return `${name}.docx`;
+  } catch {
+    downloadBlob(new Blob(["\ufeff", docShell(title, markdownToHtml(md))], { type: "application/msword" }), `${name}.doc`);
+    return `${name}.doc`;
+  }
+}
+
+/** Plain-text marks out of one line: **bold**, *italic*, `code`, [text](link) → "text (link)". */
+const plainInline = (s: string) =>
+  s
+    .replace(/\*\*(.+?)\*\*/g, "$1")
+    .replace(/__(.+?)__/g, "$1")
+    .replace(/(^|[\s(])\*(?!\s)([^*\n]+?)\*/g, "$1$2")
+    .replace(/`([^`]*)`/g, "$1")
+    .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, "$1 ($2)");
+
+/**
+ * Markdown as clean plain text for a .txt file: headings underlined, lists as • and 1., tick lists as ☐,
+ * and tables turned into one bullet per row ("• Headline — Score: 10 / 25; Why: …"), so no table
+ * pipes or |---| dividers are left. Pipes that are part of the content (e.g. "PM | Fintech") stay.
+ */
+export function markdownToPlainText(md: string): string {
+  const out: string[] = [];
+  const blank = () => {
+    if (out.length && out[out.length - 1] !== "") out.push("");
+  };
+  const cells = (line: string) => line.trim().replace(/^\|/, "").replace(/\|$/, "").split("|").map((c) => plainInline(c.trim()));
+  let table: string[][] = [];
+  const flushTable = () => {
+    if (!table.length) return;
+    const [head, ...rows] = table;
+    if (!rows.length) out.push(`• ${head.filter(Boolean).join(" — ")}`);
+    for (const r of rows) {
+      const rest = r.slice(1).map((c, i) => (c ? (head[i + 1] ? `${head[i + 1]}: ${c}` : c) : "")).filter(Boolean);
+      out.push(`• ${r[0] || head[0] || ""}${rest.length ? ` — ${rest.join("; ")}` : ""}`.trimEnd());
+    }
+    table = [];
+    blank();
+  };
+  for (const raw of md.replace(/\r\n?/g, "\n").split("\n")) {
+    const line = raw.replace(/\s+$/, "");
+    // A table row: "| a | b |" (or a row missing its closing pipe). Divider rows are dropped.
+    if (/^\s*\|.*\|/.test(line)) {
+      const c = cells(line);
+      if (!c.every((x) => /^:?-{2,}:?$/.test(x))) table.push(c);
+      continue;
+    }
+    flushTable();
+    let m: RegExpMatchArray | null;
+    if ((m = line.match(/^(#{1,6})\s+(.*?)\s*#*$/))) {
+      const text = plainInline(m[2]);
+      blank();
+      out.push(text);
+      // Title and section headings are underlined; smaller headings stand on their own line.
+      if (m[1].length <= 2) out.push((m[1].length === 1 ? "=" : "-").repeat(Math.min(text.length, 60)));
+    } else if (/^\s*([-*_])(\s*\1){2,}\s*$/.test(line)) {
+      blank();
+      out.push("—".repeat(24));
+      blank();
+    } else if ((m = line.match(/^(\s*)[-*•]\s+\[( |x|X)\]\s+(.*)$/))) {
+      out.push(`${m[1]}${m[2].trim() ? "☑" : "☐"} ${plainInline(m[3])}`);
+    } else if ((m = line.match(/^(\s*)[-*•]\s+(.*)$/))) {
+      out.push(`${m[1]}• ${plainInline(m[2])}`);
+    } else if ((m = line.match(/^\s*>\s?(.*)$/))) {
+      out.push(`  ${plainInline(m[1])}`);
+    } else {
+      out.push(plainInline(line));
+    }
+  }
+  flushTable();
+  return out.join("\n").replace(/\n{3,}/g, "\n\n").trim() + "\n";
+}
 
 /** Opens a clean print view (also "Save as PDF"). */
 export function printMarkdown(md: string, title: string) {

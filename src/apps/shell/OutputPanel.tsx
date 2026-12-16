@@ -17,7 +17,7 @@ import { buildBrandAssetsZip } from "../output/assetPack";
 import { markdownToBlocks } from "../output/markdown";
 import { extractPalette } from "../output/palette";
 import { useToolsCatalog } from "@/hooks/useToolsCatalog";
-import { downloadText, downloadWord, forWhatsApp } from "../lib/files";
+import { downloadText, downloadWord, forWhatsApp, markdownToPlainText } from "../lib/files";
 import { useWorkspace } from "../lib/workspace";
 import { useOutputChoice } from "../output/choice";
 import { docFromText } from "../output/buildDoc";
@@ -26,7 +26,7 @@ import { PdfView } from "../output/PdfView";
 import { SectionEditor } from "../output/sectionEditor";
 import { saveFile } from "../output/save";
 import type { PdfDoc } from "../output/types";
-import { sendHandoff, type BrandContext } from "../lib/handoff";
+import { HANDOFF_STATE, sendHandoff, type BrandContext, type Handoff } from "../lib/handoff";
 import { useWorkContext } from "../lib/context";
 import { cn } from "@/lib/utils";
 
@@ -75,6 +75,7 @@ export function OutputPanel({
   logoUrls,
   whatsappText,
   pdfSubtitle,
+  handoffInput,
 }: {
   toolId: string;
   text: string;
@@ -97,6 +98,8 @@ export function OutputPanel({
   whatsappText?: string;
   /** The line under the PDF's title, when the app builds its own. Default: the result's opening sentence. */
   pdfSubtitle?: string;
+  /** What the result was made from (form values, pasted text), sent along by "Use in…" so the next app can fill its own form. */
+  handoffInput?: Handoff["input"];
 }) {
   const [copied, setCopied] = useState(false);
   const [instruction, setInstruction] = useState("");
@@ -153,6 +156,13 @@ export function OutputPanel({
     }
   };
 
+  /** "Use in…": the result and what it was made from go to the next app, in sessionStorage and in the
+   *  router state (so a reload or redirect there doesn't lose it). */
+  const openIn = (to: string) => {
+    const h = sendHandoff({ from: toolId, fromName, to, text, brand, input: handoffInput });
+    navigate(`/tool/${to}`, { state: { [HANDOFF_STATE]: h } });
+  };
+
   const refine = (i: string) => {
     const v = i.trim();
     if (!v || !onRefine) return;
@@ -191,9 +201,11 @@ export function OutputPanel({
     window.location.href = `mailto:${encodeURIComponent(to)}?${qs.toString().replace(/\+/g, "%20")}`;
   };
 
-  const emailAsAttachment = () => {
-    downloadWord(text, fileName, title);
-    toast.success("Word file saved — attach it to the email that just opened.");
+  // A mailto: link cannot attach a file, so this says what it really does: saves the .docx, opens a
+  // drafted email, and tells the person to attach the file themselves.
+  const docxThenEmail = async () => {
+    const saved = await downloadWord(text, fileName, title);
+    toast.success(`${saved} saved to your downloads. Attach it to the email that just opened.`, { duration: 8000 });
     window.location.href = `mailto:${encodeURIComponent(clientEmail ?? "")}?${new URLSearchParams({
       subject: title,
       body: `Dear Sir / Madam,\n\nPlease find the ${title.toLowerCase()} attached.\n\nRegards,\n`,
@@ -235,7 +247,7 @@ export function OutputPanel({
               these move into the single "More" menu below instead, so nothing is icon-only guesswork. */}
           <div className="hidden items-center gap-1.5 sm:flex">
             {choice === "word" && (
-              <Button size="sm" className={BAR_ON} onClick={() => downloadWord(text, fileName, title)} aria-label="Download as Word document" title="Download as Word document">
+              <Button size="sm" className={BAR_ON} onClick={() => void downloadWord(text, fileName, title)} aria-label="Download as Word document" title="Download as Word document">
                 <FileType2 className="h-3.5 w-3.5" />
                 <span>Word</span>
               </Button>
@@ -261,14 +273,14 @@ export function OutputPanel({
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
-                <DropdownMenuItem onClick={() => downloadWord(text, fileName, title)}>Word document (.doc)</DropdownMenuItem>
+                <DropdownMenuItem onClick={() => void downloadWord(text, fileName, title)}>Word document (.docx)</DropdownMenuItem>
                 {offersPdf && (
                   <DropdownMenuItem onClick={savePdf}>
                     <FileText className="mr-2 h-3.5 w-3.5" /> PDF document
                   </DropdownMenuItem>
                 )}
                 <DropdownMenuItem onClick={() => downloadText(text, `${fileName}.md`, "text/markdown")}>Markdown (.md)</DropdownMenuItem>
-                <DropdownMenuItem onClick={() => downloadText(text.replace(/[*#`]/g, ""), `${fileName}.txt`)}>Plain text (.txt)</DropdownMenuItem>
+                <DropdownMenuItem onClick={() => downloadText(markdownToPlainText(text), `${fileName}.txt`)}>Plain text (.txt)</DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
             <Button
@@ -297,7 +309,7 @@ export function OutputPanel({
                   </>
                 )}
                 <DropdownMenuItem onClick={() => void email()}>Email in the message body</DropdownMenuItem>
-                <DropdownMenuItem onClick={emailAsAttachment}>Email as a Word attachment</DropdownMenuItem>
+                <DropdownMenuItem onClick={() => void docxThenEmail()}>Download .docx &amp; open email</DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
             {targets.length > 0 && (
@@ -315,8 +327,7 @@ export function OutputPanel({
                     <DropdownMenuItem
                       key={t.id}
                       onClick={() => {
-                        sendHandoff({ from: toolId, fromName, to: t.id, text, brand });
-                        navigate(`/tool/${t.id}`);
+                        openIn(t.id);
                       }}
                     >
                       {t.name}
@@ -350,21 +361,21 @@ export function OutputPanel({
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="sm:hidden">
-              {choice === "word" && <DropdownMenuItem onClick={() => downloadWord(text, fileName, title)}>Download as Word document</DropdownMenuItem>}
+              {choice === "word" && <DropdownMenuItem onClick={() => void downloadWord(text, fileName, title)}>Download as Word document</DropdownMenuItem>}
               {editable && onEdit && <DropdownMenuItem onClick={() => setEditing((e) => !e)}>{editing ? "Done editing" : "Edit the result as text"}</DropdownMenuItem>}
               <DropdownMenuSeparator />
               <DropdownMenuLabel className="text-xs">Save as a file</DropdownMenuLabel>
-              <DropdownMenuItem onClick={() => downloadWord(text, fileName, title)}>Word document (.doc)</DropdownMenuItem>
+              <DropdownMenuItem onClick={() => void downloadWord(text, fileName, title)}>Word document (.docx)</DropdownMenuItem>
               {offersPdf && <DropdownMenuItem onClick={savePdf}>PDF document</DropdownMenuItem>}
               <DropdownMenuItem onClick={() => downloadText(text, `${fileName}.md`, "text/markdown")}>Markdown (.md)</DropdownMenuItem>
-              <DropdownMenuItem onClick={() => downloadText(text.replace(/[*#`]/g, ""), `${fileName}.txt`)}>Plain text (.txt)</DropdownMenuItem>
+              <DropdownMenuItem onClick={() => downloadText(markdownToPlainText(text), `${fileName}.txt`)}>Plain text (.txt)</DropdownMenuItem>
               <DropdownMenuSeparator />
               <DropdownMenuItem onClick={whatsapp}>Share on WhatsApp</DropdownMenuItem>
               <DropdownMenuSeparator />
               <DropdownMenuLabel className="text-xs">Email</DropdownMenuLabel>
               {clientEmail && <DropdownMenuItem onClick={() => void email(clientEmail)}>Email to {clientEmail}</DropdownMenuItem>}
               <DropdownMenuItem onClick={() => void email()}>Email in the message body</DropdownMenuItem>
-              <DropdownMenuItem onClick={emailAsAttachment}>Email as a Word attachment</DropdownMenuItem>
+              <DropdownMenuItem onClick={() => void docxThenEmail()}>Download .docx &amp; open email</DropdownMenuItem>
               {targets.length > 0 && (
                 <>
                   <DropdownMenuSeparator />
@@ -373,8 +384,7 @@ export function OutputPanel({
                     <DropdownMenuItem
                       key={t.id}
                       onClick={() => {
-                        sendHandoff({ from: toolId, fromName, to: t.id, text, brand });
-                        navigate(`/tool/${t.id}`);
+                        openIn(t.id);
                       }}
                     >
                       {t.name}

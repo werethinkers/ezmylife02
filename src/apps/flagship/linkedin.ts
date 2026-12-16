@@ -47,7 +47,7 @@ export function linkedinPdfSubtitle(inputs: Inputs): string {
 }
 
 /** The text of one ## section (by the start of its heading), without the heading. */
-function section(md: string, start: string): string {
+export function section(md: string, start: string): string {
   const lines = md.split("\n");
   const i = lines.findIndex((l) => new RegExp(`^##\\s+\\**${start}`, "i").test(l.trim()));
   if (i < 0) return "";
@@ -57,12 +57,25 @@ function section(md: string, start: string): string {
 }
 
 /** List items of a section ("- x", "* x", "1. x"), as plain one-line text. */
-function items(text: string): string[] {
+export function items(text: string): string[] {
   return text
     .split("\n")
     .map((l) => l.match(/^\s*(?:[-*•]|\d+[.)])\s+(.*)$/)?.[1] ?? "")
-    .map((s) => s.replace(/\*\*|__|`/g, "").replace(/^["“]|["”]$/g, "").replace(/\s+/g, " ").trim())
+    .map((s) => s.replace(/\*\*|__|`/g, "").replace(/^["“](.*)["”]$/, "$1").replace(/\s+/g, " ").trim())
     .filter((s) => s && !/^\[[ x]\]/i.test(s));
+}
+
+/** The text under one ### sub-heading of a section (by the start of its heading). */
+export function subsection(text: string, start: string): string {
+  const parts = text.split(/^(?=###\s)/m);
+  const hit = parts.find((p) => new RegExp(`^###\\s+\\**${start}`, "i").test(p));
+  return hit ? hit.replace(/^###[^\n]*\n?/, "") : "";
+}
+
+/** The profile's own headline: the line after the name when the pasted profile starts with one. */
+export function profileHeadline(profileText?: string): string | undefined {
+  const lines = (profileText ?? "").split("\n").map((l) => l.trim()).filter(Boolean);
+  return lines.length > 1 && looksLikeName(lines[0]) && lines[1].length <= 160 ? lines[1] : undefined;
 }
 
 const clip = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1).trimEnd()}…` : s);

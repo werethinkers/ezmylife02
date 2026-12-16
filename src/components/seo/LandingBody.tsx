@@ -77,7 +77,7 @@ export function LandingBody({
                     </div>
                   </div>
                   {t.description && <p className="line-clamp-2 text-sm text-muted-foreground">{t.description}</p>}
-                  <p className="text-sm font-semibold">You get {giveGetFor(t.category, { toolTypes: t.tool_types }).get}</p>
+                  <p className="text-sm font-semibold">You get {giveGetFor(t.category, { toolTypes: t.tool_types, id: t.id }).get}</p>
                   <span className="mt-auto inline-flex items-center gap-1 text-sm font-bold">
                     Open the app <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
                   </span>

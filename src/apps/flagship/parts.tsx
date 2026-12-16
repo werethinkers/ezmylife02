@@ -21,7 +21,7 @@ import { LINKEDIN_APP, linkedinWhatsApp } from "./linkedin";
 import { markdownToBlocks } from "../output/markdown";
 import { extractPalette, roledSwatches } from "../output/palette";
 import { extractFonts, extractTagline } from "../output/typography";
-import type { BrandContext } from "../lib/handoff";
+import type { BrandContext, Handoff } from "../lib/handoff";
 
 /** The brand's colours, fonts, tagline and (once picked) logo, for "Use in…" — see ../lib/handoff. */
 function brandContextFrom(text: string, logos?: LogoState): BrandContext {
@@ -309,6 +309,7 @@ export function ResultView({
   category,
   onSectionPatched,
   pdfSubtitle,
+  handoffInput,
 }: {
   toolId: string;
   def: FlagshipDef;
@@ -334,6 +335,8 @@ export function ResultView({
   onSectionPatched?: (next: string) => void;
   /** The line under the PDF's title, when the app builds its own (see OutputPanel). */
   pdfSubtitle?: string;
+  /** What the result was made from, sent with it by "Use in…" (see ../lib/handoff.ts). */
+  handoffInput?: Handoff["input"];
 }) {
   const isBrandKit = toolId === "brand-identity-studio";
   const brand = isBrandKit ? brandContextFrom(text, logoState) : undefined;
@@ -379,6 +382,7 @@ export function ResultView({
         logoUrls={logoState?.slots.filter((s) => s.status === "ready" && s.url).map((s) => s.url as string)}
         whatsappText={waSummary}
         pdfSubtitle={pdfSubtitle}
+        handoffInput={handoffInput}
       />
       <FollowUp toolId={toolId} result={text} />
       {def.pictures && <Pictures toolId={toolId} label={def.pictures.label} ideas={def.pictures.ideas} />}

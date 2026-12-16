@@ -33,7 +33,7 @@ function summaryOf(blocks: PdfBlock[]): string | undefined {
   if (!p) return undefined;
   const text = plainLine(p.text.replace(/\n/g, " "));
   const sentences = text.match(/[^.!?।]+[.!?।]+/g) ?? [text];
-  const s = sentences.slice(0, 2).join(" ").trim();
+  const s = sentences.slice(0, 2).map((x) => x.trim()).join(" ");
   return s.length > 240 ? `${s.slice(0, 237).trim()}…` : s;
 }
 

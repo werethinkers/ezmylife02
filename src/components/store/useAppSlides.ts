@@ -17,7 +17,7 @@ export function useAppSlides(tools: CatalogTool[], eyebrow: (t: CatalogTool) => 
           key: t.id,
           eyebrow: eyebrow(t),
           title: t.name,
-          line: t.description || `You get ${giveGetFor(t.category, { toolTypes: t.tool_types }).get}.`,
+          line: t.description || `You get ${giveGetFor(t.category, { toolTypes: t.tool_types, id: t.id }).get}.`,
           color: goalOf(t.category).color,
           image: media.previewImageUrl ?? undefined,
           to: `/promo/${t.id}`,

@@ -1,5 +1,6 @@
-import { Suspense, lazy, useRef, useState } from "react";
-import { FileAudio, FileText, Image as ImageIcon, Loader2, Paperclip, RotateCcw, Sparkles, X } from "lucide-react";
+import { Suspense, lazy, useEffect, useRef, useState } from "react";
+import { useSearchParams } from "react-router-dom";
+import { FileAudio, FileText, Image as ImageIcon, Loader2, RotateCcw, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -10,7 +11,7 @@ import { AppShell } from "../shell/AppShell";
 import { HistoryList } from "../shell/HistoryList";
 import { StepLabel } from "../shell/StepLabel";
 import { NeedsCredits, errorText } from "../lib/api";
-import { imageToDataUrl, openPdf, pdfPageImage, pdfPageText, slug } from "../lib/files";
+import { acceptedFormats, imageToDataUrl, openPdf, pdfPageImage, pdfPageText, slug } from "../lib/files";
 import type { FormValues } from "../types";
 import type { AnalyseDef } from "../flagship/types";
 import { runFlagship } from "../flagship/api";
@@ -19,6 +20,10 @@ import { OutputChoice } from "../output/OutputChoice";
 import { useResults } from "../flagship/useResults";
 import { LINKEDIN_APP, linkedinPdfSubtitle, linkedinTitle } from "../flagship/linkedin";
 import type { HistoryItem } from "../shell/HistoryList";
+import { AddFilesButton, FileChip, UploadErrors } from "../shell/FileUpload";
+import { HandoffBanner } from "../shell/HandoffBanner";
+import { takeHandoff, type Handoff } from "../lib/handoff";
+import { prefillFrom } from "../lib/handoffPrefill";
 
 interface Item {
   name: string;
@@ -66,6 +71,22 @@ export default function AnalyseApp({ toolId, def }: { toolId: string; def: Analy
   const [busy, setBusy] = useState<"final" | "refine" | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const kinds = def.upload.kinds;
+  // "Loaded from …" note while the form holds what another app sent ("Use in…").
+  const [handoff, setHandoff] = useState<{ fromName: string; stillNeeded?: string } | null>(null);
+
+  // The result on screen is kept in the address (?result=<id>), so Back from an app it was sent to
+  // ("Use in…"), a reload or a shared tab reopens it instead of an empty form.
+  const [params, setParams] = useSearchParams();
+  const setResultParam = (id: string | null) =>
+    setParams(
+      (p) => {
+        const next = new URLSearchParams(p);
+        if (id) next.set("result", id);
+        else next.delete("result");
+        return next;
+      },
+      { replace: true, preventScrollReset: true },
+    );
 
   const accept = [
     kinds.includes("pdf") ? ".pdf,application/pdf,.txt,.md,.csv,text/plain,text/csv" : "",
@@ -75,33 +96,56 @@ export default function AnalyseApp({ toolId, def }: { toolId: string; def: Analy
     .filter(Boolean)
     .join(",");
 
+  // Why the last files could not be added, shown under the upload box (cleared on the next add).
+  const [uploadErrors, setUploadErrors] = useState<string[]>([]);
+  const formats = acceptedFormats(kinds);
+
   const addFiles = async (files: FileList | null) => {
     if (!files) return;
+    const errors: string[] = [];
+    setUploadErrors([]);
     for (const f of Array.from(files)) {
+      const isPdf = f.type === "application/pdf" || /\.pdf$/i.test(f.name);
+      const isText = /\.(txt|md|csv)$/i.test(f.name) || f.type.startsWith("text/");
       try {
         if (f.type.startsWith("image/") && kinds.includes("photo")) {
           if (items.filter((i) => i.kind === "image").length >= MAX_PICS) {
-            toast.error(`Up to ${MAX_PICS} photos.`);
+            errors.push(`${f.name} wasn't added: up to ${MAX_PICS} photos at a time. Remove one to add another.`);
             continue;
           }
           setItems((x) => [...x, { name: f.name, kind: "image", data: "" }]);
-          const url = await imageToDataUrl(f, 1600, 0.82);
-          setItems((x) => x.map((i) => (i.name === f.name && !i.data ? { ...i, data: url } : i)));
+          try {
+            const url = await imageToDataUrl(f, 1600, 0.82);
+            setItems((x) => x.map((i) => (i.name === f.name && !i.data ? { ...i, data: url } : i)));
+          } catch {
+            setItems((x) => x.filter((i) => !(i.name === f.name && !i.data)));
+            errors.push(`We couldn't open ${f.name}. Try saving it again as a PNG or JPG.`);
+          }
         } else if (f.type.startsWith("audio/") && kinds.includes("audio")) {
           if (f.size > MAX_AUDIO_MB * 1024 * 1024) {
-            toast.error(`Recordings up to ${MAX_AUDIO_MB} MB. Trim it, or paste a transcript instead.`);
+            errors.push(`${f.name} is over ${MAX_AUDIO_MB} MB. Trim the recording, or paste a transcript instead.`);
             continue;
           }
           const url = await readAsDataUrl(f);
           setItems((x) => [...x.filter((i) => i.kind !== "audio"), { name: f.name, kind: "audio", data: url }]);
-        } else if ((f.type === "application/pdf" || /\.pdf$/i.test(f.name)) && kinds.includes("pdf")) {
+        } else if (isPdf && kinds.includes("pdf")) {
           setReading({ name: f.name, pct: 0 });
-          const doc = await openPdf(f);
-          const total = Math.min(doc.numPages, 300);
+          let doc: Awaited<ReturnType<typeof openPdf>>;
+          let total = 0;
           let text = "";
-          for (let p = 1; p <= total; p++) {
-            text += `\n--- Page ${p} ---\n${await pdfPageText(doc, p)}`;
-            setReading({ name: f.name, pct: Math.round((p / total) * 100) });
+          try {
+            doc = await openPdf(f);
+            total = Math.min(doc.numPages, 300);
+            for (let p = 1; p <= total; p++) {
+              text += `\n--- Page ${p} ---\n${await pdfPageText(doc, p)}`;
+              setReading({ name: f.name, pct: Math.round((p / total) * 100) });
+            }
+          } catch {
+            // pdf.js says "Invalid PDF structure" or asks for a password: neither means anything to the person.
+            errors.push(
+              `We couldn't read ${f.name}—it may be damaged or password-protected. Try re-exporting it as PDF${kinds.includes("text") ? " or pasting your text directly" : ""}.`,
+            );
+            continue;
           }
           if (text.replace(/--- Page \d+ ---/g, "").trim().length < 40 * total) {
             // Little or no selectable text: a scan. Read the first pages as pictures instead.
@@ -110,20 +154,25 @@ export default function AnalyseApp({ toolId, def }: { toolId: string; def: Analy
             setItems((x) => [...x, ...pics]);
             if (total > SCANNED_PAGES) toast.info(`${f.name} is a scan, so its first ${SCANNED_PAGES} pages are read as pictures.`);
           } else {
-            setItems((x) => [...x, { name: f.name, kind: "text", data: text, note: `${total} pages` }]);
+            setItems((x) => [...x, { name: f.name, kind: "text", data: text, note: `${total} ${total === 1 ? "page" : "pages"}` }]);
           }
-        } else if (/\.(txt|md|csv)$/i.test(f.name) || f.type.startsWith("text/")) {
+        } else if (isText && (kinds.includes("pdf") || kinds.includes("text"))) {
           const data = await f.text();
+          if (!data.trim()) {
+            errors.push(`${f.name} is empty. Upload a file containing ${toolId === LINKEDIN_APP ? "your profile text" : "some text"}.`);
+            continue;
+          }
           setItems((x) => [...x, { name: f.name, kind: "text", data }]);
         } else {
-          toast.error(`${f.name}: ${def.upload.label} only.`);
+          errors.push(`${f.name} isn't supported here. Please upload ${formats}.`);
         }
       } catch (e) {
-        toast.error(errorText(e));
+        errors.push(`We couldn't add ${f.name}: ${errorText(e)}`);
       } finally {
         setReading(null);
       }
     }
+    setUploadErrors(errors);
   };
 
   const textItems = items.filter((i) => i.kind === "text");
@@ -164,7 +213,9 @@ export default function AnalyseApp({ toolId, def }: { toolId: string; def: Analy
         ...(pasted.trim() ? { pasted: pasted.trim().slice(0, SAVED_PASTE_LIMIT) } : {}),
         ...(items.length ? { files: [...new Set(items.map((i) => i.name.replace(/ p\d+$/, "")))] } : {}),
       };
-      r.save(title, output, { ...values, [SAVED_INPUT]: saved }, instruction ? undefined : r.newId());
+      const id = (instruction && r.activeId) || r.newId();
+      r.save(title, output, { ...values, [SAVED_INPUT]: saved }, id);
+      setResultParam(id);
     } catch (e) {
       if (!(e instanceof NeedsCredits)) toast.error(errorText(e));
     } finally {
@@ -174,14 +225,50 @@ export default function AnalyseApp({ toolId, def }: { toolId: string; def: Analy
 
   /** Reopens a Recent result with everything it was made from: the form, the pasted text, and a note
    *  to add any files again (files are never stored). */
-  const openSaved = (h: HistoryItem) => {
+  const openSaved = (h: HistoryItem, quiet = false) => {
     r.open(h);
+    if (!quiet) setResultParam(h.id);
     const { [SAVED_INPUT]: raw, ...inputs } = (h.inputs ?? {}) as Record<string, unknown>;
     const saved = raw as SavedInput | undefined;
     setValues({ ...emptyValues(def.fields), ...(inputs as FormValues) });
     setPasted(saved?.pasted ?? "");
     setItems([]);
-    if (saved?.files?.length) toast.info(`To make a new version, add ${saved.files.join(", ")} again. Files are not stored.`);
+    if (saved?.files?.length && !quiet) toast.info(`To make a new version, add ${saved.files.join(", ")} again. Files are not stored.`);
+  };
+
+  // Reopen the result named in the address once the saved results have loaded (they can arrive after the first render).
+  const restoreId = useRef(params.get("result"));
+  useEffect(() => {
+    const id = restoreId.current;
+    const h = id ? r.history.find((x) => x.id === id) : undefined;
+    if (!h) return;
+    restoreId.current = null;
+    openSaved(h, true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [r.history]);
+
+  // Another app's result sent here ("Use in…"): fill this form from it (see ../lib/handoffPrefill.ts).
+  useEffect(() => {
+    const h = takeHandoff(toolId);
+    if (!h) return;
+    const p = prefillFrom(h, toolId, def.fields);
+    if (Object.keys(p.values).length) setValues((v) => ({ ...v, ...p.values }));
+    if (p.text) {
+      if (kinds.includes("text")) setPasted(p.text);
+      else setItems((x) => [...x, { name: `From ${h.fromName}`, kind: "text", data: p.text! }]);
+    }
+    setHandoff({ fromName: h.fromName, stillNeeded: p.stillNeeded });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [toolId]);
+
+  /** What the result on screen was made from, sent along with it to another app ("Use in…"). */
+  const handoffInput = (): Handoff["input"] => {
+    const saved = r.history.find((h) => h.id === r.activeId)?.inputs as (Record<string, unknown> & { [SAVED_INPUT]?: SavedInput }) | undefined;
+    const source = saved ?? values;
+    const vals: Record<string, string> = {};
+    for (const f of def.fields) if (typeof source[f.key] === "string" && (source[f.key] as string).trim()) vals[f.key] = source[f.key] as string;
+    const text = saved?.[SAVED_INPUT]?.pasted ?? (pasted.trim() || textItems.map((i) => i.data).join("\n\n").slice(0, 20_000));
+    return { values: vals, text: text || undefined };
   };
 
   const Icon = (k: Item["kind"]) => (k === "image" ? ImageIcon : k === "audio" ? FileAudio : FileText);
@@ -197,6 +284,7 @@ export default function AnalyseApp({ toolId, def }: { toolId: string; def: Analy
               void run();
             }}
           >
+            {handoff && <HandoffBanner className="mb-4" fromName={handoff.fromName} stillNeeded={handoff.stillNeeded} onDismiss={() => setHandoff(null)} />}
             <StepLabel n={2}>
               {def.upload.label}
               {def.upload.required && (
@@ -210,16 +298,11 @@ export default function AnalyseApp({ toolId, def }: { toolId: string; def: Analy
             {kinds.some((k) => k !== "text") && (
               <>
                 <input ref={fileRef} type="file" multiple accept={accept} className="hidden" onChange={(e) => { void addFiles(e.target.files); e.target.value = ""; }} />
-                <button
-                  type="button"
+                <AddFilesButton
                   onClick={() => fileRef.current?.click()}
-                  className="flex w-full flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-ink/60 bg-sand px-4 py-6 text-sm font-semibold text-ink transition-colors hover:border-ink hover:bg-sun focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink"
-                >
-                  <Paperclip className="h-5 w-5" /> Add files
-                  <span className="text-xs font-medium text-zinc-800">
-                    {[kinds.includes("pdf") && "PDF or text", kinds.includes("photo") && "photos", kinds.includes("audio") && `a recording up to ${MAX_AUDIO_MB} MB`].filter(Boolean).join(", ")} · read in your browser
-                  </span>
-                </button>
+                  hint={`${[kinds.includes("pdf") && "PDF or text", kinds.includes("photo") && "photos", kinds.includes("audio") && `a recording up to ${MAX_AUDIO_MB} MB`].filter(Boolean).join(", ")} · read in your browser`}
+                />
+                <UploadErrors messages={uploadErrors} onDismiss={() => setUploadErrors([])} />
               </>
             )}
             {reading && (
@@ -233,15 +316,14 @@ export default function AnalyseApp({ toolId, def }: { toolId: string; def: Analy
                 {items.map((it, i) => {
                   const I = Icon(it.kind);
                   return (
-                    <li key={`${it.name}-${i}`} className="flex items-center gap-2 rounded-lg border-2 border-ink/20 bg-sand px-2 py-1.5 text-xs text-ink">
-                      {it.kind === "image" && it.data ? <img src={it.data} alt="" className="h-7 w-7 rounded object-cover" /> : <I className="h-4 w-4 shrink-0" />}
-                      <span className="min-w-0 flex-1 truncate">{it.name}</span>
-                      {!it.data && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                      {it.note && <span className="text-zinc-700">{it.note}</span>}
-                      <button type="button" onClick={() => setItems((x) => x.filter((_, j) => j !== i))} aria-label={`Remove ${it.name}`}>
-                        <X className="h-3.5 w-3.5" />
-                      </button>
-                    </li>
+                    <FileChip
+                      key={`${it.name}-${i}`}
+                      name={it.name}
+                      icon={it.kind === "image" && it.data ? <img src={it.data} alt="" className="h-7 w-7 rounded object-cover" /> : <I className="h-4 w-4" aria-hidden />}
+                      note={it.note}
+                      loading={!it.data}
+                      onRemove={() => setItems((x) => x.filter((_, j) => j !== i))}
+                    />
                   );
                 })}
               </ul>
@@ -307,6 +389,9 @@ export default function AnalyseApp({ toolId, def }: { toolId: string; def: Analy
                   setPasted("");
                   setValues(emptyValues(def.fields));
                   r.reset();
+                  setHandoff(null);
+                  setUploadErrors([]);
+                  setResultParam(null);
                 }}
                 disabled={!!busy}
               >
@@ -318,8 +403,11 @@ export default function AnalyseApp({ toolId, def }: { toolId: string; def: Analy
           <HistoryList
             items={r.history}
             activeId={r.activeId}
-            onOpen={openSaved}
-            onDelete={r.remove}
+            onOpen={(h) => openSaved(h)}
+            onDelete={(id) => {
+              r.remove(id);
+              if (id === r.activeId) setResultParam(null);
+            }}
           />
         </div>
         <div id={`${toolId}-output`} className="min-w-0 scroll-mt-24">
@@ -342,6 +430,7 @@ export default function AnalyseApp({ toolId, def }: { toolId: string; def: Analy
               onRefine={(i) => void run(i)}
               refining={busy === "refine"}
               onEdit={r.setOutput}
+              handoffInput={handoffInput()}
               pdfSubtitle={toolId === LINKEDIN_APP ? linkedinPdfSubtitle(r.history.find((h) => h.id === r.activeId)?.inputs ?? values) : undefined}
             />
           )}
