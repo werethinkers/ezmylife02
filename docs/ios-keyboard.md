@@ -19,6 +19,11 @@ Both ship inside the iOS app (docs/ios-app.md), so they need a new App Store bui
   - **Generate · 2 credits**: the result replaces the command in the text box. Image results are copied for
     the person to paste (iOS doesn't let a keyboard put a photo into another app's box).
   - The last Siri result shows first as **Insert: …** for 15 minutes.
+  - **Workflows.** `/` alone shows a **🧭 Workflows** chip; `/workflow` (or `/flow`, `/wf`) lists the
+    end-to-end workflow for each kind of work (e-commerce seller, clinic, CA, restaurant…) and
+    `/workflow clinic` narrows it. A tap replaces the command with the link
+    `ezyourlife.com/workflows?for=<id>`, which opens that workflow on the page. The list is `EzyWorkflows`
+    in `KeyboardViewController.swift`; keep it in step with `src/apps/workflows.ts`.
 - **Ask EZYOURLIFE.** "Hey Siri, ask EZYOURLIFE", the Action Button, Back Tap or the Shortcuts app. Siri asks
   "What do you need?". A shortcut's name copies that shortcut for free. Otherwise Siri names the app and its
   price and asks before running it, then copies the result. It runs in the background, so the person stays

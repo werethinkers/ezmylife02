@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { Link } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
 import { ArrowRight, ChevronDown } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ROLES, CATEGORY_WORKFLOWS } from "@/apps/workflows";
@@ -28,8 +28,19 @@ export function WorkflowRunner() {
   const { data: tools = [] } = useToolsCatalog();
   const toolMap = new Map<string, CatalogTool>(tools.map((t) => [t.id, t]));
 
-  const [activeId, setActiveId] = useState<string | null>(null);
+  // "?for=<id>" (links from the iPhone keyboard) opens that category's workflow.
+  const [params] = useSearchParams();
+  const wanted = params.get("for");
+  const [activeId, setActiveId] = useState<string | null>(
+    wanted && ALL_CATEGORIES.some((c) => c.id === wanted) ? wanted : null,
+  );
   const [activeStep, setActiveStep] = useState(1);
+
+  useEffect(() => {
+    if (wanted && ALL_CATEGORIES.some((c) => c.id === wanted)) {
+      document.getElementById("by-category")?.scrollIntoView({ block: "start" });
+    }
+  }, [wanted]);
 
   const active = ALL_CATEGORIES.find((c) => c.id === activeId);
 
