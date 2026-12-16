@@ -214,6 +214,36 @@ html {
     color-scheme: dark;
   }
 
+  /*
+   * Older pages inside the modern look (<LegacyShell>): the block look's brand colours, ink outlines and
+   * hard shadows are swapped for the purple-and-black palette, so those files need no edits.
+   * `ink` becomes the light text colour (so `bg-ink text-background` is a light chip), outlines turn
+   * into hairlines and the goal colours become deep tinted fills that keep light text readable.
+   */
+  .ez-legacy {
+    --ink: 240 10% 96%;
+    --cream: 240 9% 7.5%;
+    --sand: 240 8% 11.5%;
+    --pink: 258 90% 66%;
+    --sun: 262 83% 58%;
+    --accent-yellow: 262 83% 58%;
+    --teal: 172 55% 26%;
+    --sky: 222 62% 38%;
+    --lime: 100 38% 26%;
+    --coral: 8 62% 38%;
+    --destructive: 0 72% 55%;
+  }
+  .ez-legacy .border-ink,
+  .ez-legacy .border-foreground { border-color: hsl(var(--border)); }
+  .ez-legacy .border-2 { border-width: 1px; }
+  .ez-legacy .border-b-2 { border-bottom-width: 1px; }
+  .ez-legacy .border-t-2 { border-top-width: 1px; }
+  .ez-legacy .border-l-2 { border-left-width: 1px; }
+  .ez-legacy .border-r-2 { border-right-width: 1px; }
+  .ez-legacy .font-display { letter-spacing: -0.02em; }
+  .ez-legacy :where(input, textarea, select) { color: hsl(var(--foreground)); }
+  .ez-legacy :where(input, textarea)::placeholder { color: hsl(var(--muted-foreground)); }
+
   /* A panel that is always dark (closing bands, the footer stage): buttons inside follow it. */
   .ez-modern .ez-on-dark {
     --border: 240 7% 18%;

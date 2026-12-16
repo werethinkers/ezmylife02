@@ -2,6 +2,7 @@ import { Link } from "react-router-dom";
 import { useAppCountLabel } from "@/lib/appCount";
 import { GOALS } from "@/data/goals";
 import { Logo } from "@/components/brand/Logo";
+import { useInLegacyShell } from "@/components/modern/LegacyShell";
 import {
   FOOTER_COMPANY_LINKS as COMPANY_LINKS,
   FOOTER_EARN_LINKS as EARN_FOOTER_LINKS,
@@ -12,6 +13,7 @@ import {
 /** Site footer: every section in plain words, on an ink background. */
 const SEOFooter = () => {
   const countLabel = useAppCountLabel();
+  if (useInLegacyShell()) return null; // the modern footer is already on the page
   const col = "space-y-3";
   const head = "font-display text-sm font-bold uppercase tracking-wider text-sun";
   const link = "block py-0.5 text-[15px] text-cream/85 transition-colors hover:text-pink";

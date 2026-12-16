@@ -48,6 +48,13 @@ const AuthCallback = () => {
 
         if (error) {
           console.error("Subscription check error:", error);
+          // A failed subscription check must not strand people who were sent here from a page (admin pages, say).
+          const back = localStorage.getItem("auth_redirect_to");
+          if (back && !back.startsWith("/tool/") && !back.startsWith("/tool-preview/")) {
+            localStorage.removeItem("auth_redirect_to");
+            navigate(back, { replace: true });
+            return;
+          }
           navigate("/subscription", { replace: true });
           return;
         }
