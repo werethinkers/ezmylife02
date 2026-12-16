@@ -42,7 +42,7 @@ export const PDF_CSS = `
 .ezpdf-page b,.ezpdf-page strong{font-weight:600}
 .ezpdf-muted{color:#5d574d}
 .ezpdf-small{font-size:11.5px}
-.ezpdf-tag{display:inline-block;border:1.5px solid #121212;border-radius:99px;padding:1px 11px;font-size:11px;font-weight:600;background:var(--acc);color:var(--acc-fg)}
+.ezpdf-tag{display:inline-block;max-width:100%;border:1.5px solid #121212;border-radius:12px;padding:4px 12px 3px;font-size:11px;font-weight:600;line-height:1.3;white-space:normal;overflow-wrap:anywhere;vertical-align:middle;background:var(--acc);color:var(--acc-fg)}
 .ezpdf-titlebar{display:flex;justify-content:space-between;align-items:flex-end;gap:24px;border-bottom:3px solid #121212;padding-bottom:12px;margin-bottom:20px}
 .ezpdf-titlebar h1{margin:10px 0 0}
 .ezpdf-titlebar .ezpdf-sub{margin-top:4px;color:#5d574d}
@@ -86,12 +86,14 @@ export const PDF_CSS = `
 .ezpdf-sign{display:flex;justify-content:space-between;gap:40px;margin-top:48px}
 .ezpdf-sign div{flex:1;border-top:1.4px solid #121212;padding-top:6px;font-size:12px}
 .ezpdf-cover .ezpdf-body{display:flex;flex-direction:column;justify-content:space-between}
-.ezpdf-cover .ezpdf-top{display:flex;justify-content:space-between;align-items:center;font-size:12px}
+.ezpdf-cover .ezpdf-top{display:flex;justify-content:space-between;align-items:center;gap:16px;font-size:12px}
+.ezpdf-cover .ezpdf-top>:first-child{min-width:0;max-width:68%;overflow-wrap:anywhere}
+.ezpdf-cover .ezpdf-top>:last-child{flex:none;white-space:nowrap}
 .ezpdf-slab{background:var(--acc);border:2.5px solid #121212;border-radius:20px;padding:46px 38px;box-shadow:11px 11px 0 #121212}
 .ezpdf-slab,.ezpdf-slab h1,.ezpdf-slab .ezpdf-label,.ezpdf-slab p{color:var(--acc-fg)}
-.ezpdf-slab h1{font-size:36px;margin:16px 0 14px}
+.ezpdf-slab h1{font-size:36px;margin:16px 0 14px;overflow-wrap:anywhere}
 .ezpdf-slab .ezpdf-label{font-size:11.5px}
-.ezpdf-slab p{font-size:16px;margin:0}
+.ezpdf-slab p{font-size:16px;line-height:1.45;margin:0;overflow-wrap:anywhere}
 .ezpdf-hi .ezpdf-label,.ezpdf-hi h1,.ezpdf-hi h2,.ezpdf-hi h3{letter-spacing:0;text-transform:none}
 .ezpdf-land table{font-size:12px}
 .ezpdf-land th,.ezpdf-land td{padding:5px 6px}

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Archive, Check, Copy, Download, FileText, FileType2, Loader2, Mail, MoreHorizontal, Send, Share2, Wand2 } from "lucide-react";
+import { Archive, Check, Coins, Copy, Download, FileText, FileType2, Loader2, Mail, MoreHorizontal, Send, Share2, Wand2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -42,6 +42,13 @@ function plainText(md: string): string {
     .trim();
 }
 
+/** The result header's buttons. The header strip is lime in light and dark mode alike, so its text,
+ *  icons and hover stay ink: the theme's foreground (near-white in dark mode) made them unreadable there. */
+const BAR_BTN = "min-h-[44px] min-w-[44px] gap-1.5 text-ink focus-visible:ring-ink";
+const BAR_GHOST = `${BAR_BTN} hover:border-ink/60 hover:bg-ink/10`;
+/** The selected format's button (pink, or sand while editing): an ink border to match. */
+const BAR_ON = `${BAR_BTN} border-ink text-ink hover:text-ink`;
+
 /** Most mail clients cut a mailto body somewhere past 2,000 characters. */
 const MAILTO_BODY_LIMIT = 1800;
 
@@ -67,6 +74,7 @@ export function OutputPanel({
   brand,
   logoUrls,
   whatsappText,
+  pdfSubtitle,
 }: {
   toolId: string;
   text: string;
@@ -87,6 +95,8 @@ export function OutputPanel({
   logoUrls?: string[];
   /** The WhatsApp message, when the app builds its own (a short summary). Default: the result made WhatsApp-ready. */
   whatsappText?: string;
+  /** The line under the PDF's title, when the app builds its own. Default: the result's opening sentence. */
+  pdfSubtitle?: string;
 }) {
   const [copied, setCopied] = useState(false);
   const [instruction, setInstruction] = useState("");
@@ -102,8 +112,8 @@ export function OutputPanel({
   // Any written result can be a PDF, including apps that don't ask the question up front.
   const offersPdf = true;
   const doc = useMemo(
-    () => (offersPdf ? pdfDoc ?? docFromText({ toolId, text, appName: title, fileName, profile }) : null),
-    [offersPdf, pdfDoc, toolId, text, title, fileName, profile],
+    () => (offersPdf ? pdfDoc ?? docFromText({ toolId, text, appName: title, fileName, profile, subtitle: pdfSubtitle }) : null),
+    [offersPdf, pdfDoc, toolId, text, title, fileName, profile, pdfSubtitle],
   );
   const prepared = usePreparedPdf(doc);
   const firstView = choice === "pdf" && offersPdf ? "pdf" : choice === "whatsapp" ? "whatsapp" : "text";
@@ -194,20 +204,20 @@ export function OutputPanel({
 
   return (
     <div className={cn("overflow-hidden rounded-2xl border-2 border-ink bg-card shadow-block", className)}>
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-ink bg-lime px-4 py-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-ink bg-lime px-4 py-2.5 text-ink">
         <p className="flex min-w-0 items-center gap-2 text-[15px] font-bold">
           <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 border-ink bg-sun text-xs text-ink" aria-hidden>3</span>
           <span className="truncate">Your result · {title}</span>
         </p>
         <div className="flex flex-wrap items-center gap-1.5" aria-label="Save or share">
-          <span className="mr-1 hidden items-center gap-1.5 text-xs font-bold lg:inline-flex"><span className="flex h-5 w-5 items-center justify-center rounded-full border-2 border-ink bg-card text-[10px]" aria-hidden>4</span>Save or share:</span>
+          <span className="mr-1 hidden items-center gap-1.5 text-xs font-bold lg:inline-flex"><span className="flex h-5 w-5 items-center justify-center rounded-full border-2 border-ink bg-sand text-[10px] text-ink" aria-hidden>4</span>Save or share:</span>
 
           {/* Always visible, on every screen size: the two most-used actions. */}
           {offersPdf && (
             <Button
               size="sm"
               variant={choice === "pdf" ? "default" : "ghost"}
-              className="min-h-[44px] min-w-[44px] gap-1.5"
+              className={choice === "pdf" ? BAR_ON : BAR_GHOST}
               onClick={savePdf}
               aria-label="Download as PDF"
               title="Download as PDF"
@@ -216,7 +226,7 @@ export function OutputPanel({
               <span>PDF</span>
             </Button>
           )}
-          <Button size="sm" variant="ghost" className="min-h-[44px] min-w-[44px] gap-1.5" onClick={copy} aria-label={copied ? "Copied to clipboard" : "Copy result to clipboard"} title="Copy">
+          <Button size="sm" variant="ghost" className={BAR_GHOST} onClick={copy} aria-label={copied ? "Copied to clipboard" : "Copy result to clipboard"} title="Copy">
             {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
             <span>{copied ? "Copied" : "Copy"}</span>
           </Button>
@@ -225,7 +235,7 @@ export function OutputPanel({
               these move into the single "More" menu below instead, so nothing is icon-only guesswork. */}
           <div className="hidden items-center gap-1.5 sm:flex">
             {choice === "word" && (
-              <Button size="sm" className="min-h-[44px] min-w-[44px] gap-1.5" onClick={() => downloadWord(text, fileName, title)} aria-label="Download as Word document" title="Download as Word document">
+              <Button size="sm" className={BAR_ON} onClick={() => downloadWord(text, fileName, title)} aria-label="Download as Word document" title="Download as Word document">
                 <FileType2 className="h-3.5 w-3.5" />
                 <span>Word</span>
               </Button>
@@ -234,7 +244,7 @@ export function OutputPanel({
               <Button
                 size="sm"
                 variant={editing ? "secondary" : "ghost"}
-                className="min-h-[44px] min-w-[44px] gap-1.5"
+                className={editing ? BAR_ON : BAR_GHOST}
                 onClick={() => setEditing((e) => !e)}
                 aria-label={editing ? "Finish editing the result" : "Edit the result as text"}
                 title={editing ? "Done editing" : "Edit"}
@@ -245,7 +255,7 @@ export function OutputPanel({
             )}
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button size="sm" variant="ghost" className="min-h-[44px] min-w-[44px] gap-1.5" aria-label="Save as a file" title="Save as a file">
+                <Button size="sm" variant="ghost" className={BAR_GHOST} aria-label="Save as a file" title="Save as a file">
                   <Download className="h-3.5 w-3.5" />
                   <span>Save</span>
                 </Button>
@@ -264,7 +274,7 @@ export function OutputPanel({
             <Button
               size="sm"
               variant={choice === "whatsapp" ? "default" : "ghost"}
-              className="min-h-[44px] min-w-[44px] gap-1.5"
+              className={choice === "whatsapp" ? BAR_ON : BAR_GHOST}
               onClick={whatsapp}
               aria-label="Share on WhatsApp"
               title="Share on WhatsApp"
@@ -274,7 +284,7 @@ export function OutputPanel({
             </Button>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button size="sm" variant="ghost" className="min-h-[44px] min-w-[44px] gap-1.5" aria-label="Email this result" title="Email">
+                <Button size="sm" variant="ghost" className={BAR_GHOST} aria-label="Email this result" title="Email">
                   <Mail className="h-3.5 w-3.5" />
                   <span>Email</span>
                 </Button>
@@ -293,7 +303,7 @@ export function OutputPanel({
             {targets.length > 0 && (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <Button size="sm" variant="ghost" className="min-h-[44px] min-w-[44px] gap-1.5" aria-label="Use this result in another app" title="Use in…">
+                  <Button size="sm" variant="ghost" className={BAR_GHOST} aria-label="Use this result in another app" title="Use in…">
                     <Send className="h-3.5 w-3.5" />
                     <span>Use in…</span>
                   </Button>
@@ -319,7 +329,7 @@ export function OutputPanel({
               <Button
                 size="sm"
                 variant="ghost"
-                className="min-h-[44px] min-w-[44px] gap-1.5"
+                className={BAR_GHOST}
                 onClick={downloadAssets}
                 disabled={packing}
                 aria-label="Download brand assets as a zip file"
@@ -334,7 +344,7 @@ export function OutputPanel({
           {/* Below sm: the rest collapse into one labelled, 44px overflow menu instead of a row of bare icons. */}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button size="sm" variant="ghost" className="min-h-[44px] min-w-[44px] gap-1.5 sm:hidden" aria-label="More save and share options" title="More">
+              <Button size="sm" variant="ghost" className={cn(BAR_GHOST, "sm:hidden")} aria-label="More save and share options" title="More">
                 <MoreHorizontal className="h-3.5 w-3.5" />
                 <span>More</span>
               </Button>
@@ -420,7 +430,7 @@ export function OutputPanel({
       </div>
 
       {onRefine && (
-        <div className="space-y-2 border-t-2 border-ink bg-sand px-4 py-3">
+        <div className="space-y-2 border-t-2 border-ink bg-sand px-4 py-3 text-ink">
           {refineChips && refineChips.length > 0 && (
             <div className="flex flex-wrap gap-1.5">
               {refineChips.map((c) => (
@@ -429,7 +439,7 @@ export function OutputPanel({
                   type="button"
                   disabled={refining}
                   onClick={() => refine(c)}
-                  className="rounded-full border-2 border-ink bg-card px-2.5 py-1 text-xs font-semibold transition-colors hover:bg-sun hover:text-ink disabled:opacity-50"
+                  className="rounded-full border-2 border-ink bg-white px-2.5 py-1 text-xs font-semibold text-ink transition-colors hover:bg-sun disabled:opacity-50"
                 >
                   {c}
                 </button>
@@ -456,7 +466,10 @@ export function OutputPanel({
               Revise
             </Button>
           </form>
-          <p className="text-xs text-muted-foreground">Each change rewrites the whole result and costs the app's price again, same as the first run.</p>
+          <p className="flex items-start gap-1.5 text-xs font-semibold text-zinc-800">
+            <Coins className="mt-px h-3.5 w-3.5 shrink-0" aria-hidden />
+            Each change rewrites the whole result and costs the app's price again, same as the first run.
+          </p>
         </div>
       )}
     </div>

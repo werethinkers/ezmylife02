@@ -347,7 +347,7 @@ export const flagshipCareers: Record<string, AppDef> = {
       "target": "Senior product manager roles in fintech"
     },
     "youGet": [
-      "Profile score",
+      "Profile score out of 100, with sub-scores",
       "5 headline options",
       "About section rewritten",
       "Experience bullets rewritten",
@@ -370,7 +370,8 @@ export const flagshipCareers: Record<string, AppDef> = {
       ],
       "label": "Your LinkedIn profile",
       "hint": "On LinkedIn: More → Save to PDF. Or paste your profile text or screenshots.",
-      "required": true
+      "required": true,
+      "sample": "Neha Kulkarni\nProduct Manager at Kiranpay Technologies | Payments and UPI\nPune, Maharashtra\n\nAbout\nProduct manager with 5 years in payments. I work with engineering, design and risk teams to ship features for small merchants. Before product, I was a business analyst.\n\nExperience\nProduct Manager, Kiranpay Technologies, Pune (Apr 2022 – Present)\n- Led the UPI AutoPay launch for subscription merchants\n- Ran weekly sprint planning with 2 engineering squads\n- Worked with the risk team to reduce failed merchant payouts\n\nBusiness Analyst, Ledgerline Analytics, Pune (Jul 2019 – Mar 2022)\n- Built SQL dashboards on merchant onboarding drop-offs\n- Wrote requirement documents for the lending app\n\nSkills\nProduct roadmaps, UPI, Payments, SQL, JIRA, User research, A/B testing, Stakeholder management\n\nEducation\nMBA, Symbiosis Institute of Business Management, Pune (2019)"
     },
     "cta": "Make my report"
   },

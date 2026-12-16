@@ -3,15 +3,15 @@ import react from "@vitejs/plugin-react-swc";
 import path from "path";
 // Writes one HTML page per app at the end of a build, so search engines see each app (docs/launch-plan.md).
 import { appPages } from "./scripts/prerender-apps.mjs";
-import { MODERN_PATHS } from "./src/components/modern/modernPaths";
+import { DARK_PATHS } from "./src/components/modern/modernPaths";
 
-// Writes the list of modern (black) pages into index.html's first-paint script, so it comes from one place.
+// Writes the list of black pages (modern + <LegacyShell>) into index.html's first-paint script, so it comes from one place.
 function bootTheme() {
   return {
     name: "ezyourlife-boot-theme",
     transformIndexHtml(html: string) {
       if (!html.includes("/*__MODERN_PATHS__*/")) throw new Error("index.html lost its /*__MODERN_PATHS__*/ marker");
-      return html.replace("/*__MODERN_PATHS__*/", MODERN_PATHS.map((r) => r.toString()).join(", "));
+      return html.replace("/*__MODERN_PATHS__*/", DARK_PATHS.map((r) => r.toString()).join(", "));
     },
   };
 }

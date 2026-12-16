@@ -50,6 +50,8 @@ export interface AnalyseDef extends FlagshipBase {
     hint: string;
     /** The app cannot run without at least one file or pasted text. */
     required: boolean;
+    /** Example text put in the paste box by "Fill in an example", so the example can run as it is. */
+    sample?: string;
   };
   cta: string;
 }

@@ -20,7 +20,13 @@ export const MODERN_PATHS: RegExp[] = [
   /^\/make\/.+$/,
 ];
 
-export const isModernPath = (pathname: string) => MODERN_PATHS.some((r) => r.test(pathname));
+/** Older pages drawn inside the modern look by <LegacyShell> (src/components/modern/LegacyShell.tsx). */
+export const LEGACY_PATHS = /^\/(admin|developers?|profile|subscription|my-pages|credits\/(history|success)|refund-policy|terms|privacy)(\/|$)/;
+
+/** Every page that paints black: the modern pages plus the older ones inside <LegacyShell>. */
+export const DARK_PATHS: RegExp[] = [...MODERN_PATHS, LEGACY_PATHS];
+
+export const isModernPath = (pathname: string) => DARK_PATHS.some((r) => r.test(pathname));
 
 /** First-paint colours: the dark modern page (.ez-modern) and the cream block look (:root in index.css). */
 export const BOOT_COLORS = {

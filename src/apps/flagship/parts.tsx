@@ -16,6 +16,8 @@ import { BrandBoard } from "../output/brandBoard";
 import { BrandMockups } from "../output/brandMockups";
 import { LogoConcepts, type LogoState } from "../output/logoConcepts";
 import { SectionRegen } from "../output/sectionRegen";
+import { ScoreCard } from "../output/ScoreCard";
+import { LINKEDIN_APP, linkedinWhatsApp } from "./linkedin";
 import { markdownToBlocks } from "../output/markdown";
 import { extractPalette, roledSwatches } from "../output/palette";
 import { extractFonts, extractTagline } from "../output/typography";
@@ -71,6 +73,7 @@ export function FieldGrid({
   sample,
   disabled,
   errors,
+  onFillExample,
 }: {
   toolId: string;
   fields: Field[];
@@ -79,6 +82,8 @@ export function FieldGrid({
   sample?: FormValues;
   disabled?: boolean;
   errors?: Record<string, string>;
+  /** Also run by "Fill in an example", for inputs outside these fields (e.g. the analyse screen's paste box). */
+  onFillExample?: () => void;
 }) {
   if (!fields.length) return null;
   return (
@@ -89,7 +94,17 @@ export function FieldGrid({
         ))}
       </div>
       {sample && (
-        <Button type="button" variant="ghost" size="sm" className="mt-3 gap-1.5" disabled={disabled} onClick={() => onChange({ ...values, ...sample })}>
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          className="mt-3 gap-1.5"
+          disabled={disabled}
+          onClick={() => {
+            onChange({ ...values, ...sample });
+            onFillExample?.();
+          }}
+        >
           <Wand2 className="h-3.5 w-3.5" /> Fill in an example
         </Button>
       )}
@@ -109,14 +124,15 @@ export function YouGet({ items, working, title = "What you get" }: { items: stri
     return () => clearInterval(t);
   }, [working, items.length]);
   return (
-    <div className={cn(card, working && "bg-sand")} aria-live="polite">
+    // While working the card turns sand, which stays light in dark mode too, so its text goes ink.
+    <div className={cn(card, working && "bg-sand text-ink")} aria-live="polite">
       <p className="flex items-center gap-2 text-[15px] font-bold">
         {working ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
         {working ? "Writing your result — usually 20 to 60 seconds" : title}
       </p>
       <ul className="mt-3 space-y-1.5 text-sm">
         {items.map((s, i) => (
-          <li key={s} className={cn("flex items-start gap-2", working && i > done && "text-muted-foreground")}>
+          <li key={s} className={cn("flex items-start gap-2", working && i > done && "text-zinc-600")}>
             {working && i === done ? (
               <Loader2 className="mt-0.5 h-4 w-4 shrink-0 animate-spin" />
             ) : (
@@ -292,6 +308,7 @@ export function ResultView({
   onLogoStateChange,
   category,
   onSectionPatched,
+  pdfSubtitle,
 }: {
   toolId: string;
   def: FlagshipDef;
@@ -315,12 +332,16 @@ export function ResultView({
    *  SectionRegen) back into the caller's saved copy — not just updated on screen like onEdit.
    *  Works on any flagship result; leave it out to simply not offer the control. */
   onSectionPatched?: (next: string) => void;
+  /** The line under the PDF's title, when the app builds its own (see OutputPanel). */
+  pdfSubtitle?: string;
 }) {
   const isBrandKit = toolId === "brand-identity-studio";
   const brand = isBrandKit ? brandContextFrom(text, logoState) : undefined;
-  // The tax planner's WhatsApp message is a short summary read from the report's calculated sections.
+  // The tax planner's WhatsApp message is a short summary read from the report's calculated sections;
+  // the LinkedIn makeover's is its score, best headline and top quick wins (the full report is far too long for a chat).
   const [waSummary, setWaSummary] = useState<string | undefined>();
   useEffect(() => {
+    if (toolId === LINKEDIN_APP) return setWaSummary(linkedinWhatsApp(text) ?? undefined);
     if (toolId !== "income-tax-regime-planner") return setWaSummary(undefined);
     let live = true;
     void import("../../../supabase/functions/_shared/taxEngine").then((m) => live && setWaSummary(m.taxWhatsAppSummary(text) ?? undefined));
@@ -333,7 +354,8 @@ export function ResultView({
 
   return (
     <div className="space-y-4">
-      {def.note && <p className="rounded-xl border-2 border-ink/20 bg-sand px-3 py-2 text-xs text-muted-foreground">{def.note}</p>}
+      <ScoreCard toolId={toolId} text={text} />
+      {def.note && <p className="rounded-xl border-2 border-ink/20 bg-sand px-3 py-2 text-xs text-zinc-800">{def.note}</p>}
       <BrandBoard text={text} fallbackName={title} />
       {isBrandKit && resultId && onLogoStateChange && (
         <>
@@ -356,6 +378,7 @@ export function ResultView({
         brand={brand}
         logoUrls={logoState?.slots.filter((s) => s.status === "ready" && s.url).map((s) => s.url as string)}
         whatsappText={waSummary}
+        pdfSubtitle={pdfSubtitle}
       />
       <FollowUp toolId={toolId} result={text} />
       {def.pictures && <Pictures toolId={toolId} label={def.pictures.label} ideas={def.pictures.ideas} />}

@@ -17,6 +17,8 @@ import { runFlagship } from "../flagship/api";
 import { FieldGrid, ResultView, YouGet, card, emptyValues, inputsOf, missingFields, moneyErrors } from "../flagship/parts";
 import { OutputChoice } from "../output/OutputChoice";
 import { useResults } from "../flagship/useResults";
+import { LINKEDIN_APP, linkedinPdfSubtitle, linkedinTitle } from "../flagship/linkedin";
+import type { HistoryItem } from "../shell/HistoryList";
 
 interface Item {
   name: string;
@@ -35,6 +37,14 @@ const TEXT_BUDGET = 110_000; // characters of document text sent (~28k tokens)
 const MAX_PICS = 8;
 const MAX_AUDIO_MB = 10;
 const SCANNED_PAGES = 6; // scanned PDFs: pages read as pictures
+/** Saved with each result under this key: the pasted text (so reopening it from Recent refills the
+ *  paste box) and the names of any files, which are never stored, so the person can be told to add them again. */
+const SAVED_INPUT = "__input";
+const SAVED_PASTE_LIMIT = 20_000;
+interface SavedInput {
+  pasted?: string;
+  files?: string[];
+}
 
 const readAsDataUrl = (f: File) =>
   new Promise<string>((res, rej) => {
@@ -147,13 +157,31 @@ export default function AnalyseApp({ toolId, def }: { toolId: string; def: Analy
         audio: items.find((i) => i.kind === "audio")?.data,
         ...(instruction ? { previous: r.output, instruction } : {}),
       });
-      const title = (items[0]?.name ?? (Object.values(values).find((v) => typeof v === "string" && v.trim()) as string | undefined) ?? appName).replace(/\.[a-z0-9]+$/i, "");
-      r.save(title, output, values, instruction ? undefined : r.newId());
+      const fallbackTitle = (items[0]?.name ?? (Object.values(values).find((v) => typeof v === "string" && v.trim()) as string | undefined) ?? appName).replace(/\.[a-z0-9]+$/i, "");
+      // LinkedIn makeovers are named after the person and goal ("Neha Kulkarni — Get hired"), not just the goal.
+      const title = (toolId === LINKEDIN_APP && linkedinTitle(output, pasted.trim() || textItems[0]?.data, values)) || fallbackTitle;
+      const saved: SavedInput = {
+        ...(pasted.trim() ? { pasted: pasted.trim().slice(0, SAVED_PASTE_LIMIT) } : {}),
+        ...(items.length ? { files: [...new Set(items.map((i) => i.name.replace(/ p\d+$/, "")))] } : {}),
+      };
+      r.save(title, output, { ...values, [SAVED_INPUT]: saved }, instruction ? undefined : r.newId());
     } catch (e) {
       if (!(e instanceof NeedsCredits)) toast.error(errorText(e));
     } finally {
       setBusy(null);
     }
+  };
+
+  /** Reopens a Recent result with everything it was made from: the form, the pasted text, and a note
+   *  to add any files again (files are never stored). */
+  const openSaved = (h: HistoryItem) => {
+    r.open(h);
+    const { [SAVED_INPUT]: raw, ...inputs } = (h.inputs ?? {}) as Record<string, unknown>;
+    const saved = raw as SavedInput | undefined;
+    setValues({ ...emptyValues(def.fields), ...(inputs as FormValues) });
+    setPasted(saved?.pasted ?? "");
+    setItems([]);
+    if (saved?.files?.length) toast.info(`To make a new version, add ${saved.files.join(", ")} again. Files are not stored.`);
   };
 
   const Icon = (k: Item["kind"]) => (k === "image" ? ImageIcon : k === "audio" ? FileAudio : FileText);
@@ -169,7 +197,15 @@ export default function AnalyseApp({ toolId, def }: { toolId: string; def: Analy
               void run();
             }}
           >
-            <StepLabel n={2}>{def.upload.label}</StepLabel>
+            <StepLabel n={2}>
+              {def.upload.label}
+              {def.upload.required && (
+                <span className="-ml-1.5 text-destructive" aria-hidden>
+                  *
+                </span>
+              )}
+              {def.upload.required && <span className="sr-only">(required)</span>}
+            </StepLabel>
             <p className="-mt-2 mb-3 text-sm text-muted-foreground">{def.upload.hint}</p>
             {kinds.some((k) => k !== "text") && (
               <>
@@ -177,10 +213,10 @@ export default function AnalyseApp({ toolId, def }: { toolId: string; def: Analy
                 <button
                   type="button"
                   onClick={() => fileRef.current?.click()}
-                  className="flex w-full flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-ink/50 bg-sand/60 px-4 py-6 text-sm font-semibold hover:border-ink hover:bg-sand"
+                  className="flex w-full flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-ink/60 bg-sand px-4 py-6 text-sm font-semibold text-ink transition-colors hover:border-ink hover:bg-sun focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink"
                 >
                   <Paperclip className="h-5 w-5" /> Add files
-                  <span className="text-xs font-normal text-muted-foreground">
+                  <span className="text-xs font-medium text-zinc-800">
                     {[kinds.includes("pdf") && "PDF or text", kinds.includes("photo") && "photos", kinds.includes("audio") && `a recording up to ${MAX_AUDIO_MB} MB`].filter(Boolean).join(", ")} · read in your browser
                   </span>
                 </button>
@@ -197,11 +233,11 @@ export default function AnalyseApp({ toolId, def }: { toolId: string; def: Analy
                 {items.map((it, i) => {
                   const I = Icon(it.kind);
                   return (
-                    <li key={`${it.name}-${i}`} className="flex items-center gap-2 rounded-lg border-2 border-ink/20 bg-sand px-2 py-1.5 text-xs">
+                    <li key={`${it.name}-${i}`} className="flex items-center gap-2 rounded-lg border-2 border-ink/20 bg-sand px-2 py-1.5 text-xs text-ink">
                       {it.kind === "image" && it.data ? <img src={it.data} alt="" className="h-7 w-7 rounded object-cover" /> : <I className="h-4 w-4 shrink-0" />}
                       <span className="min-w-0 flex-1 truncate">{it.name}</span>
                       {!it.data && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                      {it.note && <span className="text-muted-foreground">{it.note}</span>}
+                      {it.note && <span className="text-zinc-700">{it.note}</span>}
                       <button type="button" onClick={() => setItems((x) => x.filter((_, j) => j !== i))} aria-label={`Remove ${it.name}`}>
                         <X className="h-3.5 w-3.5" />
                       </button>
@@ -215,10 +251,17 @@ export default function AnalyseApp({ toolId, def }: { toolId: string; def: Analy
                 <label htmlFor={`${toolId}-paste`} className="text-sm font-semibold">
                   {kinds.length > 1 ? "Or paste text" : "Paste the text"}
                 </label>
-                <Textarea id={`${toolId}-paste`} rows={5} value={pasted} onChange={(e) => setPasted(e.target.value)} placeholder="Paste here…" />
+                <Textarea
+                  id={`${toolId}-paste`}
+                  rows={5}
+                  value={pasted}
+                  onChange={(e) => setPasted(e.target.value)}
+                  placeholder="Paste here…"
+                  aria-required={def.upload.required && !items.length ? true : undefined}
+                />
               </div>
             )}
-            {totalText > TEXT_BUDGET && <p className="mt-2 text-[11px] text-amber-600">Long documents: about the first {Math.round(TEXT_BUDGET / 1000)}k characters are read.</p>}
+            {totalText > TEXT_BUDGET && <p className="mt-2 rounded-lg border-2 border-ink bg-sun px-2 py-1 text-xs font-semibold text-ink">Long documents: about the first {Math.round(TEXT_BUDGET / 1000)}k characters are read.</p>}
             {def.fields.length > 0 && (
               <div className="mt-5 border-t-2 border-ink/10 pt-4">
                 {isTax ? (
@@ -226,7 +269,16 @@ export default function AnalyseApp({ toolId, def }: { toolId: string; def: Analy
                     <TaxForm toolId={toolId} fields={def.fields} values={values} onChange={setValues} sample={def.sample} disabled={!!busy} errors={badAmounts} />
                   </Suspense>
                 ) : (
-                  <FieldGrid toolId={toolId} fields={def.fields} values={values} onChange={setValues} sample={def.sample} disabled={!!busy} errors={badAmounts} />
+                  <FieldGrid
+                    toolId={toolId}
+                    fields={def.fields}
+                    values={values}
+                    onChange={setValues}
+                    sample={def.sample}
+                    disabled={!!busy}
+                    errors={badAmounts}
+                    onFillExample={def.upload.sample && kinds.includes("text") ? () => setPasted(def.upload.sample ?? "") : undefined}
+                  />
                 )}
               </div>
             )}
@@ -261,15 +313,12 @@ export default function AnalyseApp({ toolId, def }: { toolId: string; def: Analy
                 <RotateCcw className="h-3.5 w-3.5" /> Clear
               </Button>
             </div>
-            <p className="mt-2 text-xs text-muted-foreground">Files are read on your device and sent only to make this report. They are not stored.</p>
+            <p className="mt-2 text-xs text-muted-foreground">Files are read on your device and sent only to make this report. They are not stored. Pasted text is saved with the result in Recent, so you can reopen it.</p>
           </form>
           <HistoryList
             items={r.history}
             activeId={r.activeId}
-            onOpen={(h) => {
-              r.open(h);
-              if (h.inputs) setValues({ ...emptyValues(def.fields), ...h.inputs });
-            }}
+            onOpen={openSaved}
             onDelete={r.remove}
           />
         </div>
@@ -293,6 +342,7 @@ export default function AnalyseApp({ toolId, def }: { toolId: string; def: Analy
               onRefine={(i) => void run(i)}
               refining={busy === "refine"}
               onEdit={r.setOutput}
+              pdfSubtitle={toolId === LINKEDIN_APP ? linkedinPdfSubtitle(r.history.find((h) => h.id === r.activeId)?.inputs ?? values) : undefined}
             />
           )}
         </div>

@@ -45,4 +45,4 @@ export function useModernTheme() {
 }
 
 // The list of modern pages lives in ./modernPaths (the build also writes it into index.html).
-export { isModernPath, MODERN_PATHS } from "./modernPaths";
+export { isModernPath, LEGACY_PATHS, MODERN_PATHS } from "./modernPaths";
