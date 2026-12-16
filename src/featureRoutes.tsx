@@ -39,5 +39,6 @@ export const featureRoutes: FeatureRoute[] = [
   { path: "/admin/design-ideas/:id", page: lazy(() => import("./pages/admin/DesignIdeaView")), signedIn: true },
   { path: "/admin/tie-linkedin", page: lazy(() => import("./pages/admin/TieLinkedIn")), signedIn: true },
   { path: "/admin/tie-linkedin/matching", page: lazy(() => import("./pages/admin/TieMatching")), signedIn: true },
+  { path: "/connected-apps", page: lazy(() => import("./pages/ConnectedApps")) },
   { path: "/admin/tie-linkedin/review", page: lazy(() => import("./pages/admin/TieLinkedInReview")), signedIn: true },
 ];

@@ -29,6 +29,7 @@ import type { PdfDoc } from "../output/types";
 import { sendHandoff, type BrandContext } from "../lib/handoff";
 import { useWorkContext } from "../lib/context";
 import { cn } from "@/lib/utils";
+import { SendToConnectedApp } from "@/components/connected/SendToConnectedApp";
 
 /** Markdown stripped back to something that reads correctly in WhatsApp or an email body. */
 function plainText(md: string): string {
@@ -205,6 +206,7 @@ export function OutputPanel({
             {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
             <span>{copied ? "Copied" : "Copy"}</span>
           </Button>
+          <SendToConnectedApp content={text} sourceName={fromName} />
 
           {/* sm and up: every other action, each labelled and with a 44px target. On narrow phones
               these move into the single "More" menu below instead, so nothing is icon-only guesswork. */}

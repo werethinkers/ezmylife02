@@ -1,5 +1,5 @@
 import { useEffect, useState, type RefObject } from "react";
-import { Check, Copy, Eye, FileText, FileType2, Loader2, MessageCircle } from "lucide-react";
+import { Check, Copy, Eye, FileText, FileType2, Loader2, MessageCircle, Plug } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -12,6 +12,7 @@ import { PdfView } from "./PdfView";
 import { saveFile } from "./save";
 import type { OutputFormat, PdfDoc, TemplateId } from "./types";
 import { usePreparedPdf } from "./usePreparedPdf";
+import { SendToConnectedApp } from "@/components/connected/SendToConnectedApp";
 
 const plain = (md: string) =>
   md
@@ -136,6 +137,13 @@ export function SaveBar({
           <Button size="sm" variant="ghost" className="h-8 gap-1.5" onClick={() => setShowPdf((s) => !s)} aria-expanded={showPdf}>
             <Eye className="h-3.5 w-3.5" /> {showPdf ? "Hide PDF pages" : "See PDF pages"}
           </Button>
+        )}
+        {hasContent && (
+          <SendToConnectedApp
+            content={plain(markdown).replace(/\*(.+?)\*/g, "$1")}
+            sourceName={appName}
+            trigger={<Button size="sm" variant="ghost" className="h-8 gap-1.5"><Plug className="h-3.5 w-3.5" /> Send to my apps</Button>}
+          />
         )}
       </div>
       {!hasContent && <p className="mt-1.5 text-xs text-muted-foreground">Fill in the app — your PDF, Word file and WhatsApp message get ready as you go.</p>}
