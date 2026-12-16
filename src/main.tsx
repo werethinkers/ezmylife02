@@ -28,7 +28,7 @@ window.addEventListener("error", (e) => {
 
 // The build inlines the first screen's CSS and loads the full stylesheet without blocking paint
 // (scripts/critical-css.mjs). React waits for it before drawing, so the app itself never shows unstyled;
-// meanwhile the page's built HTML (or its background) is already on screen.
+// meanwhile the page's background is already on screen (its built text stays hidden; see index.html).
 function fullStylesheetReady(): Promise<void> {
   const link = document.querySelector<HTMLLinkElement>('link[rel="preload"][as="style"][href*="/assets/index-"]');
   if (!link) return Promise.resolve(); // already a stylesheet (loaded), or a build without critical CSS

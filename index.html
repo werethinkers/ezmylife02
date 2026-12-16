@@ -31,7 +31,14 @@
       html[data-boot="dark"], html[data-boot="dark"] body { background: #0A0A0C; color: #F4F4F7; color-scheme: dark; }
       html[data-boot="light"], html[data-boot="light"] body { background: #FAF7F0; color: #111111; }
       html[data-boot="dark"] #root a { color: #C4B5FD; }
+      /* The build writes each page's text into #root as <main data-static> (scripts/prerender-*.mjs) for
+         search engines and browsers without JavaScript. Keep it hidden while the app loads, so it never
+         flashes as plain text before the app replaces it; show it after 4s in case the app never starts.
+         scripts/check-placeholder.mjs fails the build if a page's placeholder or this rule goes missing. */
+      #root > [data-static] { visibility: hidden; animation: ez-static-reveal 0s linear 4s forwards; }
+      @keyframes ez-static-reveal { to { visibility: visible; } }
     </style>
+    <noscript><style>#root > [data-static] { visibility: visible; animation: none; }</style></noscript>
     <!-- Google tag (gtag.js): queued now, the script itself loads after the page so it never competes with it. -->
     <script>
       window.dataLayer = window.dataLayer || [];

@@ -46,7 +46,7 @@ export function pageFor(d, app, byId, publicPaths, refined) {
   const link = (t) => `<li><a href="${esc(hrefOf(t))}">${esc(t.name)}</a> — ${esc(t.description)}</li>`;
 
   const body = `
-      <main style="max-width:860px;margin:0 auto;padding:32px 20px;font-family:Hind,system-ui,sans-serif;color:inherit;line-height:1.55">
+      <main data-static style="max-width:860px;margin:0 auto;padding:32px 20px;font-family:Hind,system-ui,sans-serif;color:inherit;line-height:1.55">
         <nav aria-label="Breadcrumb" style="font-size:14px"><a href="/">EZYOURLIFE</a> › <a href="/ai-apps">Business apps</a> › <a href="/ai-apps?goal=${esc(goal.id)}">${esc(goal.name)}</a> › <a href="/ai-apps?category=${esc(encodeURIComponent(app.category))}">${esc(app.category)}</a></nav>
         <h1>${esc(app.name)}</h1>
         <p>${esc(intro)}</p>
