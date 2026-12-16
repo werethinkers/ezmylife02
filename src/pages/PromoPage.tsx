@@ -41,6 +41,7 @@ import { formatSummary } from "@/apps/output/choice";
 import { CATALOG, getProduct } from "@/instant/catalog";
 import ProductPromo from "@/pages/instant/ProductPromo";
 import { cn } from "@/lib/utils";
+import { canBuyInThisApp } from "@/lib/nativeApp";
 
 /*
  * Promo (landing) page for one item, at /promo/:slug — a tool/business app, a studio, a website
@@ -91,12 +92,20 @@ interface Step {
 const promoSlug = (name: string) =>
   name.toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
 
-const GUARANTEES = [
+const WEB_GUARANTEES = [
   { Icon: Wallet, title: "Pay per use", body: "Buy credits from ₹10. No lock-in." },
   { Icon: Globe, title: "Nothing to install", body: "Runs right in your browser." },
   { Icon: ShieldCheck, title: "Secure checkout", body: "Payments handled by Razorpay." },
   { Icon: Mail, title: "Need help?", body: "Write to support@ezyourlife.com" },
 ];
+// In the iOS app credits are bought only with Apple in-app purchase (guideline 3.1.1): no web prices or checkout.
+const APP_GUARANTEES = [
+  { Icon: Wallet, title: "Pay per use", body: "Credits are used only when an app works." },
+  { Icon: Globe, title: "Nothing to install", body: "Every app runs right here." },
+  { Icon: ShieldCheck, title: "Paid with Apple", body: "Credits are bought with your Apple ID." },
+  { Icon: Mail, title: "Need help?", body: "Write to support@ezyourlife.com" },
+];
+const guarantees = () => (canBuyInThisApp() ? WEB_GUARANTEES : APP_GUARANTEES);
 
 // Below md: a single-row snap-scroll strip so cards peek in from the right; at md+ this is a plain grid.
 const ROW_CLASS = "flex overflow-x-auto snap-x snap-mandatory items-stretch gap-3.5 pb-3 -mx-4 px-4 scroll-px-4 no-scrollbar md:grid md:gap-4 md:pb-0 md:mx-0 md:px-0";
@@ -450,7 +459,7 @@ export default function PromoPage() {
               </p>
               <p className="mt-2 text-[15px] text-white/90">each time {name} gives you a result. If it fails, you are not charged.</p>
               <p className="mt-3 text-[15px] text-white/90">
-                Credit packs start at ₹{minPack.inr} for {minPack.credits} credits. New accounts get 100 free credits.
+                {canBuyInThisApp() ? `Credit packs start at ₹${minPack.inr} for ${minPack.credits} credits. ` : ""}New accounts get 100 free credits.
               </p>
               <div className="mt-6 space-y-2.5 lg:mt-auto lg:pt-6">
                 <button type="button" onClick={handleUseIt} className={cn(BTN_PRIMARY, "h-12 w-full")}>
@@ -500,7 +509,7 @@ export default function PromoPage() {
             </div>
 
             <div className={cn(ROW_CLASS, "mt-10 md:grid-cols-4 md:gap-5")}>
-              {GUARANTEES.map(({ Icon, title: t, body }) => (
+              {guarantees().map(({ Icon, title: t, body }) => (
                 <div key={t} className={cn("flex items-start gap-3 p-4", CARD, CARD_ITEM)}>
                   <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-orange-100 dark:bg-orange-950">
                     <Icon className="h-5 w-5 text-orange-700 dark:text-orange-300" aria-hidden />

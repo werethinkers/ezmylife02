@@ -13,4 +13,5 @@ codesign --force --sign - --timestamp=none --entitlements "$here/App/Keyboard/Ke
 codesign --force --sign - --timestamp=none --entitlements "$here/App/App/App.entitlements" "$app"
 codesign -d --entitlements - "$app" 2>/dev/null | grep -q "group.com.ezyourlife.app" || { echo "::error::App Group missing on the app"; exit 1; }
 codesign -d --entitlements - "$appex" 2>/dev/null | grep -q "group.com.ezyourlife.app" || { echo "::error::App Group missing on the keyboard"; exit 1; }
-echo "App Group stamped on the app and the keyboard."
+codesign -d --entitlements - "$app" 2>/dev/null | grep -q "com.apple.developer.applesignin" || { echo "::error::Sign in with Apple missing on the app"; exit 1; }
+echo "App Group and Sign in with Apple stamped on the app and the keyboard."
