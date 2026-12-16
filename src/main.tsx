@@ -26,7 +26,21 @@ window.addEventListener("error", (e) => {
   if (isChunkError(String(e.message || ""))) recover();
 });
 
-createRoot(document.getElementById("root")!).render(<App />);
+// The build inlines the first screen's CSS and loads the full stylesheet without blocking paint
+// (scripts/critical-css.mjs). React waits for it before drawing, so the app itself never shows unstyled;
+// meanwhile the page's built HTML (or its background) is already on screen.
+function fullStylesheetReady(): Promise<void> {
+  const link = document.querySelector<HTMLLinkElement>('link[rel="preload"][as="style"][href*="/assets/index-"]');
+  if (!link) return Promise.resolve(); // already a stylesheet (loaded), or a build without critical CSS
+  return new Promise((resolve) => {
+    const done = () => requestAnimationFrame(() => resolve());
+    link.addEventListener("load", done, { once: true });
+    link.addEventListener("error", done, { once: true });
+    setTimeout(done, 8000); // never hold the app back forever on a very slow line
+  });
+}
+
+void fullStylesheetReady().then(() => createRoot(document.getElementById("root")!).render(<App />));
 
 // Inside the iOS app only: downloads, sharing, splash screen. Does nothing in a browser.
 initNativeApp().catch((e) => console.warn("[app] native setup failed", e));

@@ -27,6 +27,7 @@ import { AppAbout } from "@/components/tools/AppAbout";
 import { isDeveloperApp } from "@/lib/devApps";
 import DeveloperApp from "@/apps/hosted/DeveloperApp";
 import { STUDIO_IDS, studioTabOf } from "@/data/studios";
+import { hasRefinedChrome } from "@/data/refinedTools";
 import { ModernFooter } from "@/components/modern/ModernFooter";
 import { SupportFab } from "@/components/brand/SupportFab";
 import { useAuth } from "@/contexts/AuthContext";
@@ -51,11 +52,6 @@ const SOFT_BTN = "border border-zinc-200 shadow-sm hover:translate-x-0 hover:tra
 const PILL_BTN =
   "rounded-full border border-black/10 bg-white/80 px-3.5 py-1.5 text-xs font-medium text-[#111111] shadow-none hover:bg-white hover:shadow-none dark:border-white/15 dark:bg-white/5 dark:text-white dark:hover:bg-white/10";
 
-// Bespoke tools that get the refined chrome without being a Studio or a document-generator —
-// each one special-cased because it isn't picked up by STUDIO_IDS or by `engine === "doc"`.
-// "emi-calculator" is its own "custom" engine app; "tool-1" is still a plain native tool (free,
-// no credit gate) with its own refined screen — see src/components/tools/InvoiceGeneratorRefined.tsx.
-const REFINED_CUSTOM_IDS = new Set(["emi-calculator", "tool-1"]);
 
 interface CatalogTool {
   name: string;
@@ -92,7 +88,7 @@ const ToolViewer = () => {
   // as Studio tools (sub-header, footer, support FAB) for their neo-brutalist redesign, without
   // joining the generated Studios list (they aren't Studios).
   const toolEngine = toolId ? APPS[toolId]?.engine : undefined;
-  const refinedChrome = isStudioTool || REFINED_CUSTOM_IDS.has(toolId ?? "") || toolEngine === "doc";
+  const refinedChrome = hasRefinedChrome(toolId ?? "", toolEngine);
   const { user } = useAuth();
   const [confirmLeave, setConfirmLeave] = useState(false);
 

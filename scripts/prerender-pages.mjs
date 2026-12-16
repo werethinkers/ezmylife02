@@ -22,7 +22,7 @@ const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replac
 const enc = (s) => s.split("/").map(encodeURIComponent).join("/");
 
 const shell = (inner) => `
-      <main style="max-width:860px;margin:0 auto;padding:32px 20px;font-family:Hind,system-ui,sans-serif;color:#141414;line-height:1.55">
+      <main style="max-width:860px;margin:0 auto;padding:32px 20px;font-family:Hind,system-ui,sans-serif;color:inherit;line-height:1.55">
         <nav aria-label="Site" style="font-size:14px"><a href="/">EZYOURLIFE</a> · <a href="/ai-apps">Business apps</a> · <a href="/websites">Websites</a> · <a href="/cards">Cards</a> · <a href="/credits">Prices</a></nav>
 ${inner}
       </main>`;
