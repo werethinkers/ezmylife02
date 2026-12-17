@@ -22,6 +22,7 @@ import { LinkedInChecklist, LinkedInWorkbench } from "./LinkedInWorkbench";
 import { LinkedInScore } from "./LinkedInScore";
 import { JobPostMatch } from "./JobPostMatch";
 import { partsFromDraft, partsText } from "./profileScore";
+import { draftSkills } from "./linkedinSections";
 import { markdownToBlocks } from "../output/markdown";
 import { extractPalette, roledSwatches } from "../output/palette";
 import { extractFonts, extractTagline } from "../output/typography";
@@ -367,6 +368,11 @@ export function ResultView({
   const selectedLogo = logoState?.slots[logoState.selected];
   // The rewritten draft as profile text, for the job-post keyword match (Suggested Additions are not counted).
   const draftText = useMemo(() => (toolId === LINKEDIN_APP ? partsText(partsFromDraft(text)) : ""), [toolId, text]);
+  // Honest: a draft keyword counts only if the original has it too, and never one of its suggested skills.
+  const draftMatchOptions = useMemo(
+    () => (toolId === LINKEDIN_APP ? { alsoIn: sourceText?.trim() ? sourceText : undefined, exclude: draftSkills(text).suggested } : undefined),
+    [toolId, text, sourceText],
+  );
   const selectedLogoUrl = selectedLogo?.status === "ready" ? selectedLogo.url : undefined;
 
   return (
@@ -378,6 +384,7 @@ export function ResultView({
           posts={jobPosts ?? []}
           onChange={onJobPostsChange}
           profileText={draftText}
+          matchOptions={draftMatchOptions}
           profileLabel="Rewritten draft"
           baselineText={sourceText}
         />

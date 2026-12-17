@@ -2,7 +2,7 @@ import { useId, useMemo, useState } from "react";
 import { ChevronDown, Plus, Target, X } from "lucide-react";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
-import { keywordMatch } from "./keywordMatch";
+import { keywordMatch, type MatchOptions } from "./keywordMatch";
 
 const MAX_POSTS = 3;
 const MAX_POST_CHARS = 8000;
@@ -20,6 +20,7 @@ export function JobPostMatch({
   baselineText,
   baselineLabel = "Original profile",
   profileLabel,
+  matchOptions,
   className,
 }: {
   posts: string[];
@@ -30,6 +31,8 @@ export function JobPostMatch({
   baselineText?: string;
   baselineLabel?: string;
   profileLabel?: string;
+  /** E.g. a rewritten draft: count a keyword only if the original has it too, never the suggested skills. */
+  matchOptions?: MatchOptions;
   className?: string;
 }) {
   const id = useId();
@@ -39,7 +42,7 @@ export function JobPostMatch({
   // Boxes shown: at least every filled post (e.g. 3 restored from a saved result), or as many as were added.
   const lastFilled = posts.reduce((n, p, i) => (p.trim() ? i + 1 : n), 0);
   const shown = Math.min(MAX_POSTS, Math.max(added, lastFilled, 1));
-  const match = useMemo(() => (profileText?.trim() ? keywordMatch(posts, profileText) : null), [posts, profileText]);
+  const match = useMemo(() => (profileText?.trim() ? keywordMatch(posts, profileText, matchOptions) : null), [posts, profileText, matchOptions]);
   const baseline = useMemo(() => (baselineText?.trim() ? keywordMatch(posts, baselineText) : null), [posts, baselineText]);
   const set = (i: number, v: string) => onChange(Array.from({ length: MAX_POSTS }, (_, j) => (j === i ? v : posts[j] ?? "")));
   const remove = (i: number) => {
@@ -60,7 +63,7 @@ export function JobPostMatch({
         <span className="min-w-0 flex-1">
           <span className="block text-[15px] font-bold">Compare with target job posts (up to 3)</span>
           <span className="block text-xs text-muted-foreground">
-            Optional · free · checked in your browser{filled ? ` · ${filled} added${match ? ` · ${match.percent}% match` : ""}` : ""}
+            Optional · free · checked in your browser{filled ? ` · ${filled} added${match && match.percent !== null ? ` · ${match.percent}% match` : ""}` : ""}
           </span>
         </span>
         <ChevronDown className={cn("h-4 w-4 shrink-0 transition-transform", open && "rotate-180")} aria-hidden />
@@ -98,7 +101,13 @@ export function JobPostMatch({
 
           {filled > 0 && !profileText?.trim() && <p className="text-sm text-muted-foreground">Add your profile to see which of these keywords you already have.</p>}
 
-          {match && (
+          {match?.tooFew && (
+            <p className="border-t-2 border-foreground/10 pt-3 text-sm font-semibold" aria-live="polite">
+              Add more detail to the job post to match keywords: paste the full description, with the skills and tools it asks for.
+            </p>
+          )}
+
+          {match && !match.tooFew && match.percent !== null && (
             <div className="space-y-3 border-t-2 border-foreground/10 pt-3" aria-live="polite">
               <div>
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -108,7 +117,7 @@ export function JobPostMatch({
                       {profileLabel ? `${profileLabel} · ` : ""}across {match.posts} job post{match.posts === 1 ? "" : "s"}
                     </span>
                   </p>
-                  {baseline && (
+                  {baseline && baseline.percent !== null && (
                     <p className="text-xs font-semibold">
                       {baselineLabel}: {baseline.percent}% → {profileLabel ?? "now"}: {match.percent}%
                     </p>

@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 import { parseScore, scoreBand } from "../output/score";
 import { LINKEDIN_APP } from "./linkedin";
 import { keywordMatch } from "./keywordMatch";
-import { partsFromDraft, partsFromText, partsText, scoreProfile, type ProfileScore } from "./profileScore";
+import { partsFromText, partsText, scoreDraft, scoreProfile, type ProfileScore } from "./profileScore";
 
 /** lime, sun and coral stay light in both themes, so text on them is always ink. */
 const fillFor = (ratio: number) => (ratio >= 0.8 ? "bg-lime" : ratio >= 0.6 ? "bg-sun" : "bg-coral");
@@ -64,7 +64,13 @@ export function LinkedInScore({ text, originalText, jobPosts }: { text: string; 
   if (total === undefined) return null;
 
   const before = original ? { total: original.total, parts: toParts(original) } : { total, parts };
-  const check = (label: string, profile: ReturnType<typeof partsFromText>) => setAfter({ label, score: scoreProfile(profile, keywordMatch(jobPosts, partsText(profile))) });
+  // A pasted, updated profile is the person's own: scored as written. The rewritten draft is scored honestly
+  // (./profileScore.ts scoreDraft): its suggested skills never count, nor anything the original lacks.
+  const checkPasted = () => {
+    const profile = partsFromText(pasted);
+    setAfter({ label: "Your updated profile", score: scoreProfile(profile, keywordMatch(jobPosts, partsText(profile))) });
+  };
+  const checkDraft = () => setAfter({ label: "Your rewritten draft", score: scoreDraft(text, jobPosts, originalText).score });
   const delta = after ? after.score.total - before.total : 0;
 
   return (
@@ -112,7 +118,7 @@ export function LinkedInScore({ text, originalText, jobPosts }: { text: string; 
       {checking && (
         <div id={`${id}-check`} role="region" aria-label="Check again" className="mt-4 space-y-3 rounded-xl border-2 border-dashed border-foreground/30 p-4">
           <p className="text-sm font-bold">Check again: score a new version for free</p>
-          <Button type="button" variant="outline" size="sm" onClick={() => check("Your rewritten draft", partsFromDraft(text))}>
+          <Button type="button" variant="outline" size="sm" onClick={checkDraft}>
             Score my rewritten draft
           </Button>
           <div className="space-y-1.5">
@@ -120,7 +126,7 @@ export function LinkedInScore({ text, originalText, jobPosts }: { text: string; 
               Or paste your updated LinkedIn profile
             </label>
             <Textarea id={`${id}-paste`} rows={4} value={pasted} onChange={(e) => setPasted(e.target.value)} placeholder="Paste your profile after updating it on LinkedIn: name, headline, About, Experience, Skills." />
-            <Button type="button" size="sm" variant="outline" disabled={!pasted.trim()} onClick={() => check("Your updated profile", partsFromText(pasted))}>
+            <Button type="button" size="sm" variant="outline" disabled={!pasted.trim()} onClick={checkPasted}>
               Score it
             </Button>
           </div>

@@ -73,6 +73,10 @@ const headingOf = (line: string) => {
 const MONTH = "jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec";
 /** A line with a job's dates: "Apr 2022 – Present", "2019 - 2022", "Jul 2019 - Mar 2022 (2 years 9 months)". */
 const DATES = new RegExp(`\\b(${MONTH})[a-z]*\\.?\\s+(19|20)\\d{2}\\b|\\b(19|20)\\d{2}\\s*[-–—]\\s*(present|current|(19|20)\\d{2})\\b`, "i");
+/** Job titles, for telling a role's first line from its description. */
+const TITLE = /\b(intern|internship|trainee|apprentice|engineer|developer|programmer|manager|analyst|designer|consultant|lead|associate|executive|officer|specialist|founder|co-founder|director|head|architect|scientist|administrator|coordinator|representative|assistant|teacher|lecturer|accountant|writer|editor|marketer|recruiter|strategist|owner|partner|president|vp|sde)\b/i;
+/** A line that names a role and where: a job title plus " at ", "@", a dash, a comma or "|" (one-line entries). */
+const isRoleLine = (l: string) => l.trim().length <= 140 && TITLE.test(l) && /\s(at|@)\s|\s[—–-]\s|,|\|/.test(l);
 const isBullet = (l: string) => /^\s*([-*•▪●◦]|\d+[.)])\s+/.test(l);
 
 /** Our own markers and PDF page furniture, which are not part of the profile. */
@@ -82,6 +86,23 @@ const clean = (text: string) =>
     .split("\n")
     .filter((l) => !/^\s*--- Page \d+ ---\s*$/.test(l) && !/^\s*Page \d+ of \d+\s*$/i.test(l))
     .map((l) => l.replace(/\s+$/, ""));
+
+/** "About: …", "SUMMARY — …", "Skills - …" on one line: a heading word, then ":", " - ", " – " or " — ", then the content. */
+const INLINE = /^\s*(about|summary|headline|skills|top skills|experience|work experience|education|certifications|languages|projects)\s*(?::|\s[-–—]\s|[–—])\s*(\S.*)$/i;
+
+/** Lines with inline headings split into the heading on its own line and its content after it; a
+ *  "Headline: …" line is returned separately (it is the headline itself, not a section). */
+function splitInline(lines: string[]): { lines: string[]; headline?: string } {
+  const out: string[] = [];
+  let given: string | undefined;
+  for (const l of lines) {
+    const m = l.match(INLINE);
+    if (!m) out.push(l);
+    else if (m[1].toLowerCase() === "headline") given ??= m[2].trim();
+    else out.push(m[1], m[2].trim());
+  }
+  return { lines: out, headline: given };
+}
 
 const tidy = (lines: string[]) => lines.join("\n").replace(/\n{3,}/g, "\n\n").trim();
 
@@ -106,7 +127,19 @@ function splitRoles(lines: string[]): Role[] {
     for (let i = chunks.length - 1; i > 0; i--) if (isBullet(chunks[i][0])) chunks.splice(i - 1, 2, [...chunks[i - 1], ...chunks[i]]);
   } else {
     const dated = body.map((l, i) => (DATES.test(l) ? i : -1)).filter((i) => i >= 0);
-    if (dated.length < 2) chunks.push(body);
+    if (dated.length < 2) {
+      // No dates to go by: a line naming a job title and a company ("Intern at Zeta Labs", "Zeta Labs — Intern",
+      // "Intern, Zeta Labs (2023)") starts a new role; bullets and other lines belong to the role above.
+      let cur: string[] = [];
+      for (const l of body) {
+        if (!isBullet(l) && isRoleLine(l) && cur.length) {
+          chunks.push(cur);
+          cur = [];
+        }
+        cur.push(l);
+      }
+      if (cur.length) chunks.push(cur);
+    }
     else {
       // A role starts at its dates line when that line also carries the title, else up to 2 header lines above it.
       const starts = dated.map((d, k) => {
@@ -137,7 +170,7 @@ function splitRoles(lines: string[]): Role[] {
 /** The person's own profile, cut into Headline, About and Experience roles. Null when there is no text. */
 export function parseOriginalProfile(text?: string): OriginalProfile | null {
   if (!text?.trim()) return null;
-  const lines = clean(text);
+  const { lines, headline: given } = splitInline(clean(text));
   const heads = lines.map((l, i) => (headingOf(l) ? i : -1)).filter((i) => i >= 0);
   const block = (...names: string[]) => {
     const i = lines.findIndex((l) => names.includes(headingOf(l) ?? ""));
@@ -149,8 +182,9 @@ export function parseOriginalProfile(text?: string): OriginalProfile | null {
   // last name-like line before the About / Experience part, and the line after it as the headline.
   const main = lines.findIndex((l) => ["about", "summary", "experience", "work experience"].includes(headingOf(l) ?? ""));
   const scanTo = main >= 0 ? main : Math.min(lines.length, 40);
-  let headline: string | undefined;
-  for (let i = 0; i < scanTo; i++) {
+  // A "Headline: …" line wins; otherwise the line after the name.
+  let headline: string | undefined = given;
+  for (let i = 0; i < scanTo && !given; i++) {
     if (!looksLikeName(lines[i].trim())) continue;
     const next = lines.slice(i + 1, scanTo).find((l) => l.trim());
     if (next && !headingOf(next) && next.trim().length >= 8 && next.trim().length <= 240) {
@@ -207,11 +241,13 @@ const tokens = (s: string) =>
 /**
  * The original role each rewritten role came from, by the words of its title and company (heading lines
  * count double when ranking). A match needs at least two distinct words in common, so a shared city alone
- * ("Pune") never pairs two different jobs; each original role is used once. -1 when nothing matches.
+ * ("Pune") never pairs two different jobs; each original role is used once. Roles still unpaired after
+ * that are paired in order when as many rewritten as original roles are left (the rewrite keeps one
+ * "###" per original role, in the same order). -1 only when no original role is left for it.
  */
 export function matchRoles(rewritten: Role[], original: Role[]): number[] {
   const used = new Set<number>();
-  return rewritten.map((r) => {
+  const out = rewritten.map((r) => {
     const want = [...new Set(tokens(r.heading))];
     const pick = original
       .map((o, i) => {
@@ -226,4 +262,31 @@ export function matchRoles(rewritten: Role[], original: Role[]): number[] {
     used.add(pick.i);
     return pick.i;
   });
+  const leftRewritten = out.map((v, i) => (v < 0 ? i : -1)).filter((i) => i >= 0);
+  const leftOriginal = original.map((_, i) => i).filter((i) => !used.has(i));
+  if (leftRewritten.length && leftRewritten.length === leftOriginal.length) leftRewritten.forEach((ri, k) => (out[ri] = leftOriginal[k]));
+  return out;
+}
+
+/** A skills list's lines as skill names: bullets, commas and " — why" notes taken off. */
+const skillNames = (text: string) =>
+  splitSkills(
+    text
+      .split("\n")
+      .map((l) => l.replace(/^\s*([-*•]|\d+[.)])\s+/, "").replace(/\s+[—–-]\s+.*$/, "").replace(/\s*\((?:mentioned|in)\b.*?\)/gi, ""))
+      .join("\n"),
+  );
+
+/** The rewritten Skills section in two: the person's own skills ("Verified Skills", older results: "From your
+ *  profile") and the "Missing / Suggested Skills" (older: "Suggested Additions") that must never count as theirs. */
+export function draftSkills(md: string): { verified: string[]; suggested: string[] } {
+  const text = section(md.replace(/\r\n?/g, "\n"), "Skills");
+  const parts = text.split(/^(?=###\s)/m);
+  const isSuggested = (p: string) => /^###\s+\**\s*(missing|suggest)/i.test(p);
+  const isVerified = (p: string) => /^###\s+\**\s*(verified|from your profile)/i.test(p);
+  const body = (p: string) => p.replace(/^###[^\n]*\n?/, "");
+  const verified = parts.filter(isVerified).map(body);
+  // No "Verified" heading: whatever is not under a suggested heading is theirs.
+  const own = verified.length ? verified : parts.filter((p) => !isSuggested(p)).map((p) => (/^###\s/.test(p) ? body(p) : p));
+  return { verified: skillNames(own.join("\n")), suggested: skillNames(parts.filter(isSuggested).map(body).join("\n")) };
 }

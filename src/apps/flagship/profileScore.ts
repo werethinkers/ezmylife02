@@ -10,9 +10,8 @@
  * The score made at generation is also sent to the AI, which must use these exact numbers (see the
  * LinkedIn Profile Makeover prompt in scripts/flagship/data/careers.mjs).
  */
-import { normalise, type KeywordMatch } from "./keywordMatch";
-import { LIMITS, parseOriginalProfile, parseRewritten, splitSkills, type Role } from "./linkedinSections";
-import { section, subsection } from "./linkedin";
+import { keywordMatch, normalise, type KeywordMatch } from "./keywordMatch";
+import { LIMITS, draftSkills, parseOriginalProfile, parseRewritten, type Role } from "./linkedinSections";
 
 export interface ProfileParts {
   headline?: string;
@@ -55,13 +54,14 @@ const ACTION = new Set(
 );
 
 /** The checker's dictionary terms (skills, tools, domains) a text uses: a rough measure of keyword range. */
-function keywordRange(text: string): number {
+function keywordRange(text: string, verifyIn?: string): number {
   const n = normalise(text);
+  const v = verifyIn === undefined ? null : normalise(verifyIn);
   const terms = ["python", "sql", "excel", "java", "react", "aws", "jira", "figma", "tableau", "power bi", "payment", "upi", "fintech", "saa", "b2b", "b2c", "seo", "crm",
     "salesforce", "agile", "scrum", "roadmap", "user research", "a/b testing", "analytic", "dashboard", "kpi", "okr", "stakeholder", "go to market", "product strategy",
     "machine learning", "data analysi", "marketing", "sale", "lending", "risk", "compliance", "budget", "forecast", "leadership", "mentor", "api", "cloud", "docker",
     "kubernete", "git", "linux", "javascript", "typescript", "node.js", "ux", "ui", "growth", "retention", "subscription", "e commerce", "operation", "recruitment"];
-  return terms.filter((t) => n.includes(` ${t}`)).length;
+  return terms.filter((t) => n.includes(` ${t}`) && (!v || v.includes(` ${t}`))).length;
 }
 
 /** Bullet lines of a role (or its sentences, when it has no bullets), without its title and dates. */
@@ -91,7 +91,9 @@ function area(key: AreaKey, label: string): ScoreArea & { add: (pts: number, of:
 }
 
 /** One score out of 100 for a profile, with the four areas and the quick wins worth the most points. */
-export function scoreProfile(p: ProfileParts, match?: KeywordMatch | null): ProfileScore {
+export function scoreProfile(p: ProfileParts, matchIn?: KeywordMatch | null, opts: { verifyIn?: string } = {}): ProfileScore {
+  // A job-post match with too little to go on scores as if no posts were given.
+  const match = matchIn && !matchIn.tooFew && matchIn.percent !== null ? matchIn : null;
   // Headline (25)
   const h = area("headline", "Headline");
   const head = (p.headline ?? "").trim();
@@ -141,11 +143,11 @@ export function scoreProfile(p: ProfileParts, match?: KeywordMatch | null): Prof
   const n = p.skills.length;
   if (match) {
     sk.add(n >= 10 ? 10 : n >= 5 ? 6 : n ? 3 : 0, 10, `${n} skills listed`, "List at least 10 skills you really have.");
-    const mPts = Math.round((15 * match.percent) / 100);
+    const mPts = Math.round((15 * (match.percent ?? 0)) / 100);
     sk.add(mPts, 15, `${match.percent}% job-post keyword match`, match.missing.length ? `Add the job-post keywords you genuinely have (e.g. ${match.missing.slice(0, 3).map((k) => k.name).join(", ")}).` : undefined);
   } else {
     sk.add(n >= 15 ? 15 : n >= 10 ? 12 : n >= 5 ? 8 : n ? 4 : 0, 15, `${n} skills listed`, "List up to 15 skills you really have (LinkedIn shows your top ones).");
-    const range = keywordRange([p.headline, p.about, ...p.roles.map((r) => r.text), ...p.skills].filter(Boolean).join("\n"));
+    const range = keywordRange([p.headline, p.about, ...p.roles.map((r) => r.text), ...p.skills].filter(Boolean).join("\n"), opts.verifyIn);
     sk.add(range >= 12 ? 10 : range >= 8 ? 7 : range >= 4 ? 4 : range ? 2 : 0, 10, `${range} distinct skill/domain keywords`, "Use the skills and domain words recruiters search for across your profile.");
   }
 
@@ -163,13 +165,23 @@ export function partsFromText(text: string): ProfileParts {
   return { headline: o?.headline, about: o?.about, roles: o?.roles ?? [], skills: o?.skills ?? [] };
 }
 
-/** The rewritten draft in a makeover result: the first headline option, About, Experience, and the
- *  skills from the person's own profile (never the "Suggested Additions"). */
+/** The rewritten draft in a makeover result: the first headline option, About, Experience, and only the
+ *  "Verified Skills" (never the "Missing / Suggested Skills"). */
 export function partsFromDraft(md: string): ProfileParts {
   const r = parseRewritten(md);
-  const skillsText = section(md, "Skills");
-  const own = subsection(skillsText, "From your profile") || skillsText.split(/^###\s+Suggested/m)[0];
-  return { headline: r.headlines[0], about: r.about, roles: r.roles, skills: splitSkills(own) };
+  return { headline: r.headlines[0], about: r.about, roles: r.roles, skills: draftSkills(md).verified };
+}
+
+/**
+ * "Check again" on a rewritten draft, honestly: the draft's "Missing / Suggested Skills" never count, and
+ * when the original profile is known a keyword or skill term counts only if the original has it too, so a
+ * rewrite that slips a suggested tool into About ("…used in my projects") earns nothing for it.
+ */
+export function scoreDraft(md: string, jobPosts: string[], originalText?: string): { score: ProfileScore; match: KeywordMatch | null; parts: ProfileParts } {
+  const parts = partsFromDraft(md);
+  const verifyIn = originalText?.trim() ? originalText : undefined;
+  const match = keywordMatch(jobPosts, partsText(parts), { alsoIn: verifyIn, exclude: draftSkills(md).suggested });
+  return { score: scoreProfile(parts, match, { verifyIn }), match, parts };
 }
 
 /** The text of a profile's parts, for keyword matching. */

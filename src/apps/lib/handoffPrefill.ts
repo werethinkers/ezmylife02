@@ -5,7 +5,8 @@
  */
 import type { Field } from "../types";
 import type { Handoff } from "./handoff";
-import { LINKEDIN_APP, items, profileHeadline, profileName, section, subsection } from "../flagship/linkedin";
+import { LINKEDIN_APP, items, profileHeadline, profileName, section } from "../flagship/linkedin";
+import { draftSkills } from "../flagship/linkedinSections";
 
 export interface Prefill {
   /** Form values by field key: only keys the destination has, and only valid options for selects. */
@@ -50,12 +51,8 @@ function readLinkedIn(h: Handoff) {
   const firstRole = section(result, "Experience rewrites").match(/^###\s+(.+)$/m)?.[1].replace(/\*\*/g, "").trim();
   // "Product Manager at Kiranpay Technologies | Payments and UPI" → "Product Manager at Kiranpay Technologies".
   const profession = (headline?.split("|")[0] ?? firstRole?.split(/\s[—–-]\s|,\s(?=[A-Z][a-z]+\s*\()/)[0] ?? "").trim();
-  const skillsText = section(result, "Skills");
-  const skills = items(subsection(skillsText, "From your profile") || skillsText.split(/^###\s+Suggested/m)[0])
-    .flatMap((s) => s.split(/,\s*/))
-    .map((s) => s.trim())
-    .filter(Boolean)
-    .slice(0, 15);
+  // Only the person's own skills ("Verified Skills"), never the "Missing / Suggested Skills".
+  const skills = draftSkills(result).verified.slice(0, 15);
   return {
     profile,
     goal,

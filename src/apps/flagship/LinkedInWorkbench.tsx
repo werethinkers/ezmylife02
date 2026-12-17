@@ -4,7 +4,8 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { copyTextToClipboard } from "../lib/clipboard";
-import { LIMITS, charCount, matchRoles, parseOriginalProfile, parseRewritten, placeholders } from "./linkedinSections";
+import { LIMITS, charCount, draftSkills, matchRoles, parseOriginalProfile, parseRewritten, placeholders } from "./linkedinSections";
+import { normalise } from "./keywordMatch";
 
 /*
  * LinkedIn Profile Makeover's paste-ready view: Headline, About and each Experience role as
@@ -57,14 +58,20 @@ function CharCount({ text, limit }: { text: string; limit: number }) {
   );
 }
 
-/** A rewritten part: the text, its count against LinkedIn's limit, gaps still to fill, and Copy. */
-function Rewrite({ text, limit, what }: { text: string; limit: number; what: string }) {
+/** A rewritten part: the text, its count against LinkedIn's limit, gaps still to fill, and Copy. `unverified`:
+ *  suggested skills it names that the original profile doesn't have, flagged so they are taken out before pasting. */
+function Rewrite({ text, limit, what, unverified = [] }: { text: string; limit?: number; what: string; unverified?: string[] }) {
   const gaps = placeholders(text);
   return (
     <div className="rounded-lg border-2 border-ink bg-white p-3 text-zinc-900">
       <p className="whitespace-pre-wrap text-sm leading-relaxed [overflow-wrap:anywhere]">{text}</p>
+      {unverified.length > 0 && (
+        <p className="mt-2 rounded-md border border-[#991B1B] bg-[#FEE2E2] px-2 py-1 text-xs font-semibold text-[#991B1B]">
+          Mentions {unverified.join(", ")}, which {unverified.length === 1 ? "isn't" : "aren't"} in your original profile. Take {unverified.length === 1 ? "it" : "them"} out before pasting, unless you really have {unverified.length === 1 ? "it" : "them"}.
+        </p>
+      )}
       <div className="mt-2 flex flex-wrap items-center gap-1.5">
-        <CharCount text={text} limit={limit} />
+        {limit !== undefined && <CharCount text={text} limit={limit} />}
         {gaps > 0 && (
           <span className="rounded-md border border-[#92400E] bg-[#FEF3C7] px-1.5 py-0.5 text-[11px] font-semibold text-[#92400E]">
             {gaps} [add …] to fill before pasting
@@ -125,6 +132,16 @@ export function LinkedInWorkbench({ text, sourceText }: { text: string; sourceTe
   const after = useMemo(() => parseRewritten(text), [text]);
   const before = useMemo(() => parseOriginalProfile(sourceText), [sourceText]);
   const matched = useMemo(() => matchRoles(after.roles, before?.roles ?? []), [after.roles, before]);
+  const skills = useMemo(() => draftSkills(text), [text]);
+  // Suggested skills a rewrite names that the original doesn't: the model was told never to, this catches it if it does.
+  const unverifiedIn = useMemo(() => {
+    const orig = normalise(sourceText ?? "");
+    const terms = skills.suggested.map((x) => ({ name: x, n: normalise(x).trim() })).filter((t) => t.n);
+    return (part: string) => {
+      const p = normalise(part);
+      return terms.filter((t) => p.includes(` ${t.n} `) && !orig.includes(` ${t.n} `)).map((t) => t.name);
+    };
+  }, [skills.suggested, sourceText]);
   if (!after.headlines.length && !after.about && !after.roles.length) return null;
   // Uploaded files are not kept, so a reopened result may have no original to compare with.
   const missing = before ? "Not included in original profile" : "Your original isn't saved with this result (uploaded files aren't stored). Add your profile again to compare.";
@@ -138,20 +155,32 @@ export function LinkedInWorkbench({ text, sourceText }: { text: string; sourceTe
         {after.headlines.length > 0 && (
           <Compare title="Headline" before={before?.headline} missing={missing}>
             {after.headlines.map((h, i) => (
-              <Rewrite key={i} text={h} limit={LIMITS.headline} what={`headline option ${i + 1}`} />
+              <Rewrite key={i} text={h} limit={LIMITS.headline} what={`headline option ${i + 1}`} unverified={unverifiedIn(h)} />
             ))}
           </Compare>
         )}
         {after.about && (
           <Compare title="About" before={before?.about} missing={missing}>
-            <Rewrite text={after.about} limit={LIMITS.about} what="About section" />
+            <Rewrite text={after.about} limit={LIMITS.about} what="About section" unverified={unverifiedIn(after.about)} />
           </Compare>
         )}
         {after.roles.map((r, i) => (
           <Compare key={`${r.heading}-${i}`} title={`Experience · ${r.heading}`} before={matched[i] >= 0 ? before?.roles[matched[i]].text : undefined} missing={missing}>
-            <Rewrite text={r.text} limit={LIMITS.role} what={`description for ${r.heading}`} />
+            <Rewrite text={r.text} limit={LIMITS.role} what={`description for ${r.heading}`} unverified={unverifiedIn(r.text)} />
           </Compare>
         ))}
+        {(skills.verified.length > 0 || skills.suggested.length > 0) && (
+          <Compare title="Skills" before={before?.skills.length ? before.skills.join(", ") : undefined} missing={missing}>
+            {skills.verified.length > 0 && <Rewrite text={skills.verified.join(", ")} what="verified skills" />}
+            {skills.suggested.length > 0 && (
+              <div className="rounded-lg border-2 border-dashed border-ink/40 bg-sand p-3 text-sm text-zinc-900">
+                <p className="font-bold">Missing / Suggested Skills: not copied</p>
+                <p className="mt-0.5 text-xs text-zinc-700">Learn these or add them to LinkedIn only if they're really true for you.</p>
+                <p className="mt-1.5 [overflow-wrap:anywhere]">{skills.suggested.join(", ")}</p>
+              </div>
+            )}
+          </Compare>
+        )}
       </div>
     </div>
   );
