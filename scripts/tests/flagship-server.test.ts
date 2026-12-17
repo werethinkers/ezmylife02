@@ -155,6 +155,21 @@ async function main() {
   const url = await image("x");
   check("9 gateway ok -> no Gemini call", url === IMG && !calls.some((c) => c.url.includes("googleapis")), calls.map((c) => c.url));
 
+  // 9b. A network error never writes the Gemini key into the logs.
+  const logged: string[] = [];
+  console.error = (...a: unknown[]) => void logged.push(a.map(String).join(" "));
+  const realFetch = globalThis.fetch;
+  world = { gateway: [{ status: 500, body: "oops" }], gemini: [geminiNoQuota], signedIn: true };
+  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const u = String(input);
+    if (u.includes("googleapis")) throw new TypeError(`error sending request for url (${u})`);
+    return realFetch(input, init);
+  }) as typeof fetch;
+  try { await image("x"); } catch { /* expected */ }
+  globalThis.fetch = realFetch;
+  console.error = () => undefined;
+  check("9b key hidden in logs", logged.some((l) => l.includes("key=[hidden]")) && !logged.some((l) => l.includes("gemini-key-1")), logged);
+
   // 10. Pure helpers.
   check("10a reads Gemini retryDelay", readRefusal(429, null, JSON.stringify(geminiNoQuota.body)).retryAfter === 37);
   check("10b reads limit: 0", readRefusal(429, null, JSON.stringify(geminiNoQuota.body)).noQuota === true);

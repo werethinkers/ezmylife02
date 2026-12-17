@@ -11,6 +11,9 @@ const GATEWAY = "https://ai.gateway.lovable.dev/v1/chat/completions";
 const GEMINI = "https://generativelanguage.googleapis.com/v1beta/models";
 /** Longest an image may take in all, across every provider (the platform stops a function at 150 s). */
 const IMAGE_BUDGET_MS = 110_000;
+/** An error as text for the logs, with any API key taken out (Deno's fetch errors include the URL, and our
+ *  Gemini URLs carry ?key=…). */
+const safeError = (e: unknown) => String(e).replace(/([?&]key=)[^&\s)"']+/gi, "$1[hidden]").slice(0, 300);
 /** A provider that asks us to wait this long or less is tried once more before giving up. */
 const SHORT_WAIT_S = 8;
 
@@ -117,7 +120,7 @@ export async function chat(messages: ChatMessage[], opts: ChatOptions = {}): Pro
         refusals.push(readRefusal(r.status, r.headers.get("retry-after"), text));
       }
     } catch (e) {
-      console.error(`[chat] gateway request error: ${String(e).slice(0, 300)}`);
+      console.error(`[chat] gateway request error: ${safeError(e)}`);
       refusals.push({ status: 0 });
     }
   }
@@ -159,7 +162,7 @@ export async function chat(messages: ChatMessage[], opts: ChatOptions = {}): Pro
         refusals.push(readRefusal(r.status, r.headers.get("retry-after"), text));
       }
     } catch (e) {
-      console.error(`[chat] Gemini request error: ${String(e).slice(0, 300)}`);
+      console.error(`[chat] Gemini request error: ${safeError(e)}`);
       refusals.push({ status: 0 });
     }
   }
@@ -242,7 +245,7 @@ export async function image(prompt: string, inputImages: string[] = [], model = 
       // 402 = the gateway's own AI credits are used up: not a busy moment, retrying won't help.
       refusals.push(r.status === 402 ? { status: 402, noQuota: true } : readRefusal(r.status, r.headers.get("retry-after"), text));
     } catch (e) {
-      console.error(`[image] gateway request error: ${String(e).slice(0, 300)}`);
+      console.error(`[image] gateway request error: ${safeError(e)}`);
       refusals.push({ status: 0, timeout: timedOut(e) });
     }
     return null;
@@ -287,7 +290,7 @@ export async function image(prompt: string, inputImages: string[] = [], model = 
       data = await r.json();
     } catch (e) {
       if (e instanceof ModelError) throw e;
-      console.error(`[image] Gemini request error: ${String(e).slice(0, 300)}`);
+      console.error(`[image] Gemini request error: ${safeError(e)}`);
       refusals.push({ status: 0, timeout: timedOut(e) });
       continue; // network error etc. on this key: try the next one
     }
