@@ -27,6 +27,7 @@ import { prefillFrom } from "../lib/handoffPrefill";
 import { JobPostMatch } from "../flagship/JobPostMatch";
 import { keywordMatch } from "../flagship/keywordMatch";
 import { partsFromText, scoreProfile } from "../flagship/profileScore";
+import { profileDetail } from "../flagship/linkedinSections";
 
 interface Item {
   name: string;
@@ -110,6 +111,9 @@ export default function AnalyseApp({ toolId, def }: { toolId: string; def: Analy
   const [jobPosts, setJobPosts] = useState<string[]>(EMPTY_POSTS);
   // LinkedIn Profile Makeover: the exact profile text a result made in this visit was scored from.
   const [madeFrom, setMadeFrom] = useState<{ id: string; text: string } | null>(null);
+  // "Very little detail" warning, and whether the person chose to continue anyway (asked again if the profile changes).
+  const [thinWarn, setThinWarn] = useState(false);
+  const [thinOk, setThinOk] = useState(false);
   const formats = acceptedFormats(kinds);
 
   const addFiles = async (files: FileList | null) => {
@@ -190,6 +194,10 @@ export default function AnalyseApp({ toolId, def }: { toolId: string; def: Analy
   const textItems = items.filter((i) => i.kind === "text");
   // The profile as text (pasted, or read from PDFs / .txt files): what the keyword match and the checker read.
   const profileSourceText = [pasted.trim(), ...textItems.map((i) => i.data)].filter(Boolean).join("\n\n");
+  useEffect(() => {
+    setThinWarn(false);
+    setThinOk(false);
+  }, [profileSourceText]);
   const context = () => {
     const parts = [...textItems.map((i) => `### ${i.name}\n${i.data}`), pasted.trim() ? `### Pasted text\n${pasted.trim()}` : ""].filter(Boolean);
     if (!parts.length) return undefined;
@@ -222,11 +230,17 @@ export default function AnalyseApp({ toolId, def }: { toolId: string; def: Analy
     };
   };
 
-  const run = async (instruction?: string) => {
+  const run = async (instruction?: string, thinConfirmed = false) => {
     if (hasBadAmounts) return toast.error("Fix the amounts marked in red first.");
-    const miss = missingFields(def.fields, values);
-    if (miss.length) return toast.error(`Please fill: ${miss.map((f) => f.label).join(", ")}`);
-    if (def.upload.required && !hasInput) return toast.error(`Add ${def.upload.label.toLowerCase()} first.`);
+    // Everything missing in one message ("Please add: Your LinkedIn profile, Goal"), not one at a time.
+    const miss = [...(def.upload.required && !hasInput ? [def.upload.label] : []), ...missingFields(def.fields, values).map((f) => f.label)];
+    if (miss.length) return toast.error(`Please add: ${miss.join(", ")}`);
+    // LinkedIn Profile Makeover: a profile with no About and no experience gets a warning before any credits are spent.
+    if (toolId === LINKEDIN_APP && !instruction && !thinOk && !thinConfirmed && profileSourceText.trim() && profileDetail(profileSourceText).thin) {
+      setThinWarn(true);
+      return;
+    }
+    setThinWarn(false);
     setBusy(instruction ? "refine" : "final");
     try {
       // The tax planner also sends the engine's own reading of the form; the server cross-checks it.
@@ -271,6 +285,9 @@ export default function AnalyseApp({ toolId, def }: { toolId: string; def: Analy
     const saved = (r.history.find((h) => h.id === r.activeId)?.inputs as Record<string, unknown> | undefined)?.[SAVED_INPUT] as SavedInput | undefined;
     return saved?.complete ? saved.pasted : undefined;
   };
+
+  const runRef = useRef(run);
+  runRef.current = run;
 
   const openSaved = (h: HistoryItem, quiet = false) => {
     r.open(h);
@@ -429,6 +446,43 @@ export default function AnalyseApp({ toolId, def }: { toolId: string; def: Analy
                 {def.optionalBlock.hint && <p className="mb-3 text-xs text-muted-foreground">{def.optionalBlock.hint}</p>}
                 <FieldGrid toolId={toolId} fields={blockFields} values={values} onChange={setValues} disabled={!!busy} errors={badAmounts} />
               </fieldset>
+            )}
+            {thinWarn && (
+              <div role="alert" className="mt-5 rounded-xl border-2 border-[#92400E] bg-[#FEF3C7] p-3 text-sm text-[#78350F]">
+                <p className="font-bold">Your profile has very little detail.</p>
+                <p className="mt-1">
+                  We found no About section and no work experience. The makeover only rewrites what you give it, so it won't write any experience for you
+                  and the result will be short. Paste your full profile (or your LinkedIn PDF) for a much better makeover.
+                </p>
+                <div className="mt-2.5 flex flex-wrap gap-2">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => {
+                      setThinWarn(false);
+                      const box = document.getElementById(`${toolId}-paste`);
+                      box?.scrollIntoView({ block: "center", behavior: "smooth" });
+                      box?.focus();
+                    }}
+                  >
+                    Add more detail
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    disabled={!!busy}
+                    onClick={() => {
+                      setThinOk(true);
+                      setThinWarn(false);
+                      // Run with the choice already made (state updates land after this click).
+                      void runRef.current?.(undefined, true);
+                    }}
+                  >
+                    Continue anyway · {def.credits} credits
+                  </Button>
+                </div>
+              </div>
             )}
             <div className="mt-5 flex flex-wrap items-center gap-2">
               <Button type="submit" className="gap-2" disabled={!!busy || !!reading || hasBadAmounts}>

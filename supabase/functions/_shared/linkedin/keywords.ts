@@ -32,6 +32,9 @@ export interface KeywordMatch {
   tooFew: boolean;
   matched: Keyword[];
   missing: Keyword[];
+  /** Requirements a post lists that can't be read as a keyword ("5+ years of teaching in a CBSE school"): shown as
+   *  "check these yourself" and counted as not matched, so the percentage never leaves them out. */
+  unread: { text: string; posts: number }[];
 }
 
 export interface MatchOptions {
@@ -129,6 +132,37 @@ function mentionedByName(raw: string, name: string): boolean {
   return false;
 }
 
+/** Tools whose name is also an everyday English word ("excel at", "react quickly", "Swift action", "spark ideas"). */
+const ENGLISH_WORDS = new Set(["excel", "react", "swift", "spark", "spring", "express", "flask", "ruby", "oracle", "rails", "angular", "helm", "jest", "dart", "postman", "hive", "go"]);
+/** Words after a tool's name that show it is the tool ("Excel skills", "React developer", "Spark jobs"). */
+const TOOL_CONTEXT =
+  /^(?:skills?|developers?|development|programming|engineers?|experience|knowledge|proficiency|expertise|apps?|applications?|code|framework|library|libraries|sheets?|spreadsheets?|formulas?|macros|vba|pivot|dashboards?|hooks|components?|models?|reports?|queries|jobs|streaming|data|pipelines?|ui|ios|certification|certified|stack|projects?)\b/i;
+
+/**
+ * An everyday word that is also a tool ("Excel", "React", "Swift") counts only when written as the tool: with its
+ * capital and then a list mark, the end of the phrase or a word like "skills" or "developer" ("Advanced Excel skills",
+ * "React, Node.js", "proficient in Excel."), or in lower case only inside a list ("Skills: excel, tally").
+ * Never "excel at", "react quickly to incidents" or "Swift action".
+ */
+export function namedAsTool(raw: string, name: string): boolean {
+  for (const m of raw.matchAll(new RegExp(`\\b${name}\\b`, "gi"))) {
+    const at = m.index ?? 0;
+    const before = raw.slice(0, at);
+    const after = raw.slice(at + m[0].length);
+    const next = after.match(/^[ \t]+([A-Za-z][\w.+#-]*)/)?.[1] ?? "";
+    // Part of a longer tool name ("React Native", "Spring Boot"): that tool is counted instead.
+    if (next && TERMS.some((t) => t.name.toLowerCase() !== name.toLowerCase() && t.forms.includes(normalise(`${name} ${next}`).trim()))) continue;
+    const listAfter = /^[ \t]*(?:$|[,;)|•·/]|\.(?:\s|$)|\n)/.test(after) || /^[ \t]+(?:and|or|&)[ \t]+\S/.test(after);
+    const listBefore = /(?:^|[,;:(|•·/\n]|\b(?:and|or|&))[ \t]*$/i.test(before);
+    if (m[0] === name) {
+      const sentenceStart = !before.trim() || /[.!?]\s*$|\n\s*$/.test(before);
+      if (listAfter && (!sentenceStart || listBefore || /^[ \t]*[,;/|]/.test(after))) return true;
+      if (TOOL_CONTEXT.test(after.trimStart())) return true;
+    } else if (listBefore && listAfter) return true;
+  }
+  return false;
+}
+
 interface Term {
   name: string;
   forms: string[];
@@ -143,10 +177,20 @@ const SHORT = (name: string, alias?: RegExp): Term => ({
   inPost: (raw) => (alias ? alias.test(raw) : false) || nameIn(name).test(raw),
   inProfile: (raw) => (alias ? alias.test(raw) : false) || mentionedByName(raw, name),
 });
+/** A dictionary term; a variant that is also an English word ("react") is found only when written as the tool. */
+function dictTerm([name, ...alts]: [string, ...string[]]): Term {
+  const forms = [...new Set([name, ...alts].map((f) => normalise(f).trim()))].filter(Boolean);
+  const english = forms.filter((f) => ENGLISH_WORDS.has(f));
+  if (!english.length) return { name, forms };
+  const plain = forms.filter((f) => !ENGLISH_WORDS.has(f));
+  const display = (f: string) => ([name, ...alts].find((x) => x.toLowerCase() === f) ?? f.charAt(0).toUpperCase() + f.slice(1));
+  const test = (raw: string) => plain.some((f) => has(normalise(raw), f)) || english.some((f) => namedAsTool(raw, display(f)));
+  return { name, forms, inPost: test, inProfile: test };
+}
 /** The taxonomy, longest form first: a longer term ("REST APIs", "SQL Server") claims its words before a shorter one
  *  inside it ("APIs", "SQL") can. */
 export const TERMS: Term[] = [
-  ...DICTIONARY.map(([name, ...alts]) => ({ name, forms: [...new Set([name, ...alts].map((f) => normalise(f).trim()))].filter(Boolean) })),
+  ...DICTIONARY.map(dictTerm),
   SHORT("Go", /\bgolang\b/i),
   SHORT("C"),
   SHORT("R"),
@@ -191,18 +235,104 @@ const PLACES = new Set(
 /** Requirement wording in front of a skill in a list item ("Must have Go", "scale REST APIs", "proficient in SQL"). */
 const LEAD_IN =
   /^(?:(?:must[- ]have|nice[- ]to[- ]have|good[- ]to[- ]have|required|preferred|bonus|plus|strong|solid|good|excellent|deep|proven|hands[- ]on|working|basic|advanced|expert|proficient|proficiency|experience[d]?|knowledge|expertise|familiarity|exposure|understanding|ability|scale|scaling|build|building|design|designing|develop|developing|maintain|maintaining|use|using|run|running|write|writing|own|owning|ship|shipping|with|in|of|on|to|and|at|a|an|the)\s+)+/i;
-/** …and after it ("Kafka is a plus", "SQL (must)", "Docker experience"). */
-const LEAD_OUT = /\s+(?:is|are)\s+(?:a\s+)?(?:plus|preferred|bonus|must|nice to have|good to have)\b.*$|\s*\(.*?\)\s*$|\s+(?:etc|experience|skills?|knowledge|expertise)\.?$/i;
+/** …and after it ("Kafka is a plus", "SQL (must)", "Docker experience", "SQL databases"). */
+const LEAD_OUT =
+  /\s+(?:is|are)\s+(?:a\s+)?(?:plus|preferred|bonus|must|nice to have|good to have)\b.*$|\s*\(.*?\)\s*$|\s+(?:etc|experience|skills?|knowledge|expertise|databases?|tools|systems|frameworks?|platforms?|concepts|fundamentals|basics|principles)\.?$/i;
 /** A name a recruiter would search for on its own: capitalised, mixed case, an acronym or with tech marks. */
 const looksLikeName = (w: string) => /^[A-Z][A-Za-z0-9.+#-]*$|^[a-z]+[A-Z][A-Za-z0-9]*$|[+#]|^\.[a-z]/.test(w) && !PLAIN.has(w.toLowerCase()) && !FILLER.has(w.toLowerCase()) && !PLACES.has(w.toLowerCase());
 
-/** Words of a post with every taxonomy match blanked out, longest first, and the terms found (strict for short names). */
-function taxonomyIn(raw: string): { terms: Term[]; rest: string } {
+/** "no", "not", "never", "without", "don't"…: a clause that says what a job does NOT need. */
+const NEGATION = /\b(?:no|not|never|without|nor|neither|cannot|can't|don't|doesn't|won't|isn't|aren't|wasn't|needn't|shouldn't)\b|n['’]t\b/i;
+
+/** The post without the clauses that rule something out ("No Java experience required.", "We do not use PHP"),
+ *  so a tool named only to say it isn't needed never becomes a keyword. */
+export function withoutNegated(post: string): string {
+  return post
+    .split("\n")
+    .map((line) =>
+      (line.match(/(?:[^.!?;]|[.!?;](?![\s]|$))+(?:[.!?;]+|$)/g) ?? [line])
+        .map((sentence) =>
+          sentence
+            .split(",")
+            .filter((clause) => !NEGATION.test(clause))
+            .join(","),
+        )
+        .filter((sentence) => sentence.trim() && !/^[\s,]*$/.test(sentence))
+        .join(""),
+    )
+    .join("\n");
+}
+
+/** Labels that start a list of what the job needs, in any profession. */
+const REQ_LABEL =
+  /^\s*(?:[-*•]\s*)?\**\s*(?:(?:must[- ]haves?|must have|nice[- ]to[- ]haves?|good[- ]to[- ]have)\s*\**\s*[:\-–—]?\s*|(?:requirements?|required skills?|skills required|skills|key skills|core skills|key requirements|qualifications?|preferred qualifications|what you(?:['’]ll| will)? need|what we(?:['’]re| are) looking for|tech(?:nical)? stack|stack|tools(?: and technologies)?|technologies|competencies|eligibility)\s*\**\s*[:\-–—]\s*)(.*)$/i;
+
+/** One list item as a keyword: requirement wording off, then the item itself ("parent communication"). */
+const cleanItem = (part: string) =>
+  part
+    .replace(/∕/g, "/")
+    .replace(/^[\s"'“(*_]+|[\s"'”).!?*_:]+$/g, "")
+    .replace(LEAD_IN, "")
+    .replace(LEAD_OUT, "")
+    .replace(/[\s.]+$/, "")
+    .trim();
+
+const splitItems = (text: string) =>
+  text
+    .replace(/\b(a\/b|ci\/cd|ui\/ux|tcp\/ip)\b/gi, (m) => m.replace("/", "∕"))
+    .split(/\s*(?:,|;|\/|\||•|·|\band\b|\bor\b|\s&\s)\s*/)
+    .filter((p) => p.trim());
+
+/**
+ * What a post's requirement lists ask for, in any profession: the items after "Requirements:", "Skills:", "Must
+ * have", "Qualifications:" and the like, or in a bullet list under such a heading. An item that is a known skill
+ * ("REST APIs"), or made only of known skills ("kafka redis"), is left to the taxonomy so it is counted once, on its
+ * own. Any other item of up to four words is a keyword as written ("lesson planning", "CBSE curriculum"); a longer
+ * one, or one that starts with a number ("5+ years of teaching"), can't be read as a keyword and is reported.
+ */
+function requirementItems(post: string): { items: Map<string, string>; unread: string[] } {
+  const items = new Map<string, string>();
+  const unread: string[] = [];
+  const take = (text: string) => {
+    for (const part of splitItems(text)) {
+      const item = cleanItem(part);
+      if (!item || termFor(item)) continue;
+      const words = item.split(/\s+/);
+      if (words.every((w) => termFor(w) || FILLER.has(w.toLowerCase()) || PLAIN.has(w.toLowerCase()) || PLACES.has(w.toLowerCase()))) continue;
+      if (words.length <= 4 && item.length <= 40 && !/^\d/.test(item)) items.set(normalise(item).trim(), item.charAt(0).toUpperCase() + item.slice(1));
+      else unread.push(part.replace(/∕/g, "/").trim().replace(/[.;,]+$/, ""));
+    }
+  };
+  let inBlock = false;
+  for (const line of post.split("\n")) {
+    if (!line.trim()) {
+      inBlock = false;
+      continue;
+    }
+    for (const sentence of line.match(/(?:[^.!?]|[.!?](?![\s]|$))+(?:[.!?]+|$)/g) ?? [line]) {
+      const m = sentence.match(REQ_LABEL);
+      if (m) {
+        if (m[1].trim()) take(m[1]);
+        else inBlock = true;
+      } else if (inBlock && /^\s*(?:[-*•]|\d+[.)])\s+/.test(line)) {
+        take(sentence.replace(/^\s*(?:[-*•]|\d+[.)])\s+/, ""));
+      }
+    }
+    if (inBlock && !/^\s*(?:[-*•]|\d+[.)])\s+/.test(line) && !REQ_LABEL.test(line)) inBlock = false;
+  }
+  return { items, unread };
+}
+
+/** Words of a post with every claimed phrase blanked out, then the taxonomy terms found, longest first. */
+function taxonomyIn(raw: string, claimed: string[] = []): Term[] {
   let norm = normalise(raw);
+  for (const c of claimed) norm = norm.split(` ${c} `).join(" \u0000 ");
   const terms: Term[] = [];
   for (const t of TERMS) {
     if (t.inPost) {
-      if (t.inPost(raw)) terms.push(t);
+      // Short and everyday-word names are read from the text as written; skip any inside a claimed requirement.
+      const masked = claimed.reduce((r, c) => r.replace(new RegExp(c.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi"), " "), raw);
+      if (t.inPost(masked)) terms.push(t);
       continue;
     }
     const hit = t.forms.filter((f) => has(norm, f));
@@ -210,18 +340,19 @@ function taxonomyIn(raw: string): { terms: Term[]; rest: string } {
     terms.push(t);
     for (const f of hit) norm = norm.split(` ${f} `).join(" \u0000 ");
   }
-  return { terms, rest: norm };
+  return terms;
 }
 
 /** Acronyms (NPCI), compounds (CI/CD, UI/UX) and mixed-case tech names (gRPC, LiveView) the taxonomy doesn't know.
- *  An acronym that is part of a term already found ("REST" in "REST APIs", "CI" in "CI/CD") is not a keyword of its own. */
-function namedTerms(post: string, found: Term[]): Map<string, string> {
+ *  An acronym that is part of a term or requirement already found ("REST" in "REST APIs", "CBSE" in "CBSE
+ *  curriculum") is not a keyword of its own. */
+function namedTerms(post: string, found: Term[], claimed: string[]): Map<string, string> {
   const out = new Map<string, string>();
-  const claimed = new Set(found.flatMap((t) => t.forms.flatMap((f) => [f, ...f.split(/[\s/&]+/)])));
+  const taken = new Set([...found.flatMap((t) => t.forms.flatMap((f) => [f, ...f.split(/[\s/&]+/)])), ...claimed.flatMap((c) => [c, ...c.split(/\s+/)])]);
   const add = (w: string) => {
     const id = normalise(w).trim();
-    if (!id || claimed.has(id) || NOT_ACRONYM.has(w) || PLACES.has(w.toLowerCase()) || termFor(w)) return;
-    if (id.split(/[/&]/).every((part) => claimed.has(part))) return;
+    if (!id || taken.has(id) || NOT_ACRONYM.has(w) || PLACES.has(w.toLowerCase()) || termFor(w)) return;
+    if (id.split(/[/&]/).every((part) => taken.has(part))) return;
     out.set(id, w);
   };
   for (const m of post.matchAll(/\b[A-Z][A-Z0-9&]{1,6}(?:\/[A-Z][A-Z0-9&]{0,6})*\b/g)) add(m[0]);
@@ -230,37 +361,37 @@ function namedTerms(post: string, found: Term[]): Map<string, string> {
   return out;
 }
 
-/** The skills a post's lists spell out ("Requirements: Go, MySQL, gRPC, Rust, Jenkins") that the taxonomy doesn't
- *  know. Each item loses its requirement wording first; an item made of known skills ("kafka redis") adds nothing
- *  new (the taxonomy found them); anything else is kept only when it is one name-like word ("Rust", "LiveView"). */
-function listTerms(post: string): Map<string, string> {
+/** Name-like single words in an unlabelled list ("Elixir, Phoenix, LiveView"): plain prose lists ("Work with
+ *  engineering, design and risk teams") give nothing. */
+function proseListNames(post: string): Map<string, string> {
   const out = new Map<string, string>();
   for (const line of post.split(/\n|\.\s+/)) {
-    let seg = line.includes(":") ? line.slice(line.indexOf(":") + 1) : line;
-    // Keep one-thing slash terms (A/B, CI/CD) together while splitting the list on "/".
-    seg = seg.replace(/\b(a\/b|ci\/cd|ui\/ux|tcp\/ip)\b/gi, (m) => m.replace("/", "∕"));
-    const parts = seg.split(/\s*(?:,|;|\/|\||•|·|\band\b|\bor\b|\s&\s)\s*/).filter((p) => p.trim());
+    const seg = line.includes(":") ? line.slice(line.indexOf(":") + 1) : line;
+    const parts = splitItems(seg);
     if (parts.length < 3) continue;
     for (const part of parts) {
-      const item = part.replace(/∕/g, "/").replace(/^[\s"'“(]+|[\s"'”).!?]+$/g, "").replace(LEAD_IN, "").replace(LEAD_OUT, "").trim();
-      if (!item || /^\d/.test(item) || termFor(item)) continue;
-      const words = item.split(/\s+/);
-      // Every word a known skill (or filler): the taxonomy already has them, each on its own.
-      if (words.every((w) => termFor(w) || FILLER.has(w.toLowerCase()) || PLAIN.has(w.toLowerCase()))) continue;
-      if (words.length === 1 && item.length >= 2 && item.length <= 30 && looksLikeName(item)) out.set(normalise(item).trim(), item);
+      const item = cleanItem(part);
+      if (!item || /^\d/.test(item) || termFor(item) || item.includes(" ")) continue;
+      if (item.length >= 2 && item.length <= 30 && looksLikeName(item)) out.set(normalise(item).trim(), item);
     }
   }
   return out;
 }
 
-/** The keywords one job post asks for, as id → display name: taxonomy terms, then list items and named terms. */
-export function postKeywords(post: string): Map<string, { name: string; term?: Term }> {
-  const { terms } = taxonomyIn(post);
-  const out = new Map<string, { name: string; term?: Term }>();
-  for (const t of terms) out.set(t.forms[0], { name: t.name, term: t });
-  for (const [id, name] of [...listTerms(post), ...namedTerms(post, terms)]) if (!out.has(id)) out.set(id, { name });
-  return out;
+/** The keywords one job post asks for, as id → display name, and the requirements it lists that can't be read. */
+export function readPost(post: string): { keywords: Map<string, { name: string; term?: Term }>; unread: string[] } {
+  const text = withoutNegated(post);
+  const req = requirementItems(text);
+  const claimed = [...req.items.keys()];
+  const terms = taxonomyIn(text, claimed);
+  const keywords = new Map<string, { name: string; term?: Term }>();
+  for (const t of terms) keywords.set(t.forms[0], { name: t.name, term: t });
+  for (const [id, name] of [...req.items, ...proseListNames(text), ...namedTerms(text, terms, claimed)]) if (!keywords.has(id)) keywords.set(id, { name });
+  return { keywords, unread: req.unread };
 }
+
+/** The keywords one job post asks for, as id → display name. */
+export const postKeywords = (post: string) => readPost(post).keywords;
 
 /** The keywords 1–3 job posts ask for, matched against the profile text. Null when no post has text. */
 export function keywordMatch(jobPosts: string[], profileText: string, opts: MatchOptions = {}): KeywordMatch | null {
@@ -270,10 +401,16 @@ export function keywordMatch(jobPosts: string[], profileText: string, opts: Matc
   const also = opts.alsoIn !== undefined ? { raw: opts.alsoIn, norm: normalise(opts.alsoIn) } : null;
   const excluded = new Set((opts.exclude ?? []).map((x) => normalise(x.replace(/\s*\(.*?\)\s*/g, " ")).trim()).filter(Boolean));
   const keywords = new Map<string, { name: string; posts: number; term?: Term }>();
+  const unread = new Map<string, { text: string; posts: number }>();
   for (const p of posts) {
-    for (const [id, k] of postKeywords(p)) {
+    const read = readPost(p);
+    for (const [id, k] of read.keywords) {
       const had = keywords.get(id);
       keywords.set(id, { name: had?.name ?? k.name, term: k.term, posts: (had?.posts ?? 0) + 1 });
+    }
+    for (const u of new Set(read.unread)) {
+      const key = normalise(u).trim();
+      unread.set(key, { text: unread.get(key)?.text ?? u, posts: (unread.get(key)?.posts ?? 0) + 1 });
     }
   }
   const inText = (id: string, k: { name: string; term?: Term }, t: { raw: string; norm: string }) => (k.term ? hasSkill(t.raw, k.name, t.norm) : has(t.norm, id));
@@ -285,10 +422,12 @@ export function keywordMatch(jobPosts: string[], profileText: string, opts: Matc
     inProfile: inText(id, k, profile) && (!also || inText(id, k, also)) && !isExcluded(id, k),
   }));
   const rank = (a: Keyword, b: Keyword) => b.posts - a.posts || a.name.localeCompare(b.name);
-  const weight = (ks: Keyword[]) => ks.reduce((n, k) => n + k.posts, 0);
+  const weight = (ks: { posts: number }[]) => ks.reduce((n, k) => n + k.posts, 0);
   const matched = all.filter((k) => k.inProfile).sort(rank);
   const missing = all.filter((k) => !k.inProfile).sort(rank);
-  if (all.length < 2) return { posts: posts.length, percent: null, tooFew: true, matched, missing };
-  const raw = Math.round((weight(matched) / weight(all)) * 100);
-  return { posts: posts.length, percent: missing.length ? Math.min(raw, 99) : raw, tooFew: false, matched, missing };
+  const unreadList = [...unread.values()];
+  if (all.length < 2) return { posts: posts.length, percent: null, tooFew: true, matched, missing, unread: unreadList };
+  // Requirements that couldn't be read count as not matched: the percentage never quietly leaves them out.
+  const raw = Math.round((weight(matched) / (weight(all) + weight(unreadList))) * 100);
+  return { posts: posts.length, percent: missing.length || unreadList.length ? Math.min(raw, 99) : raw, tooFew: false, matched, missing, unread: unreadList };
 }

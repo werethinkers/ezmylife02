@@ -7,8 +7,8 @@ import { matchRoles, parseOriginalProfile, parseRewritten } from "./linkedinSect
 import { partsFromDraft, partsFromText, scoreDraft, scoreProfile } from "./profileScore";
 import { flagshipCareers } from "../defs/flagship-careers";
 import { parseScore } from "../output/score";
-import { draftSkills } from "./linkedinSections";
-import { postKeywords } from "./keywordMatch";
+import { draftSkills, profileDetail } from "./linkedinSections";
+import { hasSkill as hasSkillIn, postKeywords } from "./keywordMatch";
 import {
   IMPACT_LABELS,
   LINKEDIN_APP,
@@ -346,6 +346,102 @@ test("8c. durations count both end months, as LinkedIn does", () => {
   assert.equal(durationOf("2022 – Present", "2026-12-17")?.label, "about 4 years");
   assert.equal(durationOf("Intern (2023)", "2026-12-17"), null);
   assert.ok(factCheckMessages(LLM_5, SRC_5)[1].content.toString().includes("Software Engineer at Acme Payments (Mar 2024 – Present): 2 years 10 months so far"));
+});
+
+// ─── 9–13. QA round: any profession, notes, thin profiles, keyword spam, English words and "not required" ───
+
+const TEACHER_JD = "Requirements: lesson planning, classroom management, parent communication, phonics, CBSE curriculum, child safeguarding.";
+const TEACHER = "Priya Sharma\nPrimary Teacher\nSkills: lesson planning, parent communication";
+
+test("9. a teaching job: all 6 requirements read, lesson planning and parent communication matched", () => {
+  const m = keywordMatch([TEACHER_JD], TEACHER)!;
+  const all = names([...m.matched, ...m.missing]).map((n) => n.toLowerCase()).sort();
+  assert.deepEqual(all, ["cbse curriculum", "child safeguarding", "classroom management", "lesson planning", "parent communication", "phonics"]);
+  assert.deepEqual(names(m.matched).map((n) => n.toLowerCase()).sort(), ["lesson planning", "parent communication"]);
+  assert.equal(m.percent, 33);
+  assert.ok(!names([...m.matched, ...m.missing]).some((n) => n === "Communication" || n === "CBSE"), "no half-read words beside the full requirements");
+});
+
+test("9b. bullet lists under a heading, any profession; a requirement that can't be read is reported and counted", () => {
+  const nurse = keywordMatch(["Qualifications:\n- Patient care\n- IV administration\n- Wound dressing\n\nWe offer great benefits."], "Skills: patient care, wound dressing")!;
+  assert.deepEqual(names(nurse.missing), ["IV administration"]);
+  assert.equal(nurse.matched.length, 2);
+  const m = keywordMatch(["Requirements: lesson planning, phonics, 5+ years of teaching in a CBSE-affiliated primary school."], "Skills: lesson planning, phonics")!;
+  assert.deepEqual(m.unread.map((u) => u.text), ["5+ years of teaching in a CBSE-affiliated primary school"]);
+  assert.ok(m.percent !== null && m.percent < 100, `the unread requirement must count: ${m.percent}`);
+});
+
+test("10. a '*Note' line is never a skill, in the server's lists or in the Copy / save / 'Use in' list", () => {
+  const md = `# X
+## Skills
+### Verified Skills (from your profile — ready to add to LinkedIn)
+- Go
+- PostgreSQL
+*Note: these come from your profile.*
+_Tip: add them in this order._
+### Learn, or add only if true
+- Kafka
+Note — learn these before adding them.
+`;
+  const done = finalizeDeterministic(md, { ...SRC_5, profileText: "Ravi\nBackend Developer\nSkills: Go, PostgreSQL. Note: open to work." });
+  assert.deepEqual(done.verifiedSkills, ["Go", "PostgreSQL"]);
+  assert.deepEqual(done.suggestedSkills.map((x) => x.name), ["Kafka"]);
+  assert.deepEqual(draftSkills(md), { verified: ["Go", "PostgreSQL"], suggested: ["Kafka"] });
+  assert.ok(!/^- \*?Note/m.test(done.md.split("## Skills")[1]), "no note in the rebuilt skills lists");
+});
+
+const THIN = "Ravi Kumar\nBackend Developer\nSkills: Go, PostgreSQL";
+
+test("11. a thin profile (name, title, skills) gets no Experience section and is flagged before charging", () => {
+  assert.equal(profileDetail(THIN).thin, true);
+  const md = LLM_5.replace("## Experience rewrites", "## Experience rewrites\n### Backend Developer\n- Designed scalable Go services\n- Optimised PostgreSQL queries\n- Led code reviews\n### Old");
+  const done = finalizeDeterministic(md, { ...SRC_5, profileText: THIN });
+  assert.ok(!/## Experience rewrites/.test(done.md), "no Experience section");
+  assert.ok(!/Designed scalable Go services/.test(done.md));
+  const sample = (flagshipCareers[LINKEDIN_APP] as unknown as { upload: { sample: string } }).upload.sample;
+  assert.equal(profileDetail(sample).thin, false);
+  assert.ok(/## Experience rewrites/.test(finalizeDeterministic(LLM_5, SRC_5).md), "a profile with roles keeps it");
+  assert.equal(profileDetail("Ravi Kumar\nBackend Developer\nAbout: I build payment APIs in Go for small merchants and care about reliability.").thin, false, "an About is enough to go on");
+});
+
+const SPAM = `Ravi Kumar
+Python Developer | Python, SQL, AWS, Docker, Python, SQL
+About: Python, SQL, AWS, Docker, Kubernetes, React, Node.js, Python, SQL, AWS, Docker, Kubernetes, React, Node.js, Excel, Tableau, Power BI, Java, Python, SQL, AWS
+Experience
+Python Developer, Acme (2020 – Present)
+- Python, SQL, AWS, Docker, Kubernetes, 5 years, 100%
+- Python, SQL, AWS, Docker, Kubernetes, React, Node.js
+Skills: Python, SQL, AWS, Docker, Kubernetes, React, Node.js, Excel, Tableau, Power BI, Java, python, sql`;
+
+test("12. keyword spam scores low, repeats count once, junk scores 0, real profiles keep their score", () => {
+  const spam = scoreProfile(partsFromText(SPAM));
+  assert.ok(spam.total < 40, `spam scored ${spam.total}`);
+  assert.equal(spam.areas.find((a) => a.key === "experience")!.value, 0, "no experience points for keyword lines");
+  assert.equal(spam.areas.find((a) => a.key === "about")!.value, 0, "a keyword-list About earns nothing");
+  assert.equal(scoreProfile(partsFromText("asdf qwer zxcv uiop")).total, 0);
+  const once = scoreProfile({ roles: [], skills: ["Python", "SQL"] }).total;
+  assert.equal(scoreProfile({ roles: [], skills: ["Python", "python", "SQL", "sql", "Python"] }).total, once, "repeated skills count once");
+  const real = scoreProfile(partsFromText(PROFILE_5));
+  assert.ok(real.areas.find((a) => a.key === "experience")!.value > 0 && real.total > spam.total + 15, `real ${real.total} vs spam ${spam.total}`);
+});
+
+test("13. English words aren't tools: 'excel at', 'react quickly', 'Swift action' — but real mentions still count", () => {
+  const jd = (t: string) => [...postKeywords(t).values()].map((k) => k.name);
+  const english = jd("You excel at teamwork and react quickly to incidents. Swift action matters. Requirements: SQL, Tableau.");
+  for (const n of ["Excel", "React", "Swift"]) assert.ok(!english.includes(n), `${n} in ${english}`);
+  const real = jd("Advanced Excel skills. Stack: React, Node.js, Swift.");
+  for (const n of ["Excel", "React", "Swift"]) assert.ok(real.includes(n), `${n} missing from ${real}`);
+  assert.ok(jd("Skills: excel, tally, accounting").includes("Excel"), "lower case inside a list still counts");
+  assert.ok(hasSkillIn("Tools: Excel, Tally", "Excel") && !hasSkillIn("I excel at client work", "Excel"), "same rule on the profile side");
+  assert.ok(!jd("Requirements: React Native, Redux.").includes("React"), "React Native is counted as React Native only");
+});
+
+test("13b. 'No Java experience required. We do not use PHP.' never lists Java or PHP; 'not' only drops its own clause", () => {
+  const got = [...postKeywords("No Java experience required. We do not use PHP. Requirements: Python, SQL, Docker.").values()].map((k) => k.name);
+  assert.ok(!got.includes("Java") && !got.includes("PHP"), `got ${got}`);
+  assert.deepEqual(got.sort(), ["Docker", "Python", "SQL"]);
+  const m = keywordMatch(["Must have Go, not Java. Kafka isn't needed."], "Skills: Go")!;
+  assert.ok(names([...m.matched, ...m.missing]).includes("Go") && !names([...m.matched, ...m.missing]).some((n) => n === "Java" || n === "Kafka"));
 });
 
 (async () => {

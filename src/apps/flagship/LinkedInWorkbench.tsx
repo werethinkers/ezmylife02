@@ -208,13 +208,12 @@ export function LinkedInChecklist({ text, resultId }: { text: string; resultId?:
     () => [
       { id: "headline", title: "Update Headline", path: ["LinkedIn Profile", "Pencil icon (top right of intro card)", "Headline", "Paste & Save"] },
       { id: "about", title: "Update About", path: ["Profile", "About section", "Pencil icon (or Add profile section → Core → Add about)", "Paste & Save"] },
-      ...(roles.length
-        ? roles.map((r, i) => ({
-            id: `role-${i}-${r.heading.toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 40)}`,
-            title: `Update Experience: ${short(r.heading)}`,
-            path: ["Profile", "Experience", "Pencil icon on this role", "Description", "Paste & Save"],
-          }))
-        : [{ id: "roles", title: "Update Experience roles", path: ["Profile", "Experience", "Pencil icon on each role", "Description", "Paste & Save"] }]),
+      // One per rewritten role; none when the result has no Experience section (a profile with no work experience).
+      ...roles.map((r, i) => ({
+        id: `role-${i}-${r.heading.toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 40)}`,
+        title: `Update Experience: ${short(r.heading)}`,
+        path: ["Profile", "Experience", "Pencil icon on this role", "Description", "Paste & Save"],
+      })),
       { id: "skills", title: "Add Skills", path: ["Profile", "Skills section", "+ icon", "Add each verified skill"] },
       {
         id: "url",

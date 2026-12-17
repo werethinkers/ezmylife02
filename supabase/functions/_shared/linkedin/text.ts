@@ -41,6 +41,16 @@ export function subsection(text: string, start: string): string {
   return hit ? hit.replace(/^###[^\n]*\n?/, "") : "";
 }
 
+/** Removes one ## section (heading and body), found by the start of its heading. */
+export function removeSection(md: string, start: string): string {
+  const lines = md.split("\n");
+  const i = lines.findIndex((l) => new RegExp(`^##\\s+\\**${start}`, "i").test(l.trim()));
+  if (i < 0) return md;
+  const rest = lines.slice(i + 1);
+  const end = rest.findIndex((l) => /^##\s/.test(l.trim()));
+  return [...lines.slice(0, i), ...(end < 0 ? [] : rest.slice(end))].join("\n").replace(/\n{3,}/g, "\n\n");
+}
+
 /** Replaces the body of one ## section (found by the start of its heading), keeping the heading line.
  *  Returns the text unchanged when there is no such section. */
 export function replaceSection(md: string, start: string, body: string): string {

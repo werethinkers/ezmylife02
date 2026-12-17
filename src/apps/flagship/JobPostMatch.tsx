@@ -102,9 +102,12 @@ export function JobPostMatch({
           {filled > 0 && !profileText?.trim() && <p className="text-sm text-muted-foreground">Add your profile to see which of these keywords you already have.</p>}
 
           {match?.tooFew && (
-            <p className="border-t-2 border-foreground/10 pt-3 text-sm font-semibold" aria-live="polite">
-              Add more detail to the job post to match keywords: paste the full description, with the skills and tools it asks for.
-            </p>
+            <div className="border-t-2 border-foreground/10 pt-3 text-sm" aria-live="polite">
+              <p className="font-semibold">Add more detail to the job post to match keywords: paste the full description, with the skills and tools it asks for.</p>
+              {match.unread.length > 0 && (
+                <p className="mt-1.5 text-muted-foreground">Couldn't read as keywords: {match.unread.map((u) => `"${u.text}"`).join(", ")}.</p>
+              )}
+            </div>
           )}
 
           {match && !match.tooFew && match.percent !== null && (
@@ -161,6 +164,20 @@ export function JobPostMatch({
                 )}
                 {match.missing.length > 0 && <p className="mt-2 text-sm font-bold">Add only the skills you genuinely have.</p>}
               </div>
+
+              {match.unread.length > 0 && (
+                <div>
+                  <p className="mb-1.5 text-xs font-bold uppercase tracking-wide text-muted-foreground">Couldn't read as keywords ({match.unread.length}): check these yourself</p>
+                  <ul className="space-y-1 text-sm">
+                    {match.unread.map((u) => (
+                      <li key={u.text} className="rounded-md border border-dashed border-foreground/30 px-2 py-1 [overflow-wrap:anywhere]">
+                        {u.text}
+                      </li>
+                    ))}
+                  </ul>
+                  <p className="mt-1.5 text-xs text-muted-foreground">These count as not matched in the percentage above, so it never leaves them out.</p>
+                </div>
+              )}
             </div>
           )}
         </div>

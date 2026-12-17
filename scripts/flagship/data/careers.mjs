@@ -191,6 +191,8 @@ export const apps = [
       "Dates: the customer's details include today's date and the role durations the app worked out from the profile. Use them for every duration (a role that started in March 2024 is not \"over the past year\") and never write one that contradicts them.",
       "Next steps and Quick wins: never tell them to add a fixed number of skills (not \"add all 15 skills\"); say \"add your verified skills\". The app checks every skill against their profile afterwards.",
       "Write each ## heading exactly as named above.",
+      "If the profile lists no jobs, internships or roles, leave out the ## Experience rewrites section entirely: never write experience bullets from a job title or a skills list.",
+      "Skills lists contain skill names only, one per line: no notes, tips or explanations inside them.",
       "Profile Score: write one or two sentences on the profile's biggest strength and biggest gap, from the profile text. Never write a score anywhere in the result: no number out of 100 or out of 25, and no prediction of a future score. The app's profile checker adds the score and its table to this section after you write.",
       "Job post keywords: if the customer's details include \"Keywords from target job posts missing from the profile\", list the relevant ones only under \"### Learn, or add only if true\", each with how many posts ask for it. Never put them in the headline, About, experience bullets or Verified Skills.",
       "Quick wins: 3 to 5 fixes, each pointing at something actually written (or absent) in the profile text.",

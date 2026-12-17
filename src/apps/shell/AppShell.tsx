@@ -1,9 +1,10 @@
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { Cloud, HardDrive, Loader2, ShieldCheck } from "lucide-react";
 import { useToolsCatalog } from "@/hooks/useToolsCatalog";
 import { AppIcon } from "@/components/store/AppIcon";
 import { CreditCostBadge } from "@/components/tools/CreditCostBadge";
+import { GUIDE_DOCK_EVENT, GUIDE_DOCK_ID } from "@/components/guide/dock";
 import { cn } from "@/lib/utils";
 import { GiveGet } from "@/components/brand/GiveGet";
 import { appGiveGetOf } from "@/data/appKind";
@@ -32,6 +33,13 @@ export function AppShell({
   wide?: boolean;
   priceNote?: string;
 }) {
+  // Tell the guide its place in this header exists (and, on leaving, that it is gone).
+  useEffect(() => {
+    window.dispatchEvent(new Event(GUIDE_DOCK_EVENT));
+    return () => {
+      window.setTimeout(() => window.dispatchEvent(new Event(GUIDE_DOCK_EVENT)), 0);
+    };
+  }, []);
   const { data: catalog = [] } = useToolsCatalog();
   const preview = usePreview();
   const tool = catalog.find((t) => t.id === toolId);
@@ -56,6 +64,8 @@ export function AppShell({
           )}
           {priceNote && <span className="text-xs text-muted-foreground">{priceNote}</span>}
           {syncState && <SyncChip state={syncState} />}
+          {/* Tik's place on app pages (components/guide/Guide.tsx), so the guide never floats over the result. */}
+          <span id={GUIDE_DOCK_ID} className="inline-flex" />
         </div>
       </header>
 

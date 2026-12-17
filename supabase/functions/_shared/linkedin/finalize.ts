@@ -15,9 +15,9 @@
  *      model wrote ("88/100") is corrected to those numbers.
  */
 import { hasSkill, keywordMatch, normalise } from "./keywords.ts";
-import { parseOriginalProfile } from "./profile.ts";
+import { isSkillName, parseOriginalProfile, profileDetail, skillLineText } from "./profile.ts";
 import { partsFromText, scoreDraft, scoreProfile, type ProfileScore } from "./score.ts";
-import { replaceSection, section } from "./text.ts";
+import { removeSection, replaceSection, section } from "./text.ts";
 
 export const LINKEDIN_APP = "linkedin-profile-makeover";
 
@@ -102,8 +102,8 @@ export interface SkillLine {
 function skillLines(text: string): SkillLine[] {
   const out: SkillLine[] = [];
   for (const raw of text.split("\n")) {
-    let l = raw.replace(/^\s*([-*•]|\d+[.)])\s+/, "").replace(/\*\*/g, "").trim();
-    if (!l || /^(add |learn |only |note|these |none\b|nothing\b)/i.test(l) || l.length > 160) continue;
+    let l = skillLineText(raw) ?? "";
+    if (!l) continue;
     // "Languages: Go, Python" — a label, then the list.
     const label = l.match(/^[A-Za-z][A-Za-z /&]{1,24}:\s+(.*,.*)$/);
     if (label) l = label[1];
@@ -111,7 +111,7 @@ function skillLines(text: string): SkillLine[] {
     const note = why.join(" — ").trim() || undefined;
     for (const name of head.split(/\s*[,;|•·]\s*/)) {
       const n = name.replace(/\s*\((?:mentioned|in|asked)\b.*?\)/gi, "").replace(/[.]+$/, "").trim();
-      if (n.length >= 1 && n.length <= 40) out.push({ name: n, note: head.includes(",") ? undefined : note });
+      if (isSkillName(n)) out.push({ name: n, note: head.includes(",") ? undefined : note });
     }
   }
   return out;
@@ -360,6 +360,9 @@ export function finalizeDeterministic(md: string, src: MakeoverSources, factChec
   const skillsChecked = !!source.trim();
   const { verified, suggested } = skillsChecked ? verifySkills(lines, source) : { verified: lines.verified.map((s) => s.name), suggested: lines.suggested };
   let out = md;
+  // No work experience in what they gave (no role, dates or Experience heading): no Experience section, whatever
+  // the model wrote, so a thin profile never gets invented bullets.
+  if (src.profileText.trim() && !profileDetail(src.profileText).hasExperience) out = removeSection(out, "Experience rewrites");
   if (section(out, "Skills").trim() || lines.verified.length || lines.suggested.length) out = replaceSection(out, "Skills", renderSkills(verified, suggested));
   out = fixSkillCounts(out, verified.length);
   const { before, after } = scoresFor(out, src);

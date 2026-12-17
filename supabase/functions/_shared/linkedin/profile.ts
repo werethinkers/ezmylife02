@@ -201,6 +201,17 @@ export function parseOriginalProfile(text?: string): OriginalProfile | null {
   };
 }
 
+/** How much a profile gives to work with. "thin": no About and no work experience (e.g. a name, a title and a skills
+ *  line), so the makeover would have little to rewrite: the app warns before charging. "hasExperience": any role,
+ *  job dates or an Experience heading; without one the result has no Experience section at all. */
+export function profileDetail(text: string): { hasAbout: boolean; roles: number; hasExperience: boolean; thin: boolean } {
+  const p = parseOriginalProfile(text);
+  const roles = p?.roles.length ?? 0;
+  const hasAbout = !!p?.about && p.about.split(/\s+/).length >= 8;
+  const hasExperience = roles > 0 || DATES.test(text) || /^\s*(?:work\s+)?experience\s*(?::|$)/im.test(text);
+  return { hasAbout, roles, hasExperience, thin: !!text.trim() && !hasAbout && !hasExperience };
+}
+
 /** "Python, SQL • Excel" / one per line → ["Python", "SQL", "Excel"]. */
 export const splitSkills = (text: string) => [
   ...new Set(
@@ -268,13 +279,38 @@ export function matchRoles(rewritten: Role[], original: Role[]): number[] {
 }
 
 /** A skills list's lines as skill names: bullets, commas and " — why" notes taken off. */
+/** A line of a skills list with its list mark and *emphasis* taken off; null for a note, tip or instruction line
+ *  ("*Note: these come from your profile.*", "Add these only if true"), which is never a skill. */
+export function skillLineText(raw: string): string | null {
+  const l = raw
+    .replace(/^\s*([-*•]|\d+[.)])\s+/, "")
+    .replace(/^[*_~`\s]+|[*_~`\s]+$/g, "")
+    .replace(/\*\*|__/g, "")
+    .trim();
+  if (!l || l.length > 160) return null;
+  if (/^(?:notes?|n\.?b\.?|tips?|important|remember|disclaimer|please|caution|warning|add|learn|only|these|this|those|your|you|none|nothing|if|all|each|every|make sure)\b/i.test(l)) return null;
+  if (/:\s*$/.test(l)) return null; // a label line ("From your profile:")
+  return l;
+}
+
+/** A real skill name: one to five words, not a sentence, not an instruction or label. */
+export function isSkillName(name: string): boolean {
+  const n = name.trim();
+  if (n.length < 1 || n.length > 40 || !/^[\p{L}\p{N}.#+]/u.test(n)) return false;
+  const words = n.split(/\s+/);
+  if (words.length > 5) return false;
+  if (/[!?]|\.\s/.test(n)) return false; // a sentence, not a name ("Node.js" and ".NET" pass)
+  return !/^(?:notes?|tips?|important|remember|disclaimer|please|add|learn|only|these|this|your|you|none|nothing|the|a|an)$/i.test(words[0]);
+}
+
 const skillNames = (text: string) =>
   splitSkills(
     text
       .split("\n")
-      .map((l) => l.replace(/^\s*([-*•]|\d+[.)])\s+/, "").replace(/\s+[—–-]\s+.*$/, "").replace(/\s*\((?:mentioned|in)\b.*?\)/gi, ""))
+      .map((l) => skillLineText(l) ?? "")
+      .map((l) => l.replace(/\s+[—–-]\s+.*$/, "").replace(/\s*\((?:mentioned|in)\b.*?\)/gi, ""))
       .join("\n"),
-  );
+  ).filter(isSkillName);
 
 /** The rewritten Skills section in two: the person's own skills ("Verified Skills", older results: "From your
  *  profile") and the "Missing / Suggested Skills" (older: "Suggested Additions") that must never count as theirs. */
