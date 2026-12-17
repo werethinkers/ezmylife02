@@ -1,14 +1,11 @@
-import { useToolsCatalog } from "@/hooks/useToolsCatalog";
+import { APP_COUNT } from "@/config/site";
+
+export { APP_COUNT };
 
 /**
- * How many apps are live, rounded down to the nearest 5 ("150+").
- * Static copy (index.html, llms.txt, MCP text) uses APP_COUNT_FALLBACK; update it
- * when the catalogue grows. React pages use the live hook so they never overstate.
+ * The app count for page copy. Kept as a hook so existing callers do not change, but it returns
+ * the one site-wide constant (src/config/site.ts): titles, meta tags and hero text then always agree.
  */
-export const APP_COUNT_FALLBACK = "440+";
-
 export function useAppCountLabel(): string {
-  const { data = [] } = useToolsCatalog();
-  const live = data.filter((t) => t.is_live).length;
-  return live > 0 ? `${Math.floor(live / 5) * 5}+` : APP_COUNT_FALLBACK;
+  return APP_COUNT;
 }

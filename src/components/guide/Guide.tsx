@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import { ArrowRight, Loader2, MessageCircle, Send, Sparkles, Wand2, X, Zap } from "lucide-react";
@@ -13,6 +14,7 @@ import { isModernPath, useModernTheme } from "@/components/modern/theme";
 import { sendHandoff } from "@/apps/lib/handoff";
 import { cn } from "@/lib/utils";
 import { Tik } from "./Tik";
+import { GUIDE_DOCK_EVENT, GUIDE_DOCK_ID } from "./dock";
 
 /*
  * Tik, the website guide. A small clock character in the corner that:
@@ -89,10 +91,28 @@ export function Guide() {
 
   const hidden = HIDE_PREFIXES.some((p) => pathname.startsWith(p));
 
-  // One tip per page per visit, never while the guide is off or open.
+  // App pages give Tik a place in their header (AppShell's #guide-dock): there it sits in the page's own layout,
+  // so it never covers results, text or buttons the way a floating corner button can. Elsewhere it floats.
+  const [dock, setDock] = useState<HTMLElement | null>(null);
+  useEffect(() => {
+    const find = () => {
+      const el = document.getElementById(GUIDE_DOCK_ID);
+      setDock(el?.isConnected ? el : null);
+    };
+    find();
+    const t = window.setTimeout(find, 0);
+    window.addEventListener(GUIDE_DOCK_EVENT, find);
+    return () => {
+      window.clearTimeout(t);
+      window.removeEventListener(GUIDE_DOCK_EVENT, find);
+    };
+  }, [pathname]);
+
+  // One tip per page per visit, never while the guide is off or open, and never on a page where Tik is docked
+  // (a floating tip there would sit over the result).
   useEffect(() => {
     setTip(null);
-    if (off || hidden) return;
+    if (off || hidden || dock) return;
     const t = tipFor(pathname);
     if (!t) return;
     let seen: string[] = [];
@@ -116,7 +136,7 @@ export function Guide() {
       window.clearTimeout(show);
       window.clearTimeout(hide);
     };
-  }, [pathname, off, hidden]);
+  }, [pathname, off, hidden, dock]);
 
   useEffect(() => endRef.current?.scrollIntoView({ behavior: "smooth" }), [chat, open]);
 
@@ -266,8 +286,26 @@ export function Guide() {
 
   return (
     <div className={shell || "contents"}>
+      {/* Docked in an app page's header: part of the layout, so it covers nothing. */}
+      {dock &&
+        createPortal(
+          <button
+            type="button"
+            onClick={() => {
+              setOpen((o) => !o);
+              setTip(null);
+            }}
+            aria-label={open ? "Close the guide" : off ? "Get help" : "Open Tik, your guide"}
+            aria-expanded={open}
+            className="inline-flex h-9 items-center gap-1.5 rounded-full border border-border bg-card px-2 pr-3 text-sm font-semibold text-foreground transition hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8B5CF6]"
+          >
+            {open ? <X className="h-4 w-4" /> : off ? <MessageCircle className="h-4 w-4" /> : <Tik mood="idle" className="h-7 w-7" />}
+            {open ? "Close" : off ? "Help" : "Ask Tik"}
+          </button>,
+          dock,
+        )}
       {/* Corner button: Tik, or a plain help button while the guide is off. */}
-      <div className="fixed bottom-[100px] right-3 z-[60] flex flex-col items-end gap-2 md:bottom-6 md:right-6">
+      {!dock && <div className="fixed bottom-[100px] right-3 z-[60] flex flex-col items-end gap-2 md:bottom-6 md:right-6">
         <AnimatePresence>
           {tip && !open && (
             <motion.div
@@ -287,7 +325,7 @@ export function Guide() {
                   Not now
                 </button>
               </div>
-              <button type="button" aria-label="Close tip" onClick={() => setTip(null)} className="absolute right-2 top-2 rounded-full p-1 text-muted-foreground hover:text-foreground">
+              <button type="button" aria-label="Close tip" onClick={() => setTip(null)} className="absolute right-2 top-2 -m-1 rounded-full p-2 text-muted-foreground hover:text-foreground">
                 <X className="h-3.5 w-3.5" />
               </button>
               <span aria-hidden className="absolute -bottom-1.5 right-8 h-3 w-3 rotate-45 border-b border-r border-border bg-card" />
@@ -314,7 +352,7 @@ export function Guide() {
             <Tik mood={tip ? "wave" : "idle"} className="h-full w-full drop-shadow-[0_8px_14px_rgba(0,0,0,0.25)] transition group-hover:scale-105" />
           )}
         </button>
-      </div>
+      </div>}
 
       <AnimatePresence>
         {open && (

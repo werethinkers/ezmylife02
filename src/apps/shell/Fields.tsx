@@ -1,3 +1,4 @@
+import type { CSSProperties, ReactNode } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -21,6 +22,11 @@ export function FieldInput({
   hintClassName,
   variant = "block",
   error,
+  labelAside,
+  note,
+  subgrid,
+  prefix,
+  suffix,
 }: {
   field: Field;
   value: string | Rows | undefined;
@@ -36,6 +42,17 @@ export function FieldInput({
   /** Shown under the field in red, with the control outlined to match — set only once the person
    * has tried to move on, so a blank required field isn't shown as "wrong" before they've touched it. */
   error?: string;
+  /** Shown at the end of the label row (a helper button, a badge). */
+  labelAside?: ReactNode;
+  /** Shown under the field, above any error (a live hint). */
+  note?: ReactNode;
+  /** Lay the field out as three rows of the parent grid (label, control, help) via CSS subgrid, so
+   *  controls side by side line up whatever their labels' or helpers' lengths. The parent must be a
+   *  grid with no row gap (e.g. `grid gap-x-4 gap-y-0`). */
+  subgrid?: boolean;
+  /** A unit shown inside a text/number box: prefix on the left (₹), suffix on the right (%, "/ month"). */
+  prefix?: string;
+  suffix?: string;
 }) {
   const id = `${idPrefix}-${field.key.replace(/\W+/g, "-")}`;
   const t = field.type ?? "text";
@@ -51,12 +68,38 @@ export function FieldInput({
     </span>
   ) : null;
 
+  const below = (
+    <>
+      {(field.help || counter) && (
+        <div className="flex items-start gap-2">
+          {field.help && <p className={cn("text-xs text-muted-foreground", hntCls)}>{field.help}</p>}
+          {counter}
+        </div>
+      )}
+      {note}
+      {error && (
+        <p id={errorId} role="alert" className="text-xs font-medium text-destructive">
+          {error}
+        </p>
+      )}
+    </>
+  );
+
   return (
-    <div className={cn("space-y-1.5", field.half ? "sm:col-span-1" : "sm:col-span-2")}>
-      <Label htmlFor={id} className={cn("text-sm font-semibold", lblCls)}>
-        {field.label}
-        {field.required && <span className="ml-0.5 text-destructive">*</span>}
-      </Label>
+    <div
+      className={cn(
+        subgrid ? "row-span-3 grid grid-rows-subgrid gap-y-1.5 pb-4" : "space-y-1.5",
+        field.half ? "sm:col-span-1" : "sm:col-span-2",
+      )}
+    >
+      <div className={cn("flex flex-wrap items-end justify-between gap-x-2 gap-y-1", subgrid && "self-end")}>
+        <Label htmlFor={id} className={cn("text-sm font-semibold", lblCls)}>
+          {field.label}
+          {(prefix || suffix) && <span className="sr-only"> ({prefix ?? suffix})</span>}
+          {field.required && <span className="ml-0.5 text-destructive">*</span>}
+        </Label>
+        {labelAside}
+      </div>
       {t === "textarea" ? (
         <Textarea
           id={id}
@@ -70,7 +113,9 @@ export function FieldInput({
           aria-describedby={errorId}
         />
       ) : t === "select" ? (
-        <Select value={str || undefined} onValueChange={(v) => onChange(v)}>
+        // Always controlled ("" shows the placeholder), and remounted when cleared: an `undefined`
+        // value would leave Radix showing the last choice after the form state was reset.
+        <Select key={str ? "set" : "empty"} value={str} onValueChange={(v) => onChange(v)}>
           <SelectTrigger id={id} className={ctrlCls} aria-invalid={!!error} aria-describedby={errorId}>
             <SelectValue placeholder={field.placeholder ?? "Choose…"} />
           </SelectTrigger>
@@ -106,7 +151,7 @@ export function FieldInput({
                           ? "border-[1.5px] border-[#111111] bg-[#C8E967]/40 text-[#111111] dark:border-white/70 dark:bg-white/15 dark:text-white"
                           : "border-black/15 bg-white text-[#111111] hover:border-[#111111] dark:border-white/20 dark:bg-[#1F1F24] dark:text-white",
                       )
-                    : cn("border-2", on ? "border-ink bg-sun text-ink" : "border-ink/30 bg-card text-ink hover:border-ink"),
+                    : cn("border-2", on ? "border-ink bg-sun text-ink" : "border-ink/30 bg-card text-card-foreground hover:border-ink"),
                 )}
               >
                 {o}
@@ -116,37 +161,48 @@ export function FieldInput({
         </div>
       ) : t === "rows" ? (
         <RowsEditor columns={field.columns ?? []} rows={Array.isArray(value) ? value : field.defaultRows ?? []} onChange={onChange} variant={variant} />
-      ) : (
-        <Input
-          id={id}
-          type={t === "number" || t === "money" ? "number" : t === "date" ? "date" : "text"}
-          inputMode={t === "number" || t === "money" ? "decimal" : undefined}
-          value={str}
-          placeholder={field.placeholder}
-          maxLength={field.maxLength}
-          onChange={(e) => onChange(e.target.value)}
-          // A focused number input scrolls its value on the mouse wheel in Chrome (and a range
-          // input does the same in Firefox) — blurring on wheel stops that before it fires a
-          // change event, so scrolling past the field never silently edits it or looks like a click.
-          onWheel={t === "number" || t === "money" ? (e) => e.currentTarget.blur() : undefined}
-          className={ctrlCls}
-          aria-invalid={!!error}
-          aria-describedby={errorId}
-        />
-      )}
-      {(field.help || counter) && (
-        <div className="flex items-start gap-2">
-          {field.help && <p className={cn("text-xs text-muted-foreground", hntCls)}>{field.help}</p>}
-          {counter}
+      ) : prefix || suffix ? (
+        <div className="relative">
+          {prefix && <span aria-hidden className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm font-semibold text-black/45 dark:text-white/45">{prefix}</span>}
+          {textInput(cn(prefix && "pl-7"), suffix ? { paddingRight: `${1.25 + 0.5 * suffix.length}rem` } : undefined)}
+          {suffix && <span aria-hidden className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sm font-semibold text-black/45 dark:text-white/45">{suffix}</span>}
         </div>
+      ) : (
+        textInput()
       )}
-      {error && (
-        <p id={errorId} role="alert" className="text-xs font-medium text-destructive">
-          {error}
-        </p>
-      )}
+      {subgrid ? <div className="space-y-1.5 self-start">{below}</div> : below}
     </div>
   );
+
+  function textInput(extraCls?: string, style?: CSSProperties) {
+    return (
+      <Input
+        id={id}
+        type={t === "number" || t === "money" ? "number" : t === "date" ? "date" : "text"}
+        inputMode={t === "number" || t === "money" ? "decimal" : undefined}
+        // Rupees can have paise: the default step of 1 makes the browser refuse 50000.50 on submit.
+        step={t === "money" || t === "number" ? "any" : undefined}
+        min={t === "money" ? 0 : undefined}
+        value={str}
+        placeholder={field.placeholder}
+        maxLength={field.maxLength}
+        onChange={(e) => onChange(e.target.value)}
+        // A focused number input scrolls its value on the mouse wheel in Chrome (and a range
+        // input does the same in Firefox) — blurring on wheel stops that before it fires a
+        // change event, so scrolling past the field never silently edits it or looks like a click.
+        onWheel={t === "number" || t === "money" ? (e) => e.currentTarget.blur() : undefined}
+        className={cn(
+          ctrlCls,
+          // No native up/down arrows: they only show on some fields (hover/focus) and the wheel is blocked anyway.
+          (t === "number" || t === "money") && "[appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none",
+          extraCls,
+        )}
+        style={style}
+        aria-invalid={!!error}
+        aria-describedby={errorId}
+      />
+    );
+  }
 }
 
 /** A small editable table inside a form (line items, criteria, staff…). */

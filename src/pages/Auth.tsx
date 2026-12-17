@@ -142,7 +142,7 @@ const Auth = () => {
   };
 
   return (
-    <ModernPage chrome={false}>
+    <ModernPage main chrome={false}>
       <div className="grid min-h-screen lg:grid-cols-[minmax(0,600px)_1fr]">
         {/* Left: the form, on black. */}
         <div className="flex min-h-screen flex-col px-6 pb-10 pt-8 sm:px-12 lg:px-16">

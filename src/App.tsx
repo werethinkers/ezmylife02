@@ -10,26 +10,60 @@ import { LegacyShell } from "@/components/modern/LegacyShell";
 import { LEGACY_PATHS } from "@/components/modern/theme";
 import { ToolAccessGuard } from "@/components/ToolAccessGuard";
 import { AnimatePresence, motion } from "framer-motion";
-import { Suspense, lazy, useEffect, useState, type ReactNode } from "react";
+import { Suspense, lazy, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { LoadingScreen } from "@/components/LoadingScreen";
 import { usePageTracking } from "@/hooks/usePageTracking";
 import { useRefCapture } from "@/hooks/useRefCapture";
 import { QuickLookProvider } from "@/components/store/QuickLook";
 import { MobileDock } from "@/components/MobileDock";
+import { SkipLink } from "@/components/SkipLink";
+import { cn } from "@/lib/utils";
 import { featureRoutes } from "./featureRoutes";
+import { isModernPath } from "@/components/modern/modernPaths";
+import { prefetchStartupData } from "@/lib/startupData";
+// The home page is part of the main bundle: lazy-loading it made the first visit wait for a second
+// download after the app script, before anything on "/" could draw.
+import Home from "./pages/Home";
 // Tik, the website guide (help, "do it for me" agent and chat). Replaces the old help button.
 const Guide = lazy(() => import("@/components/guide/Guide").then((m) => ({ default: m.Guide })));
 
 const CreditPromptHost = lazy(() => import("@/components/wallet/CreditPromptHost"));
 const DedicatedBulk = lazy(() => import("@/apps/bulk/DedicatedBulk"));
 
-// Delay the loading screen so cached/instant chunks don't flash a spinner.
-const DelayedFallback = PageLoading;
+// While a page's code loads: the page's own background straight away (black on the modern pages, cream
+// elsewhere, so never a white or cream flash), and a skeleton only after a short delay so cached/instant
+// chunks don't flash one.
+const DelayedFallback = () => {
+  const { pathname } = useLocation();
+  const [show, setShow] = useState(false);
+  useEffect(() => {
+    const t = setTimeout(() => setShow(true), 200);
+    return () => clearTimeout(t);
+  }, []);
+  return (
+    <div className={cn("min-h-screen", isModernPath(pathname) ? "dark bg-[#0A0A0C]" : "bg-background")} aria-busy="true" aria-label="Loading">
+      {show && (
+        <div className="animate-pulse">
+          <div className="h-16 border-b border-zinc-200 dark:border-zinc-800" />
+          <div className="mx-auto max-w-7xl space-y-6 px-4 py-12 sm:px-6 lg:px-8">
+            <div className="h-5 w-40 rounded-full bg-zinc-200 dark:bg-zinc-800" />
+            <div className="h-10 w-2/3 max-w-xl rounded-xl bg-zinc-200 dark:bg-zinc-800" />
+            <div className="h-4 w-1/2 max-w-md rounded bg-zinc-200 dark:bg-zinc-800" />
+            <div className="grid gap-4 pt-4 md:grid-cols-3">
+              {[0, 1, 2].map((i) => (
+                <div key={i} className="h-56 rounded-2xl border border-zinc-200 bg-zinc-100 dark:border-zinc-800 dark:bg-zinc-900" />
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
 
 // Build cache buster v2
 
-// Lazy load pages for better performance
-const Home = lazy(() => import("./pages/Home"));
+// Lazy load pages for better performance (all but Home, imported above)
 const Tools = lazy(() => import("./pages/Tools"));
 const ToolViewer = lazy(() => import("./pages/ToolViewer"));
 const ToolPreview = lazy(() => import("./pages/ToolPreview"));
@@ -90,6 +124,40 @@ const queryClient = new QueryClient({
   },
 });
 
+// Ask for the store's data as soon as the app script runs, in parallel, not after each page draws.
+prefetchStartupData(queryClient);
+
+/**
+ * Keeps <html data-boot> (the first-paint colour set in index.html) right as the visitor moves around:
+ * black on the modern pages, cream elsewhere. The first page keeps what index.html or the page's built
+ * HTML chose (a Studio's /tool/<id> page is black although its path is not in the modern list).
+ */
+function useBootColour(pathname: string) {
+  const first = useRef(true);
+  useLayoutEffect(() => {
+    if (first.current) {
+      first.current = false;
+      return;
+    }
+    document.documentElement.setAttribute("data-boot", isModernPath(pathname) ? "dark" : "light");
+  }, [pathname]);
+}
+
+/** Mounts its children once the browser is idle after the first paint, so they never compete with the page. */
+function AfterFirstPaint({ children }: { children: ReactNode }) {
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    const w = window as unknown as { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number; cancelIdleCallback?: (id: number) => void };
+    if (w.requestIdleCallback) {
+      const id = w.requestIdleCallback(() => setReady(true), { timeout: 2500 });
+      return () => w.cancelIdleCallback?.(id);
+    }
+    const t = setTimeout(() => setReady(true), 1200);
+    return () => clearTimeout(t);
+  }, []);
+  return ready ? <>{children}</> : null;
+}
+
 const pageVariants = {
   initial: { opacity: 0, y: 4 },
   animate: {
@@ -113,6 +181,7 @@ const AnimatedRoutes = () => {
   const location = useLocation();
   usePageTracking();
   useRefCapture();
+  useBootColour(location.pathname);
   const routes = (
           <Routes location={location}>
             <Route path="/" element={<Home />} />
@@ -334,17 +403,21 @@ const App = () => (
   <QueryClientProvider client={queryClient}>
     <TooltipProvider>
       <BrowserRouter>
+        <SkipLink />
         <Toaster />
         <Sonner />
         <AuthProvider>
           <QuickLookProvider>
             <AnimatedRoutes />
             <MobileDock />
-            <Suspense fallback={null}>
-              <Guide />
-              <CreditPromptHost />
-              <DedicatedBulk />
-            </Suspense>
+            {/* Helpers every page has but no page needs to draw: loaded once the first screen is up. */}
+            <AfterFirstPaint>
+              <Suspense fallback={null}>
+                <Guide />
+                <CreditPromptHost />
+                <DedicatedBulk />
+              </Suspense>
+            </AfterFirstPaint>
           </QuickLookProvider>
         </AuthProvider>
       </BrowserRouter>

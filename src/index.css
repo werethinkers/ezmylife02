@@ -707,7 +707,10 @@ html {
     .fx-tilt:hover::before { animation: fx-scan 0.9s cubic-bezier(0.25, 0.8, 0.25, 1) 1; }
 
     .fx-sheen {
+      /* clip, not hidden: hidden also lets a flex row squeeze the button below its own label
+         ("Rese", "Ask A"); clip keeps the button at least as wide as its text. */
       overflow: hidden;
+      overflow: clip;
       isolation: isolate;
     }
     .fx-sheen::after {

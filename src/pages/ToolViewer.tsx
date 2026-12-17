@@ -20,13 +20,14 @@ import { Logo } from "@/components/brand/Logo";
 import { FlowSteps } from "@/components/brand/FlowSteps";
 import { AppIcon } from "@/components/store/AppIcon";
 import { GiveGet } from "@/components/brand/GiveGet";
-import { categoryInfo, goalOf } from "@/data/goals";
+import { appInfo, goalOf } from "@/data/goals";
 import { appIntroOf } from "@/data/appKind";
 import { appSeoDescription, appSeoKeywords, appSeoTitle, sentence } from "@/lib/appSeo";
 import { AppAbout } from "@/components/tools/AppAbout";
 import { isDeveloperApp } from "@/lib/devApps";
 import DeveloperApp from "@/apps/hosted/DeveloperApp";
 import { STUDIO_IDS, studioTabOf } from "@/data/studios";
+import { hasRefinedChrome } from "@/data/refinedTools";
 import { ModernFooter } from "@/components/modern/ModernFooter";
 import { SupportFab } from "@/components/brand/SupportFab";
 import { useAuth } from "@/contexts/AuthContext";
@@ -51,11 +52,6 @@ const SOFT_BTN = "border border-zinc-200 shadow-sm hover:translate-x-0 hover:tra
 const PILL_BTN =
   "rounded-full border border-black/10 bg-white/80 px-3.5 py-1.5 text-xs font-medium text-[#111111] shadow-none hover:bg-white hover:shadow-none dark:border-white/15 dark:bg-white/5 dark:text-white dark:hover:bg-white/10";
 
-// Bespoke tools that get the refined chrome without being a Studio or a document-generator —
-// each one special-cased because it isn't picked up by STUDIO_IDS or by `engine === "doc"`.
-// "emi-calculator" is its own "custom" engine app; "tool-1" is still a plain native tool (free,
-// no credit gate) with its own refined screen — see src/components/tools/InvoiceGeneratorRefined.tsx.
-const REFINED_CUSTOM_IDS = new Set(["emi-calculator", "tool-1"]);
 
 interface CatalogTool {
   name: string;
@@ -92,11 +88,25 @@ const ToolViewer = () => {
   // as Studio tools (sub-header, footer, support FAB) for their neo-brutalist redesign, without
   // joining the generated Studios list (they aren't Studios).
   const toolEngine = toolId ? APPS[toolId]?.engine : undefined;
-  const refinedChrome = isStudioTool || REFINED_CUSTOM_IDS.has(toolId ?? "") || toolEngine === "doc";
+  const refinedChrome = hasRefinedChrome(toolId ?? "", toolEngine);
   const { user } = useAuth();
   const [confirmLeave, setConfirmLeave] = useState(false);
 
   const hasLoggedRef = useRef(false);
+
+  // The sub-header shows the app's name. It is the page's <h1> unless the app draws its own (engine
+  // apps, most image tools), so every app page has exactly one. Watched live: apps load lazily.
+  const mainRef = useRef<HTMLElement>(null);
+  const [appHasH1, setAppHasH1] = useState(false);
+  useEffect(() => {
+    const el = mainRef.current;
+    if (!el) return;
+    const check = () => setAppHasH1([...el.querySelectorAll("h1")].some((h) => !h.closest("[aria-hidden='true']")));
+    check();
+    const mo = new MutationObserver(check);
+    mo.observe(el, { childList: true, subtree: true });
+    return () => mo.disconnect();
+  }, [toolId, isLoading, isFullscreen]);
 
   // Check if tool has a dedicated route or uploaded files in the catalog
   useEffect(() => {
@@ -218,14 +228,14 @@ const ToolViewer = () => {
     return (
       <div className="min-h-screen bg-background">
         <div className={cn("ez-modern", dark && "dark")}><ModernHeader /></div>
-        <div className="flex flex-col items-center justify-center min-h-[80vh] gap-4">
+        <main id="main-content" className="flex flex-col items-center justify-center min-h-[80vh] gap-4">
           <AlertCircle className="h-16 w-16 text-destructive" />
           <h1 className="text-2xl font-bold text-foreground">We couldn't find that app</h1>
           <p className="text-muted-foreground">It may have been renamed. Browse the apps to find it.</p>
           <Button onClick={() => navigate("/ai-apps")} variant="outline">
             <ArrowLeft className="mr-2 h-4 w-4" /> See all apps
           </Button>
-        </div>
+        </main>
       </div>
     );
   }
@@ -268,9 +278,9 @@ const ToolViewer = () => {
             <span className="hidden sm:inline">Exit full screen</span>
           </Button>
         </div>
-        <div className="pt-14 h-full overflow-auto">
+        <main id="main-content" className="pt-14 h-full overflow-auto">
           {renderContent()}
-        </div>
+        </main>
       </div>
     );
   }
@@ -278,7 +288,7 @@ const ToolViewer = () => {
   // Same words as the page written for search engines at build time (scripts/prerender-apps.mjs).
   const seoName = catalogInfo?.name || tool?.title || toolTitle;
   const seoCategory = catalogInfo?.category || tool?.category || "";
-  const seoInfo = categoryInfo(seoCategory);
+  const seoInfo = appInfo(seoCategory, toolId);
   const seoIntro = appIntroOf(toolId) || catalogInfo?.description || tool?.description || "";
   const seoDesc = appSeoDescription(seoName, seoIntro, seoInfo.give, seoInfo.get);
   const seoKeywords = appSeoKeywords(seoName, seoCategory);
@@ -297,7 +307,7 @@ const ToolViewer = () => {
   const studioTab = isStudioTool ? studioTabOf(toolId ?? "") : undefined;
 
   return (
-    <div className={cn("min-h-screen flex flex-col", refinedChrome && "ez-modern", refinedChrome && dark && "dark")}>
+    <div className={cn("min-h-screen flex flex-col overflow-x-clip", refinedChrome && "ez-modern", refinedChrome && dark && "dark")}>
       <PageSeo
         title={appSeoTitle(seoName, catalogInfo?.description || tool?.description || "")}
         description={seoDesc}
@@ -315,7 +325,7 @@ const ToolViewer = () => {
             <button
               type="button"
               onClick={onBackClick}
-              className="flex min-w-0 items-center gap-1.5 text-sm text-black/50 transition hover:text-[#111111] dark:text-white/50 dark:hover:text-white"
+              className="-my-2 flex min-w-0 items-center gap-1.5 py-2 text-sm text-black/50 transition hover:text-[#111111] dark:text-white/50 dark:hover:text-white"
             >
               <ArrowLeft className="h-3.5 w-3.5 shrink-0" />
               <span className="truncate">Business apps{toolCategory ? ` / ${toolCategory}` : ""}</span>
@@ -339,7 +349,11 @@ const ToolViewer = () => {
               </Button>
               <AppIcon toolId={toolId ?? ""} category={toolCategory} name={toolTitle} size="sm" className="hidden h-10 w-10 sm:block" />
               <div className="min-w-0">
-                <p className="truncate font-bold leading-tight">{toolTitle}</p>
+                {appHasH1 ? (
+                  <p className="truncate font-bold leading-tight">{toolTitle}</p>
+                ) : (
+                  <h1 className="truncate font-sans text-base font-bold leading-tight tracking-normal">{toolTitle}</h1>
+                )}
                 <p className="truncate text-xs text-muted-foreground">
                   {studioTab ? studioTab.tab.label : toolCategory ? `${goalOf(toolCategory).name} · ${toolCategory}` : "App"}
                 </p>
@@ -359,12 +373,13 @@ const ToolViewer = () => {
         </div>
       )}
 
+      <main id="main-content" ref={mainRef} className="flex-1">
       {/* Older apps don't carry the shared app frame, so show what they do in plain words here.
           Refined-chrome native tools (e.g. tool-1) build their own version of this inside their
           own screen, so they're excluded here too even though they aren't an engine app. */}
       {isNativeTool && !uploadedToolUrl && toolCategory && !hasEngineApp(toolId ?? "") && !refinedChrome && (
         <div className="mx-auto w-full max-w-4xl px-4 pt-6">
-          <GiveGet give={categoryInfo(toolCategory).give} get={categoryInfo(toolCategory).get} time={null} className={cn("max-w-2xl", SOFT_BTN)} />
+          <GiveGet give={appInfo(toolCategory, toolId).give} get={appInfo(toolCategory, toolId).get} time={null} className={cn("max-w-2xl", SOFT_BTN)} />
         </div>
       )}
 
@@ -393,6 +408,8 @@ const ToolViewer = () => {
       />}
 
       {toolId && !isHosted && seoCategory && !isLoading && <AppAbout toolId={toolId} name={seoName} description={seoIntro} category={seoCategory} wide={refinedChrome} />}
+
+      </main>
 
       {refinedChrome && !isLoading && (
         <>

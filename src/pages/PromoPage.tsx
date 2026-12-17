@@ -33,7 +33,7 @@ import { MetricsStrip } from "@/components/modern/MetricsStrip";
 import { AboutCard } from "@/components/modern/AboutCard";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { BTN_PRIMARY, BTN_OUTLINE, CARD, CONTAINER, FOCUS_RING } from "@/components/modern/styles";
-import { categoryInfo, goalOf, inCategory, KIND_TEXT } from "@/data/goals";
+import { appInfo, goalOf, inCategory, KIND_TEXT } from "@/data/goals";
 import { appIntroOf, appKindOf, appStepsOf } from "@/data/appKind";
 import { STUDIO_IDS } from "@/data/studios";
 import { OUTPUT_FORMAT } from "@/data/outputFormat";
@@ -269,7 +269,7 @@ export default function PromoPage() {
   );
 
   const goal = goalOf(category);
-  const info = categoryInfo(category);
+  const info = appInfo(category, toolId);
   const kind = KIND_TEXT[appKindOf(toolId, category)];
   const intro = row?.hero_subtitle ?? appIntroOf(toolId) ?? tool?.description ?? "";
   const engineSteps = appStepsOf(toolId);
@@ -298,15 +298,15 @@ export default function PromoPage() {
         {/* ───────── Hero ───────── */}
         <section className={cn(CONTAINER, "pb-10 pt-6 md:pt-8")}>
           <nav aria-label="Breadcrumb" className="mb-4 flex flex-wrap items-center gap-1.5 text-sm font-medium text-zinc-500 dark:text-zinc-400">
-            <Link to={isStudio ? "/studios" : "/ai-apps"} className={cn("underline underline-offset-4 hover:text-zinc-900 dark:hover:text-white", FOCUS_RING)}>
+            <Link to={isStudio ? "/studios" : "/ai-apps"} className={cn("-my-1.5 inline-flex min-h-6 items-center py-1.5 underline underline-offset-4 hover:text-zinc-900 dark:hover:text-white", FOCUS_RING)}>
               {isStudio ? "Studios" : "Business apps"}
             </Link>
             {category && !isStudio && (
               <>
                 <span aria-hidden>›</span>
-                <Link to={`/ai-apps?goal=${goal.id}`} className={cn("underline underline-offset-4 hover:text-zinc-900 dark:hover:text-white", FOCUS_RING)}>{goal.name}</Link>
+                <Link to={`/ai-apps?goal=${goal.id}`} className={cn("-my-1.5 inline-flex min-h-6 items-center py-1.5 underline underline-offset-4 hover:text-zinc-900 dark:hover:text-white", FOCUS_RING)}>{goal.name}</Link>
                 <span aria-hidden>›</span>
-                <Link to={`/ai-apps?category=${encodeURIComponent(category)}`} className={cn("underline underline-offset-4 hover:text-zinc-900 dark:hover:text-white", FOCUS_RING)}>{category}</Link>
+                <Link to={`/ai-apps?category=${encodeURIComponent(category)}`} className={cn("-my-1.5 inline-flex min-h-6 items-center py-1.5 underline underline-offset-4 hover:text-zinc-900 dark:hover:text-white", FOCUS_RING)}>{category}</Link>
               </>
             )}
           </nav>

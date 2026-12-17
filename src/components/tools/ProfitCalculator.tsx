@@ -165,7 +165,7 @@ Total Profit (${quantity} units): ₹${(calculateNetProfit() * quantity).toFixed
           <CardContent className="p-4">
             <div className={`flex items-center gap-2 ${calculateNetProfit() >= 0 ? 'text-green-500' : 'text-red-500'} mb-1`}>
               {calculateNetProfit() >= 0 ? <TrendingUp className="h-4 w-4" /> : <TrendingDown className="h-4 w-4" />}
-              <span className="text-xs font-medium">Net Profit</span>
+              <span className={`text-xs font-medium ${calculateNetProfit() >= 0 ? 'text-green-700' : 'text-red-700'}`}>Net Profit</span>
             </div>
             <div className="text-xl font-bold">₹{calculateNetProfit().toFixed(2)}</div>
           </CardContent>
@@ -175,7 +175,7 @@ Total Profit (${quantity} units): ₹${(calculateNetProfit() * quantity).toFixed
           <CardContent className="p-4">
             <div className="flex items-center gap-2 text-blue-500 mb-1">
               <Percent className="h-4 w-4" />
-              <span className="text-xs font-medium">Margin</span>
+              <span className="text-xs font-medium text-blue-700">Margin</span>
             </div>
             <div className="text-xl font-bold">{calculateMargin().toFixed(1)}%</div>
           </CardContent>
@@ -185,7 +185,7 @@ Total Profit (${quantity} units): ₹${(calculateNetProfit() * quantity).toFixed
           <CardContent className="p-4">
             <div className="flex items-center gap-2 text-purple-500 mb-1">
               <PieChart className="h-4 w-4" />
-              <span className="text-xs font-medium">Markup</span>
+              <span className="text-xs font-medium text-purple-700">Markup</span>
             </div>
             <div className="text-xl font-bold">{calculateMarkup().toFixed(1)}%</div>
           </CardContent>
@@ -195,7 +195,7 @@ Total Profit (${quantity} units): ₹${(calculateNetProfit() * quantity).toFixed
           <CardContent className="p-4">
             <div className="flex items-center gap-2 text-amber-500 mb-1">
               <DollarSign className="h-4 w-4" />
-              <span className="text-xs font-medium">Break-even</span>
+              <span className="text-xs font-medium text-yellow-800">Break-even</span>
             </div>
             <div className="text-xl font-bold">₹{calculateBreakEven().toFixed(0)}</div>
           </CardContent>
@@ -212,10 +212,10 @@ Total Profit (${quantity} units): ₹${(calculateNetProfit() * quantity).toFixed
         </CardHeader>
         <CardContent>
           <Tabs defaultValue="basic" className="w-full">
-            <TabsList className="grid w-full grid-cols-3">
-              <TabsTrigger value="basic">Basic</TabsTrigger>
-              <TabsTrigger value="costs">Cost Breakdown</TabsTrigger>
-              <TabsTrigger value="fees">Fees & Taxes</TabsTrigger>
+            <TabsList className="grid h-auto w-full grid-cols-3">
+              <TabsTrigger className="whitespace-normal px-2 text-center leading-tight" value="basic">Basic</TabsTrigger>
+              <TabsTrigger className="whitespace-normal px-2 text-center leading-tight" value="costs">Cost Breakdown</TabsTrigger>
+              <TabsTrigger className="whitespace-normal px-2 text-center leading-tight" value="fees">Fees & Taxes</TabsTrigger>
             </TabsList>
 
             <TabsContent value="basic" className="space-y-4 pt-4">
@@ -268,7 +268,7 @@ Total Profit (${quantity} units): ₹${(calculateNetProfit() * quantity).toFixed
                       </div>
                       <div className="flex justify-between border-t pt-2 font-bold">
                         <span>Net Profit:</span>
-                        <span className={calculateNetProfit() >= 0 ? 'text-green-500' : 'text-red-500'}>
+                        <span className={calculateNetProfit() >= 0 ? 'text-green-800' : 'text-red-700'}>
                           ₹{calculateNetProfit().toFixed(2)}
                         </span>
                       </div>
@@ -290,7 +290,7 @@ Total Profit (${quantity} units): ₹${(calculateNetProfit() * quantity).toFixed
                       </div>
                       <div className="flex justify-between border-t pt-2 font-bold">
                         <span>Total Profit:</span>
-                        <span className={calculateNetProfit() >= 0 ? 'text-green-500' : 'text-red-500'}>
+                        <span className={calculateNetProfit() >= 0 ? 'text-green-800' : 'text-red-700'}>
                           ₹{(calculateNetProfit() * quantity).toFixed(2)}
                         </span>
                       </div>
@@ -418,7 +418,7 @@ Total Profit (${quantity} units): ₹${(calculateNetProfit() * quantity).toFixed
                   <p className="text-sm text-muted-foreground mb-2">
                     To achieve {targetMargin}% profit margin after all fees:
                   </p>
-                  <div className="text-3xl font-bold text-primary">
+                  <div className="text-3xl font-bold text-foreground">
                     ₹{calculateSuggestedPrice().toFixed(2)}
                   </div>
                 </CardContent>

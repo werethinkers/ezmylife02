@@ -189,14 +189,14 @@ export const StudyPlanner = () => {
           <Card>
             <CardContent className="pt-6 text-center">
               <BookOpen className="h-6 w-6 mx-auto text-green-500 mb-2" />
-              <div className="text-2xl font-bold text-green-500">{getCompletedHours().toFixed(1)}h</div>
+              <div className="text-2xl font-bold text-green-700">{getCompletedHours().toFixed(1)}h</div>
               <p className="text-sm text-muted-foreground">Completed</p>
             </CardContent>
           </Card>
           <Card>
             <CardContent className="pt-6 text-center">
               <Target className="h-6 w-6 mx-auto text-blue-500 mb-2" />
-              <div className="text-2xl font-bold text-blue-500">{sessions.length}</div>
+              <div className="text-2xl font-bold text-blue-700">{sessions.length}</div>
               <p className="text-sm text-muted-foreground">Sessions</p>
             </CardContent>
           </Card>

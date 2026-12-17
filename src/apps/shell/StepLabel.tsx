@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 export function StepLabel({ n, children, className }: { n: number; children: ReactNode; className?: string }) {
   return (
     <p className={cn("mb-4 flex items-center gap-2 text-[15px] font-bold", className)}>
-      <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 border-ink bg-sun text-xs" aria-hidden>
+      <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 border-ink bg-sun text-xs text-ink" aria-hidden>
         {n}
       </span>
       {children}

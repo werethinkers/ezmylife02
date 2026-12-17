@@ -164,6 +164,17 @@ export const categoriesOf = (t: { category?: string | null; extra_categories?: s
 export const inCategory = (t: { category?: string | null; extra_categories?: string[] | null }, category: string): boolean =>
   categoriesOf(t).includes(category);
 
+/** Apps whose category wording would describe them wrongly (Jobs & Careers says "your CV"). */
+export const APP_GIVE_GET: Record<string, { give: string; get: string }> = {
+  "linkedin-profile-makeover": { give: "your LinkedIn profile and your goal", get: "a rewritten LinkedIn profile with a score out of 100" },
+};
+
+/** A category's wording with the app's own give / get laid over it, for screens that read categoryInfo directly. */
+export const appInfo = (category: string | null | undefined, id?: string | null): CategoryInfo => ({
+  ...categoryInfo(category),
+  ...(id ? APP_GIVE_GET[id] : undefined),
+});
+
 /**
  * "You give / you get" for one app. A category can hold both sheets and documents (a staff
  * register and an offer letter are both HR), so the category's sheet wording would be wrong
@@ -173,8 +184,10 @@ export const inCategory = (t: { category?: string | null; extra_categories?: str
  */
 export function giveGetFor(
   category: string | null | undefined,
-  produces: { kind?: AppKind; toolTypes?: string[] | null } = {},
+  produces: { kind?: AppKind; toolTypes?: string[] | null; id?: string | null } = {},
 ): { give: string; get: string } {
+  const own = produces.id ? APP_GIVE_GET[produces.id] : undefined;
+  if (own) return own;
   const info = categoryInfo(category);
   const kind = produces.kind ?? (produces.toolTypes?.includes("Document Tools") ? "document" : info.kind);
   if (kind === "document" && info.kind === "sheet") {

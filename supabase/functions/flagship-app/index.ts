@@ -15,6 +15,8 @@ import { json } from "../_shared/http.ts";
 import { chat, image, ModelError, type ChatMessage, type Part } from "../_shared/llm.ts";
 import { APP_SPECS, COMMON_RULES } from "../_shared/appSpecs.ts";
 import { FOLLOWUP_ID, IMAGE_ID, LITE, SECTION_ID, type FlagshipSpec } from "../_shared/appSpecs/flagship-base.ts";
+import { TAX_APP, taxFinal, taxSectionRefusal, taxSectionRejection } from "./tax.ts";
+import { LINKEDIN_APP, dateFacts, linkedinFinal, linkedinSources } from "./linkedin.ts";
 
 const SERVICE_ROLE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
 const MAX_FIELD = 6000;
@@ -45,6 +47,10 @@ interface Body {
   previous?: string;
   /** "section" only: the exact heading text of the one section to regenerate. */
   section?: string;
+  /** Income Tax Regime Planner: the app's own normalised reading of the form, cross-checked on the server. */
+  tax_input?: unknown;
+  /** LinkedIn Profile Makeover: the exact profile text and job posts the app scores with (see ./linkedin.ts). */
+  linkedin?: { profile_text?: unknown; job_posts?: unknown };
 }
 
 const specOf = (id: unknown): FlagshipSpec | null => {
@@ -218,8 +224,22 @@ Deno.serve(
             if (f.shell === "interview" && history.filter((m) => m.role === "user").length < 2 && !inputs.trim()) {
               return json({ error: "Answer a few questions first." }, 400);
             }
+            if (toolId === TAX_APP) {
+              return await taxFinal({
+                inputs: body.inputs,
+                clientInput: body.tax_input,
+                context,
+                images: imgs,
+                model: spec.model,
+                instruction: typeof body.previous === "string" && body.instruction ? String(body.instruction) : undefined,
+              });
+            }
+            // LinkedIn Profile Makeover: today's date and the role durations worked out from the profile go into the
+            // prompt; after the model answers, the result is fact-checked, its skills verified and its score computed.
+            const li = toolId === LINKEDIN_APP ? linkedinSources(body.linkedin, context, body.inputs) : null;
             const text = [
               inputs ? `What the customer told us:\n${inputs}` : "",
+              li ? dateFacts(li.profileText, li.today) : "",
               history.length ? `Interview with the customer (their own words; keep their voice and details):\n${transcript(history)}` : "",
               context ? `Their documents:\n${context}` : "",
               imgs.length ? `${imgs.length} photo(s) or scanned page(s) are attached. Read them carefully.` : "",
@@ -272,6 +292,7 @@ Deno.serve(
             if (toolId === "brand-identity-studio") {
               finalOut = clampSectionWords(finalOut, /^#{1,6}\s*brand story\b.*$/im, 100);
             }
+            if (li) finalOut = await linkedinFinal(finalOut, li, { model: spec.model, images: imgs });
             return json({ ok: true, output: finalOut });
           }
 
@@ -284,6 +305,10 @@ Deno.serve(
             const previous = typeof body.previous === "string" ? body.previous.slice(0, 40_000) : "";
             if (!sectionName) return json({ error: "Pick a section to regenerate." }, 400);
             if (!previous.trim()) return json({ error: "Make the result once first." }, 400);
+            if (toolId === TAX_APP) {
+              const refusal = taxSectionRefusal(sectionName);
+              if (refusal) return refusal;
+            }
             const shape = f.sections?.find((s) => s.toLowerCase().startsWith(sectionName.toLowerCase())) ?? sectionName;
             const instruction = typeof body.instruction === "string" ? body.instruction.trim().slice(0, 300) : "";
             const prompt = [
@@ -297,6 +322,10 @@ Deno.serve(
               .join("\n\n");
             const out = await chat([{ role: "system", content: system }, { role: "user", content: prompt }], { model: spec.model, maxTokens: 2500 });
             if (!out || !out.trim()) return json({ error: "No result came back. Please try again. You were not charged." }, 502);
+            if (toolId === TAX_APP) {
+              const rejection = taxSectionRejection(out, previous);
+              if (rejection) return rejection;
+            }
             return json({ ok: true, output: out.trim() });
           }
 
@@ -384,8 +413,14 @@ Deno.serve(
             return json({ error: "bad_action" }, 400);
         }
       } catch (e) {
-        const status = e instanceof ModelError ? e.status : 500;
-        return json({ error: e instanceof Error ? e.message : String(e) }, status >= 400 ? status : 500);
+        // A non-2xx answer is never charged (billed() charges only on success); the message says so.
+        if (e instanceof ModelError) {
+          const status = e.status >= 400 ? e.status : 500;
+          const headers = e.retryAfter ? { "Retry-After": String(e.retryAfter) } : undefined;
+          return json({ error: e.message, code: e.code, retry_after: e.retryAfter, charged: 0 }, status, headers);
+        }
+        console.error("[flagship-app] failed:", e);
+        return json({ error: "Something went wrong on our side. Please try again. You were not charged.", charged: 0 }, 500);
       }
     },
   ),

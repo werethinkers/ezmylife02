@@ -114,7 +114,7 @@ export const CaptionGenerator = () => {
             </Select>
           </div>
 
-          <Button onClick={generateCaptions} disabled={isLoading} className="w-full">
+          <Button onClick={generateCaptions} disabled={isLoading} className="h-auto min-h-11 w-full flex-wrap whitespace-normal py-2 text-center">
             {isLoading ? (
               <>
                 <Loader2 className="h-4 w-4 mr-2 animate-spin" />

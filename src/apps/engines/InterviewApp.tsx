@@ -218,7 +218,7 @@ export default function InterviewApp({ toolId, def }: { toolId: string; def: Int
               fileName={`${def.fileName}-${slug(titleFor())}`}
               onRefine={(i) => void finish(i)}
               refining={busy === "refine"}
-              onEdit={r.setOutput}
+              onEdit={r.edit}
             />
           )}
           {!r.output && busy !== "final" && (

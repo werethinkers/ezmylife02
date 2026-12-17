@@ -31,7 +31,7 @@ export function AppTile({
   const { openQuickLook } = useQuickLook();
   const media = useToolMedia(tool.id, tool.category);
   const goal = goalOf(tool.category);
-  const info = giveGetFor(tool.category, { toolTypes: tool.tool_types });
+  const info = giveGetFor(tool.category, { toolTypes: tool.tool_types, id: tool.id });
   const tilt = useTilt<HTMLDivElement>();
   const [previewErr, setPreviewErr] = useState(false);
   return (
@@ -89,7 +89,7 @@ export function AppTile({
 /** Compact row: icon, name, what you get, price pill. Optional rank number on the left. */
 export function AppRow({ tool, rank, className }: { tool: CatalogTool; rank?: number; className?: string }) {
   const { openQuickLook } = useQuickLook();
-  const info = giveGetFor(tool.category, { toolTypes: tool.tool_types });
+  const info = giveGetFor(tool.category, { toolTypes: tool.tool_types, id: tool.id });
   const tilt = useTilt<HTMLDivElement>();
   return (
     <div

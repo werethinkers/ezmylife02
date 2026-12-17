@@ -16,7 +16,7 @@ const HIDE_ON = [/^\/admin/, /^\/auth/, /^\/oauth/, /^\/tool\//, /^\/create\//];
 export function WhatsAppFab() {
   const { pathname } = useLocation();
   if (HIDE_ON.some((r) => r.test(pathname))) return null;
-  const href = `https://wa.me/${HELP_WHATSAPP}?text=${encodeURIComponent("Hi Ezyourlife, I need help")}`;
+  const href = `https://wa.me/${HELP_WHATSAPP}?text=${encodeURIComponent("Hi EZYOURLIFE, I need help")}`;
   return (
     <a
       href={href}
