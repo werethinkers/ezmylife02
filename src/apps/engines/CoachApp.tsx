@@ -235,7 +235,7 @@ export default function CoachApp({ toolId, def }: { toolId: string; def: CoachDe
           {busy === "wrap" || !r.output ? (
             <YouGet items={def.youGet} working={busy === "wrap"} title="What each session gives you" />
           ) : (
-            <ResultView toolId={toolId} def={def} text={r.output} title={appName} fileName={`${def.fileName}-${slug(r.history.find((h) => h.id === r.activeId)?.title ?? appName)}`} onEdit={r.setOutput} />
+            <ResultView toolId={toolId} def={def} text={r.output} title={appName} fileName={`${def.fileName}-${slug(r.history.find((h) => h.id === r.activeId)?.title ?? appName)}`} onEdit={r.edit} />
           )}
         </div>
       </div>

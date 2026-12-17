@@ -401,7 +401,7 @@ export default function PlanApp({ toolId, def }: { toolId: string; def: PlanDef 
                   fileName={`${def.fileName}-${slug(titleFor())}`}
                   onRefine={(i) => void generate(i)}
                   refining={busy === "refine"}
-                  onEdit={r.setOutput}
+                  onEdit={r.edit}
                   refineChips={refineChips}
                   resultId={r.activeId}
                   logoState={r.activeId ? logos[r.activeId] : undefined}

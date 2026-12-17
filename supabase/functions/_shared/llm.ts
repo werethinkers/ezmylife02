@@ -2,21 +2,30 @@
 // project's own Gemini keys (DB table gemini_api_keys, then GEMINI_API_KEY_1..10 env vars).
 // No remote imports, so it type-checks offline.
 
+import { chatVerdict, imageVerdict, readRefusal, type Refusal } from "./providerBusy.ts";
+
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
 const SERVICE_ROLE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
 const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY") ?? "";
 const GATEWAY = "https://ai.gateway.lovable.dev/v1/chat/completions";
 const GEMINI = "https://generativelanguage.googleapis.com/v1beta/models";
+/** Longest an image may take in all, across every provider (the platform stops a function at 150 s). */
+const IMAGE_BUDGET_MS = 110_000;
+/** A provider that asks us to wait this long or less is tried once more before giving up. */
+const SHORT_WAIT_S = 8;
 
 export class ModelError extends Error {
   status: number;
   /** Machine-readable reason a caller can switch on (e.g. to show a tool-specific message),
    *  separate from `message`, which is already safe to show the user as-is. */
-  code?: "safety_block" | "invalid_request";
-  constructor(status: number, message: string, code?: ModelError["code"]) {
+  code?: "safety_block" | "invalid_request" | "busy";
+  /** Seconds the provider asked us to wait before trying again, when it said. */
+  retryAfter?: number;
+  constructor(status: number, message: string, code?: ModelError["code"], retryAfter?: number) {
     super(message);
     this.status = status;
     this.code = code;
+    this.retryAfter = retryAfter;
   }
 }
 
@@ -75,8 +84,7 @@ export interface ChatOptions {
 /** One non-streaming completion. Returns the text. */
 export async function chat(messages: ChatMessage[], opts: ChatOptions = {}): Promise<string> {
   const model = opts.model ?? "google/gemini-2.5-flash-lite";
-  let lastStatus = 0;
-  let lastText = "";
+  const refusals: Refusal[] = [];
 
   if (LOVABLE_API_KEY) {
     try {
@@ -104,11 +112,13 @@ export async function chat(messages: ChatMessage[], opts: ChatOptions = {}): Pro
         const text = data?.choices?.[0]?.message?.content;
         if (typeof text === "string" && text.trim()) return text;
       } else {
-        lastStatus = r.status;
-        lastText = (await r.text()).slice(0, 200);
+        const text = await r.text().catch(() => "");
+        console.error(`[chat] gateway request failed (${r.status}): ${text.slice(0, 500)}`);
+        refusals.push(readRefusal(r.status, r.headers.get("retry-after"), text));
       }
     } catch (e) {
-      lastText = String(e);
+      console.error(`[chat] gateway request error: ${String(e).slice(0, 300)}`);
+      refusals.push({ status: 0 });
     }
   }
 
@@ -144,14 +154,17 @@ export async function chat(messages: ChatMessage[], opts: ChatOptions = {}): Pro
         const text = (data?.candidates?.[0]?.content?.parts ?? []).map((p: { text?: string }) => p.text ?? "").join("");
         if (text.trim()) return text;
       } else {
-        lastStatus = r.status;
-        lastText = (await r.text()).slice(0, 200);
+        const text = await r.text().catch(() => "");
+        console.error(`[chat] Gemini request failed (${r.status}): ${text.slice(0, 500)}`);
+        refusals.push(readRefusal(r.status, r.headers.get("retry-after"), text));
       }
     } catch (e) {
-      lastText = String(e);
+      console.error(`[chat] Gemini request error: ${String(e).slice(0, 300)}`);
+      refusals.push({ status: 0 });
     }
   }
-  throw new ModelError(lastStatus === 429 ? 429 : 502, `AI request failed${lastStatus ? ` (${lastStatus})` : ""}: ${lastText}`);
+  const v = chatVerdict(refusals);
+  throw new ModelError(v.status, v.message, v.status === 429 ? "busy" : undefined, v.retryAfter);
 }
 
 /** Parses a JSON object out of model text (tolerates code fences / surrounding prose). */
@@ -198,24 +211,45 @@ function pngDimensions(base64: string): { width: number; height: number } | null
  *  Use this when the model is not supported by the gateway (e.g. gemini-3.1-flash-lite-image). */
 export async function image(prompt: string, inputImages: string[] = [], model = "google/gemini-2.5-flash-image", aspectRatio?: string, skipGateway = false): Promise<string> {
   const content: Part[] = [{ type: "text", text: prompt }, ...inputImages.map((url) => ({ type: "image_url", image_url: { url } }) as Part)];
-  let lastStatus = 0;
+  // Every refusal is kept (not just the last one): our own Gemini keys have no image quota
+  // ("limit: 0"), so their 429 used to hide the gateway's real reason for failing.
+  const refusals: Refusal[] = [];
+  // Stay well inside the edge function's time limit, so a slow provider ends in a clear message
+  // (and no charge) instead of the platform killing the request.
+  const deadline = Date.now() + IMAGE_BUDGET_MS;
+  const signal = () => AbortSignal.timeout(Math.max(1000, deadline - Date.now()));
+  const timedOut = (e: unknown) => e instanceof DOMException && (e.name === "TimeoutError" || e.name === "AbortError");
 
-  if (!skipGateway && LOVABLE_API_KEY) {
+  const viaGateway = async (): Promise<string | null> => {
+    if (skipGateway || !LOVABLE_API_KEY || Date.now() >= deadline) return null;
     try {
       const r = await fetch(GATEWAY, {
         method: "POST",
         headers: { Authorization: `Bearer ${LOVABLE_API_KEY}`, "Content-Type": "application/json" },
         body: JSON.stringify({ model, modalities: ["image", "text"], messages: [{ role: "user", content }] }),
+        signal: signal(),
       });
       if (r.ok) {
         const data = await r.json();
         const url = data?.choices?.[0]?.message?.images?.[0]?.image_url?.url;
         if (typeof url === "string" && url.startsWith("data:")) return url;
-      } else lastStatus = r.status;
-    } catch {
-      /* fall through */
+        console.error("[image] gateway returned no image");
+        refusals.push({ status: 502 });
+        return null;
+      }
+      const text = await r.text().catch(() => "");
+      console.error(`[image] gateway request failed (${r.status}, retry-after ${r.headers.get("retry-after") ?? "none"}): ${text.slice(0, 1000)}`);
+      // 402 = the gateway's own AI credits are used up: not a busy moment, retrying won't help.
+      refusals.push(r.status === 402 ? { status: 402, noQuota: true } : readRefusal(r.status, r.headers.get("retry-after"), text));
+    } catch (e) {
+      console.error(`[image] gateway request error: ${String(e).slice(0, 300)}`);
+      refusals.push({ status: 0, timeout: timedOut(e) });
     }
-  }
+    return null;
+  };
+
+  const first = await viaGateway();
+  if (first) return first;
 
   // Gemini reports a refusal two ways: the whole prompt is blocked before any candidate is made
   // (promptFeedback.blockReason) or one candidate is made but stops short of an image
@@ -229,25 +263,32 @@ export async function image(prompt: string, inputImages: string[] = [], model = 
   const { contents } = toGeminiContents([{ role: "user", content }]);
   const geminiModel = model.replace(/^google\//, "");
   for (const key of await geminiKeys()) {
+    if (Date.now() >= deadline) {
+      refusals.push({ status: 0, timeout: true });
+      break;
+    }
     let data: Record<string, unknown>;
     try {
       const r = await fetch(`${GEMINI}/${geminiModel}:generateContent?key=${key}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ contents, generationConfig: { responseModalities: ["IMAGE", "TEXT"], ...(aspectRatio ? { imageConfig: { aspectRatio } } : {}) } }),
+        signal: signal(),
       });
       if (!r.ok) {
         const errBody = await r.text().catch(() => "");
         console.error(`[image] Gemini request failed (${r.status}): ${errBody.slice(0, 1000)}`);
-        lastStatus = r.status;
         // An invalid aspect ratio, a malformed/too-large reference image, etc.: another key
         // would get the exact same 400, so this is surfaced straight away instead of retried.
         if (r.status === 400) throw new ModelError(400, "That request wasn't valid — check the prompt, reference image or aspect ratio and try again. You were not charged.", "invalid_request");
+        refusals.push(readRefusal(r.status, r.headers.get("retry-after"), errBody));
         continue;
       }
       data = await r.json();
     } catch (e) {
       if (e instanceof ModelError) throw e;
+      console.error(`[image] Gemini request error: ${String(e).slice(0, 300)}`);
+      refusals.push({ status: 0, timeout: timedOut(e) });
       continue; // network error etc. on this key: try the next one
     }
     const candidate = (data.candidates as Record<string, unknown>[] | undefined)?.[0];
@@ -271,7 +312,17 @@ export async function image(prompt: string, inputImages: string[] = [], model = 
     if (reason && SAFETY_REASONS.has(reason)) {
       throw new ModelError(422, "That image couldn't be generated because of the AI's safety filters. Try describing it differently.", "safety_block");
     }
-    lastStatus = 502;
+    refusals.push({ status: 502 });
   }
-  throw new ModelError(lastStatus === 429 ? 429 : 502, "Image generation failed. You were not charged.");
+
+  // A provider that asked for only a short wait gets one more try after that wait.
+  let v = imageVerdict(refusals);
+  if (v.status === 429 && (v.retryAfter ?? 99) <= SHORT_WAIT_S && deadline - Date.now() > (v.retryAfter! + 30) * 1000) {
+    await new Promise((res) => setTimeout(res, v.retryAfter! * 1000));
+    const again = await viaGateway();
+    if (again) return again;
+    v = imageVerdict(refusals);
+  }
+  console.error(`[image] failed: ${JSON.stringify(refusals)} -> ${v.status}`);
+  throw new ModelError(v.status, v.message, v.status === 429 ? "busy" : undefined, v.retryAfter);
 }

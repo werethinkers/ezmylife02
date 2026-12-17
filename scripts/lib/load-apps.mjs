@@ -7,6 +7,13 @@ import { fileURLToPath } from "node:url";
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 
+/** Loads files through Vite's SSR loader one after another (see loadApps for why not in parallel). */
+async function loadInOrder(server, files) {
+  const mods = [];
+  for (const f of files) mods.push(await server.ssrLoadModule("/" + f));
+  return mods;
+}
+
 export async function loadApps() {
   const server = await createServer({
     root: ROOT,
@@ -18,17 +25,20 @@ export async function loadApps() {
     resolve: { alias: { "@": path.join(ROOT, "src") } },
   });
   try {
-    const load = (file) => server.ssrLoadModule("/" + file);
-    const [registry, prices, specs, db, goals, catalog, seo, placements, detail] = await Promise.all([
-      load("src/apps/registry.ts"),
-      load("src/apps/prices.ts"),
-      load("supabase/functions/_shared/appSpecs.ts"),
-      load("src/data/toolsDatabase.ts"),
-      load("src/data/goals.ts"),
-      load("src/data/catalog/index.ts"),
-      load("src/lib/appSeo.ts"),
-      load("src/data/placements.ts"),
-      load("src/lib/appDetail.ts"),
+    // One at a time, never in parallel: Vite's SSR loader hands out a module's export object before the module has
+    // finished running, so two parallel loads that reach the same file by different paths (e.g. "./catalog" and
+    // "/src/data/catalog/index.ts") can see it half-built — that made the build fail at random with
+    // "Cannot convert undefined or null to object" in src/data/toolsDatabase.ts.
+    const [registry, prices, specs, db, goals, catalog, seo, placements, detail] = await loadInOrder(server, [
+      "src/apps/registry.ts",
+      "src/apps/prices.ts",
+      "supabase/functions/_shared/appSpecs.ts",
+      "src/data/toolsDatabase.ts",
+      "src/data/goals.ts",
+      "src/data/catalog/index.ts",
+      "src/lib/appSeo.ts",
+      "src/data/placements.ts",
+      "src/lib/appDetail.ts",
     ]);
     // Older apps are plain screens listed in one map; read its keys from the file text.
     const native = fs.readFileSync(path.join(ROOT, "src/components/tools/NativeToolRenderer.tsx"), "utf8");
@@ -83,7 +93,7 @@ export async function loadModules(files) {
     resolve: { alias: { "@": path.join(ROOT, "src") } },
   });
   try {
-    const mods = await Promise.all(files.map((f) => server.ssrLoadModule("/" + f)));
+    const mods = await loadInOrder(server, files);
     return Object.fromEntries(files.map((f, i) => [f, mods[i]]));
   } finally {
     await server.close();

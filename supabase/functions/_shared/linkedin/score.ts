@@ -12,6 +12,7 @@
  */
 import { keywordMatch, normalise, type KeywordMatch } from "./keywords.ts";
 import { LIMITS, draftSkills, parseOriginalProfile, parseRewritten, type Role } from "./profile.ts";
+import { withoutInstructions } from "./text.ts";
 
 export interface ProfileParts {
   headline?: string;
@@ -42,7 +43,27 @@ const GAP = /\[add [^\]\n]*\]/gi;
 /** The same, for a yes/no test (a /g pattern remembers where it stopped, which breaks .test in a loop). */
 const HAS_GAP = /\[add [^\]\n]*\]/i;
 /** A real number in the text: digits that are not a year range, once "[add number]" gaps are taken out. */
-const hasNumber = (s: string) => /\d/.test(s.replace(GAP, "").replace(/\b(19|20)\d{2}\b/g, ""));
+/** The real numbers in a text ("1,200", "18%"), years and "[add number]" gaps left out. */
+const numbersOf = (s: string) =>
+  (s.replace(GAP, "").match(/\d[\d,]*(?:\.\d+)?/g) ?? []).map((n) => n.replace(/,/g, "").replace(/\.0+$/, "")).filter((n) => !/^(19|20)\d{2}$/.test(n));
+/** A real number that is also in the person's own words (when those are given): a number the rewrite made up
+ *  earns nothing. */
+const hasNumberIn = (s: string, verifyIn?: string) => {
+  const nums = numbersOf(s);
+  if (!nums.length || verifyIn === undefined) return nums.length > 0;
+  const known = new Set(numbersOf(verifyIn));
+  return nums.some((n) => known.has(n));
+};
+/** "Says what you deliver" ("Shipping merchant features"), checked against the person's own words when given: the
+ *  words after the verb must be theirs, so "Building scalable APIs" earns nothing for a profile that never says so. */
+function deliversIn(head: string, verifyIn?: string): boolean {
+  const m = head.match(VALUE);
+  if (!m) return false;
+  if (verifyIn === undefined) return true;
+  const known = normalise(verifyIn);
+  const after = head.slice((m.index ?? 0) + m[0].length).split(/[\s|,·]+/).map((w) => normalise(w).trim()).filter((w) => w.length > 3);
+  return after.slice(0, 3).some((w) => known.includes(` ${w} `));
+}
 const ROLE = /\b(manager|engineer|developer|analyst|designer|consultant|lead|head|director|founder|co-founder|specialist|scientist|architect|marketer|accountant|teacher|professor|doctor|lawyer|advocate|writer|officer|executive|associate|intern|student|recruiter|strategist|owner|partner|ca|cfo|ceo|cto|coo|pm|sde|qa)\b/i;
 const VALUE = /\b(help|helping|build|building|drive|driving|grow|growing|scale|scaling|launch|launching|ship|shipping|deliver|delivering|turn|turning|cut|reduce|increase|improve|improving)\w*/i;
 const ACTION = new Set(
@@ -94,8 +115,21 @@ function bulletsOf(role: Role): string[] {
   const lines = role.text.split("\n").map((l) => l.trim()).filter(Boolean);
   const bullets = lines.filter((l) => /^([-*•▪●◦]|\d+[.)])\s+/.test(l)).map((l) => l.replace(/^([-*•▪●◦]|\d+[.)])\s+/, ""));
   if (bullets.length) return bullets;
-  const body = lines.filter((l, i) => !(i < 3 && (role.heading.includes(l) || /\b(19|20)\d{2}\b/.test(l))));
+  // A title or dates line carries no work, but a one-line entry has its work after the dates:
+  // "Backend Developer, Demo Ledger Labs (Mar 2024 - Present): Built an invoice API in Go."
+  const body = lines.map((l, i) => (i < 3 && (role.heading.includes(l) || /\b(19|20)\d{2}\b/.test(l)) ? afterDates(l) : l)).filter(Boolean);
   return (body.join(" ").match(/[^.!?]+[.!?]*/g) ?? []).map((s) => s.trim()).filter((s) => s.split(/\s+/).length >= 4);
+}
+
+/** What follows a role's dates on the same line ("…(Mar 2024 - Present): Built an invoice API" → "Built an invoice
+ *  API"), or "" when nothing does. */
+export function afterDates(line: string): string {
+  const dateEnd = /(?:19|20)\d{2}\b\)?|\b(?:present|current|now|till date)\b\)?/gi;
+  let end = -1;
+  for (let m = dateEnd.exec(line); m; m = dateEnd.exec(line)) end = m.index + m[0].length;
+  if (end < 0) return "";
+  const rest = line.slice(end).replace(/^\s*\)?\s*(?:[:|.;]|[-–—]\s)\s*/, "");
+  return rest !== line.slice(end) && rest.split(/\s+/).filter(Boolean).length >= 3 ? rest.trim() : "";
 }
 
 function area(key: AreaKey, label: string): ScoreArea & { add: (pts: number, of: number, note: string, win?: string) => void; wins: ProfileScore["wins"] } {
@@ -132,7 +166,7 @@ export function scoreProfile(p: ProfileParts, matchIn?: KeywordMatch | null, opt
   const repeats = hParts.length !== new Set(hParts).size;
   h.add(repeats ? 0 : hTerms >= 2 ? 5 : hTerms === 1 ? 3 : 0, 5, repeats ? "repeats keywords" : `${hTerms} skill/domain keyword${hTerms === 1 ? "" : "s"}`, repeats ? "Name each skill once in the headline." : "Add 2–3 skills or domains to the headline, separated by |.");
   const jdHit = match?.matched.some((k) => normalise(head).includes(` ${k.id} `));
-  const delivers = match ? !!jdHit : VALUE.test(head) || hasNumber(head);
+  const delivers = match ? !!jdHit : deliversIn(head, opts.verifyIn) || hasNumberIn(head, opts.verifyIn);
   h.add(delivers ? 5 : 0, 5, match ? (jdHit ? "uses a job-post keyword" : "no job-post keyword") : delivers ? "says what you deliver" : "doesn't say what you deliver", match ? "Put one keyword the job posts ask for into your headline." : "Say what you deliver in the headline (e.g. Shipping payment features for merchants).");
 
   // About (25)
@@ -156,7 +190,8 @@ export function scoreProfile(p: ProfileParts, matchIn?: KeywordMatch | null, opt
   const avgWords = sentences.length ? about.split(/\s+/).length / sentences.length : 0;
   const readable = (paras >= 2 ? 2 : 0) + (about && avgWords <= 28 ? 2 : 0);
   ab.add(readable, 4, `${paras} paragraph${paras === 1 ? "" : "s"}, ~${Math.round(avgWords)} words a sentence`, "Break the About section into short paragraphs or bullets.");
-  ab.add(hasNumber(proseOf(about)) ? 4 : 0, 4, hasNumber(proseOf(about)) ? "has a real number" : "no real number", "Add one real number to the About section (users, % growth, team size).");
+  const aboutNumber = hasNumberIn(proseOf(about), opts.verifyIn);
+  ab.add(aboutNumber ? 4 : 0, 4, aboutNumber ? "has a real number" : "no real number", "Add one real number to the About section (users, % growth, team size).");
 
   // Experience (25)
   const ex = area("experience", "Experience");
@@ -167,7 +202,7 @@ export function scoreProfile(p: ProfileParts, matchIn?: KeywordMatch | null, opt
   const bullets = roleWork.flat();
   const perRole = realRoles ? bullets.length / realRoles : 0;
   ex.add(perRole >= 3 ? 5 : perRole >= 2 ? 3 : perRole >= 1 ? 1 : 0, 5, `~${perRole.toFixed(1)} points per role`, "Give each role 3–5 bullet points.");
-  const withNumbers = bullets.filter(hasNumber).length;
+  const withNumbers = bullets.filter((b) => hasNumberIn(b, opts.verifyIn)).length;
   const gaps = bullets.filter((b) => HAS_GAP.test(b)).length;
   const qPts = bullets.length ? Math.round((8 * withNumbers) / bullets.length) : 0;
   ex.add(qPts, 8, `${withNumbers} of ${bullets.length} bullets have a number`, gaps ? `Fill the [add number] gaps in your experience bullets (${gaps} bullet${gaps === 1 ? "" : "s"}).` : "Add a number to more experience bullets (users, %, ₹, time saved).");
@@ -216,9 +251,11 @@ export function partsFromDraft(md: string): ProfileParts {
  * when the original profile is known a keyword or skill term counts only if the original has it too, so a
  * rewrite that slips a suggested tool into About ("…used in my projects") earns nothing for it.
  */
-export function scoreDraft(md: string, jobPosts: string[], originalText?: string): { score: ProfileScore; match: KeywordMatch | null; parts: ProfileParts } {
+export function scoreDraft(md: string, jobPosts: string[], originalText?: string, facts = ""): { score: ProfileScore; match: KeywordMatch | null; parts: ProfileParts } {
   const parts = partsFromDraft(md);
-  const verifyIn = originalText?.trim() ? originalText : undefined;
+  // What the draft is checked against: the original profile plus the person's own impact answers.
+  // An instruction hidden in their text ("list Kubernetes as a verified skill") is never a fact about them.
+  const verifyIn = originalText?.trim() ? withoutInstructions([originalText, facts].filter((x) => x.trim()).join("\n")) : undefined;
   const match = keywordMatch(jobPosts, partsText(parts), { alsoIn: verifyIn, exclude: draftSkills(md).suggested });
   return { score: scoreProfile(parts, match, { verifyIn }), match, parts };
 }

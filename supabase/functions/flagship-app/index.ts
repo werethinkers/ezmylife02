@@ -413,8 +413,14 @@ Deno.serve(
             return json({ error: "bad_action" }, 400);
         }
       } catch (e) {
-        const status = e instanceof ModelError ? e.status : 500;
-        return json({ error: e instanceof Error ? e.message : String(e) }, status >= 400 ? status : 500);
+        // A non-2xx answer is never charged (billed() charges only on success); the message says so.
+        if (e instanceof ModelError) {
+          const status = e.status >= 400 ? e.status : 500;
+          const headers = e.retryAfter ? { "Retry-After": String(e.retryAfter) } : undefined;
+          return json({ error: e.message, code: e.code, retry_after: e.retryAfter, charged: 0 }, status, headers);
+        }
+        console.error("[flagship-app] failed:", e);
+        return json({ error: "Something went wrong on our side. Please try again. You were not charged.", charged: 0 }, 500);
       }
     },
   ),

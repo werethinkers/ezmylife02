@@ -6,6 +6,7 @@ import { cn } from "@/lib/utils";
 import { copyTextToClipboard } from "../lib/clipboard";
 import { LIMITS, charCount, draftSkills, matchRoles, parseOriginalProfile, parseRewritten, placeholders } from "./linkedinSections";
 import { normalise } from "./keywordMatch";
+import { section } from "./linkedin";
 import { readSkillLines, verifySkills } from "../../../supabase/functions/_shared/linkedin/finalize.ts";
 
 /*
@@ -170,6 +171,12 @@ export function LinkedInWorkbench({ text, sourceText, verifySource }: { text: st
           <Compare title="About" before={before?.about} missing={missing}>
             <Rewrite text={after.about} limit={LIMITS.about} what="About section" unverified={unverifiedIn(after.about)} />
           </Compare>
+        )}
+        {!after.roles.length && /Add your work experience/i.test(section(text, "Experience rewrites")) && (
+          <section className="border-t-2 border-ink/10 pt-4 first:border-t-0 first:pt-0">
+            <h4 className="text-[15px] font-bold">Experience</h4>
+            <p className="mt-1 text-sm text-muted-foreground">Add your work experience to get this section.</p>
+          </section>
         )}
         {after.roles.map((r, i) => (
           <Compare key={`${r.heading}-${i}`} title={`Experience · ${r.heading}`} before={matched[i] >= 0 ? before?.roles[matched[i]].text : undefined} missing={missing}>

@@ -7,7 +7,7 @@ import { Markdown } from "@/components/common/Markdown";
 import { cn } from "@/lib/utils";
 import { FieldInput, serializeValues } from "../shell/Fields";
 import { OutputPanel } from "../shell/OutputPanel";
-import { NeedsCredits, errorText } from "../lib/api";
+import { NeedsCredits, errorText, retryAfterOf } from "../lib/api";
 import { downloadBlob, dataUrlToBlob } from "../lib/files";
 import type { Field, FormValues } from "../types";
 import type { FlagshipDef } from "./types";
@@ -250,14 +250,30 @@ function Pictures({ toolId, label, ideas }: { toolId: string; label: string; ide
   const [prompt, setPrompt] = useState("");
   const [busy, setBusy] = useState(false);
   const [pics, setPics] = useState<string[]>([]);
+  // When the picture service is busy, the server says how long to wait; Make stays off until then.
+  const [waitUntil, setWaitUntil] = useState(0);
+  const [failNote, setFailNote] = useState("");
+  const [, tick] = useState(0);
+  const waiting = waitUntil > Date.now();
+  useEffect(() => {
+    if (!waiting) return;
+    const t = window.setTimeout(() => tick((n) => n + 1), Math.min(waitUntil - Date.now() + 50, 60_000));
+    return () => window.clearTimeout(t);
+  }, [waiting, waitUntil]);
   const make = async () => {
-    if (!prompt.trim() || busy) return;
+    if (!prompt.trim() || busy || waitUntil > Date.now()) return;
     setBusy(true);
+    setFailNote("");
     try {
       const { output } = await runFlagship<string>(toolId, "image", { prompt });
       setPics((p) => [output, ...p]);
     } catch (e) {
-      if (!(e instanceof NeedsCredits)) toast.error(errorText(e));
+      if (!(e instanceof NeedsCredits)) {
+        toast.error(errorText(e));
+        setFailNote(errorText(e));
+        const after = retryAfterOf(e);
+        if (after) setWaitUntil(Date.now() + after * 1000);
+      }
     } finally {
       setBusy(false);
     }
@@ -277,10 +293,16 @@ function Pictures({ toolId, label, ideas }: { toolId: string; label: string; ide
       </div>
       <div className="mt-3 flex items-end gap-2">
         <Textarea rows={2} value={prompt} onChange={(e) => setPrompt(e.target.value)} placeholder="Describe the picture" aria-label="Describe the picture" />
-        <Button onClick={make} disabled={busy || !prompt.trim()} className="shrink-0 gap-1.5">
+        <Button onClick={make} disabled={busy || waiting || !prompt.trim()} className="shrink-0 gap-1.5">
           {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />} Make
         </Button>
       </div>
+      {failNote && (
+        <p role="status" className="mt-2 text-xs font-medium text-foreground">
+          {failNote}
+          {waiting && ` You can try again at ${new Date(waitUntil).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}.`}
+        </p>
+      )}
       {pics.length > 0 && (
         <div className="mt-3 grid grid-cols-2 gap-2">
           {pics.map((src, i) => (
@@ -383,7 +405,7 @@ export function ResultView({
 
   return (
     <div className="space-y-4">
-      {toolId === LINKEDIN_APP ? <LinkedInScore text={text} originalText={scoreSource} jobPosts={jobPosts ?? []} /> : <ScoreCard toolId={toolId} text={text} />}
+      {toolId === LINKEDIN_APP ? <LinkedInScore text={text} originalText={scoreSource} jobPosts={jobPosts ?? []} facts={impactAnswers.join("\n")} /> : <ScoreCard toolId={toolId} text={text} />}
       {toolId === LINKEDIN_APP && onJobPostsChange && (
         <JobPostMatch
           className="bg-card"

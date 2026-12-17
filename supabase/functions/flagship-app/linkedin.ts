@@ -24,6 +24,7 @@ export function linkedinSources(linkedin: unknown, context: string, inputs: unkn
     impactAnswers: IMPACT_LABELS.map((l) => (typeof values[l] === "string" ? (values[l] as string).slice(0, 1000) : "")),
     jobPosts: (Array.isArray(li.job_posts) ? li.job_posts : []).filter((p): p is string => typeof p === "string").slice(0, 3).map((p) => p.slice(0, MAX_POST)),
     today: new Date().toISOString().slice(0, 10),
+    target: typeof values["Target role or audience"] === "string" ? (values["Target role or audience"] as string).slice(0, 300) : "",
   };
 }
 

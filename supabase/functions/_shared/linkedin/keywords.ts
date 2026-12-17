@@ -234,10 +234,10 @@ const PLACES = new Set(
 );
 /** Requirement wording in front of a skill in a list item ("Must have Go", "scale REST APIs", "proficient in SQL"). */
 const LEAD_IN =
-  /^(?:(?:must[- ]have|nice[- ]to[- ]have|good[- ]to[- ]have|required|preferred|bonus|plus|strong|solid|good|excellent|deep|proven|hands[- ]on|working|basic|advanced|expert|proficient|proficiency|experience[d]?|knowledge|expertise|familiarity|exposure|understanding|ability|scale|scaling|build|building|design|designing|develop|developing|maintain|maintaining|use|using|run|running|write|writing|own|owning|ship|shipping|with|in|of|on|to|and|at|a|an|the)\s+)+/i;
-/** …and after it ("Kafka is a plus", "SQL (must)", "Docker experience", "SQL databases"). */
+  /^(?:(?:must[- ]have|nice[- ]to[- ]have|good[- ]to[- ]have|must|should|will|can|required|preferred|bonus|plus|strong|solid|good|great|excellent|deep|proven|demonstrated|hands[- ]on|working|basic|advanced|expert|proficient|proficiency|experience[d]?|knowledge|knowledgeable|expertise|familiarity|familiar|exposure|understanding|ability|able|skilled|comfortable|confident|background|hold|holds|holding|possess|possesses|have|has|having|be|being|scale|scaling|build|building|design|designing|develop|developing|maintain|maintaining|use|using|run|running|write|writing|own|owning|ship|shipping|provide|providing|perform|performing|do|doing|administer|administering|assist|assisting|monitor|monitoring|manage|managing|handle|handling|prepare|preparing|conduct|conducting|support|supporting|coordinate|coordinating|document|documenting|follow|teach|teaching|plan|planning|deliver|delivering|track|tracking|train|training|ensure|ensuring|carry out|take|give|record|keep|with|in|of|on|to|and|at|a|an|the)\s+)+/i;
+/** …and after it ("Kafka is a plus", "SQL (must)", "Docker experience", "SQL databases", "KYC flows"). */
 const LEAD_OUT =
-  /\s+(?:is|are)\s+(?:a\s+)?(?:plus|preferred|bonus|must|nice to have|good to have)\b.*$|\s*\(.*?\)\s*$|\s+(?:etc|experience|skills?|knowledge|expertise|databases?|tools|systems|frameworks?|platforms?|concepts|fundamentals|basics|principles)\.?$/i;
+  /\s+(?:is|are)\s+(?:a\s+)?(?:plus|preferred|bonus|must|required|essential|nice to have|good to have)\b.*$|\s*\(.*?\)\s*$|\s+(?:etc|experience|skills?|knowledge|expertise|databases?|tools|systems|frameworks?|platforms?|concepts|fundamentals|basics|principles|guidelines|flows|norms|processes|practices|standards|regulations|workflows)\.?$/i;
 /** A name a recruiter would search for on its own: capitalised, mixed case, an acronym or with tech marks. */
 const looksLikeName = (w: string) => /^[A-Z][A-Za-z0-9.+#-]*$|^[a-z]+[A-Z][A-Za-z0-9]*$|[+#]|^\.[a-z]/.test(w) && !PLAIN.has(w.toLowerCase()) && !FILLER.has(w.toLowerCase()) && !PLACES.has(w.toLowerCase());
 
@@ -263,14 +263,42 @@ export function withoutNegated(post: string): string {
     .join("\n");
 }
 
-/** Labels that start a list of what the job needs, in any profession. */
-const REQ_LABEL =
-  /^\s*(?:[-*•]\s*)?\**\s*(?:(?:must[- ]haves?|must have|nice[- ]to[- ]haves?|good[- ]to[- ]have)\s*\**\s*[:\-–—]?\s*|(?:requirements?|required skills?|skills required|skills|key skills|core skills|key requirements|qualifications?|preferred qualifications|what you(?:['’]ll| will)? need|what we(?:['’]re| are) looking for|tech(?:nical)? stack|stack|tools(?: and technologies)?|technologies|competencies|eligibility)\s*\**\s*[:\-–—]\s*)(.*)$/i;
+/** What a heading starts: a list of what the job needs (REQ), of duties (DUTY), or of things that are never keywords
+ *  (SKIP: benefits, perks, about us, how to apply). Matched with or without a colon. */
+const HEADINGS: [RegExp, "REQ" | "DUTY" | "SKIP"][] = [
+  [/^(?:requirements?|required|required skills?|skills required|skills|key skills|core skills|key requirements|essential skills|desired skills|must[- ]haves?|nice[- ]to[- ]haves?|good[- ]to[- ]have|qualifications?|preferred qualifications|eligibility|who you are|what you(?:['’]ll| will)? need|what we(?:['’]re| are) looking for|you (?:have|bring|need)|tech(?:nical)? stack|stack|tools(?: and technologies)?|technologies|competencies)$/i, "REQ"],
+  [/^(?:responsibilities|key responsibilities|duties|key duties|what you(?:['’]ll| will)? do|your role|the role|role|day[- ]to[- ]day|job description|about the job)$/i, "DUTY"],
+  [/^(?:benefits|perks|what we offer|we offer|why join us|about us|about the company|how to apply|compensation|salary|location|work location|job type)$/i, "SKIP"],
+];
+const headingKind = (text: string) => {
+  const t = text.replace(/^[\s#*_•-]+|[\s*_:–—-]+$/g, "").trim();
+  return HEADINGS.find(([re]) => re.test(t))?.[1] ?? null;
+};
+/** "Label: rest" on one line ("Requirements: a, b, c"), or "Must have a, b" without a colon. */
+const INLINE_LABEL =
+  /^\s*(?:[-*•]\s*)?\**\s*(?:(?:must[- ]haves?|must have|nice[- ]to[- ]haves?|good[- ]to[- ]have)\s*\**\s*[:\-–—]?\s*|([A-Za-z][A-Za-z '’-]{1,40}?)\s*\**\s*[:–—]\s*)(.*)$/;
+const BULLET = /^\s*(?:[-*•●▪◦–]|\d+[.)])\s+/;
+/** A sentence that says what the job needs ("We need a nurse with…", "good at…", "experience in…"). */
+const NEEDS =
+  /\b(?:need|needs|needed|require|requires|required|requirement|must|should|experience|experienced|knowledge|knowledgeable|skills?|skilled|good at|great at|familiar|familiarity|proficien\w*|expert|expertise|ability|able to|looking for|seeking|you have|you bring|hands[- ]on|background in|understanding of|qualified|certified|certification|competen\w*|comfortable with|strong)\b/i;
+/** Words that end a sentence's lead-in, so its first list item starts after them ("a nurse with | patient care"). */
+const CUT_BEFORE = /^(?:.*\s)?(?:with|in|of|at|including|includes|include|like|as|on|for|need|needs|want|wants|seeking|have|has|know|knows|about|:)\s+/i;
+/** Words that start a sentence's trailing clause, cut from its last list item ("negotiation | to close deals"). */
+const CUT_AFTER = /\s+(?:to|so that|so|that|which|who|in order|across|within|for)\s+.*$/i;
+const PRONOUN = /\b(?:we|you|our|your|their|they|us|i|my|me|he|she|it|someone|somebody|anyone|anybody|everyone|person|people|individual|candidates?)\b/i;
+const VERBISH = /\b(?:is|are|was|were|be|been|will|would|can|could|join|joining|offer|offers|based|located|apply)\b/i;
+/** Personality words a job ad may list ("passionate, curious and driven"): never skill keywords. */
+const SOFT = new Set(
+  ("passionate curious driven motivated self-motivated energetic enthusiastic dynamic proactive hardworking hard-working dedicated reliable creative " +
+    "detail-oriented organised organized flexible friendly confident punctual honest committed eager ambitious smart talented positive patient caring " +
+    "independent self-starter adaptable responsible disciplined humble resilient").split(" "),
+);
+const PERKS = /\b(?:salary|benefits?|bonus|insurance|leave|pto|holidays?|perks?|culture|office|hours|flexible|remote|hybrid|ctc|lpa|stipend|allowance)\b/i;
 
 /** One list item as a keyword: requirement wording off, then the item itself ("parent communication"). */
 const cleanItem = (part: string) =>
   part
-    .replace(/∕/g, "/")
+    .replace(/\u2215/g, "/")
     .replace(/^[\s"'“(*_]+|[\s"'”).!?*_:]+$/g, "")
     .replace(LEAD_IN, "")
     .replace(LEAD_OUT, "")
@@ -279,46 +307,77 @@ const cleanItem = (part: string) =>
 
 const splitItems = (text: string) =>
   text
-    .replace(/\b(a\/b|ci\/cd|ui\/ux|tcp\/ip)\b/gi, (m) => m.replace("/", "∕"))
+    .replace(/\b(a\/b|ci\/cd|ui\/ux|tcp\/ip)\b/gi, (m) => m.replace("/", "\u2215"))
     .split(/\s*(?:,|;|\/|\||•|·|\band\b|\bor\b|\s&\s)\s*/)
     .filter((p) => p.trim());
 
+/** A list of skills inside an ordinary sentence: its items, the first one after the lead-in ("We need a nurse with")
+ *  and the last one before any trailing clause ("…and negotiation to close deals"). */
+function sentenceList(sentence: string): string[] {
+  const parts = splitItems(sentence.replace(/[.!?]+\s*$/, ""));
+  if (parts.length < 2) return parts.length === 1 ? [parts[0].replace(CUT_BEFORE, "")] : [];
+  parts[0] = parts[0].replace(CUT_BEFORE, "");
+  parts[parts.length - 1] = parts[parts.length - 1].replace(CUT_AFTER, "");
+  return parts;
+}
+
 /**
- * What a post's requirement lists ask for, in any profession: the items after "Requirements:", "Skills:", "Must
- * have", "Qualifications:" and the like, or in a bullet list under such a heading. An item that is a known skill
- * ("REST APIs"), or made only of known skills ("kafka redis"), is left to the taxonomy so it is counted once, on its
- * own. Any other item of up to four words is a keyword as written ("lesson planning", "CBSE curriculum"); a longer
- * one, or one that starts with a number ("5+ years of teaching"), can't be read as a keyword and is reported.
+ * What a post asks for, in any profession, read from:
+ *   - lists after a label, with or without a colon ("Requirements: a, b, c", "Must have Go, …"),
+ *   - bullet lists (• - * or numbers), under a heading ("Requirements", "Required", "Responsibilities") or not,
+ *   - ordinary sentences that say what the job needs ("We need a nurse with patient care, IV cannulation and …").
+ * Requirement wording ("experience in", "knowledge of", "good at", "must hold", "provide") comes off each item. An item
+ * that is a known skill ("REST APIs"), or made only of known skills ("kafka redis"), is left to the taxonomy so it is
+ * counted once, on its own. Any other item of up to four words is a keyword as written ("cold calling", "IV
+ * cannulation"). A longer item under a requirements heading can't be read as a keyword and is reported; elsewhere
+ * (duties, prose) it is simply not a keyword. Benefits, perks and places never are.
  */
 function requirementItems(post: string): { items: Map<string, string>; unread: string[] } {
   const items = new Map<string, string>();
   const unread: string[] = [];
-  const take = (text: string) => {
-    for (const part of splitItems(text)) {
+  const take = (parts: string[], kind: "REQ" | "DUTY" | "NONE") => {
+    for (const part of parts) {
       const item = cleanItem(part);
       if (!item || termFor(item)) continue;
       const words = item.split(/\s+/);
-      if (words.every((w) => termFor(w) || FILLER.has(w.toLowerCase()) || PLAIN.has(w.toLowerCase()) || PLACES.has(w.toLowerCase()))) continue;
-      if (words.length <= 4 && item.length <= 40 && !/^\d/.test(item)) items.set(normalise(item).trim(), item.charAt(0).toUpperCase() + item.slice(1));
-      else unread.push(part.replace(/∕/g, "/").trim().replace(/[.;,]+$/, ""));
+      if (words.every((w) => termFor(w) || FILLER.has(w.toLowerCase()) || PLAIN.has(w.toLowerCase()) || PLACES.has(w.toLowerCase()) || SOFT.has(w.toLowerCase()))) continue;
+      const readable = words.length <= 4 && item.length <= 40 && !/^\d/.test(item) && !PRONOUN.test(item) && !VERBISH.test(item) && !/[!?]/.test(item);
+      if (readable && !PERKS.test(item) && !words.some((w) => PLACES.has(w.toLowerCase()))) items.set(normalise(item).trim(), item.charAt(0).toUpperCase() + item.slice(1));
+      else if (kind === "REQ" && !PERKS.test(item)) unread.push(part.replace(/\u2215/g, "/").trim().replace(/[.;,]+$/, ""));
     }
   };
-  let inBlock = false;
+  let block: "REQ" | "DUTY" | "SKIP" | null = null;
   for (const line of post.split("\n")) {
-    if (!line.trim()) {
-      inBlock = false;
+    if (!line.trim()) continue;
+    const bare = line.replace(BULLET, "");
+    const heading = !BULLET.test(line) || bare.trim().split(/\s+/).length <= 4 ? headingKind(bare) : null;
+    if (heading && bare.replace(/[\s*_:–—-]+$/, "").trim().split(/\s+/).length <= 5) {
+      block = heading;
       continue;
     }
+    if (BULLET.test(line)) {
+      if (block === "SKIP") continue;
+      for (const sentence of bare.match(/(?:[^.!?]|[.!?](?![\s]|$))+(?:[.!?]+|$)/g) ?? [bare]) take(sentenceList(sentence), block === "REQ" ? "REQ" : block === "DUTY" ? "DUTY" : "NONE");
+      continue;
+    }
+    // A paragraph ends a bullet list. A skipped section (benefits, about us) stays skipped until a line with its own
+    // label ("Requirements: …") starts something else.
+    const wasSkip = block === "SKIP";
+    block = null;
     for (const sentence of line.match(/(?:[^.!?]|[.!?](?![\s]|$))+(?:[.!?]+|$)/g) ?? [line]) {
-      const m = sentence.match(REQ_LABEL);
-      if (m) {
-        if (m[1].trim()) take(m[1]);
-        else inBlock = true;
-      } else if (inBlock && /^\s*(?:[-*•]|\d+[.)])\s+/.test(line)) {
-        take(sentence.replace(/^\s*(?:[-*•]|\d+[.)])\s+/, ""));
+      const m = sentence.match(INLINE_LABEL);
+      const labelKind = m ? (m[1] ? headingKind(m[1]) : "REQ") : null;
+      if (m && labelKind && labelKind !== "SKIP") {
+        if (m[2].trim()) take(splitItems(m[2]).length > 1 ? sentenceList(m[2]) : [m[2]], labelKind === "REQ" ? "REQ" : "DUTY");
+        else block = labelKind;
+      } else if (m && labelKind === "SKIP") {
+        block = "SKIP";
+      } else if (wasSkip) {
+        block = "SKIP";
+      } else if (NEEDS.test(sentence) && splitItems(sentence).length >= 2) {
+        take(sentenceList(sentence), "NONE");
       }
     }
-    if (inBlock && !/^\s*(?:[-*•]|\d+[.)])\s+/.test(line) && !REQ_LABEL.test(line)) inBlock = false;
   }
   return { items, unread };
 }
@@ -342,6 +401,9 @@ function taxonomyIn(raw: string, claimed: string[] = []): Term[] {
   }
   return terms;
 }
+
+/** The known skills and tools a text names ("Go", "PostgreSQL"), for checking a rewrite against the person's words. */
+export const termsIn = (text: string): string[] => taxonomyIn(text).map((t) => t.name);
 
 /** Acronyms (NPCI), compounds (CI/CD, UI/UX) and mixed-case tech names (gRPC, LiveView) the taxonomy doesn't know.
  *  An acronym that is part of a term or requirement already found ("REST" in "REST APIs", "CBSE" in "CBSE

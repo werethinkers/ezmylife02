@@ -166,6 +166,38 @@ function splitRoles(lines: string[]): Role[] {
     .filter((r) => r.text);
 }
 
+/** Roles in a profile with no Experience heading: each line that has a job title and job dates ("Backend Developer,
+ *  Demo Ledger Labs (Mar 2024 - Present): Built an invoice API in Go."), with the lines under it up to a blank line,
+ *  a heading or the next such line. Lines inside Education, Skills and the like never count. */
+function datedRoles(lines: string[]): Role[] {
+  const roles: Role[] = [];
+  let skip = false;
+  let cur: string[] | null = null;
+  const close = () => {
+    if (cur?.length) roles.push({ heading: cur[0].trim(), text: tidy(cur) });
+    cur = null;
+  };
+  for (const l of lines) {
+    const h = headingOf(l);
+    if (h) {
+      close();
+      skip = h !== "about" && h !== "summary";
+      continue;
+    }
+    if (!l.trim()) {
+      close();
+      continue;
+    }
+    if (skip) continue;
+    if (!isBullet(l) && DATES.test(l) && TITLE.test(l)) {
+      close();
+      cur = [l];
+    } else if (cur) cur.push(l);
+  }
+  close();
+  return roles;
+}
+
 /** The person's own profile, cut into Headline, About and Experience roles. Null when there is no text. */
 export function parseOriginalProfile(text?: string): OriginalProfile | null {
   if (!text?.trim()) return null;
@@ -196,7 +228,7 @@ export function parseOriginalProfile(text?: string): OriginalProfile | null {
   return {
     headline,
     about: about ? tidy(about) || undefined : undefined,
-    roles: exp ? splitRoles(exp) : [],
+    roles: exp ? splitRoles(exp) : datedRoles(lines),
     skills: splitSkills([...(block("skills") ?? []), ...(block("top skills") ?? [])].join("\n")),
   };
 }
@@ -303,14 +335,48 @@ export function isSkillName(name: string): boolean {
   return !/^(?:notes?|tips?|important|remember|disclaimer|please|add|learn|only|these|this|your|you|none|nothing|the|a|an)$/i.test(words[0]);
 }
 
+/** Words that start a description, never a skill name ("which complements…", "Helpful for…"). */
+const NOTE_START = /^(?:which|that|and|or|but|helpful|useful|needed|asked|required|requested|common|popular|great|good|important|for|to|it|this|as|so|because|since|often|used|in)\b/i;
+
+/**
+ * One line of a skills list split into its skill names and an optional note, without ever cutting a note at its
+ * commas: "Kubernetes: Helpful for container orchestration, which complements your Docker experience" → names
+ * ["Kubernetes"], the note whole. A "Label: a, b, c" line ("Languages: Go, Python") is a label and its list.
+ */
+export function skillLineParts(line: string): { names: string[]; note?: string } {
+  let l = line.trim();
+  const colon = l.match(/^([^:]{1,40}):\s+(.+)$/);
+  if (colon) {
+    const list = colon[2].split(/\s*[,;|•·]\s*/).map((x) => x.trim()).filter(Boolean);
+    const isList = list.length >= 2 && list.every((x) => x.split(/\s+/).length <= 3 && !NOTE_START.test(x));
+    if (isList) l = colon[2];
+    else return { names: splitNames(colon[1]), note: colon[2].trim() || undefined };
+  }
+  const dash = l.match(/^(.+?)\s+[—–-]\s+(.+)$/);
+  if (dash) {
+    const names = splitNames(dash[1]);
+    return { names, note: names.length === 1 ? dash[2].trim() : undefined };
+  }
+  return { names: splitNames(l) };
+}
+
+const splitNames = (head: string) =>
+  head
+    .split(/\s*[,;|•·]\s*/)
+    .map((n) => n.replace(/\s*\((?:mentioned|in|asked)\b.*?\)/gi, "").replace(/[.]+$/, "").trim())
+    .filter((n) => n && !NOTE_START.test(n));
+
 const skillNames = (text: string) =>
-  splitSkills(
-    text
-      .split("\n")
-      .map((l) => skillLineText(l) ?? "")
-      .map((l) => l.replace(/\s+[—–-]\s+.*$/, "").replace(/\s*\((?:mentioned|in)\b.*?\)/gi, ""))
-      .join("\n"),
-  ).filter(isSkillName);
+  [
+    ...new Set(
+      text
+        .split("\n")
+        .map((l) => skillLineText(l) ?? "")
+        .flatMap((l) => (l ? skillLineParts(l).names : []))
+        .map((n) => n.replace(/\(.*?\)/g, "").trim())
+        .filter((n) => n.length >= 2 && n.length <= 40),
+    ),
+  ].filter(isSkillName);
 
 /** The rewritten Skills section in two: the person's own skills ("Verified Skills", older results: "From your
  *  profile") and the "Missing / Suggested Skills" (older: "Suggested Additions") that must never count as theirs. */

@@ -60,7 +60,7 @@ const toParts = (s: ProfileScore): Part[] => s.areas.map((a) => ({ label: a.labe
  * re-score the rewritten draft (one click) or a freshly pasted, updated profile, in the browser with the
  * same checker that scored the original (./profileScore.ts): 0 credits, instant, before → after.
  */
-export function LinkedInScore({ text, originalText, jobPosts }: { text: string; originalText?: string; jobPosts: string[] }) {
+export function LinkedInScore({ text, originalText, jobPosts, facts = "" }: { text: string; originalText?: string; jobPosts: string[]; facts?: string }) {
   const id = useId();
   const report = parseScore(LINKEDIN_APP, text);
   // The original, scored now with the same checker (and the same job posts) as the re-check, so the delta is like for like.
@@ -86,7 +86,7 @@ export function LinkedInScore({ text, originalText, jobPosts }: { text: string; 
   // "after these changes" numbers. Without that text (an uploaded file, not kept), the report's numbers are shown
   // as they are rather than re-scoring different text.
   const checkDraft = () => {
-    if (originalText?.trim() || !shown.after) setAfter(checked("Your rewritten draft", scoreDraft(text, jobPosts, originalText).score));
+    if (originalText?.trim() || !shown.after) setAfter(checked("Your rewritten draft", scoreDraft(text, jobPosts, originalText, facts).score));
     else setAfter({ label: "Your rewritten draft", total: shown.after.total, parts: shown.after.parts, wins: [], fromReport: true });
   };
   const delta = after ? after.total - before.total : 0;

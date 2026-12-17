@@ -28,6 +28,7 @@ import { JobPostMatch } from "../flagship/JobPostMatch";
 import { keywordMatch } from "../flagship/keywordMatch";
 import { partsFromText, scoreProfile } from "../flagship/profileScore";
 import { profileDetail } from "../flagship/linkedinSections";
+import { finalizeDeterministic } from "../../../supabase/functions/_shared/linkedin/finalize.ts";
 
 interface Item {
   name: string;
@@ -245,7 +246,7 @@ export default function AnalyseApp({ toolId, def }: { toolId: string; def: Analy
     try {
       // The tax planner also sends the engine's own reading of the form; the server cross-checks it.
       const taxInput = isTax ? await import("../../../supabase/functions/_shared/taxEngine").then((m) => m.taxInputFromForm(m.readTaxForm(values as Record<string, unknown>).values)) : undefined;
-      const { output } = await runFlagship<string>(toolId, "final", {
+      const { output: reply } = await runFlagship<string>(toolId, "final", {
         inputs: { ...inputsOf(def.fields, values), ...linkedinChecker() },
         ...(taxInput ? { tax_input: taxInput } : {}),
         context: context(),
@@ -255,6 +256,19 @@ export default function AnalyseApp({ toolId, def }: { toolId: string; def: Analy
         audio: items.find((i) => i.kind === "audio")?.data,
         ...(instruction ? { previous: r.output, instruction } : {}),
       });
+      // LinkedIn Profile Makeover: the same checks the server runs after the model answers, run here too on the same
+      // inputs (no invented experience, skills verified, the checker's score). Running them twice changes nothing,
+      // and this way they hold even while an older version of the server function is live.
+      const output =
+        toolId === LINKEDIN_APP && profileSourceText.trim()
+          ? finalizeDeterministic(reply, {
+              profileText: profileSourceText,
+              impactAnswers: ["built", "scale", "result"].map((k) => (typeof values[k] === "string" ? (values[k] as string) : "")),
+              jobPosts: jobPosts.filter((p) => p.trim()),
+              today: new Date().toISOString().slice(0, 10),
+              target: typeof values.target === "string" ? values.target : "",
+            }).md
+          : reply;
       const fallbackTitle = (items[0]?.name ?? (Object.values(values).find((v) => typeof v === "string" && v.trim()) as string | undefined) ?? appName).replace(/\.[a-z0-9]+$/i, "");
       // LinkedIn makeovers are named after the person and goal ("Neha Kulkarni — Get hired"), not just the goal.
       const title = (toolId === LINKEDIN_APP && linkedinTitle(output, pasted.trim() || textItems[0]?.data, values)) || fallbackTitle;
@@ -540,7 +554,7 @@ export default function AnalyseApp({ toolId, def }: { toolId: string; def: Analy
               fileName={`${def.fileName}-${slug(r.history.find((h) => h.id === r.activeId)?.title ?? appName)}`}
               onRefine={(i) => void run(i)}
               refining={busy === "refine"}
-              onEdit={r.setOutput}
+              onEdit={r.edit}
               handoffInput={handoffInput()}
               sourceText={toolId === LINKEDIN_APP ? handoffInput()?.text : undefined}
               scoreSource={toolId === LINKEDIN_APP ? scoreSource() : undefined}
