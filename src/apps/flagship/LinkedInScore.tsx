@@ -1,0 +1,165 @@
+import { useId, useMemo, useState } from "react";
+import { ChevronDown, RefreshCw } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
+import { cn } from "@/lib/utils";
+import { parseScore, scoreBand } from "../output/score";
+import { LINKEDIN_APP } from "./linkedin";
+import { keywordMatch } from "./keywordMatch";
+import { partsFromDraft, partsFromText, partsText, scoreProfile, type ProfileScore } from "./profileScore";
+
+/** lime, sun and coral stay light in both themes, so text on them is always ink. */
+const fillFor = (ratio: number) => (ratio >= 0.8 ? "bg-lime" : ratio >= 0.6 ? "bg-sun" : "bg-coral");
+
+interface Part {
+  label: string;
+  value: number;
+  max: number;
+}
+
+function Bars({ parts, before }: { parts: Part[]; before?: Part[] }) {
+  return (
+    <ul className="grid gap-x-5 gap-y-2.5 sm:grid-cols-2">
+      {parts.map((p, i) => {
+        const was = before?.[i]?.value;
+        const d = was === undefined ? 0 : p.value - was;
+        return (
+          <li key={p.label}>
+            <div className="flex items-baseline justify-between gap-2 text-sm">
+              <span className="font-semibold">{p.label}</span>
+              <span className="font-bold tabular-nums">
+                {was !== undefined && was !== p.value && <span className="mr-1 font-medium text-muted-foreground">{was} →</span>}
+                {p.value} / {p.max}
+                {d !== 0 && <span className="ml-1 text-xs">({d > 0 ? `+${d}` : d})</span>}
+              </span>
+            </div>
+            <div className="mt-1 h-2.5 overflow-hidden rounded-full border-2 border-ink bg-sand" aria-hidden>
+              <div className={cn("h-full", fillFor(p.value / p.max))} style={{ width: `${Math.round((p.value / p.max) * 100)}%` }} />
+            </div>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+const toParts = (s: ProfileScore): Part[] => s.areas.map((a) => ({ label: a.label, value: a.value, max: a.max }));
+
+/**
+ * LinkedIn Profile Makeover's one Overall Profile Score, with the breakdown one tap away and "Check again":
+ * re-score the rewritten draft (one click) or a freshly pasted, updated profile, in the browser with the
+ * same checker that scored the original (./profileScore.ts): 0 credits, instant, before → after.
+ */
+export function LinkedInScore({ text, originalText, jobPosts }: { text: string; originalText?: string; jobPosts: string[] }) {
+  const id = useId();
+  const report = parseScore(LINKEDIN_APP, text);
+  // The original, scored now with the same checker (and the same job posts) as the re-check, so the delta is like for like.
+  const original = useMemo(() => (originalText?.trim() ? scoreProfile(partsFromText(originalText), keywordMatch(jobPosts, originalText)) : null), [originalText, jobPosts]);
+  const total = report?.total ?? original?.total;
+  const parts: Part[] = report?.parts.length ? report.parts : original ? toParts(original) : [];
+  const [showParts, setShowParts] = useState(false);
+  const [checking, setChecking] = useState(false);
+  const [pasted, setPasted] = useState("");
+  const [after, setAfter] = useState<{ label: string; score: ProfileScore } | null>(null);
+  if (total === undefined) return null;
+
+  const before = original ? { total: original.total, parts: toParts(original) } : { total, parts };
+  const check = (label: string, profile: ReturnType<typeof partsFromText>) => setAfter({ label, score: scoreProfile(profile, keywordMatch(jobPosts, partsText(profile))) });
+  const delta = after ? after.score.total - before.total : 0;
+
+  return (
+    <section aria-labelledby={`${id}-t`} className="rounded-2xl border-2 border-ink bg-card p-4 shadow-block sm:p-5">
+      <div className="flex flex-wrap items-center gap-4">
+        <div className={cn("flex shrink-0 flex-col rounded-xl border-2 border-ink px-5 py-3 text-ink shadow-block-sm", fillFor(total / 100))}>
+          <p id={`${id}-t`} className="text-xs font-bold uppercase tracking-wide">
+            Overall Profile Score
+          </p>
+          <p className="mt-1 font-display text-5xl font-bold leading-none tabular-nums">
+            {total}
+            <span className="text-xl font-bold"> / 100</span>
+          </p>
+          <p className="mt-1.5 text-sm font-bold">{scoreBand(total)}</p>
+        </div>
+        <div className="min-w-0 flex-1 space-y-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <Button type="button" size="sm" className="gap-1.5" onClick={() => setChecking((c) => !c)} aria-expanded={checking} aria-controls={`${id}-check`}>
+              <RefreshCw className="h-3.5 w-3.5" aria-hidden /> Check again
+            </Button>
+            <span className="text-xs font-semibold text-muted-foreground">Free · instant · 0 credits</span>
+          </div>
+          {parts.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setShowParts((s) => !s)}
+              aria-expanded={showParts}
+              aria-controls={`${id}-parts`}
+              className="inline-flex items-center gap-1 text-sm font-semibold underline-offset-4 hover:underline"
+            >
+              {showParts ? "Hide" : "Show"} score breakdown
+              <ChevronDown className={cn("h-4 w-4 transition-transform", showParts && "rotate-180")} aria-hidden />
+            </button>
+          )}
+        </div>
+      </div>
+
+      {showParts && (
+        <div id={`${id}-parts`} className="mt-4">
+          <Bars parts={parts} />
+          <p className="mt-3 text-xs text-muted-foreground">Scored only from the profile text you shared: headline, About, experience, and skills and keywords. Photo, banner and custom URL are not scored.</p>
+        </div>
+      )}
+
+      {checking && (
+        <div id={`${id}-check`} role="region" aria-label="Check again" className="mt-4 space-y-3 rounded-xl border-2 border-dashed border-foreground/30 p-4">
+          <p className="text-sm font-bold">Check again: score a new version for free</p>
+          <Button type="button" variant="outline" size="sm" onClick={() => check("Your rewritten draft", partsFromDraft(text))}>
+            Score my rewritten draft
+          </Button>
+          <div className="space-y-1.5">
+            <label htmlFor={`${id}-paste`} className="text-sm font-semibold">
+              Or paste your updated LinkedIn profile
+            </label>
+            <Textarea id={`${id}-paste`} rows={4} value={pasted} onChange={(e) => setPasted(e.target.value)} placeholder="Paste your profile after updating it on LinkedIn: name, headline, About, Experience, Skills." />
+            <Button type="button" size="sm" variant="outline" disabled={!pasted.trim()} onClick={() => check("Your updated profile", partsFromText(pasted))}>
+              Score it
+            </Button>
+          </div>
+
+          {after && (
+            <div aria-live="polite" className="space-y-3">
+              <div className={cn("rounded-xl border-2 border-ink px-4 py-3 text-ink", delta > 0 ? "bg-lime" : delta < 0 ? "bg-coral" : "bg-sand")}>
+                <p className="text-xs font-bold uppercase tracking-wide">
+                  {original ? "Original profile" : "Before"} → {after.label}
+                </p>
+                <p className="mt-0.5 font-display text-3xl font-bold tabular-nums">
+                  {before.total} → {after.score.total}{" "}
+                  <span className="text-lg">
+                    ({delta > 0 ? "+" : ""}
+                    {delta} point{Math.abs(delta) === 1 ? "" : "s"})
+                  </span>
+                </p>
+                <p className="text-sm font-semibold">
+                  {delta > 0 ? "Nice work: that's a stronger profile." : delta < 0 ? "This version scores lower. The quick wins below show where." : "Same score. The quick wins below will move it."}
+                </p>
+              </div>
+              <Bars parts={toParts(after.score)} before={before.parts} />
+              {after.score.wins.length > 0 && (
+                <div>
+                  <p className="mb-1 text-sm font-bold">Quick wins still open</p>
+                  <ul className="space-y-1 text-sm">
+                    {after.score.wins.slice(0, 4).map((w) => (
+                      <li key={w.text} className="flex gap-2">
+                        <span className="shrink-0 font-bold tabular-nums">+{w.points}</span>
+                        <span>{w.text}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+    </section>
+  );
+}

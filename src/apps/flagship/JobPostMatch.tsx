@@ -1,0 +1,161 @@
+import { useId, useMemo, useState } from "react";
+import { ChevronDown, Plus, Target, X } from "lucide-react";
+import { Textarea } from "@/components/ui/textarea";
+import { cn } from "@/lib/utils";
+import { keywordMatch } from "./keywordMatch";
+
+const MAX_POSTS = 3;
+const MAX_POST_CHARS = 8000;
+
+/**
+ * "Compare with target job posts (up to 3)": paste 1–3 job descriptions and see, in the browser and for
+ * free, the Keyword Match %, the keywords the profile already has and the ones it is missing (ranked by
+ * how many posts ask for them). Used in the form (against the profile being added) and in the result
+ * (against the rewritten draft, with the original as the baseline).
+ */
+export function JobPostMatch({
+  posts,
+  onChange,
+  profileText,
+  baselineText,
+  baselineLabel = "Original profile",
+  profileLabel,
+  className,
+}: {
+  posts: string[];
+  onChange: (posts: string[]) => void;
+  /** The profile to check the posts against. */
+  profileText?: string;
+  /** Shown as "Original profile: 40% → Rewritten draft: 55%" when given. */
+  baselineText?: string;
+  baselineLabel?: string;
+  profileLabel?: string;
+  className?: string;
+}) {
+  const id = useId();
+  const filled = posts.filter((p) => p.trim()).length;
+  const [open, setOpen] = useState(filled > 0);
+  const [added, setAdded] = useState(1);
+  // Boxes shown: at least every filled post (e.g. 3 restored from a saved result), or as many as were added.
+  const lastFilled = posts.reduce((n, p, i) => (p.trim() ? i + 1 : n), 0);
+  const shown = Math.min(MAX_POSTS, Math.max(added, lastFilled, 1));
+  const match = useMemo(() => (profileText?.trim() ? keywordMatch(posts, profileText) : null), [posts, profileText]);
+  const baseline = useMemo(() => (baselineText?.trim() ? keywordMatch(posts, baselineText) : null), [posts, baselineText]);
+  const set = (i: number, v: string) => onChange(Array.from({ length: MAX_POSTS }, (_, j) => (j === i ? v : posts[j] ?? "")));
+  const remove = (i: number) => {
+    onChange([...posts.filter((_, j) => j !== i), ""].slice(0, MAX_POSTS));
+    setAdded(Math.max(1, shown - 1));
+  };
+
+  return (
+    <div className={cn("rounded-xl border-2 border-foreground/25", className)}>
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        aria-expanded={open}
+        aria-controls={`${id}-body`}
+        className="flex w-full items-center gap-2 px-4 py-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        <Target className="h-4 w-4 shrink-0" aria-hidden />
+        <span className="min-w-0 flex-1">
+          <span className="block text-[15px] font-bold">Compare with target job posts (up to 3)</span>
+          <span className="block text-xs text-muted-foreground">
+            Optional · free · checked in your browser{filled ? ` · ${filled} added${match ? ` · ${match.percent}% match` : ""}` : ""}
+          </span>
+        </span>
+        <ChevronDown className={cn("h-4 w-4 shrink-0 transition-transform", open && "rotate-180")} aria-hidden />
+      </button>
+
+      {open && (
+        <div id={`${id}-body`} className="space-y-3 border-t-2 border-foreground/10 px-4 pb-4 pt-3">
+          {Array.from({ length: shown }, (_, i) => (
+            <div key={i} className="space-y-1">
+              <div className="flex items-center justify-between gap-2">
+                <label htmlFor={`${id}-post-${i}`} className="text-sm font-semibold">
+                  Job post {i + 1}
+                </label>
+                {shown > 1 && (
+                  <button type="button" onClick={() => remove(i)} aria-label={`Remove job post ${i + 1}`} className="flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground hover:text-foreground">
+                    <X className="h-4 w-4" aria-hidden />
+                  </button>
+                )}
+              </div>
+              <Textarea
+                id={`${id}-post-${i}`}
+                rows={4}
+                maxLength={MAX_POST_CHARS}
+                value={posts[i] ?? ""}
+                onChange={(e) => set(i, e.target.value)}
+                placeholder="Paste the full job description: title, responsibilities and requirements."
+              />
+            </div>
+          ))}
+          {shown < MAX_POSTS && (
+            <button type="button" onClick={() => setAdded(shown + 1)} className="inline-flex items-center gap-1.5 text-sm font-semibold underline-offset-4 hover:underline">
+              <Plus className="h-4 w-4" aria-hidden /> Add another job post
+            </button>
+          )}
+
+          {filled > 0 && !profileText?.trim() && <p className="text-sm text-muted-foreground">Add your profile to see which of these keywords you already have.</p>}
+
+          {match && (
+            <div className="space-y-3 border-t-2 border-foreground/10 pt-3" aria-live="polite">
+              <div>
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <p className="text-sm font-bold">
+                    Keyword Match <span className="text-2xl tabular-nums">{match.percent}%</span>
+                    <span className="ml-1.5 text-xs font-medium text-muted-foreground">
+                      {profileLabel ? `${profileLabel} · ` : ""}across {match.posts} job post{match.posts === 1 ? "" : "s"}
+                    </span>
+                  </p>
+                  {baseline && (
+                    <p className="text-xs font-semibold">
+                      {baselineLabel}: {baseline.percent}% → {profileLabel ?? "now"}: {match.percent}%
+                    </p>
+                  )}
+                </div>
+                <div className="mt-1.5 h-2.5 overflow-hidden rounded-full border-2 border-ink bg-sand" role="progressbar" aria-label="Keyword match" aria-valuemin={0} aria-valuemax={100} aria-valuenow={match.percent}>
+                  <div className="h-full bg-lime" style={{ width: `${match.percent}%` }} />
+                </div>
+              </div>
+
+              <div>
+                <p className="mb-1.5 text-xs font-bold uppercase tracking-wide text-muted-foreground">Matched keywords ({match.matched.length})</p>
+                {match.matched.length ? (
+                  <ul className="flex flex-wrap gap-1.5">
+                    {match.matched.map((k) => (
+                      <li key={k.id} className="rounded-full border border-[#166534] bg-[#DCFCE7] px-2.5 py-0.5 text-xs font-semibold text-[#14532D]">
+                        ✓ {k.name}
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="text-sm text-muted-foreground">None yet.</p>
+                )}
+              </div>
+
+              <div>
+                <p className="mb-1.5 text-xs font-bold uppercase tracking-wide text-muted-foreground">Missing keywords ({match.missing.length}) · most-asked first</p>
+                {match.missing.length ? (
+                  <ul className="flex flex-wrap gap-1.5">
+                    {match.missing.map((k) => (
+                      <li key={k.id} className="rounded-full border border-ink/40 bg-sand px-2.5 py-0.5 text-xs font-semibold text-zinc-900">
+                        {k.name}
+                        <span className="ml-1 font-medium text-zinc-700">
+                          · Mentioned in {k.posts}/{match.posts} post{match.posts === 1 ? "" : "s"}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="text-sm text-muted-foreground">Nothing missing: every keyword the posts ask for is already in the profile.</p>
+                )}
+                {match.missing.length > 0 && <p className="mt-2 text-sm font-bold">Add only the skills you genuinely have.</p>}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}

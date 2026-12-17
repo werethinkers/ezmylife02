@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Check, Download, ImagePlus, Loader2, Mic, MicOff, Send, Sparkles, Wand2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -18,6 +18,10 @@ import { LogoConcepts, type LogoState } from "../output/logoConcepts";
 import { SectionRegen } from "../output/sectionRegen";
 import { ScoreCard } from "../output/ScoreCard";
 import { LINKEDIN_APP, linkedinWhatsApp } from "./linkedin";
+import { LinkedInChecklist, LinkedInWorkbench } from "./LinkedInWorkbench";
+import { LinkedInScore } from "./LinkedInScore";
+import { JobPostMatch } from "./JobPostMatch";
+import { partsFromDraft, partsText } from "./profileScore";
 import { markdownToBlocks } from "../output/markdown";
 import { extractPalette, roledSwatches } from "../output/palette";
 import { extractFonts, extractTagline } from "../output/typography";
@@ -310,6 +314,9 @@ export function ResultView({
   onSectionPatched,
   pdfSubtitle,
   handoffInput,
+  sourceText,
+  jobPosts,
+  onJobPostsChange,
 }: {
   toolId: string;
   def: FlagshipDef;
@@ -337,6 +344,11 @@ export function ResultView({
   pdfSubtitle?: string;
   /** What the result was made from, sent with it by "Use in…" (see ../lib/handoff.ts). */
   handoffInput?: Handoff["input"];
+  /** What the result was made from (the pasted profile or a file's text), for LinkedIn's Before | After view. */
+  sourceText?: string;
+  /** LinkedIn Profile Makeover: the target job posts (up to 3), compared with the rewritten draft. */
+  jobPosts?: string[];
+  onJobPostsChange?: (posts: string[]) => void;
 }) {
   const isBrandKit = toolId === "brand-identity-studio";
   const brand = isBrandKit ? brandContextFrom(text, logoState) : undefined;
@@ -353,11 +365,24 @@ export function ResultView({
     };
   }, [toolId, text]);
   const selectedLogo = logoState?.slots[logoState.selected];
+  // The rewritten draft as profile text, for the job-post keyword match (Suggested Additions are not counted).
+  const draftText = useMemo(() => (toolId === LINKEDIN_APP ? partsText(partsFromDraft(text)) : ""), [toolId, text]);
   const selectedLogoUrl = selectedLogo?.status === "ready" ? selectedLogo.url : undefined;
 
   return (
     <div className="space-y-4">
-      <ScoreCard toolId={toolId} text={text} />
+      {toolId === LINKEDIN_APP ? <LinkedInScore text={text} originalText={sourceText} jobPosts={jobPosts ?? []} /> : <ScoreCard toolId={toolId} text={text} />}
+      {toolId === LINKEDIN_APP && onJobPostsChange && (
+        <JobPostMatch
+          className="bg-card"
+          posts={jobPosts ?? []}
+          onChange={onJobPostsChange}
+          profileText={draftText}
+          profileLabel="Rewritten draft"
+          baselineText={sourceText}
+        />
+      )}
+      {toolId === LINKEDIN_APP && <LinkedInWorkbench text={text} sourceText={sourceText} />}
       {def.note && <p className="rounded-xl border-2 border-ink/20 bg-sand px-3 py-2 text-xs text-zinc-800">{def.note}</p>}
       <BrandBoard text={text} fallbackName={title} />
       {isBrandKit && resultId && onLogoStateChange && (
@@ -384,6 +409,7 @@ export function ResultView({
         pdfSubtitle={pdfSubtitle}
         handoffInput={handoffInput}
       />
+      {toolId === LINKEDIN_APP && <LinkedInChecklist text={text} resultId={resultId} />}
       <FollowUp toolId={toolId} result={text} />
       {def.pictures && <Pictures toolId={toolId} label={def.pictures.label} ideas={def.pictures.ideas} />}
     </div>

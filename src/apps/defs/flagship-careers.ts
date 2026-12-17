@@ -340,11 +340,37 @@ export const flagshipCareers: Record<string, AppDef> = {
         "label": "Target role or audience",
         "type": "text",
         "half": true
+      },
+      {
+        "key": "built",
+        "label": "What did you build or own?",
+        "type": "textarea",
+        "placeholder": "e.g. Led the UPI AutoPay launch for subscription merchants",
+        "rows": 2,
+        "maxLength": 300
+      },
+      {
+        "key": "scale",
+        "label": "How many users / customers / team members?",
+        "type": "text",
+        "placeholder": "e.g. 1,200 merchants; 2 squads of 7 engineers",
+        "maxLength": 200
+      },
+      {
+        "key": "result",
+        "label": "What measurable result did you get?",
+        "type": "textarea",
+        "placeholder": "e.g. Failed payouts down 18% in 6 months",
+        "rows": 2,
+        "maxLength": 300
       }
     ],
     "sample": {
       "goal": "Get hired",
-      "target": "Senior product manager roles in fintech"
+      "target": "Senior product manager roles in fintech",
+      "built": "Led the UPI AutoPay launch for subscription merchants",
+      "scale": "1,200 subscription merchants; 2 engineering squads (14 people)",
+      "result": "Failed merchant payouts down 18% in the 6 months after launch"
     },
     "youGet": [
       "Profile score out of 100, with sub-scores",
@@ -373,7 +399,16 @@ export const flagshipCareers: Record<string, AppDef> = {
       "required": true,
       "sample": "Neha Kulkarni\nProduct Manager at Kiranpay Technologies | Payments and UPI\nPune, Maharashtra\n\nAbout\nProduct manager with 5 years in payments. I work with engineering, design and risk teams to ship features for small merchants. Before product, I was a business analyst.\n\nExperience\nProduct Manager, Kiranpay Technologies, Pune (Apr 2022 – Present)\n- Led the UPI AutoPay launch for subscription merchants\n- Ran weekly sprint planning with 2 engineering squads\n- Worked with the risk team to reduce failed merchant payouts\n\nBusiness Analyst, Ledgerline Analytics, Pune (Jul 2019 – Mar 2022)\n- Built SQL dashboards on merchant onboarding drop-offs\n- Wrote requirement documents for the lending app\n\nSkills\nProduct roadmaps, UPI, Payments, SQL, JIRA, User research, A/B testing, Stakeholder management\n\nEducation\nMBA, Symbiosis Institute of Business Management, Pune (2019)"
     },
-    "cta": "Make my report"
+    "cta": "Make my report",
+    "optionalBlock": {
+      "title": "Add real numbers (optional — gets much stronger rewrites)",
+      "hint": "Answer any you can. Only what you write here is used; anything left blank stays as [add number] for you to fill in.",
+      "keys": [
+        "built",
+        "scale",
+        "result"
+      ]
+    }
   },
   "salary-negotiation-coach": {
     "engine": "coach",

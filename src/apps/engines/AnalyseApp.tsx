@@ -24,6 +24,9 @@ import { AddFilesButton, FileChip, UploadErrors } from "../shell/FileUpload";
 import { HandoffBanner } from "../shell/HandoffBanner";
 import { takeHandoff, type Handoff } from "../lib/handoff";
 import { prefillFrom } from "../lib/handoffPrefill";
+import { JobPostMatch } from "../flagship/JobPostMatch";
+import { keywordMatch } from "../flagship/keywordMatch";
+import { partsFromText, scoreProfile } from "../flagship/profileScore";
 
 interface Item {
   name: string;
@@ -46,9 +49,12 @@ const SCANNED_PAGES = 6; // scanned PDFs: pages read as pictures
  *  paste box) and the names of any files, which are never stored, so the person can be told to add them again. */
 const SAVED_INPUT = "__input";
 const SAVED_PASTE_LIMIT = 20_000;
+const EMPTY_POSTS = ["", "", ""];
 interface SavedInput {
   pasted?: string;
   files?: string[];
+  /** LinkedIn Profile Makeover: the target job posts compared with the profile. */
+  jobPosts?: string[];
 }
 
 const readAsDataUrl = (f: File) =>
@@ -98,6 +104,8 @@ export default function AnalyseApp({ toolId, def }: { toolId: string; def: Analy
 
   // Why the last files could not be added, shown under the upload box (cleared on the next add).
   const [uploadErrors, setUploadErrors] = useState<string[]>([]);
+  // LinkedIn Profile Makeover: up to 3 target job posts, kept with the result.
+  const [jobPosts, setJobPosts] = useState<string[]>(EMPTY_POSTS);
   const formats = acceptedFormats(kinds);
 
   const addFiles = async (files: FileList | null) => {
@@ -176,6 +184,8 @@ export default function AnalyseApp({ toolId, def }: { toolId: string; def: Analy
   };
 
   const textItems = items.filter((i) => i.kind === "text");
+  // The profile as text (pasted, or read from PDFs / .txt files): what the keyword match and the checker read.
+  const profileSourceText = [pasted.trim(), ...textItems.map((i) => i.data)].filter(Boolean).join("\n\n");
   const context = () => {
     const parts = [...textItems.map((i) => `### ${i.name}\n${i.data}`), pasted.trim() ? `### Pasted text\n${pasted.trim()}` : ""].filter(Boolean);
     if (!parts.length) return undefined;
@@ -186,8 +196,29 @@ export default function AnalyseApp({ toolId, def }: { toolId: string; def: Analy
   const hasInput = items.some((i) => i.data) || pasted.trim().length > 0;
 
   const isTax = toolId === TAX_APP;
+  // Optional fields with their own block before the button (e.g. LinkedIn's impact questions); the rest stay in the main grid.
+  const blockKeys = new Set(def.optionalBlock?.keys ?? []);
+  const mainFields = def.fields.filter((f) => !blockKeys.has(f.key));
+  const blockFields = def.fields.filter((f) => blockKeys.has(f.key));
   const badAmounts = moneyErrors(def.fields, values);
   const hasBadAmounts = Object.keys(badAmounts).length > 0;
+
+  /** LinkedIn Profile Makeover: the profile checker's score of the text being sent, and the job-post keywords it
+   *  lacks. The AI must use these exact numbers for its Profile Score (so the report, the score card and
+   *  "Check again" agree) and may list the keywords only as Suggested Additions. Nothing is sent without text. */
+  const linkedinChecker = (): Record<string, string> => {
+    if (toolId !== LINKEDIN_APP || !profileSourceText.trim()) return {};
+    const match = keywordMatch(jobPosts, profileSourceText);
+    const s = scoreProfile(partsFromText(profileSourceText), match);
+    const [h, a, e, k] = s.areas;
+    return {
+      "Profile checker score (use these exact numbers)": `${s.total} / 100 (Headline ${h.value}/25, About ${a.value}/25, Experience ${e.value}/25, Skills/Keywords ${k.value}/25)`,
+      "Profile checker findings": s.areas.map((x) => `${x.label}: ${x.notes.join("; ")}`).join(" | "),
+      ...(match?.missing.length
+        ? { "Keywords from target job posts missing from the profile": match.missing.slice(0, 25).map((m) => `${m.name} (${m.posts}/${match.posts} posts)`).join(", ") }
+        : {}),
+    };
+  };
 
   const run = async (instruction?: string) => {
     if (hasBadAmounts) return toast.error("Fix the amounts marked in red first.");
@@ -199,7 +230,7 @@ export default function AnalyseApp({ toolId, def }: { toolId: string; def: Analy
       // The tax planner also sends the engine's own reading of the form; the server cross-checks it.
       const taxInput = isTax ? await import("../../../supabase/functions/_shared/taxEngine").then((m) => m.taxInputFromForm(m.readTaxForm(values as Record<string, unknown>).values)) : undefined;
       const { output } = await runFlagship<string>(toolId, "final", {
-        inputs: inputsOf(def.fields, values),
+        inputs: { ...inputsOf(def.fields, values), ...linkedinChecker() },
         ...(taxInput ? { tax_input: taxInput } : {}),
         context: context(),
         images: items.filter((i) => i.kind === "image" && i.data).map((i) => i.data),
@@ -212,6 +243,7 @@ export default function AnalyseApp({ toolId, def }: { toolId: string; def: Analy
       const saved: SavedInput = {
         ...(pasted.trim() ? { pasted: pasted.trim().slice(0, SAVED_PASTE_LIMIT) } : {}),
         ...(items.length ? { files: [...new Set(items.map((i) => i.name.replace(/ p\d+$/, "")))] } : {}),
+        ...(jobPosts.some((p) => p.trim()) ? { jobPosts: jobPosts.map((p) => p.slice(0, 8000)) } : {}),
       };
       const id = (instruction && r.activeId) || r.newId();
       r.save(title, output, { ...values, [SAVED_INPUT]: saved }, id);
@@ -232,6 +264,7 @@ export default function AnalyseApp({ toolId, def }: { toolId: string; def: Analy
     const saved = raw as SavedInput | undefined;
     setValues({ ...emptyValues(def.fields), ...(inputs as FormValues) });
     setPasted(saved?.pasted ?? "");
+    setJobPosts(saved?.jobPosts ?? EMPTY_POSTS);
     setItems([]);
     if (saved?.files?.length && !quiet) toast.info(`To make a new version, add ${saved.files.join(", ")} again. Files are not stored.`);
   };
@@ -344,7 +377,7 @@ export default function AnalyseApp({ toolId, def }: { toolId: string; def: Analy
               </div>
             )}
             {totalText > TEXT_BUDGET && <p className="mt-2 rounded-lg border-2 border-ink bg-sun px-2 py-1 text-xs font-semibold text-ink">Long documents: about the first {Math.round(TEXT_BUDGET / 1000)}k characters are read.</p>}
-            {def.fields.length > 0 && (
+            {mainFields.length > 0 && (
               <div className="mt-5 border-t-2 border-ink/10 pt-4">
                 {isTax ? (
                   <Suspense fallback={null}>
@@ -353,7 +386,7 @@ export default function AnalyseApp({ toolId, def }: { toolId: string; def: Analy
                 ) : (
                   <FieldGrid
                     toolId={toolId}
-                    fields={def.fields}
+                    fields={mainFields}
                     values={values}
                     onChange={setValues}
                     sample={def.sample}
@@ -373,7 +406,15 @@ export default function AnalyseApp({ toolId, def }: { toolId: string; def: Analy
                 </div>
               </Suspense>
             )}
+            {toolId === LINKEDIN_APP && <JobPostMatch className="mt-5" posts={jobPosts} onChange={setJobPosts} profileText={profileSourceText} profileLabel="Your profile" />}
             <OutputChoice toolId={toolId} className="mt-5" />
+            {blockFields.length > 0 && def.optionalBlock && (
+              <fieldset className="mt-5 rounded-xl border-2 border-dashed border-foreground/30 p-4">
+                <legend className="px-1 text-[15px] font-bold">{def.optionalBlock.title}</legend>
+                {def.optionalBlock.hint && <p className="mb-3 text-xs text-muted-foreground">{def.optionalBlock.hint}</p>}
+                <FieldGrid toolId={toolId} fields={blockFields} values={values} onChange={setValues} disabled={!!busy} errors={badAmounts} />
+              </fieldset>
+            )}
             <div className="mt-5 flex flex-wrap items-center gap-2">
               <Button type="submit" className="gap-2" disabled={!!busy || !!reading || hasBadAmounts}>
                 {busy === "final" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
@@ -391,6 +432,7 @@ export default function AnalyseApp({ toolId, def }: { toolId: string; def: Analy
                   r.reset();
                   setHandoff(null);
                   setUploadErrors([]);
+                  setJobPosts(EMPTY_POSTS);
                   setResultParam(null);
                 }}
                 disabled={!!busy}
@@ -431,6 +473,10 @@ export default function AnalyseApp({ toolId, def }: { toolId: string; def: Analy
               refining={busy === "refine"}
               onEdit={r.setOutput}
               handoffInput={handoffInput()}
+              sourceText={toolId === LINKEDIN_APP ? handoffInput()?.text : undefined}
+              jobPosts={jobPosts}
+              onJobPostsChange={toolId === LINKEDIN_APP ? setJobPosts : undefined}
+              resultId={r.activeId}
               pdfSubtitle={toolId === LINKEDIN_APP ? linkedinPdfSubtitle(r.history.find((h) => h.id === r.activeId)?.inputs ?? values) : undefined}
             />
           )}

@@ -54,6 +54,8 @@ export interface AnalyseDef extends FlagshipBase {
     sample?: string;
   };
   cta: string;
+  /** Optional fields shown as their own titled block just before the button (e.g. LinkedIn's "Add real numbers"). */
+  optionalBlock?: { title: string; hint?: string; keys: string[] };
 }
 
 /** One photo in, several finished pictures out, charged per picture (like ProductVision 360). */
