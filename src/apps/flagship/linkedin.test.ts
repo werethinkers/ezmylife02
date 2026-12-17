@@ -6,18 +6,26 @@ import { keywordMatch } from "./keywordMatch";
 import { matchRoles, parseOriginalProfile, parseRewritten } from "./linkedinSections";
 import { partsFromDraft, partsFromText, scoreDraft, scoreProfile } from "./profileScore";
 import { flagshipCareers } from "../defs/flagship-careers";
+import { parseScore } from "../output/score";
+import { draftSkills } from "./linkedinSections";
+import { postKeywords } from "./keywordMatch";
+import {
+  IMPACT_LABELS,
+  LINKEDIN_APP,
+  durationOf,
+  factCheckMessages,
+  finalizeDeterministic,
+  finalizeMakeover,
+  readShownScores,
+  type FcMessage,
+  type MakeoverSources,
+} from "../../../supabase/functions/_shared/linkedin/finalize.ts";
 
 let passed = 0;
 const failed: string[] = [];
-function test(name: string, fn: () => void) {
-  try {
-    fn();
-    passed++;
-    console.log(`ok ${name}`);
-  } catch (e) {
-    failed.push(name);
-    console.log(`FAIL ${name}\n     ${(e as Error).message.split("\n").join("\n     ")}`);
-  }
+const queue: [string, () => void | Promise<void>][] = [];
+function test(name: string, fn: () => void | Promise<void>) {
+  queue.push([name, fn]);
 }
 const names = (ks: { name: string }[]) => ks.map((k) => k.name);
 
@@ -204,5 +212,153 @@ test("4c. older results with '### From your profile' / '### Suggested Additions'
   assert.deepEqual(partsFromDraft(old).skills, ["Go", "PostgreSQL", "SQL"]);
 });
 
-console.log(`\n${passed} passed, ${failed.length} failed`);
-if (failed.length) process.exit(1);
+
+// ─── 5. After the model answers: skills, score, fact-check (supabase/functions/_shared/linkedin/finalize.ts) ───
+
+const PROFILE_5 = `Ravi Kumar
+Backend Engineer | Go, PostgreSQL
+About: I build REST APIs in Go for payment teams.
+Experience
+Software Engineer at Acme Payments (Mar 2024 – Present)
+- Wrote unit tests
+- Built REST APIs in Go for 40 merchants
+Skills: Go, PostgreSQL, SQL`;
+const FAKE_11 = ["Kafka", "AWS", "Java", "Spring Boot", "Docker", "Kubernetes", "Redis", "gRPC", "Microservices", "Jenkins", "Terraform"];
+const LLM_5 = `# LinkedIn Profile Makeover: Ravi Kumar
+## Profile Score
+**Profile Score: 88 / 100**
+| Area | Score | Why |
+|---|---|---|
+| Headline | 25 / 25 | great |
+## Quick wins
+- Add Kafka to your headline to reach 88/100 on your profile score
+## Headlines (5)
+1. Backend Engineer | Go, PostgreSQL | Payment APIs
+## About section
+I build REST APIs in Go for payment teams. Over the past year I authore our API docs.
+## Experience rewrites
+### Software Engineer, Acme Payments (Mar 2024 – Present)
+- Wrote unit tests and built integration test suites for zero-regression deployments
+- Built REST APIs in Go for 40 merchants
+## Skills
+### Verified Skills (from your profile — ready to add to LinkedIn)
+- Go, PostgreSQL, SQL, REST APIs, ${FAKE_11.join(", ")}
+### Missing / Suggested Skills (learn or add ONLY if true)
+## First 10 posts
+1. How I scored 92/100 on our API reliability review
+## Next steps
+- Add all 15 skills to your LinkedIn profile
+- Ask a colleague for a recommendation
+`;
+const SRC_5: MakeoverSources = { profileText: PROFILE_5, impactAnswers: ["", "", ""], jobPosts: [], today: "2026-12-17" };
+
+test("5. LLM lists 15 skills (4 real + 11 fake): only the 4 stay verified, all 11 move to 'Learn, or add only if true'", () => {
+  const done = finalizeDeterministic(LLM_5, SRC_5);
+  assert.deepEqual(done.verifiedSkills, ["Go", "PostgreSQL", "SQL", "REST APIs"]);
+  assert.deepEqual(done.suggestedSkills.map((x) => x.name).sort(), [...FAKE_11].sort());
+  assert.deepEqual(draftSkills(done.md).verified, ["Go", "PostgreSQL", "SQL", "REST APIs"], "the Copy list reads the rebuilt section");
+  assert.ok(/### Learn, or add only if true\n- Kafka/.test(done.md), "suggested heading and list");
+  const steps = done.md.split("## Next steps")[1];
+  assert.ok(/your 4 verified skills/.test(steps) && !/15 skills/.test(steps), `next steps: ${steps}`);
+});
+
+test("5b. safe aliases verify a skill: Postgres ↔ PostgreSQL, Golang ↔ Go, JS ↔ JavaScript; impact answers count", () => {
+  const md = LLM_5.replace(/- Go, PostgreSQL, SQL, REST APIs, .*$/m, "- PostgreSQL, Go, JavaScript, Kafka, Kubernetes");
+  const done = finalizeDeterministic(md, { ...SRC_5, profileText: "Ravi Kumar\nBackend Engineer\nSkills: Postgres, Golang, JS", impactAnswers: ["Ran our Kafka cluster", "", ""] });
+  assert.deepEqual(done.verifiedSkills, ["PostgreSQL", "Go", "JavaScript", "Kafka"]);
+  assert.deepEqual(done.suggestedSkills.map((x) => x.name), ["Kubernetes"]);
+});
+
+test("5c. the impact-answer labels match the app's form", () => {
+  const def = flagshipCareers[LINKEDIN_APP] as unknown as { fields: { key: string; label: string }[] };
+  assert.deepEqual(["built", "scale", "result"].map((k) => def.fields.find((f) => f.key === k)?.label), IMPACT_LABELS);
+});
+
+test("6. JD 'Must have Go, kafka redis, scale REST APIs, CI/CD' → clean atomic keywords, no junk, CI/CD whole", () => {
+  const jd = "Must have Go, kafka redis, scale REST APIs, CI/CD";
+  const got = [...postKeywords(jd).values()].map((k) => k.name).sort();
+  assert.deepEqual(got, ["CI/CD", "Go", "Kafka", "REST APIs", "Redis"]);
+  const m = keywordMatch([jd + ". We ship fast."], "Skills: Go")!;
+  const all = names([...m.matched, ...m.missing]);
+  for (const junk of ["CI", "CD", "APIs", "REST", "Must have Go", "scale REST APIs", "kafka redis"]) assert.ok(!all.includes(junk), `junk "${junk}" in ${all}`);
+});
+
+test("7. the report's draft score is exactly the 'Check again' score (and its now-score the checker's)", () => {
+  for (const jobPosts of [[], [JD_BACKEND]]) {
+    const done = finalizeDeterministic(LLM_5, { ...SRC_5, jobPosts });
+    const shown = readShownScores(done.md);
+    const check = scoreDraft(done.md, jobPosts, PROFILE_5).score;
+    assert.equal(shown.after?.total, check.total, `report ${shown.after?.total} vs check again ${check.total}`);
+    assert.deepEqual(shown.after?.parts.map((p) => p.value), check.areas.map((a) => a.value));
+    const now = scoreProfile(partsFromText(PROFILE_5), keywordMatch(jobPosts, PROFILE_5));
+    assert.equal(shown.before?.total, now.total);
+    const card = parseScore(LINKEDIN_APP, done.md)!;
+    assert.equal(card.total, now.total, "score card and PDF show the same now-score");
+    assert.equal(card.after, check.total, "PDF and WhatsApp show the same after-score");
+    assert.ok(!/88 \/ 100|88\/100/.test(done.md.replace(/\*\*\d+ \/ 100\*\* after/, "")) || check.total === 88, "the model's 88 is gone");
+    assert.ok(/scored 92\/100 on our API reliability review/.test(done.md), "a real number in a post idea is untouched");
+    assert.ok(new RegExp(`reach ${check.total}/100`).test(done.md), "the model's predicted score now says the checker's after-score");
+  }
+});
+
+// ─── 8. The fact-check pass, with a stand-in model ───
+
+const CHECKED_REPLY = `## Headlines (5)
+1. Backend Engineer | Go, PostgreSQL | Payment APIs
+## About section
+I build REST APIs in Go for payment teams. Over 2 years 10 months at Acme Payments I authored our API docs.
+## Experience rewrites
+### Software Engineer, Acme Payments (Mar 2024 – Present)
+- Wrote unit tests
+- Built REST APIs in Go for 40 merchants`;
+
+test("8. the fact-check reply replaces Headlines, About and Experience only; the prompt has the date and durations", async () => {
+  let sent: FcMessage[] = [];
+  const done = await finalizeMakeover(LLM_5, SRC_5, {
+    chat: async (m) => {
+      sent = m;
+      return CHECKED_REPLY;
+    },
+    timeoutMs: 2000,
+  });
+  assert.deepEqual(done.factChecked, ["Headlines (5)", "About section", "Experience rewrites"]);
+  assert.ok(!/integration test suites|zero-regression|authore\b/i.test(done.md), "invented claims and the typo are gone");
+  assert.ok(/1\. How I scored 92\/100/.test(done.md), "other sections untouched");
+  const prompt = JSON.stringify(sent);
+  assert.ok(prompt.includes("Today's date: 2026-12-17") && prompt.includes("2 years 10 months"), "date and duration sent");
+  assert.ok(prompt.includes("Wrote unit tests") && prompt.includes("integration test suites"), "source and draft sent");
+  assert.ok(!prompt.includes("First 10 posts"), "only the three sections are sent for checking");
+});
+
+test("8b. a slow, failing or malformed fact-check keeps the first draft, and the code checks still run", async () => {
+  const never = await finalizeMakeover(LLM_5, SRC_5, { chat: () => new Promise<string>(() => {}), timeoutMs: 30 });
+  assert.deepEqual(never.factChecked, []);
+  assert.ok(/zero-regression/.test(never.md) && /### Learn, or add only if true/.test(never.md) && readShownScores(never.md).after, "first draft kept, skills and score still done");
+  const broken = await finalizeMakeover(LLM_5, SRC_5, { chat: async () => { throw new Error("gateway 500"); }, timeoutMs: 1000 });
+  assert.deepEqual(broken.factChecked, []);
+  const dropped = await finalizeMakeover(LLM_5, SRC_5, { chat: async () => CHECKED_REPLY.replace(/### Software Engineer[\s\S]*$/, "- Wrote unit tests"), timeoutMs: 1000 });
+  assert.deepEqual(dropped.factChecked, ["Headlines (5)", "About section"], "a reply that loses a role keeps the original experience");
+});
+
+test("8c. durations count both end months, as LinkedIn does", () => {
+  assert.equal(durationOf("Software Engineer (Mar 2024 – Present)", "2026-12-17")?.label, "2 years 10 months");
+  assert.equal(durationOf("Jul 2019 – Mar 2022", "2026-12-17")?.label, "2 years 9 months");
+  assert.equal(durationOf("2022 – Present", "2026-12-17")?.label, "about 4 years");
+  assert.equal(durationOf("Intern (2023)", "2026-12-17"), null);
+  assert.ok(factCheckMessages(LLM_5, SRC_5)[1].content.toString().includes("Software Engineer at Acme Payments (Mar 2024 – Present): 2 years 10 months so far"));
+});
+
+(async () => {
+  for (const [name, fn] of queue) {
+    try {
+      await fn();
+      passed++;
+      console.log(`ok ${name}`);
+    } catch (e) {
+      failed.push(name);
+      console.log(`FAIL ${name}\n     ${(e as Error).message.split("\n").join("\n     ")}`);
+    }
+  }
+  console.log(`\n${passed} passed, ${failed.length} failed`);
+  if (failed.length) process.exit(1);
+})();

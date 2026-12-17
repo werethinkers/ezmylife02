@@ -3,20 +3,12 @@
  * the person, the PDF's line under the title, and a short WhatsApp summary instead of the whole report.
  */
 import { parseScore, scoreBand } from "../output/score";
+import { items, looksLikeName, section, subsection } from "../../../supabase/functions/_shared/linkedin/text.ts";
+
+// Shared with the server (supabase/functions/_shared/linkedin): one implementation for both.
+export { items, looksLikeName, section, subsection };
 
 export const LINKEDIN_APP = "linkedin-profile-makeover";
-
-/** Words that show a line is a heading, a job title or a skill, not someone's name. */
-const NOT_NAME =
-  /\b(linkedin|profile|makeover|contact|summary|about|experience|education|skills?|languages?|certifications?|honou?rs|awards?|publications?|projects?|page|resume|cv|manager|management|engineer|engineering|developer|analyst|designer|lead|head|director|officer|consultant|intern|student|founder|specialist|executive|product|marketing|sales|software|data|business|technologies|solutions|limited|ltd|pvt|india|private)\b/i;
-
-/** A line that reads like a person's name: 2 to 4 words, each starting with a capital, letters only. */
-export function looksLikeName(line: string): boolean {
-  const s = line.replace(/[*_`#>]/g, "").trim();
-  if (s.length < 4 || s.length > 40 || NOT_NAME.test(s)) return false;
-  const words = s.split(/\s+/);
-  return words.length >= 2 && words.length <= 4 && words.every((w) => /^\p{Lu}[\p{L}.'-]*$/u.test(w));
-}
 
 /**
  * The person's name: from the result's title ("# LinkedIn Profile Makeover: Neha Kulkarni", which the
@@ -46,32 +38,6 @@ export function linkedinPdfSubtitle(inputs: Inputs): string {
   return ["LinkedIn Profile Audit & Rewrite", goal && `Goal: ${goal}`].filter(Boolean).join(" · ");
 }
 
-/** The text of one ## section (by the start of its heading), without the heading. */
-export function section(md: string, start: string): string {
-  const lines = md.split("\n");
-  const i = lines.findIndex((l) => new RegExp(`^##\\s+\\**${start}`, "i").test(l.trim()));
-  if (i < 0) return "";
-  const rest = lines.slice(i + 1);
-  const end = rest.findIndex((l) => /^##\s/.test(l.trim()));
-  return rest.slice(0, end < 0 ? undefined : end).join("\n");
-}
-
-/** List items of a section ("- x", "* x", "1. x"), as plain one-line text. */
-export function items(text: string): string[] {
-  return text
-    .split("\n")
-    .map((l) => l.match(/^\s*(?:[-*•]|\d+[.)])\s+(.*)$/)?.[1] ?? "")
-    .map((s) => s.replace(/\*\*|__|`/g, "").replace(/^["“](.*)["”]$/, "$1").replace(/\s+/g, " ").trim())
-    .filter((s) => s && !/^\[[ x]\]/i.test(s));
-}
-
-/** The text under one ### sub-heading of a section (by the start of its heading). */
-export function subsection(text: string, start: string): string {
-  const parts = text.split(/^(?=###\s)/m);
-  const hit = parts.find((p) => new RegExp(`^###\\s+\\**${start}`, "i").test(p));
-  return hit ? hit.replace(/^###[^\n]*\n?/, "") : "";
-}
-
 /** The profile's own headline: the line after the name when the pasted profile starts with one. */
 export function profileHeadline(profileText?: string): string | undefined {
   const lines = (profileText ?? "").split("\n").map((l) => l.trim()).filter(Boolean);
@@ -96,6 +62,7 @@ export function linkedinWhatsApp(md: string): string | null {
     `*LinkedIn Profile Makeover${name ? `: ${name}` : ""}*`,
     "",
     `*Profile Score: ${score.total} / 100* (${scoreBand(score.total)})`,
+    ...(score.after !== undefined && score.after !== score.total ? [`After these changes: *${score.after} / 100*`] : []),
     ...(parts ? [parts] : []),
     ...(headline ? ["", "*Best new headline*", clip(headline, 220)] : []),
     ...(wins.length ? ["", "*Top 3 quick wins*", ...wins.map((w, i) => `${i + 1}. ${clip(w, 160)}`)] : []),

@@ -19,6 +19,8 @@ export interface ResultScore {
   total: number;
   /** Sub-scores from the score table, in order (e.g. Headline 15 / 25). */
   parts: { label: string; value: number; max: number }[];
+  /** The score after the suggested changes, when the result states one ("→ 88 / 100 after these changes"). */
+  after?: number;
 }
 
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -62,7 +64,8 @@ export function parseScore(toolId: string, text: string): ResultScore | null {
     total = parts.reduce((n, p) => n + p.value, 0);
   }
   if (!Number.isFinite(total) || total < 0 || total > 100) return null;
-  return { label, note, total: Math.round(total), parts };
+  const after = section.match(/(\d{1,3})\s*\/\s*100\**\s*after these changes/i);
+  return { label, note, total: Math.round(total), parts, ...(after && Number(after[1]) <= 100 ? { after: Number(after[1]) } : {}) };
 }
 
 /** A word for the score band, shown beside the number. */

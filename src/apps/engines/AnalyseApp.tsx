@@ -55,6 +55,8 @@ interface SavedInput {
   files?: string[];
   /** LinkedIn Profile Makeover: the target job posts compared with the profile. */
   jobPosts?: string[];
+  /** The pasted text is everything the result was made from (no files, nothing cut off), so it can be scored again. */
+  complete?: boolean;
 }
 
 const readAsDataUrl = (f: File) =>
@@ -106,6 +108,8 @@ export default function AnalyseApp({ toolId, def }: { toolId: string; def: Analy
   const [uploadErrors, setUploadErrors] = useState<string[]>([]);
   // LinkedIn Profile Makeover: up to 3 target job posts, kept with the result.
   const [jobPosts, setJobPosts] = useState<string[]>(EMPTY_POSTS);
+  // LinkedIn Profile Makeover: the exact profile text a result made in this visit was scored from.
+  const [madeFrom, setMadeFrom] = useState<{ id: string; text: string } | null>(null);
   const formats = acceptedFormats(kinds);
 
   const addFiles = async (files: FileList | null) => {
@@ -203,16 +207,14 @@ export default function AnalyseApp({ toolId, def }: { toolId: string; def: Analy
   const badAmounts = moneyErrors(def.fields, values);
   const hasBadAmounts = Object.keys(badAmounts).length > 0;
 
-  /** LinkedIn Profile Makeover: the profile checker's score of the text being sent, and the job-post keywords it
-   *  lacks. The AI must use these exact numbers for its Profile Score (so the report, the score card and
-   *  "Check again" agree) and may list the keywords only as Suggested Additions. Nothing is sent without text. */
+  /** LinkedIn Profile Makeover: what the profile checker found in the text being sent (for the quick wins) and the
+   *  job-post keywords it lacks (for the suggested skills). No score: the server works the score out itself, with
+   *  the same checker as "Check again", and writes it into the report. Nothing is sent without text. */
   const linkedinChecker = (): Record<string, string> => {
     if (toolId !== LINKEDIN_APP || !profileSourceText.trim()) return {};
     const match = keywordMatch(jobPosts, profileSourceText);
     const s = scoreProfile(partsFromText(profileSourceText), match);
-    const [h, a, e, k] = s.areas;
     return {
-      "Profile checker score (use these exact numbers)": `${s.total} / 100 (Headline ${h.value}/25, About ${a.value}/25, Experience ${e.value}/25, Skills/Keywords ${k.value}/25)`,
       "Profile checker findings": s.areas.map((x) => `${x.label}: ${x.notes.join("; ")}`).join(" | "),
       ...(match?.missing.length
         ? { "Keywords from target job posts missing from the profile": match.missing.slice(0, 25).map((m) => `${m.name} (${m.posts}/${match.posts} posts)`).join(", ") }
@@ -233,6 +235,8 @@ export default function AnalyseApp({ toolId, def }: { toolId: string; def: Analy
         inputs: { ...inputsOf(def.fields, values), ...linkedinChecker() },
         ...(taxInput ? { tax_input: taxInput } : {}),
         context: context(),
+        // The exact text and job posts the app scores with, so the server's report score equals "Check again".
+        ...(toolId === LINKEDIN_APP ? { linkedin: { profile_text: profileSourceText, job_posts: jobPosts.filter((p) => p.trim()) } } : {}),
         images: items.filter((i) => i.kind === "image" && i.data).map((i) => i.data),
         audio: items.find((i) => i.kind === "audio")?.data,
         ...(instruction ? { previous: r.output, instruction } : {}),
@@ -244,9 +248,11 @@ export default function AnalyseApp({ toolId, def }: { toolId: string; def: Analy
         ...(pasted.trim() ? { pasted: pasted.trim().slice(0, SAVED_PASTE_LIMIT) } : {}),
         ...(items.length ? { files: [...new Set(items.map((i) => i.name.replace(/ p\d+$/, "")))] } : {}),
         ...(jobPosts.some((p) => p.trim()) ? { jobPosts: jobPosts.map((p) => p.slice(0, 8000)) } : {}),
+        ...(!textItems.length && pasted.trim().length <= SAVED_PASTE_LIMIT ? { complete: true } : {}),
       };
       const id = (instruction && r.activeId) || r.newId();
       r.save(title, output, { ...values, [SAVED_INPUT]: saved }, id);
+      setMadeFrom({ id, text: profileSourceText });
       setResultParam(id);
     } catch (e) {
       if (!(e instanceof NeedsCredits)) toast.error(errorText(e));
@@ -257,6 +263,15 @@ export default function AnalyseApp({ toolId, def }: { toolId: string; def: Analy
 
   /** Reopens a Recent result with everything it was made from: the form, the pasted text, and a note
    *  to add any files again (files are never stored). */
+  /** The exact text the open result was scored from on the server, when the app still has it: the text of a result
+   *  made in this visit, or a saved result's pasted text when that was all of it. Otherwise "Check again" falls back
+   *  to the numbers written in the report, rather than re-scoring different text. */
+  const scoreSource = (): string | undefined => {
+    if (madeFrom && madeFrom.id === r.activeId) return madeFrom.text;
+    const saved = (r.history.find((h) => h.id === r.activeId)?.inputs as Record<string, unknown> | undefined)?.[SAVED_INPUT] as SavedInput | undefined;
+    return saved?.complete ? saved.pasted : undefined;
+  };
+
   const openSaved = (h: HistoryItem, quiet = false) => {
     r.open(h);
     if (!quiet) setResultParam(h.id);
@@ -474,6 +489,7 @@ export default function AnalyseApp({ toolId, def }: { toolId: string; def: Analy
               onEdit={r.setOutput}
               handoffInput={handoffInput()}
               sourceText={toolId === LINKEDIN_APP ? handoffInput()?.text : undefined}
+              scoreSource={toolId === LINKEDIN_APP ? scoreSource() : undefined}
               jobPosts={jobPosts}
               onJobPostsChange={toolId === LINKEDIN_APP ? setJobPosts : undefined}
               resultId={r.activeId}

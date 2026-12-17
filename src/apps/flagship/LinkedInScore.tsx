@@ -7,6 +7,7 @@ import { parseScore, scoreBand } from "../output/score";
 import { LINKEDIN_APP } from "./linkedin";
 import { keywordMatch } from "./keywordMatch";
 import { partsFromText, partsText, scoreDraft, scoreProfile, type ProfileScore } from "./profileScore";
+import { readShownScores } from "../../../supabase/functions/_shared/linkedin/finalize.ts";
 
 /** lime, sun and coral stay light in both themes, so text on them is always ink. */
 const fillFor = (ratio: number) => (ratio >= 0.8 ? "bg-lime" : ratio >= 0.6 ? "bg-sun" : "bg-coral");
@@ -43,6 +44,15 @@ function Bars({ parts, before }: { parts: Part[]; before?: Part[] }) {
   );
 }
 
+interface Checked {
+  label: string;
+  total: number;
+  parts: Part[];
+  wins: { text: string; points: number }[];
+  /** Taken from the report, not re-scored here. */
+  fromReport?: boolean;
+}
+
 const toParts = (s: ProfileScore): Part[] => s.areas.map((a) => ({ label: a.label, value: a.value, max: a.max }));
 
 /**
@@ -60,18 +70,26 @@ export function LinkedInScore({ text, originalText, jobPosts }: { text: string; 
   const [showParts, setShowParts] = useState(false);
   const [checking, setChecking] = useState(false);
   const [pasted, setPasted] = useState("");
-  const [after, setAfter] = useState<{ label: string; score: ProfileScore } | null>(null);
+  const [after, setAfter] = useState<Checked | null>(null);
+  // The numbers the server wrote into the report (./finalize.ts): "now" and "after these changes".
+  const shown = useMemo(() => readShownScores(text), [text]);
   if (total === undefined) return null;
 
-  const before = original ? { total: original.total, parts: toParts(original) } : { total, parts };
-  // A pasted, updated profile is the person's own: scored as written. The rewritten draft is scored honestly
-  // (./profileScore.ts scoreDraft): its suggested skills never count, nor anything the original lacks.
+  const before = original ? { total: original.total, parts: toParts(original) } : shown.before ?? { total, parts };
+  const checked = (label: string, s: ProfileScore): Checked => ({ label, total: s.total, parts: toParts(s), wins: s.wins });
+  // A pasted, updated profile is the person's own: scored as written.
   const checkPasted = () => {
     const profile = partsFromText(pasted);
-    setAfter({ label: "Your updated profile", score: scoreProfile(profile, keywordMatch(jobPosts, partsText(profile))) });
+    setAfter(checked("Your updated profile", scoreProfile(profile, keywordMatch(jobPosts, partsText(profile)))));
   };
-  const checkDraft = () => setAfter({ label: "Your rewritten draft", score: scoreDraft(text, jobPosts, originalText).score });
-  const delta = after ? after.score.total - before.total : 0;
+  // The rewritten draft: re-scored with the exact text the report was scored from, which gives the report's own
+  // "after these changes" numbers. Without that text (an uploaded file, not kept), the report's numbers are shown
+  // as they are rather than re-scoring different text.
+  const checkDraft = () => {
+    if (originalText?.trim() || !shown.after) setAfter(checked("Your rewritten draft", scoreDraft(text, jobPosts, originalText).score));
+    else setAfter({ label: "Your rewritten draft", total: shown.after.total, parts: shown.after.parts, wins: [], fromReport: true });
+  };
+  const delta = after ? after.total - before.total : 0;
 
   return (
     <section aria-labelledby={`${id}-t`} className="rounded-2xl border-2 border-ink bg-card p-4 shadow-block sm:p-5">
@@ -87,6 +105,15 @@ export function LinkedInScore({ text, originalText, jobPosts }: { text: string; 
           <p className="mt-1.5 text-sm font-bold">{scoreBand(total)}</p>
         </div>
         <div className="min-w-0 flex-1 space-y-2">
+          {shown.before && shown.after && (
+            <p className="text-sm font-semibold">
+              After these changes: <span className="font-bold tabular-nums">{shown.after.total} / 100</span>{" "}
+              <span className="tabular-nums">
+                ({shown.after.total - shown.before.total >= 0 ? "+" : ""}
+                {shown.after.total - shown.before.total})
+              </span>
+            </p>
+          )}
           <div className="flex flex-wrap items-center gap-2">
             <Button type="button" size="sm" className="gap-1.5" onClick={() => setChecking((c) => !c)} aria-expanded={checking} aria-controls={`${id}-check`}>
               <RefreshCw className="h-3.5 w-3.5" aria-hidden /> Check again
@@ -138,7 +165,7 @@ export function LinkedInScore({ text, originalText, jobPosts }: { text: string; 
                   {original ? "Original profile" : "Before"} → {after.label}
                 </p>
                 <p className="mt-0.5 font-display text-3xl font-bold tabular-nums">
-                  {before.total} → {after.score.total}{" "}
+                  {before.total} → {after.total}{" "}
                   <span className="text-lg">
                     ({delta > 0 ? "+" : ""}
                     {delta} point{Math.abs(delta) === 1 ? "" : "s"})
@@ -148,12 +175,13 @@ export function LinkedInScore({ text, originalText, jobPosts }: { text: string; 
                   {delta > 0 ? "Nice work: that's a stronger profile." : delta < 0 ? "This version scores lower. The quick wins below show where." : "Same score. The quick wins below will move it."}
                 </p>
               </div>
-              <Bars parts={toParts(after.score)} before={before.parts} />
-              {after.score.wins.length > 0 && (
+              <Bars parts={after.parts} before={before.parts.length === after.parts.length ? before.parts : undefined} />
+              {after.fromReport && <p className="text-xs text-muted-foreground">As scored when the report was made: uploaded files aren't kept, so the same text can't be checked again here.</p>}
+              {after.wins.length > 0 && (
                 <div>
                   <p className="mb-1 text-sm font-bold">Quick wins still open</p>
                   <ul className="space-y-1 text-sm">
-                    {after.score.wins.slice(0, 4).map((w) => (
+                    {after.wins.slice(0, 4).map((w) => (
                       <li key={w.text} className="flex gap-2">
                         <span className="shrink-0 font-bold tabular-nums">+{w.points}</span>
                         <span>{w.text}</span>

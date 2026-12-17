@@ -316,6 +316,7 @@ export function ResultView({
   pdfSubtitle,
   handoffInput,
   sourceText,
+  scoreSource,
   jobPosts,
   onJobPostsChange,
 }: {
@@ -347,6 +348,9 @@ export function ResultView({
   handoffInput?: Handoff["input"];
   /** What the result was made from (the pasted profile or a file's text), for LinkedIn's Before | After view. */
   sourceText?: string;
+  /** LinkedIn Profile Makeover: the exact text the report was scored from, when the app still has it (else the
+   *  score card uses the report's own numbers; see AnalyseApp's scoreSource). */
+  scoreSource?: string;
   /** LinkedIn Profile Makeover: the target job posts (up to 3), compared with the rewritten draft. */
   jobPosts?: string[];
   onJobPostsChange?: (posts: string[]) => void;
@@ -367,17 +371,19 @@ export function ResultView({
   }, [toolId, text]);
   const selectedLogo = logoState?.slots[logoState.selected];
   // The rewritten draft as profile text, for the job-post keyword match (Suggested Additions are not counted).
+  // The impact answers count as the person's own facts, as on the server.
+  const impactAnswers = ["built", "scale", "result"].map((k) => handoffInput?.values?.[k] ?? "").filter(Boolean);
   const draftText = useMemo(() => (toolId === LINKEDIN_APP ? partsText(partsFromDraft(text)) : ""), [toolId, text]);
   // Honest: a draft keyword counts only if the original has it too, and never one of its suggested skills.
   const draftMatchOptions = useMemo(
-    () => (toolId === LINKEDIN_APP ? { alsoIn: sourceText?.trim() ? sourceText : undefined, exclude: draftSkills(text).suggested } : undefined),
-    [toolId, text, sourceText],
+    () => (toolId === LINKEDIN_APP ? { alsoIn: (scoreSource ?? sourceText)?.trim() ? scoreSource ?? sourceText : undefined, exclude: draftSkills(text).suggested } : undefined),
+    [toolId, text, sourceText, scoreSource],
   );
   const selectedLogoUrl = selectedLogo?.status === "ready" ? selectedLogo.url : undefined;
 
   return (
     <div className="space-y-4">
-      {toolId === LINKEDIN_APP ? <LinkedInScore text={text} originalText={sourceText} jobPosts={jobPosts ?? []} /> : <ScoreCard toolId={toolId} text={text} />}
+      {toolId === LINKEDIN_APP ? <LinkedInScore text={text} originalText={scoreSource} jobPosts={jobPosts ?? []} /> : <ScoreCard toolId={toolId} text={text} />}
       {toolId === LINKEDIN_APP && onJobPostsChange && (
         <JobPostMatch
           className="bg-card"
@@ -389,7 +395,7 @@ export function ResultView({
           baselineText={sourceText}
         />
       )}
-      {toolId === LINKEDIN_APP && <LinkedInWorkbench text={text} sourceText={sourceText} />}
+      {toolId === LINKEDIN_APP && <LinkedInWorkbench text={text} sourceText={sourceText} verifySource={scoreSource ? [scoreSource, ...impactAnswers].join("\n") : undefined} />}
       {def.note && <p className="rounded-xl border-2 border-ink/20 bg-sand px-3 py-2 text-xs text-zinc-800">{def.note}</p>}
       <BrandBoard text={text} fallbackName={title} />
       {isBrandKit && resultId && onLogoStateChange && (

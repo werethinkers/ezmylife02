@@ -62,7 +62,13 @@ export function docFromText(opts: {
   const score = parseScore(opts.toolId, opts.text);
   const scoreBlocks: PdfBlock[] = score
     ? [
-        { t: "tiles", items: [{ label: score.label, value: `${score.total} / 100 · ${scoreBand(score.total)}`, main: true }] },
+        {
+          t: "tiles",
+          items: [
+            { label: score.label, value: `${score.total} / 100 · ${scoreBand(score.total)}`, main: true },
+            ...(score.after !== undefined && score.after !== score.total ? [{ label: "After these changes", value: `${score.after} / 100` }] : []),
+          ],
+        },
         ...(score.parts.length ? [{ t: "tiles" as const, items: score.parts.slice(0, 4).map((p) => ({ label: p.label, value: `${p.value} / ${p.max}` })) }] : []),
       ]
     : [];
@@ -71,7 +77,10 @@ export function docFromText(opts: {
     template,
     title: title ? plainLine(title) : opts.appName,
     kicker: opts.appName,
-    subtitle: [opts.subtitle?.trim(), score && `${score.label}: ${score.total} / 100`].filter(Boolean).join(" · ") || summary,
+    subtitle:
+      [opts.subtitle?.trim(), score && `${score.label}: ${score.total} / 100${score.after !== undefined && score.after !== score.total ? ` → ${score.after} / 100 after these changes` : ""}`]
+        .filter(Boolean)
+        .join(" · ") || summary,
     date: /[\u0900-\u097F]/.test(opts.text) ? new Date().toLocaleDateString("hi-IN", { day: "numeric", month: "long", year: "numeric" }) : todayText(),
     accent: TEMPLATE_ACCENT[template],
     accentHex: pickAccent(palette),

@@ -16,6 +16,7 @@ import { chat, image, ModelError, type ChatMessage, type Part } from "../_shared
 import { APP_SPECS, COMMON_RULES } from "../_shared/appSpecs.ts";
 import { FOLLOWUP_ID, IMAGE_ID, LITE, SECTION_ID, type FlagshipSpec } from "../_shared/appSpecs/flagship-base.ts";
 import { TAX_APP, taxFinal, taxSectionRefusal, taxSectionRejection } from "./tax.ts";
+import { LINKEDIN_APP, dateFacts, linkedinFinal, linkedinSources } from "./linkedin.ts";
 
 const SERVICE_ROLE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
 const MAX_FIELD = 6000;
@@ -48,6 +49,8 @@ interface Body {
   section?: string;
   /** Income Tax Regime Planner: the app's own normalised reading of the form, cross-checked on the server. */
   tax_input?: unknown;
+  /** LinkedIn Profile Makeover: the exact profile text and job posts the app scores with (see ./linkedin.ts). */
+  linkedin?: { profile_text?: unknown; job_posts?: unknown };
 }
 
 const specOf = (id: unknown): FlagshipSpec | null => {
@@ -231,8 +234,12 @@ Deno.serve(
                 instruction: typeof body.previous === "string" && body.instruction ? String(body.instruction) : undefined,
               });
             }
+            // LinkedIn Profile Makeover: today's date and the role durations worked out from the profile go into the
+            // prompt; after the model answers, the result is fact-checked, its skills verified and its score computed.
+            const li = toolId === LINKEDIN_APP ? linkedinSources(body.linkedin, context, body.inputs) : null;
             const text = [
               inputs ? `What the customer told us:\n${inputs}` : "",
+              li ? dateFacts(li.profileText, li.today) : "",
               history.length ? `Interview with the customer (their own words; keep their voice and details):\n${transcript(history)}` : "",
               context ? `Their documents:\n${context}` : "",
               imgs.length ? `${imgs.length} photo(s) or scanned page(s) are attached. Read them carefully.` : "",
@@ -285,6 +292,7 @@ Deno.serve(
             if (toolId === "brand-identity-studio") {
               finalOut = clampSectionWords(finalOut, /^#{1,6}\s*brand story\b.*$/im, 100);
             }
+            if (li) finalOut = await linkedinFinal(finalOut, li, { model: spec.model, images: imgs });
             return json({ ok: true, output: finalOut });
           }
 

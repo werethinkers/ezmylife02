@@ -6,6 +6,7 @@ import { cn } from "@/lib/utils";
 import { copyTextToClipboard } from "../lib/clipboard";
 import { LIMITS, charCount, draftSkills, matchRoles, parseOriginalProfile, parseRewritten, placeholders } from "./linkedinSections";
 import { normalise } from "./keywordMatch";
+import { readSkillLines, verifySkills } from "../../../supabase/functions/_shared/linkedin/finalize.ts";
 
 /*
  * LinkedIn Profile Makeover's paste-ready view: Headline, About and each Experience role as
@@ -128,11 +129,17 @@ function Compare({ title, before, missing, children }: { title: string; before?:
 }
 
 /** Headline, About and each Experience role, Before | After, with Copy and LinkedIn's character limits. */
-export function LinkedInWorkbench({ text, sourceText }: { text: string; sourceText?: string }) {
+export function LinkedInWorkbench({ text, sourceText, verifySource }: { text: string; sourceText?: string; verifySource?: string }) {
   const after = useMemo(() => parseRewritten(text), [text]);
   const before = useMemo(() => parseOriginalProfile(sourceText), [sourceText]);
   const matched = useMemo(() => matchRoles(after.roles, before?.roles ?? []), [after.roles, before]);
-  const skills = useMemo(() => draftSkills(text), [text]);
+  // Skills as the server verified them; checked again here against the complete source when the app has it, so a
+  // report made before the server check (or edited since) still never offers an unverified skill for copying.
+  const skills = useMemo(() => {
+    if (!verifySource?.trim()) return draftSkills(text);
+    const v = verifySkills(readSkillLines(text), verifySource);
+    return { verified: v.verified, suggested: v.suggested.map((x) => x.name) };
+  }, [text, verifySource]);
   // Suggested skills a rewrite names that the original doesn't: the model was told never to, this catches it if it does.
   const unverifiedIn = useMemo(() => {
     const orig = normalise(sourceText ?? "");
@@ -174,7 +181,7 @@ export function LinkedInWorkbench({ text, sourceText }: { text: string; sourceTe
             {skills.verified.length > 0 && <Rewrite text={skills.verified.join(", ")} what="verified skills" />}
             {skills.suggested.length > 0 && (
               <div className="rounded-lg border-2 border-dashed border-ink/40 bg-sand p-3 text-sm text-zinc-900">
-                <p className="font-bold">Missing / Suggested Skills: not copied</p>
+                <p className="font-bold">Learn, or add only if true: not copied</p>
                 <p className="mt-0.5 text-xs text-zinc-700">Learn these or add them to LinkedIn only if they're really true for you.</p>
                 <p className="mt-1.5 [overflow-wrap:anywhere]">{skills.suggested.join(", ")}</p>
               </div>
