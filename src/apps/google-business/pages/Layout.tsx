@@ -40,7 +40,7 @@ export default function Layout() {
   if (biz === undefined) return null;
   if (biz === null)
     return (
-      <ModernPage section="apps">
+      <ModernPage main section="apps">
         <div className={cn(CONTAINER, "flex flex-col items-center py-24 text-center")}>
           <p className="font-display font-bold">This business isn't saved in this browser.</p>
           <p className="mt-1 text-sm text-muted-foreground">Data is stored on the device where it was created.</p>
@@ -109,7 +109,7 @@ export default function Layout() {
               ))}
             </nav>
           </aside>
-          <main className="min-w-0 flex-1">
+          <main id="main-content" className="min-w-0 flex-1">
             <Outlet />
           </main>
         </div>

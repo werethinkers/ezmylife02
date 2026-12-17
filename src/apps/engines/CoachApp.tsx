@@ -171,7 +171,7 @@ export default function CoachApp({ toolId, def }: { toolId: string; def: CoachDe
                 {messages.length <= 1 && ticket && (
                   <div className="flex flex-wrap gap-2">
                     {def.suggestions.map((s) => (
-                      <button key={s} type="button" onClick={() => void send(s)} className="rounded-full border-2 border-ink/30 px-3 py-1.5 text-xs font-semibold hover:border-ink hover:bg-sun">
+                      <button key={s} type="button" onClick={() => void send(s)} className="rounded-full border-2 border-ink/30 px-3 py-1.5 text-xs font-semibold hover:border-ink hover:bg-sun hover:text-ink">
                         {s}
                       </button>
                     ))}
@@ -235,7 +235,7 @@ export default function CoachApp({ toolId, def }: { toolId: string; def: CoachDe
           {busy === "wrap" || !r.output ? (
             <YouGet items={def.youGet} working={busy === "wrap"} title="What each session gives you" />
           ) : (
-            <ResultView toolId={toolId} def={def} text={r.output} title={appName} fileName={`${def.fileName}-${slug(r.history.find((h) => h.id === r.activeId)?.title ?? appName)}`} onEdit={r.setOutput} />
+            <ResultView toolId={toolId} def={def} text={r.output} title={appName} fileName={`${def.fileName}-${slug(r.history.find((h) => h.id === r.activeId)?.title ?? appName)}`} onEdit={r.edit} />
           )}
         </div>
       </div>

@@ -292,7 +292,7 @@ export const InvoiceGenerator = () => {
               </div>
               <div className="flex justify-between py-2 text-lg font-bold">
                 <span>Total:</span>
-                <span className="text-primary">₹{calculateTotal().toFixed(2)}</span>
+                <span className="text-foreground">₹{calculateTotal().toFixed(2)}</span>
               </div>
             </div>
           </div>

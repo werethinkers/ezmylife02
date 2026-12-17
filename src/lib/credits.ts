@@ -1,5 +1,6 @@
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+import { callErrorData } from "./callErrors";
 
 /*
  * Credits in the browser.
@@ -71,7 +72,7 @@ export async function callFunction<T = any>(name: string, body: unknown): Promis
   });
   if (error) {
     const info = await functionError(error);
-    throw new AppCallError(info?.status ?? 500, info?.data ?? { error: error.message });
+    throw new AppCallError(info?.status ?? 0, callErrorData(info?.status, info?.data, error.message));
   }
   if (data && typeof data === "object" && "error" in data && !("ok" in data)) {
     throw new AppCallError(500, data);

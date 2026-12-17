@@ -65,9 +65,9 @@ export const HashtagGenerator = () => {
 
   const getPopularityColor = (popularity: string) => {
     switch (popularity) {
-      case "high": return "bg-green-500/20 text-green-400 border-green-500/30";
-      case "medium": return "bg-yellow-500/20 text-yellow-400 border-yellow-500/30";
-      case "low": return "bg-blue-500/20 text-blue-400 border-blue-500/30";
+      case "high": return "bg-green-500/20 text-green-800 border-green-500/30";
+      case "medium": return "bg-yellow-500/20 text-yellow-800 border-yellow-500/30";
+      case "low": return "bg-blue-500/20 text-blue-800 border-blue-500/30";
       default: return "bg-muted text-muted-foreground";
     }
   };

@@ -214,7 +214,7 @@ export default function CalcApp({ toolId, def }: { toolId: string; def: CalcDef 
                     {rest.map((r) => (
                       <div key={r.label} className="rounded-xl border-2 border-ink/20 bg-background px-3 py-2">
                         <dt className="text-xs font-semibold text-muted-foreground">{r.label}</dt>
-                        <dd className={cn("text-lg font-bold", r.tone === "good" && "text-emerald-700 dark:text-emerald-400", r.tone === "warn" && "text-amber-700 dark:text-amber-400", r.tone === "bad" && "text-destructive")}>
+                        <dd className={cn("text-lg font-bold", r.tone === "good" && "text-emerald-700 dark:text-emerald-400", r.tone === "warn" && "text-yellow-700 dark:text-amber-400", r.tone === "bad" && "text-destructive")}>
                           {r.value}
                         </dd>
                       </div>

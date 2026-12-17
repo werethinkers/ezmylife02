@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Archive, Check, Copy, Download, FileText, FileType2, Loader2, Mail, MoreHorizontal, Send, Share2, Wand2 } from "lucide-react";
+import { Archive, Check, Coins, Copy, Download, FileText, FileType2, Loader2, Mail, MoreHorizontal, Send, Share2, Wand2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -17,7 +17,7 @@ import { buildBrandAssetsZip } from "../output/assetPack";
 import { markdownToBlocks } from "../output/markdown";
 import { extractPalette } from "../output/palette";
 import { useToolsCatalog } from "@/hooks/useToolsCatalog";
-import { downloadText, downloadWord } from "../lib/files";
+import { downloadText, downloadWord, forWhatsApp, markdownToPlainText } from "../lib/files";
 import { useWorkspace } from "../lib/workspace";
 import { useOutputChoice } from "../output/choice";
 import { docFromText } from "../output/buildDoc";
@@ -26,7 +26,7 @@ import { PdfView } from "../output/PdfView";
 import { SectionEditor } from "../output/sectionEditor";
 import { saveFile } from "../output/save";
 import type { PdfDoc } from "../output/types";
-import { sendHandoff, type BrandContext } from "../lib/handoff";
+import { HANDOFF_STATE, sendHandoff, type BrandContext, type Handoff } from "../lib/handoff";
 import { useWorkContext } from "../lib/context";
 import { cn } from "@/lib/utils";
 
@@ -41,6 +41,13 @@ function plainText(md: string): string {
     .replace(/\n{3,}/g, "\n\n")
     .trim();
 }
+
+/** The result header's buttons. The header strip is lime in light and dark mode alike, so its text,
+ *  icons and hover stay ink: the theme's foreground (near-white in dark mode) made them unreadable there. */
+const BAR_BTN = "min-h-[44px] min-w-[44px] gap-1.5 text-ink focus-visible:ring-ink";
+const BAR_GHOST = `${BAR_BTN} hover:border-ink/60 hover:bg-ink/10`;
+/** The selected format's button (pink, or sand while editing): an ink border to match. */
+const BAR_ON = `${BAR_BTN} border-ink text-ink hover:text-ink`;
 
 /** Most mail clients cut a mailto body somewhere past 2,000 characters. */
 const MAILTO_BODY_LIMIT = 1800;
@@ -66,6 +73,9 @@ export function OutputPanel({
   pdfDoc,
   brand,
   logoUrls,
+  whatsappText,
+  pdfSubtitle,
+  handoffInput,
 }: {
   toolId: string;
   text: string;
@@ -84,6 +94,12 @@ export function OutputPanel({
   brand?: BrandContext;
   /** Ready logo concept images (if any), included in the "Download Brand Assets" .zip's logos/ folder. */
   logoUrls?: string[];
+  /** The WhatsApp message, when the app builds its own (a short summary). Default: the result made WhatsApp-ready. */
+  whatsappText?: string;
+  /** The line under the PDF's title, when the app builds its own. Default: the result's opening sentence. */
+  pdfSubtitle?: string;
+  /** What the result was made from (form values, pasted text), sent along by "Use in…" so the next app can fill its own form. */
+  handoffInput?: Handoff["input"];
 }) {
   const [copied, setCopied] = useState(false);
   const [instruction, setInstruction] = useState("");
@@ -99,12 +115,14 @@ export function OutputPanel({
   // Any written result can be a PDF, including apps that don't ask the question up front.
   const offersPdf = true;
   const doc = useMemo(
-    () => (offersPdf ? pdfDoc ?? docFromText({ toolId, text, appName: title, fileName, profile }) : null),
-    [offersPdf, pdfDoc, toolId, text, title, fileName, profile],
+    () => (offersPdf ? pdfDoc ?? docFromText({ toolId, text, appName: title, fileName, profile, subtitle: pdfSubtitle }) : null),
+    [offersPdf, pdfDoc, toolId, text, title, fileName, profile, pdfSubtitle],
   );
   const prepared = usePreparedPdf(doc);
-  const [view, setView] = useState<"text" | "pdf">(choice === "pdf" && offersPdf ? "pdf" : "text");
-  useEffect(() => setView(choice === "pdf" && offersPdf ? "pdf" : "text"), [choice, offersPdf]);
+  const firstView = choice === "pdf" && offersPdf ? "pdf" : choice === "whatsapp" ? "whatsapp" : "text";
+  const [view, setView] = useState<"text" | "pdf" | "whatsapp">(firstView);
+  useEffect(() => setView(firstView), [firstView]);
+  const waMessage = useMemo(() => whatsappText ?? forWhatsApp(text).slice(0, 3500), [whatsappText, text]);
   const showPdf = view === "pdf" && !editing;
   const savePdf = () => {
     if (prepared.state === "ready") void saveFile(prepared.pdf.blob, `${fileName}.pdf`, title);
@@ -138,6 +156,13 @@ export function OutputPanel({
     }
   };
 
+  /** "Use in…": the result and what it was made from go to the next app, in sessionStorage and in the
+   *  router state (so a reload or redirect there doesn't lose it). */
+  const openIn = (to: string) => {
+    const h = sendHandoff({ from: toolId, fromName, to, text, brand, input: handoffInput });
+    navigate(`/tool/${to}`, { state: { [HANDOFF_STATE]: h } });
+  };
+
   const refine = (i: string) => {
     const v = i.trim();
     if (!v || !onRefine) return;
@@ -145,9 +170,19 @@ export function OutputPanel({
     setInstruction("");
   };
 
+  // The toolbar's WhatsApp opens the preview tab; sharing happens from there, once the message has been seen.
   const whatsapp = () => {
-    const plain = text.replace(/\*\*(.+?)\*\*/g, "*$1*").replace(/^#+\s*/gm, "").slice(0, 3500);
-    window.open(`https://wa.me/?text=${encodeURIComponent(plain)}`, "_blank", "noopener,noreferrer");
+    setEditing(false);
+    setView("whatsapp");
+  };
+  const shareWhatsApp = () => window.open(`https://wa.me/?text=${encodeURIComponent(waMessage)}`, "_blank", "noopener,noreferrer");
+  const copyWhatsApp = async () => {
+    try {
+      await navigator.clipboard.writeText(waMessage);
+      toast.success("WhatsApp text copied.");
+    } catch {
+      toast.error("Copy failed — select the text and copy it manually.");
+    }
   };
 
   /** Opens the person's mail app with the result in the body, to the saved client if there is one. */
@@ -166,9 +201,11 @@ export function OutputPanel({
     window.location.href = `mailto:${encodeURIComponent(to)}?${qs.toString().replace(/\+/g, "%20")}`;
   };
 
-  const emailAsAttachment = () => {
-    downloadWord(text, fileName, title);
-    toast.success("Word file saved — attach it to the email that just opened.");
+  // A mailto: link cannot attach a file, so this says what it really does: saves the .docx, opens a
+  // drafted email, and tells the person to attach the file themselves.
+  const docxThenEmail = async () => {
+    const saved = await downloadWord(text, fileName, title);
+    toast.success(`${saved} saved to your downloads. Attach it to the email that just opened.`, { duration: 8000 });
     window.location.href = `mailto:${encodeURIComponent(clientEmail ?? "")}?${new URLSearchParams({
       subject: title,
       body: `Dear Sir / Madam,\n\nPlease find the ${title.toLowerCase()} attached.\n\nRegards,\n`,
@@ -179,20 +216,20 @@ export function OutputPanel({
 
   return (
     <div className={cn("overflow-hidden rounded-2xl border-2 border-ink bg-card shadow-block", className)}>
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-ink bg-lime px-4 py-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-ink bg-lime px-4 py-2.5 text-ink">
         <p className="flex min-w-0 items-center gap-2 text-[15px] font-bold">
-          <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 border-ink bg-sun text-xs" aria-hidden>3</span>
+          <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 border-ink bg-sun text-xs text-ink" aria-hidden>3</span>
           <span className="truncate">Your result · {title}</span>
         </p>
         <div className="flex flex-wrap items-center gap-1.5" aria-label="Save or share">
-          <span className="mr-1 hidden items-center gap-1.5 text-xs font-bold lg:inline-flex"><span className="flex h-5 w-5 items-center justify-center rounded-full border-2 border-ink bg-card text-[10px]" aria-hidden>4</span>Save or share:</span>
+          <span className="mr-1 hidden items-center gap-1.5 text-xs font-bold lg:inline-flex"><span className="flex h-5 w-5 items-center justify-center rounded-full border-2 border-ink bg-sand text-[10px] text-ink" aria-hidden>4</span>Save or share:</span>
 
           {/* Always visible, on every screen size: the two most-used actions. */}
           {offersPdf && (
             <Button
               size="sm"
               variant={choice === "pdf" ? "default" : "ghost"}
-              className="min-h-[44px] min-w-[44px] gap-1.5"
+              className={choice === "pdf" ? BAR_ON : BAR_GHOST}
               onClick={savePdf}
               aria-label="Download as PDF"
               title="Download as PDF"
@@ -201,7 +238,7 @@ export function OutputPanel({
               <span>PDF</span>
             </Button>
           )}
-          <Button size="sm" variant="ghost" className="min-h-[44px] min-w-[44px] gap-1.5" onClick={copy} aria-label={copied ? "Copied to clipboard" : "Copy result to clipboard"} title="Copy">
+          <Button size="sm" variant="ghost" className={BAR_GHOST} onClick={copy} aria-label={copied ? "Copied to clipboard" : "Copy result to clipboard"} title="Copy">
             {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
             <span>{copied ? "Copied" : "Copy"}</span>
           </Button>
@@ -210,7 +247,7 @@ export function OutputPanel({
               these move into the single "More" menu below instead, so nothing is icon-only guesswork. */}
           <div className="hidden items-center gap-1.5 sm:flex">
             {choice === "word" && (
-              <Button size="sm" className="min-h-[44px] min-w-[44px] gap-1.5" onClick={() => downloadWord(text, fileName, title)} aria-label="Download as Word document" title="Download as Word document">
+              <Button size="sm" className={BAR_ON} onClick={() => void downloadWord(text, fileName, title)} aria-label="Download as Word document" title="Download as Word document">
                 <FileType2 className="h-3.5 w-3.5" />
                 <span>Word</span>
               </Button>
@@ -219,7 +256,7 @@ export function OutputPanel({
               <Button
                 size="sm"
                 variant={editing ? "secondary" : "ghost"}
-                className="min-h-[44px] min-w-[44px] gap-1.5"
+                className={editing ? BAR_ON : BAR_GHOST}
                 onClick={() => setEditing((e) => !e)}
                 aria-label={editing ? "Finish editing the result" : "Edit the result as text"}
                 title={editing ? "Done editing" : "Edit"}
@@ -230,26 +267,26 @@ export function OutputPanel({
             )}
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button size="sm" variant="ghost" className="min-h-[44px] min-w-[44px] gap-1.5" aria-label="Save as a file" title="Save as a file">
+                <Button size="sm" variant="ghost" className={BAR_GHOST} aria-label="Save as a file" title="Save as a file">
                   <Download className="h-3.5 w-3.5" />
                   <span>Save</span>
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
-                <DropdownMenuItem onClick={() => downloadWord(text, fileName, title)}>Word document (.doc)</DropdownMenuItem>
+                <DropdownMenuItem onClick={() => void downloadWord(text, fileName, title)}>Word document (.docx)</DropdownMenuItem>
                 {offersPdf && (
                   <DropdownMenuItem onClick={savePdf}>
                     <FileText className="mr-2 h-3.5 w-3.5" /> PDF document
                   </DropdownMenuItem>
                 )}
                 <DropdownMenuItem onClick={() => downloadText(text, `${fileName}.md`, "text/markdown")}>Markdown (.md)</DropdownMenuItem>
-                <DropdownMenuItem onClick={() => downloadText(text.replace(/[*#`]/g, ""), `${fileName}.txt`)}>Plain text (.txt)</DropdownMenuItem>
+                <DropdownMenuItem onClick={() => downloadText(markdownToPlainText(text), `${fileName}.txt`)}>Plain text (.txt)</DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
             <Button
               size="sm"
               variant={choice === "whatsapp" ? "default" : "ghost"}
-              className="min-h-[44px] min-w-[44px] gap-1.5"
+              className={choice === "whatsapp" ? BAR_ON : BAR_GHOST}
               onClick={whatsapp}
               aria-label="Share on WhatsApp"
               title="Share on WhatsApp"
@@ -259,7 +296,7 @@ export function OutputPanel({
             </Button>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button size="sm" variant="ghost" className="min-h-[44px] min-w-[44px] gap-1.5" aria-label="Email this result" title="Email">
+                <Button size="sm" variant="ghost" className={BAR_GHOST} aria-label="Email this result" title="Email">
                   <Mail className="h-3.5 w-3.5" />
                   <span>Email</span>
                 </Button>
@@ -272,13 +309,13 @@ export function OutputPanel({
                   </>
                 )}
                 <DropdownMenuItem onClick={() => void email()}>Email in the message body</DropdownMenuItem>
-                <DropdownMenuItem onClick={emailAsAttachment}>Email as a Word attachment</DropdownMenuItem>
+                <DropdownMenuItem onClick={() => void docxThenEmail()}>Download .docx &amp; open email</DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
             {targets.length > 0 && (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <Button size="sm" variant="ghost" className="min-h-[44px] min-w-[44px] gap-1.5" aria-label="Use this result in another app" title="Use in…">
+                  <Button size="sm" variant="ghost" className={BAR_GHOST} aria-label="Use this result in another app" title="Use in…">
                     <Send className="h-3.5 w-3.5" />
                     <span>Use in…</span>
                   </Button>
@@ -290,8 +327,7 @@ export function OutputPanel({
                     <DropdownMenuItem
                       key={t.id}
                       onClick={() => {
-                        sendHandoff({ from: toolId, fromName, to: t.id, text, brand });
-                        navigate(`/tool/${t.id}`);
+                        openIn(t.id);
                       }}
                     >
                       {t.name}
@@ -304,7 +340,7 @@ export function OutputPanel({
               <Button
                 size="sm"
                 variant="ghost"
-                className="min-h-[44px] min-w-[44px] gap-1.5"
+                className={BAR_GHOST}
                 onClick={downloadAssets}
                 disabled={packing}
                 aria-label="Download brand assets as a zip file"
@@ -319,27 +355,27 @@ export function OutputPanel({
           {/* Below sm: the rest collapse into one labelled, 44px overflow menu instead of a row of bare icons. */}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button size="sm" variant="ghost" className="min-h-[44px] min-w-[44px] gap-1.5 sm:hidden" aria-label="More save and share options" title="More">
+              <Button size="sm" variant="ghost" className={cn(BAR_GHOST, "sm:hidden")} aria-label="More save and share options" title="More">
                 <MoreHorizontal className="h-3.5 w-3.5" />
                 <span>More</span>
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="sm:hidden">
-              {choice === "word" && <DropdownMenuItem onClick={() => downloadWord(text, fileName, title)}>Download as Word document</DropdownMenuItem>}
+              {choice === "word" && <DropdownMenuItem onClick={() => void downloadWord(text, fileName, title)}>Download as Word document</DropdownMenuItem>}
               {editable && onEdit && <DropdownMenuItem onClick={() => setEditing((e) => !e)}>{editing ? "Done editing" : "Edit the result as text"}</DropdownMenuItem>}
               <DropdownMenuSeparator />
               <DropdownMenuLabel className="text-xs">Save as a file</DropdownMenuLabel>
-              <DropdownMenuItem onClick={() => downloadWord(text, fileName, title)}>Word document (.doc)</DropdownMenuItem>
+              <DropdownMenuItem onClick={() => void downloadWord(text, fileName, title)}>Word document (.docx)</DropdownMenuItem>
               {offersPdf && <DropdownMenuItem onClick={savePdf}>PDF document</DropdownMenuItem>}
               <DropdownMenuItem onClick={() => downloadText(text, `${fileName}.md`, "text/markdown")}>Markdown (.md)</DropdownMenuItem>
-              <DropdownMenuItem onClick={() => downloadText(text.replace(/[*#`]/g, ""), `${fileName}.txt`)}>Plain text (.txt)</DropdownMenuItem>
+              <DropdownMenuItem onClick={() => downloadText(markdownToPlainText(text), `${fileName}.txt`)}>Plain text (.txt)</DropdownMenuItem>
               <DropdownMenuSeparator />
               <DropdownMenuItem onClick={whatsapp}>Share on WhatsApp</DropdownMenuItem>
               <DropdownMenuSeparator />
               <DropdownMenuLabel className="text-xs">Email</DropdownMenuLabel>
               {clientEmail && <DropdownMenuItem onClick={() => void email(clientEmail)}>Email to {clientEmail}</DropdownMenuItem>}
               <DropdownMenuItem onClick={() => void email()}>Email in the message body</DropdownMenuItem>
-              <DropdownMenuItem onClick={emailAsAttachment}>Email as a Word attachment</DropdownMenuItem>
+              <DropdownMenuItem onClick={() => void docxThenEmail()}>Download .docx &amp; open email</DropdownMenuItem>
               {targets.length > 0 && (
                 <>
                   <DropdownMenuSeparator />
@@ -348,8 +384,7 @@ export function OutputPanel({
                     <DropdownMenuItem
                       key={t.id}
                       onClick={() => {
-                        sendHandoff({ from: toolId, fromName, to: t.id, text, brand });
-                        navigate(`/tool/${t.id}`);
+                        openIn(t.id);
                       }}
                     >
                       {t.name}
@@ -372,7 +407,7 @@ export function OutputPanel({
 
       {offersPdf && !editing && (
         <div className="flex gap-1 border-b-2 border-ink/10 px-4 pt-3 sm:px-6" role="tablist" aria-label="Show the result as">
-          {(["text", "pdf"] as const).map((v) => (
+          {(["text", "pdf", "whatsapp"] as const).map((v) => (
             <button
               key={v}
               type="button"
@@ -384,7 +419,7 @@ export function OutputPanel({
                 view === v ? "border-ink bg-card" : "border-transparent text-muted-foreground hover:text-foreground",
               )}
             >
-              {v === "text" ? "Text" : "PDF pages"}
+              {v === "text" ? "Text" : v === "pdf" ? "PDF pages" : "WhatsApp"}
             </button>
           ))}
         </div>
@@ -395,6 +430,8 @@ export function OutputPanel({
       <div className="px-4 py-4 sm:max-h-[70vh] sm:overflow-y-auto sm:px-6">
         {showPdf ? (
           <PdfView prepared={prepared} fileName={fileName} title={title} />
+        ) : view === "whatsapp" && !editing ? (
+          <WhatsAppPreview message={waMessage} onCopy={copyWhatsApp} onShare={shareWhatsApp} />
         ) : editing && onEdit ? (
           <SectionEditor text={text} onChange={onEdit} />
         ) : (
@@ -403,7 +440,7 @@ export function OutputPanel({
       </div>
 
       {onRefine && (
-        <div className="space-y-2 border-t-2 border-ink bg-sand px-4 py-3">
+        <div className="space-y-2 border-t-2 border-ink bg-sand px-4 py-3 text-ink">
           {refineChips && refineChips.length > 0 && (
             <div className="flex flex-wrap gap-1.5">
               {refineChips.map((c) => (
@@ -412,7 +449,7 @@ export function OutputPanel({
                   type="button"
                   disabled={refining}
                   onClick={() => refine(c)}
-                  className="rounded-full border-2 border-ink bg-card px-2.5 py-1 text-xs font-semibold transition-colors hover:bg-sun disabled:opacity-50"
+                  className="rounded-full border-2 border-ink bg-white px-2.5 py-1 text-xs font-semibold text-ink transition-colors hover:bg-sun disabled:opacity-50"
                 >
                   {c}
                 </button>
@@ -439,9 +476,44 @@ export function OutputPanel({
               Revise
             </Button>
           </form>
-          <p className="text-xs text-muted-foreground">Each change rewrites the whole result and costs the app's price again, same as the first run.</p>
+          <p className="flex items-start gap-1.5 text-xs font-semibold text-zinc-800">
+            <Coins className="mt-px h-3.5 w-3.5 shrink-0" aria-hidden />
+            Each change rewrites the whole result and costs the app's price again, same as the first run.
+          </p>
         </div>
       )}
+    </div>
+  );
+}
+
+/** WhatsApp's *bold* shown as bold, everything else as plain text (React escapes it). */
+function waLine(line: string, key: number) {
+  const parts = line.split(/(\*[^*\n]+\*)/g);
+  return (
+    <span key={key}>
+      {parts.map((p, i) => (/^\*[^*]+\*$/.test(p) ? <strong key={i}>{p.slice(1, -1)}</strong> : p))}
+      {"\n"}
+    </span>
+  );
+}
+
+/** The WhatsApp message as it will be sent, with copy and share. */
+function WhatsAppPreview({ message, onCopy, onShare }: { message: string; onCopy: () => void; onShare: () => void }) {
+  return (
+    <div className="space-y-3">
+      <div className="rounded-2xl bg-[#ECE5DD] p-3 dark:bg-[#0B141A]">
+        <div className="ml-auto max-w-[min(100%,28rem)] whitespace-pre-wrap break-words rounded-xl rounded-tr-sm bg-[#DCF8C6] px-3 py-2 text-[13px] leading-relaxed text-[#111111] shadow-sm dark:bg-[#005C4B] dark:text-white">
+          {message.split("\n").map(waLine)}
+        </div>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <Button size="sm" variant="outline" className="min-h-[44px] gap-1.5" onClick={onCopy}>
+          <Copy className="h-4 w-4" aria-hidden /> Copy WhatsApp Text
+        </Button>
+        <Button size="sm" className="min-h-[44px] gap-1.5 bg-[#25D366] text-[#111111] hover:bg-[#1ebe5b]" onClick={onShare}>
+          <Share2 className="h-4 w-4" aria-hidden /> Share on WhatsApp
+        </Button>
+      </div>
     </div>
   );
 }

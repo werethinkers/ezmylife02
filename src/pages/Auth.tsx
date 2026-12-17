@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { appleSignIn } from "@/lib/appleSignIn";
 import { googleSignIn } from "@/lib/googleSignIn";
 import { useNavigate, Link, useLocation } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
@@ -136,15 +137,12 @@ const Auth = () => {
   };
 
   const handleAppleSignIn = async () => {
-    const { error } = await supabase.auth.signInWithOAuth({
-      provider: "apple",
-      options: { redirectTo: `${window.location.origin}/auth/callback` },
-    });
+    const { error } = await appleSignIn(`${window.location.origin}/auth/callback`);
     if (error) toast({ title: "Sign in failed", description: error.message, variant: "destructive" });
   };
 
   return (
-    <ModernPage chrome={false}>
+    <ModernPage main chrome={false}>
       <div className="grid min-h-screen lg:grid-cols-[minmax(0,600px)_1fr]">
         {/* Left: the form, on black. */}
         <div className="flex min-h-screen flex-col px-6 pb-10 pt-8 sm:px-12 lg:px-16">

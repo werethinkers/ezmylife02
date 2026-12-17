@@ -4,6 +4,7 @@ import { Link, Navigate, useNavigate, useParams, useSearchParams } from "react-r
 import { ArrowLeft, ArrowRight, Check } from "lucide-react";
 import { PageSeo } from "@/components/seo/PageSeo";
 import { getProduct } from "@/instant/catalog";
+import { textSafe } from "@/instant/themes";
 import { BuilderInner } from "./Builder";
 import { GROUPS, groupOf } from "@/instant/catalog/groups";
 import { DesignRail, DeviceFrame, DeviceToggle, Swatch, styleLabel } from "@/instant/DesignPreview";
@@ -110,9 +111,9 @@ export default function ProductPromo({ productIdOverride, pathOverride }: { prod
             <ArrowLeft className="h-4 w-4" aria-hidden />
           </Link>
           <nav className="flex flex-wrap items-center gap-1.5 text-sm font-medium text-zinc-500 dark:text-zinc-400" aria-label="Breadcrumb">
-            <Link to={home} className={cn("underline underline-offset-4 hover:text-zinc-900 dark:hover:text-white", FOCUS_RING)}>{isSite ? "Websites" : "Cards & invites"}</Link>
+            <Link to={home} className={cn("-my-1.5 inline-flex min-h-6 items-center py-1.5 underline underline-offset-4 hover:text-zinc-900 dark:hover:text-white", FOCUS_RING)}>{isSite ? "Websites" : "Cards & invites"}</Link>
             <span aria-hidden="true">›</span>
-            <Link to={`${home}?cat=${product.category}${groupName ? `&type=${g}` : ""}`} className={cn("underline underline-offset-4 hover:text-zinc-900 dark:hover:text-white", FOCUS_RING)}>{groupName ?? product.category}</Link>
+            <Link to={`${home}?cat=${product.category}${groupName ? `&type=${g}` : ""}`} className={cn("-my-1.5 inline-flex min-h-6 items-center py-1.5 underline underline-offset-4 hover:text-zinc-900 dark:hover:text-white", FOCUS_RING)}>{groupName ?? product.category}</Link>
           </nav>
         </div>
         <ModernSteps flow={isSite ? "website" : "card"} step={1} className="max-w-3xl" />
@@ -135,7 +136,7 @@ export default function ProductPromo({ productIdOverride, pathOverride }: { prod
                   <ShareButton path={seoPath} className="border-black/10 bg-white/15 text-current hover:bg-white/25" />
                 </div>
               </div>
-              <p className="mt-2 text-sm font-semibold uppercase tracking-widest" style={{ color: theme.c.ac }}>{promo.eyebrow}{product.seasonal ? ` · ${product.seasonal}` : ""}</p>
+              <p className="mt-2 text-sm font-semibold uppercase tracking-widest" style={{ color: textSafe(theme.c.ac, [theme.c.bg]) }}>{promo.eyebrow}{product.seasonal ? ` · ${product.seasonal}` : ""}</p>
               <h1 className="mt-3 text-4xl font-bold leading-[1.05] text-balance md:text-6xl" style={{ fontFamily: theme.f.d }}>
                 <span aria-hidden="true">{product.glyph} </span>{promo.headline}
               </h1>

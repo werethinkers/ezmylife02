@@ -333,7 +333,7 @@ function NodeMenu({
         </button>
         <button
           type="button"
-          className={cn(ghostBtn, "w-full justify-start text-primary")}
+          className={cn(ghostBtn, "w-full justify-start text-destructive")}
           onClick={(event) => {
             if (!confirm) {
               setConfirm(true);

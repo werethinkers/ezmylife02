@@ -134,7 +134,7 @@ export const QuizMaker = () => {
             </CardHeader>
             <CardContent className="space-y-6">
               <div className="text-center py-8">
-                <div className={`text-6xl font-bold mb-2 ${percentage >= 70 ? 'text-green-500' : percentage >= 40 ? 'text-yellow-500' : 'text-red-500'}`}>
+                <div className={`text-6xl font-bold mb-2 ${percentage >= 70 ? 'text-green-700' : percentage >= 40 ? 'text-yellow-800' : 'text-red-700'}`}>
                   {percentage}%
                 </div>
                 <p className="text-lg text-muted-foreground">

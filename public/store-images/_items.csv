@@ -1,0 +1,1011 @@
+﻿type,source,id,name,what it does,images planned
+tool,,tool-1,Invoice Generator,Create tax-compliant bills with GST calculations,5
+tool,,tool-2,Expense Tracker,Log daily cash expenses to stop leakage,5
+tool,,tool-3,Profit Calculator,Calculate true margin after hidden costs,5
+tool,,tool-4,Tax Estimator,Estimate GST/TDS liability for the month,5
+tool,,tool-5,Bad Debt Recovery,Draft strict messages for unpaid dues,5
+tool,,tool-6,Contract Drafter,Create standard service agreements,5
+tool,,tool-7,Compliance Checklist,List licenses/permits needed to operate,5
+tool,,tool-8,Notice Reply Bot,Draft formal replies to government notices,5
+tool,,tool-9,Dispute Letter,Write formal complaint letters,5
+tool,,tool-10,Safety Protocol,Generate workplace safety checklists,5
+tool,,tool-11,Cold Outreach,Pitch services to new clients,5
+tool,,tool-12,Offer Generator,Create festival discount strategies,5
+tool,,google-business-kit,Google Business Kit,"Add your business and products — get local keywords, Google profile content, review links & QR, and a reviews dashboard.",5
+tool,,tool-13,Review Replier,Draft replies to Google/Amazon reviews,5
+tool,,tool-14,Customer Follow-up,Schedule polite lead reminders,5
+tool,,tool-15,Social Media Plan,Create weekly content calendars,5
+tool,,tool-16,Campaign Manager,Launch SMS/WhatsApp campaigns,5
+tool,,tool-17,Loyalty Program,Manage reward points and tiers,5
+tool,,tool-18,Lead Magnet,Capture and qualify leads,5
+tool,,tool-19,Discount Strategist,Calculate optimal discount rates,5
+tool,,tool-20,Stock Audit,Checklist to count inventory,5
+tool,,tool-21,Wastage Log,Track damaged/expired items,5
+tool,,tool-22,Supplier Order,Draft purchase orders,5
+tool,,tool-23,Maintenance Log,Track equipment repair dates,5
+tool,,tool-24,Shift Handover,Notes for next shift manager,5
+tool,,tool-25,Stock Watchdog,Alerts at re-order levels,5
+tool,,tool-26,Vendor Rater,Score supplier quality,5
+tool,,tool-27,Quality Check,Product quality inspection,5
+tool,,tool-28,Hiring Job Post,Write job descriptions,5
+tool,,tool-29,Interview Guide,Candidate interview questions,5
+tool,,tool-30,Salary Calculator,Calculate payouts after deductions,5
+tool,,tool-31,Warning Letter,Draft formal warnings,5
+tool,,tool-32,Daily Task List,Assign staff duties,5
+tool,,tool-33,Shift Planner,Auto-schedule shifts,5
+tool,,tool-34,Payroll Engine,Calculate salaries & overtime,5
+tool,,tool-35,Attendance Tracker,Selfie-based attendance,5
+tool,,tool-36,Performance Scorecard,Rate employee performance,5
+tool,,tool-37,Ticket Manager,Track customer complaints,5
+tool,,tool-38,FAQ Builder,Create common question answers,5
+tool,,tool-39,Feedback Collector,Gather customer feedback,5
+tool,,advance-ai-bot,Advance AI Bot,Multi-source Q&A,5
+tool,,quiz,Quiz,Knowledge testing quizzes,5
+tool,,image-creator,Image Creator,Create inspiring images,5
+tool,,storybook-creator,StoryBook Creator,AI-generated stories,5
+tool,,advance-text-extractor,Advance Text Extractor,Extract document excerpts,5
+tool,,create-3d-images,Create 3D Images,3D image generation,5
+tool,,sketchflow-ai,SketchFlow AI,Flowcharts and diagrams,5
+tool,,speedy-notebook,Speedy Notebook,"Rich-text workspace with AI rephrasing, personal shortcuts that sync to browser extensions, and auto-saving",5
+tool,,promptmaster-ai,PromptMaster AI,"Elite prompt engineering workspace with AI brainstorm, favourites with synced shortcuts, and multi-format output",5
+tool,,startup-analyser,Startup Analyser,"Generate exhaustive VC-style investment reports with AI, competitor analysis, financials and more",5
+tool,,meet-nudge,Meet Nudge,"Networking tool for event hosts — collect contacts via QR codes, scan business cards with AI, and follow up on WhatsApp.",5
+tool,,rich-editor,Rich Editor,Text formatting tool,5
+tool,,pdf-chart-image-extractor,PDF Chart & Image Extractor,Extract from PDFs,5
+tool,,html-editor,HTML Editor,Create/edit HTML,5
+tool,,wrong-written-words,Wrong Written Words,Correct misspellings,5
+tool,,book-editor,Book Editor,Format books and texts,5
+tool,,book-editor-html,Book Editor with HTML,Advanced book editing,5
+tool,,ocr,OCR,Image to text conversion,5
+tool,,dictionary-extractor-ai,Dictionary Extractor AI,Extract dictionaries,5
+tool,,pdf-profile-extractor,PDF Profile Extractor,Extract PDF profiles,5
+tool,,pdf-metadata-ai-analyst,PDF Metadata AI Analyst,Analyze PDF metadata,5
+tool,,soul-mirror,Soul Mirror - Johari Window,Self-awareness tool,5
+tool,,cognimap,Cognimap - Mental Models,Decision-making models,5
+tool,,ai-data-analysis,AI Data Analysis,Data visualization,5
+tool,,interactive-videos,Interactive Videos (Beta),Videos with quizzes,5
+tool,,smart-diagram-ai,Create Smart Diagram AI,AI diagram generation,5
+tool,,auto-text-extractor,Auto Text Extractor Agent,Automated text extraction,5
+tool,,ai-id-photo-generator,AI ID Photo Generator,Professional AI ID photos,5
+tool,,passport-photo-maker,Passport Photo Maker,Official passport photo requirements,5
+tool,,reduce-image-size-kb,Reduce Image Size in KB,Compress to specific KB size,5
+tool,,resize-image-pixel,Resize Image by Pixel,Exact pixel dimensions,5
+tool,,increase-image-size-kb,Increase Image Size in KB,Meet minimum size requirements,5
+tool,,resize-image-cm,Resize Image in Centimeters,Exact cm dimensions for print,5
+tool,,resize-image-3.5x4.5,Resize Image 3.5cm x 4.5cm,Passport photo standard,5
+tool,,resize-image-mm,Resize Image in Millimeters,Exact mm dimensions,5
+tool,,resize-image-inch,Resize Image in Inches,Exact inch dimensions,5
+tool,,bulk-image-resizer,Bulk Image Resizer,Batch processing,5
+tool,,resize-a4,Resize to A4 Size,A4 paper dimensions,5
+tool,,resize-600x600,Resize 600x600 Pixels,Exact pixel size,5
+tool,,generate-signature,Generate Signature,Create digital signatures,5
+tool,,resize-signature,Resize Signature,Resize to specific dimensions,5
+tool,,resize-sign-6x2,Resize Sign 6cm x 2cm,Signature form size,5
+tool,,resize-signature-50x20,Signature 50mm x 20mm,Official documents,5
+tool,,merge-photo-signature,Merge Photo & Signature,Combine for applications,5
+tool,,blur-background,Blur Background,Professional background blur,5
+tool,,remove-background,Remove Background,Auto remove backgrounds,5
+tool,,remove-object-photo,Remove Object from Photo,AI object removal,5
+tool,,add-name-dob-photo,Add Name & DOB on Photo,Text overlays for documents,5
+tool,,rotate-image,Rotate Image,Rotate to any angle,5
+tool,,flip-image,Flip Image,Mirror horizontally/vertically,5
+tool,,watermark-images,Watermark Images,Add custom watermarks,5
+tool,,freehand-crop,Freehand Crop,Custom shape cropping,5
+tool,,circle-crop,Circle Crop,Perfect circles for avatars,5
+tool,,square-crop,Square Crop,Squares for social media,5
+tool,,join-images,Join Multiple Images,Collages and panoramas,5
+tool,,split-image,Split Image,Split for grids/carousels,5
+tool,,image-color-picker,Image Color Picker,Extract color codes,5
+tool,,add-text-image,Add Text to Image,Custom text overlays,5
+tool,,add-logo-image,Add Logo to Image,Brand your images,5
+tool,,edit-metadata,Edit Image Metadata,Edit EXIF data,5
+tool,,view-metadata,View Image Metadata,View photo information,5
+tool,,remove-metadata,Remove Image Metadata,Strip for privacy,5
+tool,,beautify-image,Beautify Image,Auto beauty adjustments,5
+tool,,unblur-image,Unblur Image,AI sharpening,5
+tool,,blur-image,Blur Image,Apply blur effects,5
+tool,,blur-face,Blur Face,Auto-detect and blur faces,5
+tool,,unblur-face,Unblur Face,Enhance blurred faces,5
+tool,,pixelate-image,Pixelate Image,Pixelation for privacy,5
+tool,,pixelate-face,Pixelate Face,Auto-pixelate faces,5
+tool,,censor-photo,Censor Photo,Blur/black bar censoring,5
+tool,,motion-blur,Motion Blur,Dynamic movement effects,5
+tool,,grayscale-image,Grayscale Image,Convert to grayscale,5
+tool,,black-white,Black & White,High-contrast B&W,5
+tool,,picture-pixel-art,Picture to Pixel Art,Retro pixel art style,5
+tool,,ai-face-generator,AI Face Generator,Generate AI faces,5
+tool,,blemish-remover,Blemish Remover,Remove skin imperfections,5
+tool,,retouch-image,Retouch Image,Professional retouching,5
+tool,,ai-photo-enhancer,AI Photo Enhancer,Enhance quality using AI,5
+tool,,increase-image-quality,Increase Image Quality,AI upscaling,5
+tool,,convert-dpi,Convert DPI,200/300/600 DPI for print,5
+tool,,check-dpi,Check Image DPI,Check resolution info,5
+tool,,super-resolution,Super Resolution,AI enhancement,5
+tool,,upscale-image-ai,Upscale Image with AI,AI-powered upscaling,5
+tool,,ssc-photo-resize,SSC Photo Resize,SSC exam requirements,5
+tool,,pan-card-resize,PAN Card Photo Resize,Indian PAN card specs,5
+tool,,upsc-photo-resize,UPSC Photo Resize,UPSC exam requirements,5
+tool,,psc-photo-resize,PSC Photo Resize,PSC exam requirements,5
+tool,,resize-35x45mm,Resize 35mm x 45mm,Passport standard,5
+tool,,resize-2x2-inch,Resize 2x2 Inch,US passport size,5
+tool,,resize-3x4-inch,Resize 3x4 Inch,3x4 inch photos,5
+tool,,resize-4x6-inch,Resize 4x6 Inch,Print size standard,5
+tool,,instagram-resize,Instagram Resize (No Crop),Instagram without cropping,5
+tool,,instagram-grid,Instagram Grid Maker,Carousel grids,5
+tool,,whatsapp-dp,WhatsApp DP Resize,Profile pictures,5
+tool,,youtube-banner,YouTube Banner Resize,Channel banners,5
+tool,,zoom-out-image,Zoom Out Image,Extend canvas,5
+tool,,quiz-maker,Quiz Maker,Create interactive self-assessment quizzes,5
+tool,,grade-calculator,Grade Calculator,"Calculate GPA, CGPA, and overall grades",5
+tool,,study-planner,Study Planner,Create personalized study schedules,5
+tool,,flashcard-maker,Flashcard Maker,Digital flashcards for spaced repetition,5
+tool,,assignment-tracker,Assignment Tracker,Track assignments and deadlines,5
+tool,,bibliography-generator,Bibliography Generator,"Generate APA, MLA, Chicago, Harvard citations",5
+tool,,exam-scheduler,Exam Scheduler,Schedule exams with auto study plans,5
+tool,,lesson-planner,Lesson Planner,Create lesson plans with objectives,5
+tool,,social-post-generator,Social Post Generator,AI-generated social media posts,5
+tool,,caption-generator,Caption Generator,Creative captions for images/videos,5
+tool,,hashtag-generator,Hashtag Generator,Relevant hashtags with popularity levels,5
+tool,,content-idea-generator,Content Idea Generator,AI content ideas with hooks,5
+tool,,video-script-writer,Video Script Writer,Scripts with sections and timing,5
+tool,,content-workflow,Content Creation Workflow,End-to-end content creation,5
+tool,,thumbnail-maker,AI Thumbnail Maker,Generate video thumbnails with AI,5
+tool,,video-maker,AI Video Maker,Create videos from text/images,5
+tool,,virasat,Virasat: A Father's Legacy,"Record your life stories in podcast form with a warm AI host, then turn them into a beautiful keepsake book for your children.",5
+tool,,productvision-360,ProductVision 360,"Generate catalog-ready product angles, swap backgrounds, and download a 360° spin pack — all from a single product photo.",5
+tool,,bhed-prabhed,Bhed Prabhed,"Split a topic into parts and finer parts, with notes and photos on each. See it as a table or a map, save it to your account, export it.",5
+tool,,tool-40,GST Quotation,Professional GST quotation with itemised pricing and tax,5
+tool,,tool-41,Proforma Invoice,Proforma invoice for advance bookings and international orders,5
+tool,,tool-42,Purchase Order,Purchase order to suppliers with terms and delivery dates,5
+tool,,tool-43,Delivery Challan,Delivery challan for goods in transit,5
+tool,,tool-44,Credit Note,"Credit note for returns, discounts or billing corrections",5
+tool,,tool-45,Billing Schedule,Billing schedule for project milestones and phased deliveries,5
+tool,,tool-46,Expense Report,Business expense report with category breakdown,5
+tool,,tool-47,Advance Recovery Letter,Demand letter for unreturned or unadjusted advance,5
+tool,,tool-48,Commission Slip,Commission calculation and payout slip,5
+tool,,tool-49,Payment Terms,Standard payment terms for invoices and contracts,5
+tool,,tool-50,Salary Slip,"Monthly salary slip with earnings, deductions and net pay",5
+tool,,tool-51,Offer Letter,"Job offer letter with position, salary and start date",5
+tool,,tool-52,Experience Letter,Work experience certificate for departing employees,5
+tool,,tool-53,Employee Appraisal Form,"Appraisal form with ratings, feedback and development plan",5
+tool,,tool-54,Resignation Acceptance,Acceptance letter for employee resignation with exit details,5
+tool,,tool-55,Promotion Letter,"Promotion letter with new role, salary and responsibilities",5
+tool,,tool-56,Attendance Improvement Notice,Formal notice for excessive absenteeism,5
+tool,,tool-57,Training Schedule,Induction or training schedule for employees,5
+tool,,tool-58,Full-Time Employment Contract,Full-time employment contract with terms and conditions,5
+tool,,tool-59,Contractor Agreement,Independent contractor or consultant agreement,5
+tool,,tool-60,Rent Agreement,Rental agreement for commercial or residential property,5
+tool,,tool-61,Eviction Notice,Formal eviction notice for breach of lease,5
+tool,,tool-62,Non-Disclosure Agreement,One-way NDA before you show someone your confidential information,5
+tool,,tool-63,Affidavit,Sworn affidavit for legal proceedings or loans,5
+tool,,tool-64,Legal Notice,Formal legal notice for disputes and contract breach,5
+tool,,tool-65,Partnership Deed,Partnership deed with profit sharing and governance,5
+tool,,tool-66,LLP Agreement,Limited liability partnership agreement,5
+tool,,tool-67,Company Bylaws,Articles of association and bylaws for companies,5
+tool,,tool-68,Property Deed,Deed for property transfer and ownership,5
+tool,,tool-69,Loan Agreement,Loan agreement with interest rate and repayment schedule,5
+tool,,tool-70,Guarantor Letter,Personal guarantee letter for loan or contract,5
+tool,,tool-71,Termination Letter,Contract or service termination letter,5
+tool,,tool-72,Power of Attorney,Power of attorney document for legal representation,5
+tool,,tool-73,Joint Project NDA,Two-way NDA for two businesses working on a project together,5
+tool,,tool-74,Indemnity Bond,Indemnity bond protecting against loss or damage,5
+tool,,tool-75,Service Agreement,"Service agreement with scope, duration, fees and SLA",5
+tool,,tool-76,Work Order,"Work order with scope, timeline and cost breakdown",5
+tool,,tool-77,Quotation Comparison,Compare supplier quotes side by side and pick one,5
+tool,,tool-79,Warranty Certificate,Product warranty certificate with coverage details,5
+tool,,tool-80,Delivery Receipt,Delivery receipt with item tracking and condition,5
+tool,,tool-81,Return Authorization,Return authorization form for product returns,5
+tool,,tool-82,Customer Contract,Service contract with SLA and support details,5
+tool,,tool-83,Statement of Work,"Project scope, deliverables, timeline and budget",5
+tool,,tool-84,Non-Compete & Non-Solicitation,Stop staff competing while employed and poaching clients after they leave,5
+tool,,tool-85,IP Assignment,Intellectual property ownership transfer agreement,5
+tool,,tool-86,Settlement Agreement,Dispute settlement with mutual release clause,5
+tool,,tool-87,Bill of Sale,Proof of sale and ownership transfer for goods or a vehicle,5
+tool,,tool-88,Lien Notice,Notice of lien for unpaid services or debt,5
+tool,,tool-89,Certificate of Completion,Project or training completion certificate,5
+tool,,tool-90,Authorization Letter,Letter delegating specific authority,5
+tool,,tool-91,Attendance Register,Employee attendance tracking template,5
+tool,,tool-92,Time Sheet,Hourly work tracking by project or task,5
+tool,,tool-93,Leave Letter,Employee leave request and approval,5
+tool,,tool-94,Joining Letter,New employee joining confirmation,5
+tool,,tool-95,Exit Interview Form,Departing employee feedback and survey,5
+tool,,tool-96,Job Description,Role definition with responsibilities and qualifications,5
+tool,,tool-97,Purchase Requisition,Internal purchase request with approval,5
+tool,,tool-98,Receipt Template,Sales transaction receipt with itemization,5
+tool,,tool-99,Memo Template,Internal communication memo with action items,5
+tool,,tool-100,Checklist Template,Process checklist with checkpoints and sign-off,5
+tool,,tool-101,Performance Improvement Plan,PIP for employee performance support and tracking,5
+tool,,tool-102,Benefit Statement,Compensation and benefits summary for employee,5
+tool,,tool-103,Grievance Form,Employee complaint and grievance mechanism,5
+tool,,tool-104,Company Policy,HR and operational policy template,5
+tool,,emi-calculator,EMI Calculator,"Monthly EMI, total interest and a year-by-year repayment table for home, car or personal loans",5
+tool,,loan-prepayment-calculator,Loan Prepayment Calculator,"Interest and EMIs a part-payment saves, or your lower EMI after paying some of the loan early",5
+tool,,sip-calculator,SIP Calculator,"What a monthly SIP could grow to, with a yearly step-up option and a year-wise table",5
+tool,,fd-calculator,FD Calculator,"Fixed deposit maturity amount and interest, with monthly, quarterly or yearly compounding",5
+tool,,rd-calculator,RD Calculator,"Recurring deposit maturity value for a fixed monthly amount, with interest added quarterly",5
+tool,,cagr-calculator,CAGR Calculator,"Yearly growth rate between a start and end value, for sales, investments or prices",5
+tool,,break-even-calculator,Break-Even Calculator,"Units and sales a month you need to cover fixed costs, and profit at your expected sales",5
+tool,,percentage-calculator,Percentage Calculator,"Percent of a number, percent change, adding or removing a percent, and the amount before a percent",5
+tool,,age-calculator,Age Calculator,"Exact age in years, months and days on any date, with an exam or job age-limit check",5
+tool,,jpg-to-pdf,JPG to PDF,"Put photos or scans into one PDF, one picture per page, in the order you choose",5
+tool,,pdf-to-jpg,PDF to JPG,"Turn each PDF page into a JPG image at screen, clear or print sharpness",5
+tool,,merge-pdf,Merge PDF,"Join several PDFs into one file in the order you set, without uploading them",5
+tool,,split-pdf,Split PDF,"Keep only the pages you need from a PDF, or save every page as its own PDF",5
+tool,,rotate-pdf,Rotate PDF,"Turn sideways or upside-down PDF pages the right way up, all pages or only some",5
+tool,,pdf-to-text,PDF to Text,"Copy all the text out of a PDF page by page, or save it as a .txt file",5
+tool,,heic-to-jpg,HEIC to JPG,Turn iPhone HEIC photos into ordinary JPGs that every website and form accepts,5
+tool,,webp-to-jpg,WebP to JPG,Turn WebP pictures saved from websites into JPGs that open and upload everywhere,5
+tool,,png-to-jpg,PNG to JPG,"Shrink PNG screenshots into JPGs, with transparent areas filled white or black",5
+tool,,image-to-webp,Image to WebP,Make JPG and PNG photos lighter for websites by saving them as smaller WebP files,5
+tool,,mind-map-maker,Mind Map Maker,"Plan a chapter, an essay or a revision topic as a mind map: add branches and points, it draws itself, save as an image or copy it as an outline.",5
+tool,,nta-photo-signature,"NEET, JEE & CUET Photo and Signature","Photo and signature JPGs inside the KB limits of NTA forms for NEET UG, JEE Main and CUET UG",5
+tool,,sbi-clerk-photo-signature,"SBI Clerk Photo, Signature & Thumb","Photo, signature, left thumb and declaration at the exact sizes in the SBI Junior Associates 2026 notice",5
+tool,,gate-photo-signature,GATE 2027 Photo and Signature,"GATE 2027 photo and signature inside the pixel, shape and KB limits set by IIT Madras",5
+tool,,us-visa-photo,US Visa Photo,"Square US visa photo for the online form: 600 to 1200 pixels, JPG, under 240 KB",5
+tool,,oci-photo-signature,OCI Card Photo and Signature,"Square photo and 1:3 signature for the OCI card online form, inside its pixel limits",5
+tool,,india-evisa-photo,India e-Visa Photo,"Square photo for the Indian e-Visa form, JPG between 10 KB and 1 MB",5
+tool,,furniture-sheets,Furniture Sheets,"Photo of any furniture in, a full technical design sheet out: exploded view, sizes, section, materials and parts list. Plus colourways and room scenes.",5
+studio,,mail-brain,Mail Brain,"Connect Gmail and get each mail read for you: a summary, tasks, reminders and a reply draft. 0.08 credits a mail, and you see the price first.",6
+studio,,business-plan-studio,Business Plan Studio,,6
+studio,,pitch-deck-builder,Pitch Deck Builder,,6
+studio,,investor-q-a-rehearsal,Investor Q A Rehearsal,,6
+studio,,competitor-teardown,Competitor Teardown,,6
+studio,,market-sizing-lab,Market Sizing Lab,,6
+studio,,franchise-readiness-check,Franchise Readiness Check,,6
+studio,,unit-economics-doctor,Unit Economics Doctor,,6
+studio,,business-model-canvas-coach,Business Model Canvas Coach,,6
+studio,,government-scheme-finder,Government Scheme Finder,,6
+studio,,due-diligence-pack,Due Diligence Pack,,6
+studio,,board-meeting-pack,Board Meeting Pack,,6
+studio,,sop-builder,Sop Builder,,6
+studio,,employee-handbook-writer,Employee Handbook Writer,,6
+studio,,pricing-strategy-lab,Pricing Strategy Lab,,6
+studio,,customer-interview-analyser,Customer Interview Analyser,,6
+studio,,product-requirements-studio,Product Requirements Studio,,6
+studio,,okr-planner,Okr Planner,,6
+studio,,business-valuation-estimator,Business Valuation Estimator,,6
+studio,,restaurant-launch-planner,Restaurant Launch Planner,,6
+studio,,annual-report-maker,Annual Report Maker,,6
+studio,,brand-identity-studio,Brand Identity Studio,,6
+studio,,90-day-marketing-plan,90 Day Marketing Plan,,6
+studio,,ad-campaign-studio,Ad Campaign Studio,,6
+studio,,website-copy-studio,Website Copy Studio,,6
+studio,,seo-audit-and-fix-plan,Seo Audit And Fix Plan,,6
+studio,,sales-playbook-builder,Sales Playbook Builder,,6
+studio,,sales-call-coach,Sales Call Coach,,6
+studio,,tender-and-rfp-responder,Tender And Rfp Responder,,6
+studio,,customer-persona-lab,Customer Persona Lab,,6
+studio,,product-launch-kit,Product Launch Kit,,6
+studio,,email-sequence-builder,Email Sequence Builder,,6
+studio,,review-intelligence,Review Intelligence,,6
+studio,,festive-campaign-planner,Festive Campaign Planner,,6
+studio,,influencer-campaign-manager,Influencer Campaign Manager,,6
+studio,,whatsapp-sales-funnel,Whatsapp Sales Funnel,,6
+studio,,founder-story-video-studio,Founder Story Video Studio,,6
+studio,,referral-programme-designer,Referral Programme Designer,,6
+studio,,account-based-outreach-studio,Account Based Outreach Studio,,6
+studio,,event-marketing-planner,Event Marketing Planner,,6
+studio,,press-kit-builder,Press Kit Builder,,6
+studio,,catalogue-photo-studio,Catalogue Photo Studio,,6
+studio,,lifestyle-scene-generator,Lifestyle Scene Generator,,6
+studio,,virtual-model-try-on,Virtual Model Try On,,6
+studio,,jewellery-shot-studio,Jewellery Shot Studio,,6
+studio,,food-menu-photo-studio,Food Menu Photo Studio,,6
+studio,,marketplace-listing-writer,Marketplace Listing Writer,,6
+studio,,a-plus-content-builder,A Plus Content Builder,,6
+studio,,packaging-design-studio,Packaging Design Studio,,6
+studio,,property-photo-enhancer,Property Photo Enhancer,,6
+studio,,car-listing-studio,Car Listing Studio,,6
+studio,,product-video-ad-maker,Product Video Ad Maker,,6
+studio,,online-store-launch-kit,Online Store Launch Kit,,6
+studio,,seller-account-health-analyser,Seller Account Health Analyser,,6
+studio,,product-idea-validator,Product Idea Validator,,6
+studio,,return-reduction-analyser,Return Reduction Analyser,,6
+studio,,size-chart-and-fit-guide-builder,Size Chart And Fit Guide Builder,,6
+studio,,artisan-story-kit,Artisan Story Kit,,6
+studio,,merchandise-mockup-studio,Merchandise Mockup Studio,,6
+studio,,whatsapp-catalogue-maker,Whatsapp Catalogue Maker,,6
+studio,,d2c-brand-launch-planner,D2C Brand Launch Planner,,6
+studio,,youtube-channel-strategist,Youtube Channel Strategist,,6
+studio,,podcast-studio,Podcast Studio,,6
+studio,,shorts-finder,Shorts Finder,,6
+studio,,course-creator-studio,Course Creator Studio,,6
+studio,,ebook-writer,Ebook Writer,,6
+studio,,comic-maker,Comic Maker,,6
+studio,,music-video-storyboard,Music Video Storyboard,,6
+studio,,personal-brand-builder,Personal Brand Builder,,6
+studio,,newsletter-engine,Newsletter Engine,,6
+studio,,book-cover-designer,Book Cover Designer,,6
+studio,,screenplay-studio,Screenplay Studio,,6
+studio,,creator-media-kit,Creator Media Kit,,6
+studio,,ai-headshot-studio,Ai Headshot Studio,,6
+studio,,webinar-in-a-box,Webinar In A Box,,6
+studio,,carousel-studio,Carousel Studio,,6
+studio,,documentary-research-studio,Documentary Research Studio,,6
+studio,,subtitle-and-dubbing-studio,Subtitle And Dubbing Studio,,6
+studio,,old-photo-restoration,Old Photo Restoration,,6
+studio,,poster-and-flyer-studio,Poster And Flyer Studio,,6
+studio,,creator-analytics-coach,Creator Analytics Coach,,6
+studio,,financial-life-planner,Financial Life Planner,,6
+studio,,retirement-readiness-studio,Retirement Readiness Studio,,6
+studio,,portfolio-x-ray,Portfolio X Ray,,6
+studio,,income-tax-regime-planner,Income Tax Regime Planner,,6
+studio,,bank-statement-analyser,Bank Statement Analyser,,6
+studio,,family-budget-coach,Family Budget Coach,,6
+studio,,child-education-fund-planner,Child Education Fund Planner,,6
+studio,,insurance-policy-decoder,Insurance Policy Decoder,,6
+studio,,health-claim-helper,Health Claim Helper,,6
+studio,,debt-freedom-planner,Debt Freedom Planner,,6
+studio,,home-buying-planner,Home Buying Planner,,6
+studio,,freelancer-money-studio,Freelancer Money Studio,,6
+studio,,nri-money-planner,Nri Money Planner,,6
+studio,,company-research-report,Company Research Report,,6
+studio,,mutual-fund-comparator,Mutual Fund Comparator,,6
+studio,,cash-flow-forecaster,Cash Flow Forecaster,,6
+studio,,financial-statement-explainer,Financial Statement Explainer,,6
+studio,,kids-money-course,Kids Money Course,,6
+studio,,financial-health-check-up,Financial Health Check Up,,6
+studio,,side-income-planner,Side Income Planner,,6
+studio,,contract-risk-reviewer,Contract Risk Reviewer,,6
+studio,,gst-reconciliation-check,Gst Reconciliation Check,,6
+studio,,compliance-calendar-builder,Compliance Calendar Builder,,6
+studio,,company-registration-guide,Company Registration Guide,,6
+studio,,will-writer,Will Writer,,6
+studio,,property-paper-checker,Property Paper Checker,,6
+studio,,rental-dispute-helper,Rental Dispute Helper,,6
+studio,,consumer-complaint-builder,Consumer Complaint Builder,,6
+studio,,trademark-readiness-kit,Trademark Readiness Kit,,6
+studio,,dpdp-privacy-kit,Dpdp Privacy Kit,,6
+studio,,labour-law-compliance-audit,Labour Law Compliance Audit,,6
+studio,,court-case-organiser,Court Case Organiser,,6
+studio,,business-licence-finder,Business Licence Finder,,6
+studio,,accident-claim-helper,Accident Claim Helper,,6
+studio,,rti-application-studio,Rti Application Studio,,6
+studio,,term-sheet-explainer,Term Sheet Explainer,,6
+studio,,esop-plan-designer,Esop Plan Designer,,6
+studio,,import-export-starter-kit,Import Export Starter Kit,,6
+studio,,senior-citizen-benefits-finder,Senior Citizen Benefits Finder,,6
+studio,,posh-compliance-kit,Posh Compliance Kit,,6
+studio,,resume-studio,Resume Studio,,6
+studio,,mock-interview-coach,Mock Interview Coach,,6
+studio,,career-switch-planner,Career Switch Planner,,6
+studio,,linkedin-profile-makeover,Linkedin Profile Makeover,,6
+studio,,salary-negotiation-coach,Salary Negotiation Coach,,6
+studio,,job-hunt-command-centre,Job Hunt Command Centre,,6
+studio,,campus-placement-prep,Campus Placement Prep,,6
+studio,,government-job-exam-planner,Government Job Exam Planner,,6
+studio,,portfolio-website-builder,Portfolio Website Builder,,6
+studio,,case-interview-coach,Case Interview Coach,,6
+studio,,coding-interview-coach,Coding Interview Coach,,6
+studio,,freelancer-launch-kit,Freelancer Launch Kit,,6
+studio,,self-review-writer,Self Review Writer,,6
+studio,,new-manager-kit,New Manager Kit,,6
+studio,,study-abroad-planner,Study Abroad Planner,,6
+studio,,sop-and-college-essay-coach,Sop And College Essay Coach,,6
+studio,,public-speaking-coach,Public Speaking Coach,,6
+studio,,workplace-conflict-coach,Workplace Conflict Coach,,6
+studio,,skill-level-test,Skill Level Test,,6
+studio,,second-career-planner,Second Career Planner,,6
+studio,,personal-tutor,Personal Tutor,,6
+studio,,jee-neet-and-cuet-prep-planner,Jee Neet And Cuet Prep Planner,,6
+studio,,mock-test-analyser,Mock Test Analyser,,6
+studio,,revision-kit-maker,Revision Kit Maker,,6
+studio,,homework-explainer,Homework Explainer,,6
+studio,,answer-writing-evaluator,Answer Writing Evaluator,,6
+studio,,foreign-language-coach,Foreign Language Coach,,6
+studio,,spoken-english-coach,Spoken English Coach,,6
+studio,,science-project-builder,Science Project Builder,,6
+studio,,literature-review-builder,Literature Review Builder,,6
+studio,,thesis-studio,Thesis Studio,,6
+studio,,teacher-unit-studio,Teacher Unit Studio,,6
+studio,,question-paper-generator,Question Paper Generator,,6
+studio,,report-card-remarks-writer,Report Card Remarks Writer,,6
+studio,,kids-learning-path,Kids Learning Path,,6
+studio,,olympiad-trainer,Olympiad Trainer,,6
+studio,,stream-and-career-test,Stream And Career Test,,6
+studio,,newspaper-to-upsc-notes,Newspaper To Upsc Notes,,6
+studio,,coaching-centre-kit,Coaching Centre Kit,,6
+studio,,illustrated-chapter-maker,Illustrated Chapter Maker,,6
+studio,,maa-ki-virasat,Maa Ki Virasat,,6
+studio,,grandparents-story-book,Grandparents Story Book,,6
+studio,,family-tree-and-history-studio,Family Tree And History Studio,,6
+studio,,babys-first-year-book,Babys First Year Book,,6
+studio,,wedding-planner-studio,Wedding Planner Studio,,6
+studio,,our-love-story-book,Our Love Story Book,,6
+studio,,tribute-and-memorial-book,Tribute And Memorial Book,,6
+studio,,family-recipe-book,Family Recipe Book,,6
+studio,,letters-to-my-child,Letters To My Child,,6
+studio,,career-memoir-studio,Career Memoir Studio,,6
+studio,,farewell-tribute-book,Farewell Tribute Book,,6
+studio,,parenting-coach,Parenting Coach,,6
+studio,,elder-care-planner,Elder Care Planner,,6
+studio,,family-emergency-file,Family Emergency File,,6
+studio,,family-function-planner,Family Function Planner,,6
+studio,,couple-life-planner,Couple Life Planner,,6
+studio,,kids-art-book,Kids Art Book,,6
+studio,,village-roots-book,Village Roots Book,,6
+studio,,occasion-speech-coach,Occasion Speech Coach,,6
+studio,,pet-life-book,Pet Life Book,,6
+studio,,meal-plan-studio,Meal Plan Studio,,6
+studio,,fitness-programme-builder,Fitness Programme Builder,,6
+studio,,lab-report-explainer,Lab Report Explainer,,6
+studio,,diabetes-lifestyle-coach,Diabetes Lifestyle Coach,,6
+studio,,pregnancy-journey-planner,Pregnancy Journey Planner,,6
+studio,,wellness-journal-coach,Wellness Journal Coach,,6
+studio,,home-interior-designer,Home Interior Designer,,6
+studio,,renovation-planner,Renovation Planner,,6
+studio,,balcony-and-garden-planner,Balcony And Garden Planner,,6
+studio,,trip-planner-studio,Trip Planner Studio,,6
+studio,,pilgrimage-planner,Pilgrimage Planner,,6
+studio,,visa-application-kit,Visa Application Kit,,6
+studio,,house-moving-planner,House Moving Planner,,6
+studio,,car-buying-advisor,Car Buying Advisor,,6
+studio,,wardrobe-stylist,Wardrobe Stylist,,6
+studio,,skin-and-hair-routine-builder,Skin And Hair Routine Builder,,6
+studio,,pet-care-planner,Pet Care Planner,,6
+studio,,home-maintenance-manager,Home Maintenance Manager,,6
+studio,,housing-society-kit,Housing Society Kit,,6
+studio,,parent-health-tracker,Parent Health Tracker,,6
+card,celebrations,birthday-surprise,Birthday Surprise,"A gift they tap open: music, candles, your letter, your photos.",4
+card,celebrations,anniversary,Anniversary Love Note,"Your story so far, counted in days, with your photos and a love letter.",4
+card,celebrations,valentine,Valentine's Day,A rose that blooms into your love letter.,4
+card,celebrations,proposal,Will You Marry Me?,"The question, asked beautifully. The 'No' button runs away.",4
+card,celebrations,friendship,Friendship Day,For the friend who's family. Inside jokes welcome.,4
+card,celebrations,thank-you,Thank You Card,"A proper thank-you, better than a text.",4
+card,celebrations,congratulations,Congratulations,"For the promotion, the new job, the big win.",4
+card,celebrations,farewell,Farewell Wishes,"Goodbyes from the whole team, in one page.",4
+card,celebrations,retirement,Happy Retirement,"Honour a lifetime of work, with the family's photos and wishes.",4
+card,celebrations,graduation,Graduation Day,Caps in the air for the new graduate.,4
+card,celebrations,mothers-day,Mother's Day,"For Maa. Flowers, a letter and the family photos.",4
+card,celebrations,fathers-day,Father's Day,"For Papa, who never asks for anything.",4
+card,celebrations,teachers-day,Teacher's Day,Thank the teacher who changed things for you.,4
+card,celebrations,baby-announcement,Baby Announcement,Introduce your little one to the family.,4
+card,celebrations,get-well-soon,Get Well Soon,Something warm for someone who's unwell.,4
+card,celebrations,sorry,I'm Sorry,When a text isn't enough.,4
+card,celebrations,tribute,In Loving Memory,"A quiet, dignified page to remember someone.",4
+card,festivals,diwali,Diwali Greeting,,4
+card,festivals,dhanteras,Dhanteras Greeting,,4
+card,festivals,govardhan,Govardhan Puja,,4
+card,festivals,bhai-dooj,Bhai Dooj,,4
+card,festivals,veer-nirvan,Jain Diwali (Veer Nirvan),,4
+card,festivals,holi,Holi Greeting,,4
+card,festivals,raksha-bandhan,Raksha Bandhan,,4
+card,festivals,christmas,Christmas Card,,4
+card,festivals,new-year,New Year Wishes,,4
+card,festivals,eid,Eid Mubarak,,4
+card,festivals,independence-day,Independence Day,,4
+card,festivals,republic-day,Republic Day,,4
+card,festivals,womens-day,Women's Day,,4
+card,festivals,ganesh-chaturthi,Ganesh Chaturthi,,4
+card,festivals,navratri,Navratri & Dussehra,,4
+card,festivals,makar-sankranti,Makar Sankranti,,4
+card,festivals,pongal-onam,Pongal & Onam,,4
+card,festivals,mahavir-jayanti,Mahavir Jayanti,,4
+card,festivals,kshamavani,Micchami Dukkadam,,4
+card,festivals,gurpurab,Gurpurab,,4
+invite,events,wedding,Wedding Invitation,"Every function, the venue map, RSVPs on WhatsApp and a countdown.",4
+invite,events,engagement,Engagement Invite,Ring ceremony invite with map and RSVPs.,4
+invite,events,save-the-date,Save the Date,Lock the date in their calendars today.,4
+invite,events,birthday-party,Birthday Party Invite,"Kids' parties and milestone birthdays, with RSVPs.",4
+invite,events,baby-shower,Baby Shower / Godh Bharai,Invite the family to bless the mom-to-be.,4
+invite,events,naming-ceremony,Naming Ceremony,Namkaran / Barsa invite with puja timings.,4
+invite,events,housewarming,Housewarming / Griha Pravesh,"Invite everyone to your new home, with the map.",4
+invite,events,puja-invite,Puja / Religious Event,"Satsang, path, jagran or vidhan invitations.",4
+invite,events,corporate-event,Corporate Event,"Offsites, annual days and client evenings.",4
+invite,events,workshop,Seminar / Workshop,"Registrations for talks, classes and workshops.",4
+invite,events,meetup,Meetup / Community Event,"Run clubs, book clubs, founder meetups.",4
+invite,events,college-fest,College Fest,"Line-up, events, passes and the campus map.",4
+invite,events,store-opening,Store Opening,Grand opening invite with offers and directions.,4
+invite,events,product-launch,Product Launch,Launch-day page with countdown and sign-ups.,4
+invite,events,conference,Conference,"Multi-session agenda, venue and registrations.",4
+website,business,gym-website,Gym Website,"Plans, trainers, timings, free-trial leads and WhatsApp enquiries.",5
+website,business,personal-trainer,Personal Trainer,"Packages, transformations and consult bookings.",5
+website,business,yoga-studio,Yoga Studio,"Batches, teachers and trial-class bookings.",5
+website,business,salon,Salon,"Services with prices, stylists, and appointment requests on WhatsApp.",5
+website,business,spa,Spa & Wellness,"Therapies, packages and booking requests.",5
+website,business,makeup-artist,Makeup Artist,"Bridal and party packages, portfolio and date enquiries.",5
+website,business,mehendi-artist,Mehendi Artist,Bridal and guest mehendi rates with date enquiries.,5
+website,business,home-baker,Home Baker,"Cake catalogue, prices per kg and orders on WhatsApp.",5
+website,business,tutor,Tutor,"Subjects, batch timings, fees and demo-class bookings.",5
+website,business,coaching-center,Coaching Center,"Courses, results, faculty and admissions enquiries.",5
+website,business,music-teacher,Music Teacher,"Instruments, grades, timings and trial lessons.",5
+website,business,dance-teacher,Dance Classes,"Styles, batches and wedding choreography enquiries.",5
+website,business,photographer,Photographer,"Packages, portfolio and date enquiries for shoots.",5
+website,business,event-planner,Event Planner,"Services, past events and enquiry capture.",5
+website,business,decorator,Decorator,Decor packages with photos and booking enquiries.,5
+website,business,florist,Florist,Bouquets with prices and same-day delivery orders.,5
+website,business,tailor,Tailor / Boutique Stitching,Stitching rates and order enquiries.,5
+website,business,boutique,Boutique,"Collections, price ranges and WhatsApp shopping.",5
+website,business,jeweller,Jewellery Store,"Collections, today's rate note and appointment requests.",5
+website,business,electrician,Electrician,"Services, visit charges and instant call / WhatsApp.",5
+website,business,plumber,Plumber,"Services, charges and instant call / WhatsApp.",5
+website,business,ac-repair,AC Repair & Service,"Service rates, gas refill and booking on WhatsApp.",5
+website,business,car-detailing,Car Detailing,"Packages from wash to ceramic, with booking requests.",5
+website,business,bike-repair,Bike Service,"Service rates, parts and pick-up requests.",5
+website,business,interior-designer,Interior Designer,"Services, past projects and consultation requests.",5
+website,business,consultant,Consultant,"Services, credentials and discovery-call bookings.",5
+website,business,real-estate,Real Estate Agent,"Listings with prices, site-visit requests and WhatsApp enquiries.",5
+website,business,travel-agent,Travel Agent,"Packages, prices and trip enquiries on WhatsApp.",5
+website,business,chartered-accountant,Chartered Accountant,"Services, fees and consultation requests.",5
+website,business,lawyer,Lawyer / Advocate,"Practice areas, chamber hours and consultation requests.",5
+website,business,architect,Architect,"Services, projects and site-visit requests.",5
+website,business,clinic,Doctor / Clinic,"OPD timings, services, doctors and appointment requests.",5
+website,business,freelancer-services,Freelancer Services,"Services with prices, past clients and project enquiries.",5
+website,stores,school,School Website,"Admissions, classes and fees, facilities, results and parent enquiries on WhatsApp.",5
+website,stores,preschool,Play School / Preschool,"Programmes, timings, day care, safety and visit bookings for parents.",5
+website,stores,hotel,Hotel Website,"Rooms with prices, amenities, photos and direct booking requests on WhatsApp.",5
+website,stores,hostel-pg,Hostel & PG,"Rooms and rent, meals, rules and visit bookings for students and working people.",5
+website,stores,resort,Resort & Homestay,"Cottages, packages, experiences and stay enquiries on WhatsApp.",5
+website,stores,kirana,Kirana & Grocery Store,"Send your list on WhatsApp, offers of the week, home delivery area and timings.",5
+website,stores,pharmacy,Pharmacy / Medical Store,"Send prescriptions on WhatsApp, home delivery, health products and timings.",5
+website,stores,mobile-shop,Mobile & Electronics Shop,"Latest phones with prices, EMI, exchange offers, repairs and accessories.",5
+website,stores,hardware-store,Hardware & Building Materials,"Products and brands, bulk rates for contractors, site delivery and material lists on WhatsApp.",5
+website,stores,general-store,Shop / General Store,"Any shop's website: what you sell, offers, timings, location and WhatsApp orders.",5
+website,stores,stationery-shop,"Books, Stationery & Toys","School books and lists, stationery, art supplies, toys, printing and home delivery.",5
+website,stores,optical-shop,Optical Store,"Frames, lenses and prices, free eye test bookings, contact lenses and repairs.",5
+website,stores,pet-shop,Pet Shop & Grooming,"Pet food and supplies, grooming, vet visits and boarding, booked on WhatsApp.",5
+website,stores,agri-store,Agri Store / Krishi Kendra,"Seeds, fertilisers and crop care with prices, expert advice and orders on WhatsApp.",5
+website,stores,wholesaler,Wholesaler & Manufacturer,"Product range, MOQ and bulk rates, certifications, dealer enquiries and dispatch details.",5
+website,menus,bakery-menu,Bakery Menu,"Cakes by the kg, pastries and cookies with WhatsApp orders.",5
+website,menus,cloud-kitchen,Cloud Kitchen,Order direct on WhatsApp. Skip the aggregator commission.,5
+website,menus,street-food,Street Food Stall,"A bold menu for your stall, with a QR on the cart.",5
+website,menus,sweet-shop,Sweet Shop,"Mithai and namkeen by the kg, with festive orders.",5
+website,menus,salon-rate-card,Salon Rate Card,A tidy price list customers scan at the counter.,5
+website,menus,service-rate-card,Service Rate Card,Transparent prices for any service business.,5
+website,profiles,digital-visiting-card,Digital Visiting Card,"Your visiting card as a link: save contact, WhatsApp, call, socials.",5
+website,profiles,resume,Online Resume / CV,"A clean, shareable CV recruiters can open on their phone.",5
+website,profiles,portfolio,Portfolio,"Show your best work with images, links and a hire-me button.",5
+website,profiles,freelancer-profile,Freelancer Profile,"Your services, past clients and a one-tap WhatsApp to hire you.",5
+website,profiles,student-profile,Student Profile,For internships and college applications.,5
+website,profiles,creator-bio-link,Creator Bio Link,"One link for your Instagram bio: links, collabs, WhatsApp.",5
+website,profiles,photographer-portfolio,Photographer Portfolio,"Full-bleed photos, packages and date enquiries.",5
+website,profiles,designer-portfolio,Designer Portfolio,Case studies with images and a clear hire-me button.,5
+website,profiles,consultant-profile,Consultant Profile,"Credentials, services and a book-a-call button.",5
+website,profiles,speaker-profile,Speaker Profile,"Talks, topics and booking enquiries for event organisers.",5
+website,ideas,eye-hospital,Eye hospital,,5
+website,ideas,physiotherapy-centre,Physiotherapy centre,,5
+website,ideas,homeopathy-clinic,Homeopathy clinic,,5
+website,ideas,ayurveda-centre,Ayurveda & Panchakarma centre,,5
+website,ideas,pathology-lab,Pathology lab,,5
+website,ideas,diagnostic-centre,Diagnostic & imaging centre,,5
+website,ideas,child-specialist,Child specialist (paediatrician),,5
+website,ideas,maternity-home,Maternity & nursing home,,5
+website,ideas,skin-hair-clinic,Skin & hair clinic,,5
+website,ideas,ent-clinic,ENT clinic,,5
+website,ideas,orthopaedic-clinic,Orthopaedic clinic,,5
+website,ideas,counsellor-psychologist,Counsellor & psychologist,,5
+website,ideas,dietitian,Dietitian & nutritionist,,5
+website,ideas,fertility-centre,IVF & fertility centre,,5
+website,ideas,veterinary-clinic,Veterinary clinic,,5
+website,ideas,home-nursing,Home nursing & elder care,,5
+website,ideas,speech-therapy,Speech & occupational therapy,,5
+website,ideas,hearing-aid-centre,Hearing aid centre,,5
+website,ideas,dialysis-centre,Dialysis centre,,5
+website,ideas,small-hospital,Multi-speciality hospital,,5
+website,ideas,medical-equipment-rental,Medical equipment rental,,5
+website,ideas,surgical-supplies,Surgical & medical supplies store,,5
+website,ideas,health-checkup-packages,Health check-up packages,,5
+website,ideas,dhaba,Dhaba,,5
+website,ideas,juice-bar,Juice & shake bar,,5
+website,ideas,ice-cream-parlour,Ice-cream parlour,,5
+website,ideas,pickle-papad-brand,Homemade pickle & papad brand,,5
+website,ideas,milk-delivery,Dairy & milk delivery,,5
+website,ideas,farm-produce-box,Organic farm produce box,,5
+website,ideas,spice-brand,Masala & spice brand,,5
+website,ideas,chai-brand,Chai brand / tea stall chain,,5
+website,ideas,dry-fruits-store,Dry fruits & nuts store,,5
+website,ideas,meat-fish-shop,Meat & fish shop,,5
+website,ideas,chocolate-maker,Homemade chocolate maker,,5
+website,ideas,millet-foods,Millet foods brand,,5
+website,ideas,ghee-brand,Pure ghee brand,,5
+website,ideas,honey-brand,Raw honey brand,,5
+website,ideas,namkeen-maker,Namkeen & snacks maker,,5
+website,ideas,oil-mill,Cold-pressed oil mill,,5
+website,ideas,jaggery-brand,Jaggery & natural sweeteners,,5
+website,ideas,coffee-roaster,Coffee roaster,,5
+website,ideas,mithai-gift-boxes,Mithai gift boxes,,5
+website,ideas,paan-shop,Paan shop,,5
+website,ideas,thali-restaurant,Bhojanalaya / thali restaurant,,5
+website,ideas,food-truck,Food truck,,5
+website,ideas,student-mess,Mess for students,,5
+website,ideas,electronics-store,Electronics & appliance store,,5
+website,ideas,footwear-store,Footwear store,,5
+website,ideas,saree-shop,Saree shop,,5
+website,ideas,kidswear-store,Kidswear store,,5
+website,ideas,toy-shop,Toy shop,,5
+website,ideas,sports-goods-store,Sports goods store,,5
+website,ideas,book-store,Book store,,5
+website,ideas,gift-shop,Gift shop,,5
+website,ideas,watch-shop,Watch & clock shop,,5
+website,ideas,paint-shop,Paint shop,,5
+website,ideas,tiles-sanitaryware,Tiles & sanitaryware,,5
+website,ideas,utensils-store,Kitchen utensils & crockery,,5
+website,ideas,puja-samagri-store,Puja samagri store,,5
+website,ideas,cycle-store,Cycle store,,5
+website,ideas,music-store,Musical instruments store,,5
+website,ideas,mattress-store,Mattress store,,5
+website,ideas,fabric-merchant,Cloth & fabric merchant,,5
+website,ideas,computer-shop,Computer & laptop shop,,5
+website,ideas,mobile-accessories-store,Mobile accessories store,,5
+website,ideas,camera-store,Camera & photo store,,5
+website,ideas,gaming-store,Gaming store,,5
+website,ideas,used-phone-store,Second-hand phone store,,5
+website,ideas,lighting-store,Lighting & decor store,,5
+website,ideas,home-furnishing-store,Home furnishing store,,5
+website,ideas,electrical-store,Electrical goods store,,5
+website,ideas,plywood-dealer,Plywood & laminate dealer,,5
+website,ideas,perfume-shop,Perfume & attar shop,,5
+website,ideas,cosmetics-store,Cosmetics store,,5
+website,ideas,handloom-store,Handloom & khadi store,,5
+website,ideas,aquarium-shop,Aquarium & fish shop,,5
+website,ideas,bird-pet-shop,Bird & small pet shop,,5
+website,ideas,silver-shop,Silver articles shop,,5
+website,ideas,artificial-jewellery-store,Artificial jewellery store,,5
+website,ideas,bridal-lehenga-store,Bridal lehenga store,,5
+website,ideas,uniform-shop,Uniform shop,,5
+website,ideas,jewellery-wholesale,Costume jewellery wholesale,,5
+website,ideas,glassware-store,Glassware & bar accessories,,5
+website,ideas,innerwear-store,Ladies' innerwear & nightwear store,,5
+website,ideas,bags-store,Bags & luggage store,,5
+website,ideas,two-wheeler-showroom,Two-wheeler showroom,,5
+website,ideas,driving-school,Driving school,,5
+website,ideas,tyre-shop,Tyre & wheel alignment shop,,5
+website,ideas,self-drive-car-rental,Self-drive car rental,,5
+website,ideas,taxi-service,Taxi & cab service,,5
+website,ideas,ev-dealer,EV dealer & charging point,,5
+website,ideas,spare-parts-store,Auto spare parts store,,5
+website,ideas,car-denting-painting,Car denting & painting,,5
+website,ideas,packers-movers,Packers & movers,,5
+website,ideas,truck-transport,Truck & tempo transport,,5
+website,ideas,towing-service,Roadside assistance & towing,,5
+website,ideas,school-van,School van service,,5
+website,ideas,car-accessories-store,Car accessories store,,5
+website,ideas,battery-shop,Vehicle battery shop,,5
+website,ideas,bike-rental,Bike rental,,5
+website,ideas,vehicle-insurance-agent,Vehicle insurance agent,,5
+website,ideas,ambulance-service,Ambulance service,,5
+website,ideas,bus-operator,Bus operator,,5
+website,ideas,tempo-traveller-rental,Tempo traveller rental,,5
+website,ideas,truck-body-builder,Truck body builder,,5
+website,ideas,car-modification,Car modification workshop,,5
+website,ideas,house-painter,House painter,,5
+website,ideas,pest-control,Pest control,,5
+website,ideas,deep-cleaning,Home deep cleaning,,5
+website,ideas,ro-service,RO water purifier service,,5
+website,ideas,cctv-installer,CCTV & security systems,,5
+website,ideas,solar-installer,Solar panel installer,,5
+website,ideas,appliance-repair,Appliance repair,,5
+website,ideas,laundry,Laundry & dry cleaning,,5
+website,ideas,domestic-help-agency,Domestic help agency,,5
+website,ideas,gardener,Gardener & landscaping,,5
+website,ideas,waterproofing,Waterproofing contractor,,5
+website,ideas,modular-kitchen,Modular kitchen maker,,5
+website,ideas,glass-fabricator,Glass & aluminium fabricator,,5
+website,ideas,borewell-drilling,Borewell drilling,,5
+website,ideas,locksmith,Locksmith,,5
+website,ideas,inverter-dealer,Inverter & battery dealer,,5
+website,ideas,welding-fabrication,Welding & fabrication,,5
+website,ideas,false-ceiling,False ceiling & POP,,5
+website,ideas,home-automation,Home automation installer,,5
+website,ideas,tank-cleaning,Water tank cleaning,,5
+website,ideas,sofa-repair,Sofa & upholstery repair,,5
+website,ideas,chimney-service,Chimney & hob service,,5
+website,ideas,lift-maintenance,Lift & elevator maintenance,,5
+website,ideas,company-secretary,Company secretary,,5
+website,ideas,insurance-advisor,Insurance advisor,,5
+website,ideas,mutual-fund-distributor,Mutual fund distributor,,5
+website,ideas,notary,Notary & documentation,,5
+website,ideas,property-valuer,Property valuer,,5
+website,ideas,civil-contractor,Civil contractor,,5
+website,ideas,structural-engineer,Structural engineer,,5
+website,ideas,placement-agency,Placement & HR agency,,5
+website,ideas,digital-marketing-agency,Digital marketing agency,,5
+website,ideas,web-developer,Web & app developer,,5
+website,ideas,translator,Translator & interpreter,,5
+website,ideas,astrologer,Astrologer,,5
+website,ideas,vastu-consultant,Vastu consultant,,5
+website,ideas,matrimony-bureau,Matrimony bureau,,5
+website,ideas,visa-consultant,Visa & immigration consultant,,5
+website,ideas,study-abroad,Study abroad consultant,,5
+website,ideas,detective-agency,Detective agency,,5
+website,ideas,career-counsellor,Career counsellor,,5
+website,ideas,event-emcee,Event emcee & anchor,,5
+website,ideas,trademark-agent,Patent & trademark agent,,5
+website,ideas,payroll-consultant,Labour law & payroll consultant,,5
+website,ideas,import-export-consultant,Import-export consultant,,5
+website,ideas,claims-consultant,Insurance claims consultant,,5
+website,ideas,pandit-booking,Pandit & priest booking,,5
+website,ideas,spoken-english,Spoken English academy,,5
+website,ideas,abacus-classes,Abacus & vedic maths,,5
+website,ideas,ielts-coaching,IELTS & PTE coaching,,5
+website,ideas,upsc-academy,UPSC & civil services academy,,5
+website,ideas,robotics-lab,Robotics & STEM lab,,5
+website,ideas,art-classes,Art & drawing classes,,5
+website,ideas,chess-academy,Chess academy,,5
+website,ideas,swimming-academy,Swimming academy,,5
+website,ideas,cricket-academy,Cricket academy,,5
+website,ideas,skating-classes,Skating classes,,5
+website,ideas,karate-classes,Karate & martial arts,,5
+website,ideas,language-classes,Foreign language classes,,5
+website,ideas,study-library,Study library & reading room,,5
+website,ideas,tailoring-classes,Sewing & tailoring classes,,5
+website,ideas,cooking-classes,Cooking classes,,5
+website,ideas,beautician-institute,Beautician training institute,,5
+website,ideas,teacher-training,Teacher training institute,,5
+website,ideas,handwriting-classes,Handwriting & calligraphy classes,,5
+website,ideas,online-course-creator,Online course creator,,5
+website,ideas,phonics-classes,Phonics & reading classes,,5
+website,ideas,public-speaking,Public speaking & debate club,,5
+website,ideas,acting-school,Acting & theatre school,,5
+website,ideas,film-making-course,Film-making & editing course,,5
+website,ideas,stock-market-training,Stock market training,,5
+website,ideas,sanskrit-classes,Sanskrit & shloka classes,,5
+website,ideas,music-production,Music production academy,,5
+website,ideas,coding-for-kids,Coding classes for kids,,5
+website,ideas,crossfit-box,CrossFit & functional training box,,5
+website,ideas,badminton-academy,Badminton academy & courts,,5
+website,ideas,box-cricket-turf,Box cricket turf,,5
+website,ideas,swimming-pool,Swimming pool,,5
+website,ideas,meditation-centre,Meditation centre,,5
+website,ideas,naturopathy-centre,Naturopathy centre,,5
+website,ideas,pilates-studio,Pilates studio,,5
+website,ideas,kids-play-zone,Kids play zone,,5
+website,ideas,old-age-home,Old age home,,5
+website,ideas,rehab-centre,De-addiction & rehab centre,,5
+website,ideas,sports-club,Sports club,,5
+website,ideas,cycling-club,Cycling club,,5
+website,ideas,running-club,Running club,,5
+website,ideas,trekking-group,Trekking & adventure group,,5
+website,ideas,gaming-arcade,Gaming arcade & bowling,,5
+website,ideas,escape-room,Escape room,,5
+website,ideas,horse-riding-school,Horse riding school,,5
+website,ideas,archery-range,Archery & shooting range,,5
+website,ideas,table-tennis-academy,Table tennis academy,,5
+website,ideas,football-academy,Football academy,,5
+website,ideas,boxing-gym,Boxing gym,,5
+website,ideas,paintball,Paintball & laser tag,,5
+website,ideas,snooker-parlour,Snooker & pool parlour,,5
+website,ideas,water-park,Water park,,5
+website,ideas,amusement-park,Amusement park,,5
+website,ideas,kids-adventure-camp,Adventure camp for kids,,5
+website,ideas,yoga-teacher-training,Yoga teacher training school,,5
+website,ideas,nail-studio,Nail studio,,5
+website,ideas,tattoo-studio,Tattoo studio,,5
+website,ideas,lash-brow-studio,Lash & brow studio,,5
+website,ideas,saree-draping,Saree draping artist,,5
+website,ideas,fashion-designer,Fashion designer label,,5
+website,ideas,ethnic-wear-rental,Ethnic wear on rent,,5
+website,ideas,costume-rental,Costume rental,,5
+website,ideas,sherwani-store,Sherwani & menswear store,,5
+website,ideas,handbag-brand,Handbag brand,,5
+website,ideas,wig-studio,Wig & hair extension studio,,5
+website,ideas,kids-salon,Kids' salon,,5
+website,ideas,hair-transplant-clinic,Hair transplant clinic,,5
+website,ideas,threading-parlour,Threading & waxing parlour,,5
+website,ideas,mens-grooming,Men's grooming lounge,,5
+website,ideas,image-consultant,Image consultant & stylist,,5
+website,ideas,plus-size-boutique,Plus-size fashion boutique,,5
+website,ideas,kurti-wholesaler,Kurti wholesaler,,5
+website,ideas,shoe-customisation,Shoe customisation studio,,5
+website,ideas,farmhouse-rental,Farmhouse on rent,,5
+website,ideas,banquet-hall,Banquet hall,,5
+website,ideas,marriage-garden,Marriage garden & lawn,,5
+website,ideas,dharamshala,Dharamshala,,5
+website,ideas,camping-site,Camping site,,5
+website,ideas,houseboat,Houseboat,,5
+website,ideas,pilgrimage-tours,Pilgrimage tour operator,,5
+website,ideas,coworking-space,Coworking space,,5
+website,ideas,guest-house,Guest house,,5
+website,ideas,serviced-apartment,Serviced apartment,,5
+website,ideas,villa-rental,Villa rental,,5
+website,ideas,bed-breakfast,Bed & breakfast,,5
+website,ideas,ticket-agent,Ticket booking agent,,5
+website,ideas,hajj-umrah-tours,Hajj & Umrah tours,,5
+website,ideas,party-hall,Small party hall,,5
+website,ideas,meeting-room-rental,Conference & meeting room rental,,5
+website,ideas,hill-cottage,Hill station cottage,,5
+website,ideas,beach-shack,Beach shack,,5
+website,ideas,safari-resort,Wildlife safari resort,,5
+website,ideas,tour-guide,Local tour guide,,5
+website,ideas,adventure-sports,Adventure sports operator,,5
+website,ideas,glamping-site,Luxury tent & glamping site,,5
+website,ideas,band-baaja,Band baaja & dhol,,5
+website,ideas,tent-house,Tent house,,5
+website,ideas,sound-light-rental,Sound & lighting rental,,5
+website,ideas,magician,Magician & kids entertainer,,5
+website,ideas,wedding-choreographer,Wedding choreographer,,5
+website,ideas,live-band,Live band,,5
+website,ideas,photo-booth-rental,Photo booth rental,,5
+website,ideas,wedding-card-printer,Wedding card printer,,5
+website,ideas,baggi-horse,Baggi & horse for baraat,,5
+website,ideas,fireworks-shop,Fireworks shop,,5
+website,ideas,drone-shoot,Drone shoot service,,5
+website,ideas,led-wall-rental,LED wall & stage rental,,5
+website,ideas,party-rentals,Bouncy castle & party rentals,,5
+website,ideas,event-security,Event security & bouncers,,5
+website,ideas,balloon-decorator,Balloon decorator,,5
+website,ideas,comedy-club,Stand-up & comedy club,,5
+website,ideas,kavi-sammelan,Kavi sammelan organiser,,5
+website,ideas,folk-artists,Puppet show & folk artists,,5
+website,ideas,garba-organiser,Garba & dandiya organiser,,5
+website,ideas,exporter,Exporter,,5
+website,ideas,printing-press,Printing press,,5
+website,ideas,packaging-manufacturer,Packaging manufacturer,,5
+website,ideas,garment-manufacturer,Garment manufacturer,,5
+website,ideas,furniture-manufacturer,Furniture manufacturer,,5
+website,ideas,steel-trader,Steel & iron trader,,5
+website,ideas,chemical-supplier,Chemical supplier,,5
+website,ideas,plastic-moulding,Plastic moulding unit,,5
+website,ideas,machinery-dealer,Machinery dealer,,5
+website,ideas,scrap-dealer,Scrap dealer,,5
+website,ideas,cold-storage,Cold storage,,5
+website,ideas,warehouse-rental,Warehouse for rent,,5
+website,ideas,courier-franchise,Courier franchise,,5
+website,ideas,safety-products,Industrial safety products,,5
+website,ideas,signage-printing,Signage & flex printing,,5
+website,ideas,cnc-laser-cutting,CNC & laser cutting,,5
+website,ideas,water-tanker,Water tanker supplier,,5
+website,ideas,corporate-gifting,Corporate gifting company,,5
+website,ideas,office-supplies,Office supplies distributor,,5
+website,ideas,industrial-electrical,Industrial electrical contractor,,5
+website,ideas,fire-safety-dealer,Fire safety equipment dealer,,5
+website,ideas,label-printing,Label & sticker printing,,5
+website,ideas,textile-mill,Textile mill / powerloom,,5
+website,ideas,handicraft-exporter,Brass & handicraft exporter,,5
+website,ideas,agarbatti-manufacturer,Agarbatti manufacturer,,5
+website,ideas,pharma-franchise,Pharma franchise (PCD),,5
+website,ideas,motor-rewinding,Electric motor rewinding,,5
+website,ideas,poultry-farm,Poultry farm,,5
+website,ideas,fish-farm,Fish farm,,5
+website,ideas,plant-nursery,Plant nursery,,5
+website,ideas,tractor-dealer,Tractor dealer,,5
+website,ideas,farm-equipment-rental,Farm equipment rental,,5
+website,ideas,fpo,Farmer producer organisation (FPO),,5
+website,ideas,goat-farm,Goat farm,,5
+website,ideas,mushroom-farm,Mushroom farm,,5
+website,ideas,honey-farm,Beekeeping & honey farm,,5
+website,ideas,flour-mill,Flour mill (chakki),,5
+website,ideas,rice-mill,Rice mill,,5
+website,ideas,drip-irrigation,Drip irrigation dealer,,5
+website,ideas,agro-tourism,Agro-tourism farm,,5
+website,ideas,cattle-feed,Fodder & cattle feed supplier,,5
+website,ideas,krishi-kendra,Krishi seva kendra,,5
+website,ideas,vermicompost,Vermicompost producer,,5
+website,ideas,horticulture-farm,Horticulture farm,,5
+website,ideas,sugarcane-jaggery-unit,Sugarcane juice & jaggery unit,,5
+website,ideas,plot-seller,Plot & layout seller,,5
+website,ideas,building-materials,Building materials supplier,,5
+website,ideas,ready-mix-concrete,Ready-mix concrete plant,,5
+website,ideas,land-surveyor,Land surveyor,,5
+website,ideas,marble-granite,Marble & granite showroom,,5
+website,ideas,scaffolding-rental,Scaffolding & shuttering rental,,5
+website,ideas,prefab-structures,Prefab & PEB structures,,5
+website,ideas,property-management,Property management service,,5
+website,ideas,landscape-architect,Landscape architect,,5
+website,ideas,brick-kiln,Brick kiln,,5
+website,ideas,pool-builder,Swimming pool builder,,5
+website,ideas,home-inspection,Home inspection service,,5
+website,ideas,wooden-flooring,Wooden flooring dealer,,5
+website,ideas,paver-blocks,Paver blocks manufacturer,,5
+website,ideas,co-living,Co-living operator,,5
+website,ideas,dog-trainer,Dog trainer,,5
+website,ideas,pet-boarding,Pet boarding & daycare,,5
+website,ideas,pet-food-brand,Pet food brand,,5
+website,ideas,pet-photographer,Pet photographer,,5
+website,ideas,pet-taxi,Pet taxi,,5
+website,ideas,candle-maker,Candle maker,,5
+website,ideas,resin-art,Resin art studio,,5
+website,ideas,crochet-maker,Crochet & knitting maker,,5
+website,ideas,embroidery-work,Embroidery work,,5
+website,ideas,rangoli-artist,Rangoli artist,,5
+website,ideas,gift-hamper-maker,Gift hamper maker,,5
+website,ideas,return-gifts,Return gifts supplier,,5
+website,ideas,home-salon,Home salon service,,5
+website,ideas,saree-fall-pico,Saree fall-pico & alteration,,5
+website,ideas,soap-maker,Handmade soap maker,,5
+website,ideas,block-print-studio,Block print studio,,5
+website,ideas,terrarium-maker,Terrarium & plant decor maker,,5
+website,ideas,macrame-maker,Macramé maker,,5
+website,ideas,rakhi-maker,Rakhi maker,,5
+website,ideas,potli-bags,Potli bags maker,,5
+website,ideas,cake-toppers,Custom cake toppers & decor,,5
+website,ideas,paper-craft,Paper craft & quilling,,5
+website,ideas,clay-jewellery,Clay jewellery maker,,5
+website,ideas,mehndi-cones,Mehndi cones maker,,5
+website,ideas,lippan-art,Lippan art & mud mirror work,,5
+website,ideas,painted-diyas,Hand-painted diyas & pots,,5
+website,ideas,personalised-gifts,Personalised gifts studio,,5
+website,ideas,passport-help-desk,Passport & visa help desk,,5
+website,ideas,print-shop,"Photocopy, print & lamination shop",,5
+website,ideas,cyber-cafe,Cyber café,,5
+website,ideas,rto-agent,RTO agent,,5
+website,ideas,recharge-shop,Recharge & bill payment shop,,5
+website,ideas,typing-drafting,Typing & legal drafting shop,,5
+website,ideas,stamp-vendor,Stamp vendor,,5
+website,ideas,mobile-repair,Mobile repair shop,,5
+website,ideas,watch-jewellery-repair,Watch & jewellery repair,,5
+website,ideas,key-shop,Key & duplicate key shop,,5
+website,ideas,parcel-booking,Courier & parcel booking point,,5
+website,ideas,shoe-repair,Shoe repair & polish,,5
+website,ideas,umbrella-bag-repair,Umbrella & bag repair,,5
+website,ideas,data-recovery,Laptop data recovery,,5
+website,ideas,gas-stove-repair,Gas stove repair,,5
+website,ideas,jain-mandir,Jain mandir & sangh,,5
+website,ideas,gurudwara,Gurudwara,,5
+website,ideas,church,Church,,5
+website,ideas,mosque-madrasa,Mosque & madrasa,,5
+website,ideas,ngo-trust,NGO & charitable trust,,5
+website,ideas,community-samaj,Community samaj,,5
+website,ideas,housing-society,Housing society (RWA),,5
+website,ideas,gaushala,Gaushala,,5
+website,ideas,satsang-group,Satsang group,,5
+website,ideas,bhajan-mandali,Bhajan mandali,,5
+website,ideas,ashram,Ashram,,5
+website,ideas,alumni-association,Alumni association,,5
+website,ideas,animal-shelter,Animal shelter,,5
+website,ideas,food-bank,Food bank & roti bank,,5
+website,ideas,ladies-club,Ladies' club,,5
+website,ideas,service-club,Service club chapter,,5
+website,ideas,youth-club,Youth club,,5
+website,ideas,blood-donor-network,Blood donor network,,5
+website,ideas,senior-citizens-association,Senior citizens' association,,5
+website,ideas,dharmik-pathshala,Dharmik pathshala,,5
+website,ideas,cricket-club,Old students' cricket club,,5
+website,ideas,ganesh-mandal,Ganesh mandal / pandal committee,,5
+website,ideas,durga-puja-committee,Durga puja committee,,5
+website,ideas,podcast-site,Podcast website,,5
+website,ideas,author-site,Author website,,5
+website,ideas,poet-page,Poet & shayar page,,5
+website,ideas,comedian-page,Stand-up comedian,,5
+website,ideas,artist-gallery,Artist & painter gallery,,5
+website,ideas,singer-page,Singer & musician,,5
+website,ideas,dancer-portfolio,Dancer portfolio,,5
+website,ideas,influencer-media-kit,Influencer media kit,,5
+website,ideas,chef-brand,Chef personal brand,,5
+website,ideas,life-coach,Life coach,,5
+website,ideas,athlete-profile,Athlete profile,,5
+website,ideas,model-portfolio,Model portfolio,,5
+website,ideas,actor-portfolio,Actor portfolio,,5
+website,ideas,voice-over-artist,Voice-over artist,,5
+website,ideas,potter-sculptor,Potter & sculptor,,5
+website,ideas,filmmaker-page,Filmmaker,,5
+website,ideas,illustrator-page,Illustrator,,5
+website,ideas,leader-page,Local leader public page,,5
+website,ideas,doctor-brand,Doctor personal brand,,5
+website,ideas,teacher-page,Teacher personal page,,5
+website,ideas,cartoonist-page,Cartoonist,,5
+website,ideas,ghazal-singer,Mehfil & ghazal singer,,5
+website,ideas,photo-walk-host,Photography workshop host,,5
+website,ideas,travel-blogger,Travel blogger,,5
+website,ideas,gamer-streamer,Gamer & streamer,,5
+website,ideas,cricket-tournament,Cricket tournament,,5
+website,ideas,trade-fair,Exhibition & trade fair,,5
+website,ideas,garba-night,Garba night tickets,,5
+website,ideas,concert-page,Concert page,,5
+website,ideas,annual-day,School annual day,,5
+website,ideas,science-fair,Science fair,,5
+website,ideas,hackathon,Hackathon,,5
+website,ideas,charity-fundraiser,Charity fundraiser,,5
+website,ideas,health-camp,Health camp,,5
+website,ideas,job-fair,Job fair,,5
+website,ideas,book-fair,Book fair,,5
+website,ideas,food-festival,Food festival,,5
+website,ideas,flea-market,Flea market,,5
+website,ideas,art-exhibition,Art exhibition,,5
+website,ideas,katha-event,Katha & pravachan event,,5
+website,ideas,sports-day,Sports day,,5
+website,ideas,pitch-event,Startup pitch event,,5
+website,ideas,blood-donation-camp,Blood donation camp,,5
+website,ideas,bhandara-event,Bhandara & langar event,,5
+website,ideas,app-landing,Mobile app landing page,,5
+website,ideas,waitlist-page,Waitlist page,,5
+website,ideas,d2c-brand,D2C brand store,,5
+website,ideas,crowdfunding-page,Crowdfunding page,,5
+website,ideas,careers-page,Careers page,,5
+website,ideas,investor-page,Investor page,,5
+website,ideas,newsletter-page,Newsletter landing page,,5
+website,ideas,handmade-store,Online store for handmade goods,,5
+website,ideas,subscription-box,Subscription box brand,,5
+website,ideas,membership-community,Community membership site,,5
+website,ideas,ticketing-organiser,Event ticketing for small organisers,,5
+website,ideas,resume-service,Resume service,,5

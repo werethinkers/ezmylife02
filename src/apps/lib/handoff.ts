@@ -26,28 +26,70 @@ export interface Handoff {
   values?: Record<string, string>;
   /** From the agent, after the person tapped "Run it": run once as soon as nothing required is missing. */
   autorun?: boolean;
+  /** What the result was made from, so the next app can fill its own form (see ./handoffPrefill.ts):
+   *  the source app's form values and the text the person pasted (e.g. their LinkedIn profile). */
+  input?: { values?: Record<string, string>; text?: string };
 }
 
 const KEY = "ez.handoff";
+/** The same handoff also rides in the router's navigation state (history.state.usr), so it survives a
+ *  reload of the destination page or a redirect that drops sessionStorage's copy. */
+export const HANDOFF_STATE = "ezHandoff";
+const TTL = 10 * 60 * 1000;
 
-export function sendHandoff(h: Omit<Handoff, "at">) {
+/** Saves a handoff for the next app. Returns it, to pass as router state too: navigate(path, { state: { [HANDOFF_STATE]: h } }). */
+export function sendHandoff(h: Omit<Handoff, "at">): Handoff {
+  const full = { ...h, at: Date.now() };
   try {
-    sessionStorage.setItem(KEY, JSON.stringify({ ...h, at: Date.now() }));
+    sessionStorage.setItem(KEY, JSON.stringify(full));
+  } catch {
+    /* storage blocked: the router state still carries it */
+  }
+  return full;
+}
+
+/** The handoff in the current page's router state, if any. */
+function fromRouterState(): Handoff | null {
+  try {
+    const st = window.history.state as { usr?: Record<string, unknown> } | null;
+    const h = st?.usr?.[HANDOFF_STATE] as Handoff | undefined;
+    return h && typeof h.to === "string" && typeof h.text === "string" ? h : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Removes the handoff from the router state without a navigation, so Back/Forward or a reload doesn't fill the form again. */
+function clearRouterState() {
+  try {
+    const st = window.history.state as { usr?: Record<string, unknown> } | null;
+    if (!st?.usr || !(HANDOFF_STATE in st.usr)) return;
+    const { [HANDOFF_STATE]: _drop, ...usr } = st.usr;
+    window.history.replaceState({ ...st, usr: Object.keys(usr).length ? usr : null }, "");
   } catch {
     /* ignore */
   }
 }
 
-/** Returns (and clears) a handoff addressed to this app, if one is waiting (valid 10 minutes). */
+/** Returns (and clears) a handoff addressed to this app, if one is waiting: from the router state
+ *  first, else sessionStorage (valid 10 minutes). */
 export function takeHandoff(toolId: string): Handoff | null {
+  let h: Handoff | null = null;
+  const routed = fromRouterState();
+  if (routed?.to === toolId) {
+    h = routed;
+    clearRouterState();
+  }
   try {
     const raw = sessionStorage.getItem(KEY);
-    if (!raw) return null;
-    const h = JSON.parse(raw) as Handoff;
-    if (h.to !== toolId || Date.now() - h.at > 10 * 60 * 1000) return null;
-    sessionStorage.removeItem(KEY);
-    return h;
+    const stored = raw ? (JSON.parse(raw) as Handoff) : null;
+    if (stored?.to === toolId) {
+      // Same handoff (or a fresher one for this app): consume it so it isn't applied twice.
+      if (!h && Date.now() - stored.at <= TTL) h = stored;
+      sessionStorage.removeItem(KEY);
+    }
   } catch {
-    return null;
+    /* ignore */
   }
+  return h;
 }

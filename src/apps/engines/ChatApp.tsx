@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Bot, FileText, Loader2, Paperclip, RotateCcw, Send, User, X } from "lucide-react";
+import { Bot, FileText, Loader2, Paperclip, RotateCcw, Send, User } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -10,6 +10,7 @@ import { useAppStore } from "../lib/store";
 import { runApp, NeedsCredits, errorText } from "../lib/api";
 import { fileText, downloadText } from "../lib/files";
 import { takeHandoff } from "../lib/handoff";
+import { FileChip } from "../shell/FileUpload";
 import type { ChatAppDef } from "../types";
 
 interface Msg {
@@ -193,14 +194,13 @@ export default function ChatApp({ toolId, def }: { toolId: string; def: ChatAppD
               )}
               <ul className="mt-3 space-y-1.5">
                 {docs.map((d, i) => (
-                  <li key={i} className="flex items-center gap-2 rounded-lg border-2 border-ink/20 bg-sand px-2 py-1.5 text-xs">
-                    <FileText className="h-3.5 w-3.5 shrink-0 text-primary" />
-                    <span className="min-w-0 flex-1 truncate">{d.name}</span>
-                    <span className="text-muted-foreground">{Math.round(d.text.length / 1000)}k</span>
-                    <button type="button" onClick={() => setDocs((x) => x.filter((_, j) => j !== i))} aria-label={`Remove ${d.name}`}>
-                      <X className="h-3.5 w-3.5" />
-                    </button>
-                  </li>
+                  <FileChip
+                    key={i}
+                    name={d.name}
+                    icon={<FileText className="h-3.5 w-3.5" aria-hidden />}
+                    note={`${Math.round(d.text.length / 1000)}k`}
+                    onRemove={() => setDocs((x) => x.filter((_, j) => j !== i))}
+                  />
                 ))}
               </ul>
               <Button size="sm" variant="outline" className="mt-3 w-full gap-1.5" onClick={() => fileRef.current?.click()}>

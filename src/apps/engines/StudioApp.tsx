@@ -10,6 +10,8 @@ import { cn } from "@/lib/utils";
 import { NeedsCredits, errorText } from "../lib/api";
 import { dataUrlToBlob, downloadBlob, imageToDataUrl } from "../lib/files";
 import { takeHandoff } from "../lib/handoff";
+import { prefillFrom } from "../lib/handoffPrefill";
+import { HandoffBanner } from "../shell/HandoffBanner";
 import { FieldInput } from "../shell/Fields";
 import type { Field, FormValues } from "../types";
 import type { StudioDef } from "../flagship/types";
@@ -42,9 +44,21 @@ export default function StudioApp({ toolId, def }: { toolId: string; def: Studio
   // Brand context sent from another app ("Use in…", e.g. Brand Identity Kit) — matched onto
   // whichever of this tool's own fields look like a brand-name / colours field, by label, so it
   // works for any studio tool that has them (not hardcoded to Packaging Design Studio).
+  // Any other result (e.g. LinkedIn Profile Makeover → AI Headshot Studio) fills the matching fields and
+  // pre-picks the looks that suit it (../lib/handoffPrefill.ts), with a note saying where it came from.
+  const [handoff, setHandoff] = useState<{ fromName: string; stillNeeded?: string } | null>(null);
   useEffect(() => {
     const h = takeHandoff(toolId);
-    if (!h?.brand) return;
+    if (!h) return;
+    if (!h.brand) {
+      const p = prefillFrom(h, toolId, def.fields);
+      const looks = (p.variants ?? []).filter((k) => def.variants.some((v) => v.key === k));
+      if (!Object.keys(p.values).length && !looks.length) return;
+      setValues((v) => ({ ...v, ...p.values }));
+      if (looks.length) setPicked(looks);
+      setHandoff({ fromName: h.fromName, stillNeeded: p.stillNeeded });
+      return;
+    }
     const brandField = def.fields.find((f) => /\bbrand\b/i.test(f.label) && f.type !== "select");
     const colourField = def.fields.find((f) => /colou?rs?\b/i.test(f.label));
     setValues((v) => ({
@@ -121,6 +135,7 @@ export default function StudioApp({ toolId, def }: { toolId: string; def: Studio
 
           <div className={cn("mt-6 grid gap-6", showPreview ? "grid-cols-1 lg:grid-cols-12 items-stretch" : "grid-cols-1 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]")}>
             <div className={cn("space-y-4", showPreview && "lg:col-span-7")}>
+              {handoff && <HandoffBanner fromName={handoff.fromName} stillNeeded={handoff.stillNeeded} onDismiss={() => setHandoff(null)} />}
               <div className={CARD}>
                 <p className={cn("mb-3", LABEL)}>{def.photo.label}</p>
                 <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={(e) => { void addPhoto(e.target.files?.[0]); e.target.value = ""; }} />

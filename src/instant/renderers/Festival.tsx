@@ -98,6 +98,10 @@ function useShop(slug: unknown) {
 const EMBLEM: Record<string, string> = { colours: "🎨", flower: "🌷", modak: "🐘", dandiya: "🪘", kite: "🪁", kalash: "🌾", lotus: "🪷", sun: "🪔", fireworks: "🎆" };
 
 export default function Festival({ product, theme, content: c, mode, slug }: RenderProps) {
+  // The page title is an h1 and the body a main landmark on the published page; inside a preview on another page
+  // (the /make sample, the editor) they step down so that page keeps a single h1 and main.
+  const H1 = mode === "preview" ? "h2" : "h1";
+  const Main = mode === "preview" ? "div" : "main";
   useThemeFonts(theme);
   const o = product.opts;
   const [lit, setLit] = useState(false);
@@ -159,7 +163,7 @@ export default function Festival({ product, theme, content: c, mode, slug }: Ren
       <canvas ref={sx} className="ip-fx" aria-hidden="true" />
       <div className="fest-page"><div className="fest-in">
       {cover && sty !== "photo" && <div className="fest-media" aria-hidden="true"><Img src={cover} alt="" sizes="(min-width: 860px) 50vw, 100vw" eager /></div>}
-      <main className="ip-wrap fest">
+      <Main className="ip-wrap fest">
         <button type="button" className="fest-art" onClick={o.art === "colours" ? undefined : tap} aria-label={o.tap}>
           {isDiya && (
             <span className="fest-stack">
@@ -180,7 +184,7 @@ export default function Festival({ product, theme, content: c, mode, slug }: Ren
           {EMBLEM[o.art] && <span className="emb">{EMBLEM[o.art]}</span>}
         </button>
         <p className="fest-tap" aria-live="polite">{lit ? doneWords : tapWords}</p>
-        <h1 className={"fest-h" + (prime ? " sig-h" : "")} lang={htmlLang(lang)} style={fitWords(greeting)}>{greeting}</h1>
+        <H1 className={"fest-h" + (prime ? " sig-h" : "")} lang={htmlLang(lang)} style={fitWords(greeting)}>{greeting}</H1>
         {toName && !nameInHead && <p className="fest-to" lang={htmlLang(lang)}>{langs ? L.dear.replace("{n}", toName) : `Dear ${toName},`}</p>}
         <p className={"fest-msg" + (prime ? " sig-glass" : "")} lang={htmlLang(lang)}>{message}</p>
         {photos.length > 0 && <div className="fest-wall"><Gallery photos={photos} title={`Photos from ${c.sender}`} keyPrefix="fw" layout="strip" /></div>}
@@ -209,7 +213,7 @@ export default function Festival({ product, theme, content: c, mode, slug }: Ren
           </aside>
         )}
         <MadeWith product={product} />
-      </main>
+      </Main>
       </div></div>
     </div>
   );
@@ -259,7 +263,7 @@ const CSS = `
 .fest-msg{font-size:clamp(1.1rem,4.6cqi,1.32rem);line-height:1.6;max-width:30ch;margin:4px 0 0;white-space:pre-line}
 .fest-photo{margin:12px 0 0;padding:10px;background:var(--sf);border-radius:16px;box-shadow:0 20px 40px -24px rgba(0,0,0,.6);transform:rotate(-2deg);max-width:min(84cqi,340px)}
 .fest-photo img{border-radius:10px;width:100%;aspect-ratio:4/3;object-fit:cover}
-.fest-from{display:grid;gap:2px;font:700 clamp(1.8rem,7cqi,2.4rem)/1.1 var(--fh);margin:10px 0 0;color:var(--ac2)}
+.fest-from{display:grid;gap:2px;font:700 clamp(1.8rem,7cqi,2.4rem)/1.1 var(--fh);margin:10px 0 0;color:var(--acl2,var(--ac2))}
 .fest-from span{font:500 .9rem/1 var(--fb);letter-spacing:.14em;text-transform:uppercase;color:var(--mu)}
 .fest-btns{display:grid;gap:10px;width:min(100%,380px);margin-top:14px}
 .fest-stack{display:grid;justify-items:center;gap:6px}

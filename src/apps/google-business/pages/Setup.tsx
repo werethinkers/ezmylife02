@@ -242,7 +242,7 @@ export default function Setup() {
   const waLink = kit && waNumber ? `https://wa.me/${waNumber.replace(/^\+/, "")}?text=${encodeURIComponent(waMessage)}` : null;
 
   return (
-    <ModernPage section="apps">
+    <ModernPage main section="apps">
       <section className={cn(CONTAINER, "pb-10 pt-8 md:pt-14")}>
         <span className={EYEBROW}>Google Business Kit</span>
         <h1 className="mt-2 font-display text-[1.9rem] font-extrabold leading-[1.1] sm:text-4xl">

@@ -16,7 +16,7 @@ import { creditsLabel, toolGradient } from "./styles";
  */
 export function ToolMedia({ tool, className }: { tool: CatalogTool; className?: string }) {
   const media = useMemo(() => resolveToolMedia(tool.id, tool.category, tool), [tool]);
-  const info = giveGetFor(tool.category, { toolTypes: tool.tool_types });
+  const info = giveGetFor(tool.category, { toolTypes: tool.tool_types, id: tool.id });
   const [failed, setFailed] = useState(false);
   const picture = media.previewImageUrl && !failed;
   return (

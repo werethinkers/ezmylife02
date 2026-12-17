@@ -44,7 +44,7 @@ export function ContextBanner({
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className={cn("flex shrink-0 items-center gap-1 font-medium", soft ? "text-[#111111] hover:underline dark:text-white" : "text-primary hover:underline")}
+        className={cn("-my-1.5 flex min-h-6 shrink-0 items-center gap-1 py-1.5 font-medium", soft ? "text-[#111111] hover:underline dark:text-white" : "text-foreground underline underline-offset-2")}
       >
         {profile.businessName ? "Edit business details" : "Add business details"}
         {soft && <ArrowRight className="h-3 w-3" />}
