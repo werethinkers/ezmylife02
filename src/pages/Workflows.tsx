@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { ArrowRight, Check, CircleDashed, Quote } from "lucide-react";
 import { PageSeo } from "@/components/seo/PageSeo";
 import { seoFor } from "@/lib/seo/pages";
-import { APP_COUNT_FALLBACK, useAppCountLabel } from "@/lib/appCount";
+import { APP_COUNT, useAppCountLabel } from "@/lib/appCount";
 import { useToolsCatalog } from "@/hooks/useToolsCatalog";
 import { ROLES } from "@/apps/workflows";
 import { ModernPage } from "@/components/modern/ModernPage";
@@ -164,7 +164,7 @@ export default function Workflows() {
   return (
     <ModernPage section="studios">
       <PageSeo
-        {...seoFor("/workflows", APP_COUNT_FALLBACK)}
+        {...seoFor("/workflows", APP_COUNT)}
         jsonLd={{ "@context": "https://schema.org", "@type": "WebPage", name: "Workflows", url: "https://ezyourlife.com/workflows" }}
       />
       <main className="min-h-[75vh] py-12">
