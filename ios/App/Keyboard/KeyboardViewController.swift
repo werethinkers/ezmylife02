@@ -584,6 +584,10 @@ final class KeyboardViewController: UIInputViewController {
 
     private func makeKey(_ title: String, bottomRow: Bool) -> KeyButton {
         let key = KeyButton(type: .custom)
+        // Each key must opt in on its own -- the container allowing multi-touch isn't enough.
+        // Without this, a second finger landing on another key while the first is still down
+        // gets silently dropped, which is exactly what two-handed/fast typing does.
+        key.isMultipleTouchEnabled = true
         key.keyValue = title
         key.layer.cornerRadius = 5
         key.layer.shadowColor = UIColor.black.cgColor
