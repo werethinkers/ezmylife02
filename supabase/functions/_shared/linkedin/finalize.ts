@@ -14,10 +14,10 @@
  *      out by the same checker as "Check again" (./score.ts) and written into the report; any other score the
  *      model wrote ("88/100") is corrected to those numbers.
  */
-import { hasSkill, keywordMatch, normalise, termsIn } from "./keywords.ts";
-import { LIMITS, isSkillName, matchRoles, parseOriginalProfile, profileDetail, skillLineParts, skillLineText } from "./profile.ts";
-import { afterDates, isWorkSentence, partsFromText, scoreDraft, scoreProfile, type ProfileScore } from "./score.ts";
-import { insertSectionBefore, items, removeSection, replaceSection, section, withoutInstructions } from "./text.ts";
+import { hasSkill, keywordMatch, normalise, termFor, termsIn } from "./keywords.ts";
+import { LIMITS, baseSkillName, isSkillName, matchRoles, parseOriginalProfile, profileDetail, skillLineParts, skillLineText } from "./profile.ts";
+import { afterDates, bestHeadline, isWorkSentence, partsFromText, scoreDraft, scoreProfile, type ProfileScore } from "./score.ts";
+import { insertSectionBefore, isNearCopy, items, removeSection, replaceSection, section, withoutInstructions } from "./text.ts";
 
 export { withoutInstructions };
 
@@ -127,20 +127,55 @@ export function readSkillLines(md: string): { verified: SkillLine[]; suggested: 
   };
 }
 
-/** Every skill the model listed, sorted by the person's own text: found → verified, otherwise → suggested. */
+/** Every skill the model listed, sorted by the person's own text: found → verified, otherwise → suggested. A bracketed
+ *  example ("Data Analytics Tools (e.g., Tableau)") is not part of the name that is checked. */
 export function verifySkills(lines: { verified: SkillLine[]; suggested: SkillLine[] }, sourceText: string): { verified: string[]; suggested: SkillLine[] } {
   const norm = normalise(sourceText);
   const seen = new Set<string>();
   const verified: string[] = [];
   const suggested: SkillLine[] = [];
   for (const s of [...lines.verified, ...lines.suggested]) {
-    const id = normalise(s.name).trim();
+    const base = baseSkillName(s.name);
+    const id = normalise(base).trim();
     if (!id || seen.has(id)) continue;
     seen.add(id);
-    if (hasSkill(sourceText, s.name, norm)) verified.push(s.name);
-    else suggested.push(lines.suggested.find((x) => normalise(x.name).trim() === id) ?? { name: s.name, note: "not in your profile yet" });
+    if (hasSkill(sourceText, s.name, norm)) verified.push(base);
+    else suggested.push(lines.suggested.find((x) => normalise(baseSkillName(x.name)).trim() === id) ?? { name: s.name, note: "not in your profile yet" });
   }
   return { verified, suggested };
+}
+
+/** The same skill written two ways ("Postgres" / "PostgreSQL", "Jira" / "JIRA", "A/B testing" / "AB Testing"). */
+const skillKey = (name: string) => {
+  const base = baseSkillName(name);
+  const t = termFor(base);
+  return t ? `t:${normalise(t.name).trim()}` : normalise(base).replace(/\s+/g, "").replace(/s$/, "");
+};
+
+/**
+ * Their verified skills with repeats merged and the most relevant first: the ones the target role and the job posts
+ * ask for, then the ones the headline, About and experience use, then the rest in their own order. Nothing is added
+ * and nothing is dropped except a repeat of a skill already in the list.
+ */
+export function orderSkills(skills: string[], ctx: { target?: string; jobPosts: string[]; headline?: string; about?: string; experience?: string }): string[] {
+  const unique: string[] = [];
+  const seen = new Set<string>();
+  for (const name of skills) {
+    const k = skillKey(name);
+    if (!k || seen.has(k)) continue;
+    seen.add(k);
+    unique.push(name);
+  }
+  const relevance = (name: string) =>
+    (ctx.target && hasSkill(ctx.target, name) ? 6 : 0) +
+    3 * ctx.jobPosts.filter((p) => hasSkill(p, name)).length +
+    (ctx.headline && hasSkill(ctx.headline, name) ? 2 : 0) +
+    (ctx.about && hasSkill(ctx.about, name) ? 1 : 0) +
+    (ctx.experience && hasSkill(ctx.experience, name) ? 1 : 0);
+  return unique
+    .map((name, i) => ({ name, i, r: relevance(name) }))
+    .sort((a, b) => b.r - a.r || a.i - b.i)
+    .map((x) => x.name);
 }
 
 /** The rebuilt Skills section: the verified ones, then the ones to learn or add only if true. */
@@ -299,7 +334,7 @@ export function factCheckMessages(md: string, src: MakeoverSources, images: stri
     [
       "Fix the draft, then return it:",
       '1. Delete every claim, metric, number, tool, technology, duty, deliverable or outcome the SOURCE does not directly state. Delete only those words: keep the rest of the rewrite, and never put their original wording back in place of a rewritten line. Do not replace a deleted claim with something else. Example: if the source only says "Wrote unit tests", keep that bullet about writing unit tests and remove additions such as "integration test suites", "fixing critical bugs in old code" or "zero-regression deployments". [add number] and [add detail] gaps may stay; where THEIR OWN ANSWERS give that number, use it instead of the gap.',
-      "Keep five different headline options. None may be a copy of their current headline.",
+      "Keep five different headline options of 120 to 210 characters each, none a copy of their current headline (their headline with \"and\" turned into \"&\" is a copy). Never shorten a rewritten headline back to their original.",
       "2. Make every duration match the role's dates and today's date (use the role durations above). Remove or fix any that contradict them.",
       "3. Fix spelling and grammar mistakes (for example \"Authore\" → \"Authored\").",
       "4. Keep everything the source supports: same meaning, voice, headings, list format, the same roles in the same order (one ### per role), and five headline options of at most 220 characters each. Keep the About section within 2,600 characters.",
@@ -454,15 +489,17 @@ export function bulletGrounded(bullet: string, facts: string): boolean {
 /** A headline that adds no tool or number of its own (their target role may be named, as an aim). */
 const headlineSafe = (h: string, src: MakeoverSources) => !addsTermOrNumber(h, [factsText(src), src.target ?? ""].join("\n"));
 
-/** The headline options worth keeping: not their current headline or another line of theirs, not a repeat, within
- *  LinkedIn's limit. */
+/** The headline options worth keeping: not their current headline (or that with a symbol swapped) or another line of
+ *  theirs, not a repeat, within LinkedIn's limit. */
 export function distinctHeadlines(list: string[], src: MakeoverSources): string[] {
   const own = ownLineKeys(src.profileText);
+  const current = parseOriginalProfile(src.profileText)?.headline;
   const seen = new Set<string>();
   const out: string[] = [];
   for (const h of list) {
     const k = lineKey(h);
-    if (!k || own.has(k) || seen.has(k) || Array.from(h).length > LIMITS.headline) continue;
+    // Their current headline with "and" turned into "&" is not a new headline.
+    if (!k || own.has(k) || seen.has(k) || Array.from(h).length > LIMITS.headline || (current && isNearCopy(h, current))) continue;
     seen.add(k);
     out.push(h);
   }
@@ -569,6 +606,32 @@ function originalBullets(text: string): string[] {
   if (bullets.length) return bullets;
   const body = lines.map((l, i) => (i === 0 || /\b(19|20)\d{2}\b/.test(l) ? afterDates(l) : l)).filter(Boolean);
   return (body.join(" ").match(/[^.!?]+[.!?]*/g) ?? []).map((x) => x.trim()).filter((x) => x.split(/\s+/).length >= 3);
+}
+
+// ─── Older roles: stronger verbs, same facts ───
+
+/** Weak openers with a stronger word that says exactly the same thing, only for the phrases where that holds. */
+const VERB_UPGRADES: [RegExp, string][] = [
+  [/^worked (?:closely )?with (?=(?:the|our|a|an|cross[- ]functional)\s[^.]*\b(?:teams?|squads?|stakeholders?|partners?|departments?|groups?|engineers|designers|managers)\b)/i, "Partnered with "],
+  [/^wrote (?=(?:the |a |an |our )?(?:\w+ )?(?:documents?|documentation|reports?|specs?|specifications?|requirements?|guides?|proposals?|articles?|policies|briefs?)\b)/i, "Authored "],
+];
+
+/** A bullet the rewrite left in their own words, opened with a stronger verb where one says the same thing
+ *  ("Worked with the risk team to…" → "Partnered with the risk team to…"). Rewritten bullets are never touched. */
+export function upgradeUnchangedBullets(md: string, src: MakeoverSources): string {
+  const exp = section(md, "Experience rewrites");
+  if (!exp.trim()) return md;
+  const own = ownLineKeys(src.profileText);
+  const fixed = exp
+    .split("\n")
+    .map((line) => {
+      const m = line.match(BULLET_LINE);
+      if (!m || !own.has(lineKey(m[3]))) return line;
+      for (const [re, to] of VERB_UPGRADES) if (re.test(m[3])) return `${m[1]}${m[2]} ${m[3].replace(re, to)}`;
+      return line;
+    })
+    .join("\n");
+  return fixed === exp ? md : replaceSection(md, "Experience rewrites", fixed);
 }
 
 // ─── Their numbers in place of [add number] ───
@@ -753,6 +816,19 @@ export function groundWithoutExperience(md: string, src: MakeoverSources): strin
   return out;
 }
 
+/** The headline options with the one the checker scores highest first, so "Option 1", the headline the score is worked
+ *  out from and the one the WhatsApp message promotes are the same. The others keep their order; nothing is added. */
+export function bestHeadlineFirst(md: string, src: MakeoverSources): string {
+  const list = items(section(md, "Headlines"));
+  if (list.length < 2 || !src.profileText.trim()) return md;
+  const best = bestHeadline(md, src.jobPosts, src.profileText, factsOf(src));
+  if (!best || list[0] === best) return md;
+  const at = list.indexOf(best);
+  if (at < 0) return md;
+  const ordered = [best, ...list.filter((_, i) => i !== at)];
+  return replaceSection(md, "Headlines", ordered.map((h, i) => `${i + 1}. ${h}`).join("\n"));
+}
+
 /** Steps 2–4: skills, skill counts and the score. Deterministic: same input, same output. */
 export function finalizeDeterministic(md: string, src: MakeoverSources, factChecked: string[] = []): Finalised {
   const source = factsText(src);
@@ -766,8 +842,19 @@ export function finalizeDeterministic(md: string, src: MakeoverSources, factChec
   if (src.profileText.trim()) {
     out = !profileDetail(src.profileText).hasExperience ? groundWithoutExperience(out, src) : groundExperience(out, src);
     out = fillSections(out, factsText(src));
+    out = upgradeUnchangedBullets(out, src);
     out = ensureHeadlines(out, src);
+    out = bestHeadlineFirst(out, src);
   }
+  // The most relevant skills first (the target role, then the job posts, then what the rewrite itself uses), repeats merged.
+  const ordered = orderSkills(verified, {
+    target: src.target,
+    jobPosts: src.jobPosts,
+    headline: items(section(out, "Headlines")).join("\n"),
+    about: section(out, "About section"),
+    experience: section(out, "Experience rewrites"),
+  });
+  verified.splice(0, verified.length, ...ordered);
   if (section(out, "Skills").trim() || lines.verified.length || lines.suggested.length) out = replaceSection(out, "Skills", renderSkills(verified, suggested));
   out = fixSkillCounts(out, verified.length);
   const { before, after } = scoresFor(out, src);
@@ -789,7 +876,7 @@ export function headlineRetryMessages(src: MakeoverSources, keep: string[], need
     "=== END OF SOURCE ===",
     `Their current headline (do not repeat it): ${p?.headline ?? "(none)"}`,
     keep.length ? `Options they already have (do not repeat them):\n${keep.map((h) => `- ${h}`).join("\n")}` : "",
-    `Write ${need} new LinkedIn headline option${need === 1 ? "" : "s"}, each clearly different from the others and from the ones above, each at most 220 characters. Use their own numbers where they give them. Return only a numbered list.`,
+    `Write ${need} new LinkedIn headline option${need === 1 ? "" : "s"}, each clearly different from the others and from the ones above, each 120 to 210 characters: their target role, their domain and skills, and a result or number only where they gave one. Return only a numbered list.`,
   ]
     .filter(Boolean)
     .join("\n\n");

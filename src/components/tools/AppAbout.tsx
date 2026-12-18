@@ -1,10 +1,11 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { APPS } from "@/apps/registry";
 import { categoryInfo, goalOf, giveGetFor } from "@/data/goals";
 import { appKindOf } from "@/data/appKind";
 import { appDetail } from "@/lib/appDetail";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { cn } from "@/lib/utils";
+import { FOCUS, SURFACE } from "@/apps/flagship/intakeStyles";
 
 /*
  * "About this app": the same app-specific text the build writes into the page for search engines
@@ -14,7 +15,22 @@ import { cn } from "@/lib/utils";
  * `wide` is an opt-in layout for Studio tool pages (card grid + accordion FAQ, matching their wider
  * container); every other caller keeps the original narrow prose layout by leaving it out.
  */
-export function AppAbout({ toolId, name, description, category, wide }: { toolId: string; name: string; description?: string; category: string; wide?: boolean }) {
+export function AppAbout({
+  toolId,
+  name,
+  description,
+  category,
+  wide,
+  accordion,
+}: {
+  toolId: string;
+  name: string;
+  description?: string;
+  category: string;
+  wide?: boolean;
+  /** The same text as accordion panels (the first open), with Expand all / Collapse all; for apps whose page is built that way. */
+  accordion?: boolean;
+}) {
   const detail = useMemo(() => {
     const info = categoryInfo(category);
     const { give, get } = giveGetFor(category, { kind: appKindOf(toolId, category), id: toolId });
@@ -22,6 +38,8 @@ export function AppAbout({ toolId, name, description, category, wide }: { toolId
   }, [toolId, name, description, category]);
 
   if (!detail.sections.length) return null;
+
+  if (accordion) return <AboutAccordion toolId={toolId} name={name} sections={detail.sections} faqs={detail.faqs} />;
 
   if (!wide) {
     return (
@@ -83,6 +101,100 @@ export function AppAbout({ toolId, name, description, category, wide }: { toolId
           </AccordionItem>
         ))}
       </Accordion>
+    </section>
+  );
+}
+
+/** "+" / "−" in a round badge, pink while open. */
+function Badge({ open }: { open: boolean }) {
+  return (
+    <span aria-hidden className={cn("flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-full text-[22px] font-semibold leading-none", open ? "bg-[#F472D0] text-[#111111]" : "bg-black/[0.06] text-[#111111] dark:bg-[#26262D] dark:text-[#F4F4F7]")}>
+      {open ? "−" : "+"}
+    </span>
+  );
+}
+
+/** One accordion row: a heading button and a panel that stays in the page, hidden, while closed. */
+function Row({ id, title, open, onToggle, first, children }: { id: string; title: string; open: boolean; onToggle: () => void; first?: boolean; children: React.ReactNode }) {
+  return (
+    <div className={cn(!first && "border-t border-black/[0.08] dark:border-[#2A2A31]")}>
+      <h3 className="m-0">
+        <button
+          type="button"
+          id={`${id}-h`}
+          aria-expanded={open}
+          aria-controls={`${id}-p`}
+          onClick={onToggle}
+          className={cn("flex min-h-[72px] w-full items-center gap-4 px-6 py-4 text-left font-display text-[19px] font-semibold leading-snug text-[#111111] transition-colors hover:bg-black/[0.03] dark:text-[#F4F4F7] dark:hover:bg-white/[0.04] sm:text-[20px]", FOCUS)}
+        >
+          <span className="min-w-0 flex-1">{title}</span>
+          <Badge open={open} />
+        </button>
+      </h3>
+      <div id={`${id}-p`} role="region" aria-labelledby={`${id}-h`} hidden={!open} className="li-panel px-6 pb-6 text-[17px] text-black/75 dark:text-[#D4D4DC]">
+        {children}
+      </div>
+    </div>
+  );
+}
+
+const pillBtn = cn("min-h-12 rounded-full border border-black/25 bg-transparent px-5 text-[16px] font-semibold text-[#111111] hover:border-[#F472D0] dark:border-[#4A4A54] dark:text-[#F4F4F7]", FOCUS);
+
+/** The page's "About" and "Questions" as accordions: the same sections and answers the build writes for search engines. */
+function AboutAccordion({ toolId, name, sections, faqs }: { toolId: string; name: string; sections: { heading: string; paragraphs?: string[]; items?: string[] }[]; faqs: [string, string][] }) {
+  const [open, setOpen] = useState<Record<string, boolean>>({ "s-0": true });
+  const [faq, setFaq] = useState(0);
+  const ids = sections.map((_, i) => `s-${i}`);
+  const toggle = (id: string) => setOpen((o) => ({ ...o, [id]: !o[id] }));
+  return (
+    <section aria-label={`About ${name}`} className="mx-auto w-full max-w-7xl px-4 py-12">
+      <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
+        <h2 className="font-display text-[28px] font-bold leading-tight text-[#111111] dark:text-[#F4F4F7] sm:text-[32px]">About {name}</h2>
+        <div className="flex gap-2.5">
+          <button type="button" className={pillBtn} onClick={() => setOpen(Object.fromEntries(ids.map((i) => [i, true])))}>
+            Expand all
+          </button>
+          <button type="button" className={pillBtn} onClick={() => setOpen({})}>
+            Collapse all
+          </button>
+        </div>
+      </div>
+      <div className={cn(SURFACE, "overflow-hidden")}>
+        {sections.map((s, i) => (
+          <Row key={s.heading} id={`${toolId}-about-${i}`} title={s.heading} open={!!open[ids[i]]} onToggle={() => toggle(ids[i])} first={i === 0}>
+            {s.paragraphs?.map((p) => (
+              <p key={p} className="mb-3 max-w-[680px]">
+                {p}
+              </p>
+            ))}
+            {s.items?.length ? (
+              <ul className="list-disc space-y-1.5 pl-5">
+                {s.items.map((it) => (
+                  <li key={it}>{it}</li>
+                ))}
+              </ul>
+            ) : null}
+            {s.heading === "An example of what to enter" && (
+              <button
+                type="button"
+                onClick={() => window.dispatchEvent(new CustomEvent("ez:fill-example", { detail: { toolId } }))}
+                className={cn("mt-5 min-h-12 rounded-full border-2 border-[#111111] bg-[#F472D0] px-6 text-[17px] font-bold text-[#111111] shadow-[3px_3px_0_#111111] hover:brightness-105 dark:shadow-[3px_3px_0_#0A0A0C]", FOCUS)}
+              >
+                Use this example in the form
+              </button>
+            )}
+          </Row>
+        ))}
+      </div>
+
+      <h2 className="mb-5 mt-14 font-display text-[28px] font-bold leading-tight text-[#111111] dark:text-[#F4F4F7] sm:text-[32px]">Questions about {name}</h2>
+      <div className={cn(SURFACE, "overflow-hidden")}>
+        {faqs.map(([q, a], i) => (
+          <Row key={q} id={`${toolId}-faq-${i}`} title={q} open={faq === i} onToggle={() => setFaq(faq === i ? -1 : i)} first={i === 0}>
+            <p className="max-w-[760px]">{a}</p>
+          </Row>
+        ))}
+      </div>
     </section>
   );
 }

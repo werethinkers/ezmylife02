@@ -63,7 +63,7 @@ export function FieldInput({
   const hntCls = hintClassName ?? (soft ? HINT : undefined);
   const errorId = error ? `${id}-error` : undefined;
   const counter = field.maxLength && (t === "text" || t === "textarea") ? (
-    <span className={cn("ml-auto shrink-0 text-[11px] tabular-nums text-muted-foreground/70", str.length >= field.maxLength * 0.9 && "text-amber-600 dark:text-amber-400", str.length >= field.maxLength && "text-destructive")}>
+    <span className={cn("ml-auto shrink-0 text-[11px] tabular-nums text-muted-foreground", str.length >= field.maxLength * 0.9 && "text-amber-600 dark:text-amber-400", str.length >= field.maxLength && "text-destructive")}>
       {str.length}/{field.maxLength}
     </span>
   ) : null;

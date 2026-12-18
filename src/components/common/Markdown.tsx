@@ -35,6 +35,9 @@ export function Markdown({ children, className }: { children: string; className?
         skipHtml
         remarkPlugins={[remarkGfm]}
         components={{
+          // "- [ ] item" checklists (e.g. "To complete"): the checkbox is the marker, so no bullet next to it.
+          ul: ({ node, className, ...props }) => <ul {...props} className={cn(className, className?.includes("contains-task-list") && "list-none pl-0")} />,
+          li: ({ node, className, ...props }) => <li {...props} className={cn(className, className?.includes("task-list-item") && "list-none pl-0 [&>input]:mr-2 [&>input]:align-middle")} />,
           a: ({ href, children: c }) => {
             const safe = safeHref(href);
             if (!safe) return <span>{c}</span>;

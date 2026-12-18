@@ -32,12 +32,17 @@ export const flagshipBusiness: Record<string, AppSpec> = {
     "deliverable": "a 12-slide pitch deck",
     "sections": [
       "Deck overview (one line per slide)",
-      "Slides 1 to 12 (for each: ### Slide n: title, then 'On the slide' as 3–5 short lines, 'Visual' as one line, 'Say this' as 3–4 sentences of speaker notes)",
-      "Likely investor questions with crisp answers (10)",
+      "Slides 1 to 12 (exactly these twelve, in this order: 1 Title, 2 Problem, 3 Solution, 4 Product, 5 Market, 6 Traction, 7 Business Model, 8 Competition, 9 Go-to-Market, 10 Team, 11 Financials, 12 The Ask & Contact. For each: a heading written exactly as '### Slide n: Name', then 'On the slide' as 3–5 short lines, 'Visual' as one line, 'Say this' as 3–4 sentences of speaker notes)",
+      "Likely investor questions with crisp answers (exactly 10)",
       "Design tips for this deck"
     ],
     "rules": [
-      "Lead every slide with its one key message. Numbers beat adjectives. Never invent traction, revenue or names; use [placeholder] for missing figures.",
+      "Lead every slide with its one key message. Numbers beat adjectives. Never invent traction, revenue or names.",
+      "The deck has EXACTLY 12 slides, always in this order and under these names: Slide 1: Title, Slide 2: Problem, Slide 3: Solution, Slide 4: Product, Slide 5: Market, Slide 6: Traction, Slide 7: Business Model, Slide 8: Competition, Slide 9: Go-to-Market, Slide 10: Team, Slide 11: Financials, Slide 12: The Ask & Contact. Never skip, merge, rename, reorder or add a slide. Slide 9 (Go-to-Market) covers how the first customers are reached: channels, partners, the first 1,000 customers and what each costs. Slide 12 carries the ask, the use of funds and a final 'Contact:' line with the founder's name and how to reach them.",
+      "Write the investor questions as exactly 10, each as '**Q1. the question?**' (numbered 1 to 10) with the answer on the next line starting 'A:'.",
+      "Keep Slide 6 (Traction), Slide 7 (Business Model) and Slide 11 (Financials) on one set of arithmetic. Separate Gross GMV (everything customers pay) from Net Revenue (what the company keeps after any operator, partner, reseller or platform split). If part of each sale goes to a partner (for example a 60:40 split where the operator keeps 60%), Net Revenue is only the company's share: 40% of GMV, not 100%. A 'revenue' figure the customer gives that equals price × volume is GMV; say so and show the net figure beside it. Label every money figure 'GMV' or 'Net revenue' wherever the two differ; never write plain 'revenue' for either.",
+      "Gross margin % = (Net revenue − the direct cost of delivering the service) ÷ Net revenue. It must agree with the cost structure you state on Slides 7 and 11: do not quote a margin your own costs contradict, and do not count a partner's share twice (once as a cost and once as lower revenue). On Slide 11 show a small table for years 1 to 3 (GMV, Net revenue, Direct costs, Gross margin %) with the working in plain words underneath, built from the customer's own price, volume and growth. If they gave no cost data, say the cost line is an assumption rather than inventing precise figures.",
+      "Use a [placeholder in square brackets] only for a fact the customer did not give and that cannot be worked out from what they did give. If a figure can be calculated from their inputs (tests × price, a stated split, a growth rate applied to a stated base), calculate it and show the sum in a few words. Never bracket something the customer already supplied. The only placeholder expected is the founder's contact on Slide 12 (for example 'Contact: [founder email / phone]'); list any placeholder under To complete.",
       "Tune tone and emphasis to the audience chosen."
     ],
     "imageStyle": "Modern startup pitch deck illustration, flat, clean, plenty of white space."

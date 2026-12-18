@@ -14,6 +14,9 @@ import {
 } from "@/components/ui/alert-dialog";
 import { useToolsCatalog } from "@/hooks/useToolsCatalog";
 import { useModernTheme } from "@/components/modern/theme";
+import { useRefreshWallet } from "@/hooks/useWallet";
+import { GUIDE_DOCK_EVENT, GUIDE_DOCK_ID } from "@/components/guide/dock";
+import { tidyMarkdown } from "../output/tidyMarkdown";
 import { AppIcon } from "@/components/store/AppIcon";
 import { CreditCostBadge } from "@/components/tools/CreditCostBadge";
 import { cn } from "@/lib/utils";
@@ -46,6 +49,7 @@ export default function PlanApp({ toolId, def }: { toolId: string; def: PlanDef 
   const appName = catalog.find((t) => t.id === toolId)?.name ?? "Result";
   const appCategory = catalog.find((t) => t.id === toolId)?.category;
   const { dark } = useModernTheme();
+  const refreshWallet = useRefreshWallet();
   const r = useResults(toolId);
   const draft = r.draft as { values?: FormValues; page?: number } | undefined;
   const [values, setValues] = useState<FormValues>(() => ({ ...emptyValues(def.fields), ...draft?.values }));
@@ -54,6 +58,7 @@ export default function PlanApp({ toolId, def }: { toolId: string; def: PlanDef 
   const [formError, setFormError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [confirmRegenerate, setConfirmRegenerate] = useState(false);
+  const [confirmReset, setConfirmReset] = useState(false);
   // The 3 auto-generated logo concepts per result, keyed by result id. Kept in memory only (not
   // saved to the device/account, unlike the draft and history above) — each is a full image, and
   // bundling several of those into the same saved blob as the draft/history risks a storage-quota
@@ -74,6 +79,19 @@ export default function PlanApp({ toolId, def }: { toolId: string; def: PlanDef 
   const titleFor = () => (Object.values(values).find((v) => typeof v === "string" && v.trim()) as string | undefined) ?? appName;
   const showPreview = busy === "final" || !r.output;
 
+  // Anything typed or picked that differs from a blank form: "Start again" asks before throwing it away.
+  const blank = emptyValues(def.fields);
+  const isDirty = def.fields.some((f) => JSON.stringify(values[f.key] ?? "") !== JSON.stringify(blank[f.key] ?? ""));
+  const startAgain = () => {
+    setValues(emptyValues(def.fields));
+    setPage(0);
+    setFormError(null);
+    setFieldErrors({});
+    touchedRef.current = false;
+    r.reset();
+    r.clearDraft();
+  };
+
   // "Give me 10 more names" only makes sense when the customer actually asked for name ideas
   // (left the name field as "need a name" or blank) — a tool declares that by its field's own hint.
   const nameField = def.fields.find((f) => /need a name/i.test(f.label));
@@ -87,6 +105,15 @@ export default function PlanApp({ toolId, def }: { toolId: string; def: PlanDef 
     if (typeof draft.page === "number") setPage(draft.page);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [draft]);
+
+  // Gives the guide (Tik) its place in this page's header, so it sits in the layout instead of floating over the
+  // result, the Revise button or the footer links. (Same hand-off AppShell does for the other app screens.)
+  useEffect(() => {
+    window.dispatchEvent(new Event(GUIDE_DOCK_EVENT));
+    return () => {
+      window.setTimeout(() => window.dispatchEvent(new Event(GUIDE_DOCK_EVENT)), 0);
+    };
+  }, []);
 
   // Autosaves Step 1 / Step 2 inputs (debounced) so leaving by accident — the header "← Back",
   // closing the tab, a crash — and reopening this app restores them, same as a saved result.
@@ -164,12 +191,16 @@ export default function PlanApp({ toolId, def }: { toolId: string; def: PlanDef 
     // (where it's already visible beside the form) instead of looking like nothing happened.
     if (!instruction) requestAnimationFrame(() => document.getElementById(`${toolId}-output`)?.scrollIntoView({ behavior: "smooth", block: "start" }));
     try {
-      const { output } = await runFlagship<string>(toolId, "final", {
+      const { output: rawOutput } = await runFlagship<string>(toolId, "final", {
         inputs: inputsOf(def.fields, values),
         // One id per submission, so a retried or duplicated request never gets charged twice server-side.
         request_id: r.newId(),
         ...(instruction ? { previous: r.output, instruction } : {}),
       });
+      // The server has charged by the time it answers: update the header's credit balance now, before the result is
+      // saved and long before the PDF is drawn, instead of leaving the old number up until something else refetches it.
+      refreshWallet();
+      const output = tidyMarkdown(rawOutput); // puts back spaces the model dropped next to bold text ("likeIFFCO")
       r.save(titleFor(), output, values, instruction ? undefined : r.newId());
       if (!instruction) r.clearDraft();
     } catch (e) {
@@ -205,6 +236,7 @@ export default function PlanApp({ toolId, def }: { toolId: string; def: PlanDef 
             <div className="flex flex-wrap items-center gap-2 sm:justify-end">
               <CreditCostBadge toolId={toolId} className="!border-[1.5px] !border-[#111111] !bg-[#FACC15] dark:!border-white/70" />
               <SyncChip state={r.store.syncState} />
+              <span id={GUIDE_DOCK_ID} className="inline-flex" />
             </div>
           </header>
 
@@ -322,6 +354,10 @@ export default function PlanApp({ toolId, def }: { toolId: string; def: PlanDef 
                     onClick={() => {
                       touchedRef.current = true;
                       setValues({ ...values, ...def.sample });
+                      // The example fills every required field, so any "This is needed." marks and the red banner
+                      // left by an earlier Next / Make click are stale now.
+                      setFieldErrors({});
+                      setFormError(null);
                     }}
                   >
                     <Wand2 className="h-3.5 w-3.5" /> Fill in an example
@@ -337,15 +373,7 @@ export default function PlanApp({ toolId, def }: { toolId: string; def: PlanDef 
                       variant="ghost"
                       size="sm"
                       className="gap-1.5 text-[#111111] hover:bg-black/5 dark:text-white dark:hover:bg-white/10"
-                      onClick={() => {
-                        setValues(emptyValues(def.fields));
-                        setPage(0);
-                        setFormError(null);
-                        setFieldErrors({});
-                        touchedRef.current = false;
-                        r.reset();
-                        r.clearDraft();
-                      }}
+                      onClick={() => (isDirty ? setConfirmReset(true) : startAgain())}
                       disabled={!!busy}
                     >
                       <RotateCcw className="h-3.5 w-3.5" /> Start again
@@ -419,6 +447,28 @@ export default function PlanApp({ toolId, def }: { toolId: string; def: PlanDef 
           {def.related && def.related.length > 0 && <WorksWellWith ids={def.related} />}
         </div>
       </div>
+
+      <AlertDialog open={confirmReset} onOpenChange={setConfirmReset}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Clear all entered details and start over?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Everything you typed in the form will be removed. Results already made stay saved in History below.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Keep my details</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                setConfirmReset(false);
+                startAgain();
+              }}
+            >
+              Clear and start over
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <AlertDialog open={confirmRegenerate} onOpenChange={setConfirmRegenerate}>
         <AlertDialogContent>

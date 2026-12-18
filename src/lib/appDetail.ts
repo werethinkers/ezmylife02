@@ -66,7 +66,7 @@ function labelled(fields: NonNullable<Loose["fields"]>, sample: Record<string, s
   for (const f of fields) {
     const v = sample[f.key];
     if (typeof v !== "string" || !v.trim()) continue;
-    out.push(`${f.label}: ${clip(v, 130)}`);
+    out.push(`${f.label}: ${clip(v, 220)}`);
     if (out.length === 5) break;
   }
   return out;
@@ -88,8 +88,10 @@ export function appDetail(app: { name: string; description?: string; category: s
   const fields = [...(d.upload?.label ? [{ key: "upload", label: d.upload.label, required: d.upload.required }] : []), ...(d.fields ?? []).filter((f) => f.label)];
   if (fields.length) {
     const required = fields.filter((f) => f.required).map((f) => f.label);
-    const shown = fields.slice(0, 10).map((f) => f.label + (f.required ? " (needed)" : ""));
-    const more = fields.length > 10 ? [`and ${fields.length - 10} more`] : [];
+    // Name every field up to 12 (never "and 1 more"); only a very long form is cut, and then says how many.
+    const cap = fields.length <= 12 ? fields.length : 10;
+    const shown = fields.slice(0, cap).map((f) => f.label + (f.required ? " (needed)" : ""));
+    const more = fields.length > cap ? [`and ${fields.length - cap} more`] : [];
     sections.push({
       heading: "What you fill in",
       paragraphs: [

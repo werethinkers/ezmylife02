@@ -12,7 +12,7 @@
  */
 import { keywordMatch, normalise, type KeywordMatch } from "./keywords.ts";
 import { LIMITS, draftSkills, parseOriginalProfile, parseRewritten, type Role } from "./profile.ts";
-import { withoutInstructions } from "./text.ts";
+import { isNearCopy, withoutInstructions } from "./text.ts";
 
 export interface ProfileParts {
   headline?: string;
@@ -262,3 +262,30 @@ export function scoreDraft(md: string, jobPosts: string[], originalText?: string
 
 /** The text of a profile's parts, for keyword matching. */
 export const partsText = (p: ProfileParts) => [p.headline, p.about, ...p.roles.map((r) => `${r.heading}\n${r.text}`), p.skills.join(", ")].filter(Boolean).join("\n");
+
+/** The headline length worth aiming for: long enough to carry a role, skills and a result, within LinkedIn's limit. */
+export const HEADLINE_BAND = { min: 120, max: 210 } as const;
+
+/**
+ * The best of the draft's headline options, by the checker's own headline score (what each says, checked against the
+ * person's own words), not by position. A "new" headline that is only their current one with a symbol swapped never
+ * wins while a real rewrite exists. Ties go to the one in the 120–210 character band, then the longer, then the earlier.
+ */
+export function bestHeadline(md: string, jobPosts: string[], originalText?: string, facts = ""): string | undefined {
+  const options = parseRewritten(md).headlines;
+  if (!options.length) return undefined;
+  const verifyIn = originalText?.trim() ? withoutInstructions([originalText, facts].filter((x) => x.trim()).join("\n")) : undefined;
+  const all = partsFromDraft(md);
+  const match = keywordMatch(jobPosts, partsText(all), { alsoIn: verifyIn, exclude: draftSkills(md).suggested });
+  const current = parseOriginalProfile(originalText)?.headline;
+  const fresh = current ? options.filter((h) => !isNearCopy(h, current)) : options;
+  const pool = fresh.length ? fresh : options;
+  const scored = pool.map((h, i) => {
+    const score = scoreProfile({ headline: h, roles: [], skills: [] }, match, { verifyIn }).areas.find((a) => a.key === "headline")?.value ?? 0;
+    const len = Array.from(h).length;
+    const inBand = len >= HEADLINE_BAND.min && len <= HEADLINE_BAND.max ? 1 : 0;
+    return { h, i, score, inBand, len: Math.min(len, LIMITS.headline) };
+  });
+  scored.sort((a, b) => b.score - a.score || b.inBand - a.inBand || b.len - a.len || a.i - b.i);
+  return scored[0].h;
+}

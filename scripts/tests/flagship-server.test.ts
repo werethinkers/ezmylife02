@@ -6,6 +6,7 @@ import "../../supabase/functions/flagship-app/index.ts";
 import { imageVerdict, readRefusal, waitText } from "../../supabase/functions/_shared/providerBusy.ts";
 import { chat, image, ModelError } from "../../supabase/functions/_shared/llm.ts";
 import { callErrorData } from "../../src/lib/callErrors";
+import { flagshipCareers } from "../../src/apps/defs/flagship-careers";
 
 let failed = 0;
 let passed = 0;
@@ -169,6 +170,60 @@ async function main() {
   globalThis.fetch = realFetch;
   console.error = () => undefined;
   check("9b key hidden in logs", logged.some((l) => l.includes("key=[hidden]")) && !logged.some((l) => l.includes("gemini-key-1")), logged);
+
+  // 9c. LinkedIn "final": the skills come back as real arrays, each one whole (bug: a bracketed example was split at its comma).
+  const sample = (flagshipCareers["linkedin-profile-makeover"] as unknown as { upload: { sample: string } }).upload.sample;
+  const reply = `# LinkedIn Profile Makeover: Neha Kulkarni
+## Profile Score
+Strong payments focus.
+## Quick wins
+- Add a number to each bullet.
+## Headlines (5)
+1. Product Manager at Kiranpay Technologies | Payments & UPI
+2. Payments Product Manager | UPI AutoPay | SQL, A/B testing
+## About section
+I'm a product manager with 5 years in payments. I work with engineering, design and risk teams to ship features for small merchants.
+## Experience rewrites
+### Product Manager, Kiranpay Technologies, Pune (Apr 2022 – Present)
+- Led the UPI AutoPay launch for subscription merchants
+### Business Analyst, Ledgerline Analytics, Pune (Jul 2019 – Mar 2022)
+- Built SQL dashboards on merchant onboarding drop-offs
+## Skills
+### Verified Skills (from your profile — ready to add to LinkedIn)
+- UPI
+- Payments
+- SQL
+- A/B testing
+- Jira
+- JIRA
+### Learn, or add only if true
+- Data Analytics Tools (e.g, Tableau)
+- Kubernetes: Helpful for container orchestration, which complements your SQL experience
+`;
+  world = { gateway: [{ status: 200, body: { choices: [{ message: { content: reply } }] } }], gemini: [geminiNoQuota], signedIn: true };
+  calls = [];
+  const finalRes = await served.handler!(
+    new Request("https://fn.test/flagship-app", {
+      method: "POST",
+      headers: { Authorization: "Bearer user-token", "Content-Type": "application/json" },
+      body: JSON.stringify({
+        tool_id: "linkedin-profile-makeover",
+        action: "final",
+        request_id: "req-final",
+        inputs: { Goal: "Get hired", "Target role or audience": "Senior product manager roles in fintech" },
+        linkedin: { profile_text: sample, job_posts: ["Requirements\n• SQL\n• A/B testing\n• Product roadmaps"] },
+      }),
+    }),
+  );
+  const fin = await finalRes.json();
+  check("9c final -> 200", finalRes.status === 200, fin);
+  check("9d verifiedSkills and suggestedSkills are string arrays", Array.isArray(fin.verifiedSkills) && Array.isArray(fin.suggestedSkills) && [...fin.verifiedSkills, ...fin.suggestedSkills].every((x: unknown) => typeof x === "string"), fin);
+  check("9e a bracketed example stays whole (comma and 'e.g.,' fixed)", fin.suggestedSkills?.includes("Data Analytics Tools (e.g., Tableau)") && !fin.suggestedSkills.some((x: string) => /^Tableau\)$|\(e\.g$/.test(x)), fin.suggestedSkills);
+  check("9f note kept whole, not split at its comma", fin.suggestedSkills?.includes("Kubernetes") && !fin.suggestedSkills.some((x: string) => /^which complements|^Helpful for/.test(x)), fin.suggestedSkills);
+  check("9g most relevant skills first, Jira once", fin.verifiedSkills?.slice(0, 2).sort().join() === "A/B testing,SQL" && fin.verifiedSkills.filter((x: string) => /^jira$/i.test(x)).length === 1, fin.verifiedSkills);
+  check("9h report text has the same whole skill and the arrays match it", /- Data Analytics Tools \(e\.g\., Tableau\)/.test(fin.output) && !/^- Tableau\)/m.test(fin.output), fin.output?.slice(0, 200));
+  const finHeads = (fin.output.split(/^## Headlines.*$/m)[1] ?? "").split(/^## /m)[0].split("\n").filter((l: string) => /^\d\./.test(l));
+  check("9i five headlines, none a copy of the current one", finHeads.length === 5 && !finHeads.some((l: string) => /Payments & UPI$/.test(l) && /Product Manager at Kiranpay Technologies/.test(l)), finHeads);
 
   // 10. Pure helpers.
   check("10a reads Gemini retryDelay", readRefusal(429, null, JSON.stringify(geminiNoQuota.body)).retryAfter === 37);

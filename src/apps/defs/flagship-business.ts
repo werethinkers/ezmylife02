@@ -233,16 +233,15 @@ export const flagshipBusiness: Record<string, AppDef> = {
         "label": "Startup name",
         "type": "text",
         "required": true,
-        "placeholder": "e.g. KhetiMitra",
-        "half": true
+        "placeholder": "e.g. KhetiMitra"
       },
       {
         "key": "oneLiner",
         "label": "One line: what you do",
-        "type": "text",
+        "type": "textarea",
         "required": true,
         "placeholder": "e.g. Soil testing at the farm gate in 10 minutes",
-        "half": true
+        "rows": 2
       },
       {
         "key": "problem",
@@ -294,8 +293,7 @@ export const flagshipBusiness: Record<string, AppDef> = {
         "key": "ask",
         "label": "The ask",
         "type": "text",
-        "placeholder": "e.g. ₹2 crore seed for 18 months",
-        "half": true
+        "placeholder": "e.g. ₹2 crore seed for 18 months"
       },
       {
         "key": "audience",
@@ -326,7 +324,7 @@ export const flagshipBusiness: Record<string, AppDef> = {
       "audience": "Seed / Series A VCs"
     },
     "youGet": [
-      "12 slides: title, problem, solution, product, market, traction, business model, competition, go-to-market, team, financials, the ask",
+      "12 slides: title, problem, solution, product, market, traction, business model, competition, go-to-market, team, financials, the ask and contact",
       "Exact words for each slide, short enough to read in 3 seconds",
       "Speaker notes for each slide",
       "Chart and visual suggestion for each slide",

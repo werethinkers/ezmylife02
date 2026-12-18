@@ -892,3 +892,8 @@ body[data-ez-menu="open"] button[aria-label^="Get help"] {
 @keyframes tik-wave { 0%, 100% { transform: rotate(0deg); } 50% { transform: rotate(-18deg); } }
 @keyframes ez-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-12px); } }
 @keyframes ez-col { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(0, calc(-50% - 8px), 0); } }
+
+/* An opened step or panel on the LinkedIn Profile Makeover page slides and fades in (src/apps/flagship/LinkedInIntake.tsx). */
+@keyframes li-pin { from { opacity: 0; transform: translateY(-4px); } }
+.li-panel:not([hidden]) { animation: li-pin 0.2s ease-out; }
+@media (prefers-reduced-motion: reduce) { .li-panel:not([hidden]) { animation: none; } }

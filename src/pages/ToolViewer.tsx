@@ -1,5 +1,6 @@
 import { useParams, useNavigate, Navigate } from "react-router-dom";
-import { useEffect, useState, useCallback, useRef } from "react";
+import { useEffect, useLayoutEffect, useState, useCallback, useRef } from "react";
+import { createPortal } from "react-dom";
 import { tools, getToolUrl } from "@/data/tools";
 import { supabase } from "@/integrations/supabase/client";
 import { ModernHeader } from "@/components/modern/ModernHeader";
@@ -24,6 +25,8 @@ import { appInfo, goalOf } from "@/data/goals";
 import { appIntroOf } from "@/data/appKind";
 import { appSeoDescription, appSeoKeywords, appSeoTitle, sentence } from "@/lib/appSeo";
 import { AppAbout } from "@/components/tools/AppAbout";
+import { MoreCategoryApps } from "@/components/tools/MoreCategoryApps";
+import { LINKEDIN_APP } from "@/apps/flagship/linkedin";
 import { isDeveloperApp } from "@/lib/devApps";
 import DeveloperApp from "@/apps/hosted/DeveloperApp";
 import { STUDIO_IDS, studioTabOf } from "@/data/studios";
@@ -75,6 +78,20 @@ const ToolViewer = () => {
   const [catalogChecked, setCatalogChecked] = useState(false);
   const [redirecting, setRedirecting] = useState(false);
   const { dark } = useModernTheme();
+  // The running app is drawn into ONE persistent DOM node (via a portal) that is moved between the page and the
+  // full-screen frame. Moving the node never unmounts the app, so the form, the generated result and the active tab
+  // survive entering and leaving full screen. The frame itself is a portal on <body>: a `position: fixed` element
+  // inside the page cannot fill the screen, because the page-transition wrapper above it (`will-change: transform`)
+  // becomes its containing block and is only as tall as the page's in-flow content, which is nothing once the
+  // chrome is hidden: that was the blank cream "full screen".
+  const [appHost] = useState<HTMLDivElement | null>(() => {
+    if (typeof document === "undefined") return null;
+    const el = document.createElement("div");
+    el.style.display = "contents";
+    return el;
+  });
+  const pageSlotRef = useRef<HTMLDivElement>(null);
+  const fullscreenSlotRef = useRef<HTMLDivElement>(null);
 
   const tool = tools.find(t => t.toolId === toolId);
   const toolUrl = toolId ? getToolUrl(toolId) : null;
@@ -184,6 +201,8 @@ const ToolViewer = () => {
   // Handle escape key to exit fullscreen
   const handleKeyDown = useCallback((e: KeyboardEvent) => {
     if (e.key === "Escape" && isFullscreen) {
+      // Escape first closes whatever is open on top (the Save / Use in… menu, a dialog); only a bare Escape leaves full screen.
+      if (e.defaultPrevented || document.querySelector("[role='menu'], [role='listbox'], [role='alertdialog'], [role='dialog'][data-state='open']")) return;
       setIsFullscreen(false);
     }
   }, [isFullscreen]);
@@ -206,6 +225,12 @@ const ToolViewer = () => {
   const handleIframeLoad = () => setIsLoading(false);
   const handleIframeError = () => { setError("Failed to load tool"); setIsLoading(false); };
   const toggleFullscreen = () => setIsFullscreen(!isFullscreen);
+
+  // Puts the app's node in whichever slot is showing (runs before paint, so there is no flash).
+  useLayoutEffect(() => {
+    const slot = isFullscreen ? fullscreenSlotRef.current : pageSlotRef.current;
+    if (appHost && slot && appHost.parentElement !== slot) slot.appendChild(appHost);
+  });
 
   // Determine the iframe source
   const iframeSrc = uploadedToolUrl || toolUrl;
@@ -264,26 +289,29 @@ const ToolViewer = () => {
     );
   };
 
-  // Fullscreen mode
-  if (isFullscreen) {
-    return (
-      <div className="fixed inset-0 z-50 bg-background">
-        <div className="absolute top-0 left-0 right-0 z-30 h-14 bg-background border-b-2 border-ink flex items-center justify-between px-4">
-          <div className="flex min-w-0 items-center gap-3">
-            <Logo compact />
-            <span className="truncate text-sm font-bold text-foreground">{toolTitle}</span>
-          </div>
-          <Button onClick={toggleFullscreen} variant="ghost" size="sm" className="gap-2">
-            <Minimize2 className="h-4 w-4" />
-            <span className="hidden sm:inline">Exit full screen</span>
-          </Button>
+  // Full-screen frame: a bar with the name and "Exit full screen", and the app below it filling the rest.
+  const fullscreenFrame = (
+    <div
+      className={cn("fixed inset-0 z-50 flex flex-col bg-background text-foreground", refinedChrome && "ez-modern", refinedChrome && dark && "dark")}
+      role="dialog"
+      aria-modal="true"
+      aria-label={`${toolTitle}, full screen`}
+    >
+      <div className="z-30 flex h-14 shrink-0 items-center justify-between border-b-2 border-ink bg-background px-4">
+        <div className="flex min-w-0 items-center gap-3">
+          <Logo compact />
+          <span className="truncate text-sm font-bold text-foreground">{toolTitle}</span>
         </div>
-        <main id="main-content" className="pt-14 h-full overflow-auto">
-          {renderContent()}
-        </main>
+        <Button onClick={toggleFullscreen} variant="ghost" size="sm" className="gap-2">
+          <Minimize2 className="h-4 w-4" />
+          <span className="hidden sm:inline">Exit full screen</span>
+        </Button>
       </div>
-    );
-  }
+      <div className="min-h-0 flex-1 overflow-auto">
+        <div ref={fullscreenSlotRef} className={isNativeTool && !uploadedToolUrl ? "min-h-full pb-8" : "h-full min-h-[500px]"} />
+      </div>
+    </div>
+  );
 
   // Same words as the page written for search engines at build time (scripts/prerender-apps.mjs).
   const seoName = catalogInfo?.name || tool?.title || toolTitle;
@@ -315,8 +343,8 @@ const ToolViewer = () => {
         path={`/tool/${toolId}`}
         jsonLd={seoJsonLd}
       />
-      <div className={cn("ez-modern", dark && "dark")}><ModernHeader section={isStudioTool ? "studios" : undefined} /></div>
-      {refinedChrome ? (
+      {!isFullscreen && <div className={cn("ez-modern", dark && "dark")}><ModernHeader /></div>}
+      {isFullscreen ? null : refinedChrome ? (
         // The refined pages fold this into one editorial hero: a plain breadcrumb back-link and
         // lightweight utility pills, with no icon/title or progress bar — the app's own hero below
         // (icon, H1, eyebrow pill) already carries those, so nothing is said twice.
@@ -377,7 +405,7 @@ const ToolViewer = () => {
       {/* Older apps don't carry the shared app frame, so show what they do in plain words here.
           Refined-chrome native tools (e.g. tool-1) build their own version of this inside their
           own screen, so they're excluded here too even though they aren't an engine app. */}
-      {isNativeTool && !uploadedToolUrl && toolCategory && !hasEngineApp(toolId ?? "") && !refinedChrome && (
+      {!isFullscreen && isNativeTool && !uploadedToolUrl && toolCategory && !hasEngineApp(toolId ?? "") && !refinedChrome && (
         <div className="mx-auto w-full max-w-4xl px-4 pt-6">
           <GiveGet give={appInfo(toolCategory, toolId).give} get={appInfo(toolCategory, toolId).get} time={null} className={cn("max-w-2xl", SOFT_BTN)} />
         </div>
@@ -393,25 +421,34 @@ const ToolViewer = () => {
         </div>
       )}
 
-      <div className={`${isNativeTool && !uploadedToolUrl ? "min-h-[calc(100vh-7rem)] pb-24 md:pb-8" : "h-[calc(100vh-7rem)] min-h-[500px]"} ${isLoading ? "hidden" : ""}`}>
-        {renderContent()}
+      <div
+        className={cn(
+          isNativeTool && !uploadedToolUrl ? "min-h-[calc(100vh-7rem)] pb-24 md:pb-8" : "h-[calc(100vh-7rem)] min-h-[500px]",
+          (isLoading || isFullscreen) && "hidden",
+        )}
+      >
+        {/* The app itself is drawn into appHost (see above), which sits here, or in the full-screen frame. */}
+        <div ref={pageSlotRef} className={isNativeTool && !uploadedToolUrl ? undefined : "h-full"} />
       </div>
 
       {/* Engine apps and refined-chrome native tools list related apps inside their own frame;
           every other older app gets the generic suggestions strip. */}
-      {toolId && !isLoading && !hasEngineApp(toolId) && !refinedChrome && <NextApps toolId={toolId} />}
+      {!isFullscreen && toolId && !isLoading && !hasEngineApp(toolId) && !refinedChrome && <NextApps toolId={toolId} />}
 
-      {!hasEngineApp(toolId ?? "") && !refinedChrome && <ToolDemoPreview
+      {!isFullscreen && !hasEngineApp(toolId ?? "") && !refinedChrome && <ToolDemoPreview
         demoInput={catalogInfo?.demo_input}
         demoOutput={catalogInfo?.demo_output}
         toolName={toolTitle}
       />}
 
-      {toolId && !isHosted && seoCategory && !isLoading && <AppAbout toolId={toolId} name={seoName} description={seoIntro} category={seoCategory} wide={refinedChrome} />}
+      {!isFullscreen && toolId && !isHosted && seoCategory && !isLoading && (
+        <AppAbout toolId={toolId} name={seoName} description={seoIntro} category={seoCategory} wide={refinedChrome} accordion={toolId === LINKEDIN_APP} />
+      )}
+      {!isFullscreen && toolId === LINKEDIN_APP && seoCategory && !isLoading && <MoreCategoryApps toolId={toolId} category={seoCategory} />}
 
       </main>
 
-      {refinedChrome && !isLoading && (
+      {refinedChrome && !isLoading && !isFullscreen && (
         <>
           <ModernFooter />
           <SupportFab />
@@ -432,6 +469,9 @@ const ToolViewer = () => {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      {appHost ? createPortal(renderContent(), appHost) : null}
+      {isFullscreen && typeof document !== "undefined" ? createPortal(fullscreenFrame, document.body) : null}
     </div>
   );
 };

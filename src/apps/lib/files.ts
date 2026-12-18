@@ -130,6 +130,18 @@ export function markdownToHtml(md: string): string {
 }
 
 /** Markdown in WhatsApp's own formatting: *bold* headings, tables as one readable line per row. */
+/** Shortens a WhatsApp message to at most `max` characters without ever stopping mid-word: it ends at the last
+ *  whole line that fits (or the last whole word, for one very long line) and says so. */
+export function clipForWhatsApp(text: string, max = 3500): string {
+  if (text.length <= max) return text;
+  const note = "\n\n… (shortened — get the full text from the PDF or Word file)";
+  const room = max - note.length;
+  const head = text.slice(0, room);
+  // Keep the cut only if the next character really is a break; otherwise back up to the last break.
+  const breakAt = /\s/.test(text[room] ?? "") ? head.length : Math.max(head.lastIndexOf("\n"), head.lastIndexOf(" "));
+  return `${head.slice(0, breakAt > room * 0.5 ? breakAt : head.length).trimEnd()}${note}`;
+}
+
 export function forWhatsApp(md: string): string {
   const cell = (c: string) => c.replace(/\*\*/g, "").trim();
   const out: string[] = [];

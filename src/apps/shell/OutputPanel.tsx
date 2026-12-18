@@ -4,20 +4,15 @@ import { Archive, Check, Coins, Copy, Download, FileText, FileType2, Loader2, Ma
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+import { DropdownMenu, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { DarkMenuContent, DarkMenuItem, DarkMenuLabel, DarkMenuSeparator } from "./darkMenu";
 import { BilingualMarkdown } from "../output/bilingual";
 import { buildBrandAssetsZip } from "../output/assetPack";
 import { markdownToBlocks } from "../output/markdown";
 import { extractPalette } from "../output/palette";
 import { useToolsCatalog } from "@/hooks/useToolsCatalog";
-import { downloadText, downloadWord, forWhatsApp, markdownToPlainText } from "../lib/files";
+import { downloadText, downloadWord, clipForWhatsApp, forWhatsApp, markdownToPlainText } from "../lib/files";
+import { copyTextToClipboard } from "../lib/clipboard";
 import { useWorkspace } from "../lib/workspace";
 import { useOutputChoice } from "../output/choice";
 import { docFromText } from "../output/buildDoc";
@@ -119,10 +114,10 @@ export function OutputPanel({
     [offersPdf, pdfDoc, toolId, text, title, fileName, profile, pdfSubtitle],
   );
   const prepared = usePreparedPdf(doc);
-  const firstView = choice === "pdf" && offersPdf ? "pdf" : choice === "whatsapp" ? "whatsapp" : "text";
-  const [view, setView] = useState<"text" | "pdf" | "whatsapp">(firstView);
+  const firstView: ResultView = choice === "pdf" && offersPdf ? "pdf" : choice === "whatsapp" ? "whatsapp" : choice === "word" ? "word" : "text";
+  const [view, setView] = useState<ResultView>(firstView);
   useEffect(() => setView(firstView), [firstView]);
-  const waMessage = useMemo(() => whatsappText ?? forWhatsApp(text).slice(0, 3500), [whatsappText, text]);
+  const waMessage = useMemo(() => whatsappText ?? clipForWhatsApp(forWhatsApp(text), 3500), [whatsappText, text]);
   const showPdf = view === "pdf" && !editing;
   const savePdf = () => {
     if (prepared.state === "ready") void saveFile(prepared.pdf.blob, `${fileName}.pdf`, title);
@@ -130,12 +125,13 @@ export function OutputPanel({
     else toast.info("Your PDF is nearly ready — try again in a moment.");
   };
 
+  // The same safe copy the Copy buttons inside the result use: a synchronous hidden-textarea copy first, then the
+  // Clipboard API. Calling navigator.clipboard alone fails when the browser blocks it (no permission, not focused).
   const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(text);
+    if (await copyTextToClipboard(text)) {
       setCopied(true);
       setTimeout(() => setCopied(false), 1500);
-    } catch {
+    } else {
       toast.error("Copy failed — select the text and copy it manually.");
     }
   };
@@ -177,12 +173,8 @@ export function OutputPanel({
   };
   const shareWhatsApp = () => window.open(`https://wa.me/?text=${encodeURIComponent(waMessage)}`, "_blank", "noopener,noreferrer");
   const copyWhatsApp = async () => {
-    try {
-      await navigator.clipboard.writeText(waMessage);
-      toast.success("WhatsApp text copied.");
-    } catch {
-      toast.error("Copy failed — select the text and copy it manually.");
-    }
+    if (await copyTextToClipboard(waMessage)) toast.success("WhatsApp text copied.");
+    else toast.error("Copy failed — select the text and copy it manually.");
   };
 
   /** Opens the person's mail app with the result in the body, to the saved client if there is one. */
@@ -190,12 +182,8 @@ export function OutputPanel({
     const body = plainText(text);
     const long = body.length > MAILTO_BODY_LIMIT;
     if (long) {
-      try {
-        await navigator.clipboard.writeText(body);
-        toast.success("Full document copied — paste it into the email that just opened.");
-      } catch {
-        toast.info("This document is long, so the email may be cut short. Attach the Word file instead.");
-      }
+      if (await copyTextToClipboard(body)) toast.success("Full document copied — paste it into the email that just opened.");
+      else toast.info("This document is long, so the email may be cut short. Attach the Word file instead.");
     }
     const qs = new URLSearchParams({ subject: title, body: long ? `${body.slice(0, MAILTO_BODY_LIMIT)}\n\n…` : body });
     window.location.href = `mailto:${encodeURIComponent(to)}?${qs.toString().replace(/\+/g, "%20")}`;
@@ -272,16 +260,16 @@ export function OutputPanel({
                   <span>Save</span>
                 </Button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuItem onClick={() => void downloadWord(text, fileName, title)}>Word document (.docx)</DropdownMenuItem>
+              <DarkMenuContent align="end">
+                <DarkMenuItem onClick={() => void downloadWord(text, fileName, title)}>Word document (.docx)</DarkMenuItem>
                 {offersPdf && (
-                  <DropdownMenuItem onClick={savePdf}>
+                  <DarkMenuItem onClick={savePdf}>
                     <FileText className="mr-2 h-3.5 w-3.5" /> PDF document
-                  </DropdownMenuItem>
+                  </DarkMenuItem>
                 )}
-                <DropdownMenuItem onClick={() => downloadText(text, `${fileName}.md`, "text/markdown")}>Markdown (.md)</DropdownMenuItem>
-                <DropdownMenuItem onClick={() => downloadText(markdownToPlainText(text), `${fileName}.txt`)}>Plain text (.txt)</DropdownMenuItem>
-              </DropdownMenuContent>
+                <DarkMenuItem onClick={() => downloadText(text, `${fileName}.md`, "text/markdown")}>Markdown (.md)</DarkMenuItem>
+                <DarkMenuItem onClick={() => downloadText(markdownToPlainText(text), `${fileName}.txt`)}>Plain text (.txt)</DarkMenuItem>
+              </DarkMenuContent>
             </DropdownMenu>
             <Button
               size="sm"
@@ -301,16 +289,16 @@ export function OutputPanel({
                   <span>Email</span>
                 </Button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
+              <DarkMenuContent align="end">
                 {clientEmail && (
                   <>
-                    <DropdownMenuItem onClick={() => void email(clientEmail)}>Email to {clientEmail}</DropdownMenuItem>
-                    <DropdownMenuSeparator />
+                    <DarkMenuItem onClick={() => void email(clientEmail)}>Email to {clientEmail}</DarkMenuItem>
+                    <DarkMenuSeparator />
                   </>
                 )}
-                <DropdownMenuItem onClick={() => void email()}>Email in the message body</DropdownMenuItem>
-                <DropdownMenuItem onClick={() => void docxThenEmail()}>Download .docx &amp; open email</DropdownMenuItem>
-              </DropdownMenuContent>
+                <DarkMenuItem onClick={() => void email()}>Email in the message body</DarkMenuItem>
+                <DarkMenuItem onClick={() => void docxThenEmail()}>Download .docx &amp; open email</DarkMenuItem>
+              </DarkMenuContent>
             </DropdownMenu>
             {targets.length > 0 && (
               <DropdownMenu>
@@ -320,20 +308,20 @@ export function OutputPanel({
                     <span>Use in…</span>
                   </Button>
                 </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
-                  <DropdownMenuLabel className="text-xs">Open another app with this result</DropdownMenuLabel>
-                  <DropdownMenuSeparator />
+                <DarkMenuContent align="end">
+                  <DarkMenuLabel className="text-xs">Open another app with this result</DarkMenuLabel>
+                  <DarkMenuSeparator />
                   {targets.map((t) => (
-                    <DropdownMenuItem
+                    <DarkMenuItem
                       key={t.id}
                       onClick={() => {
                         openIn(t.id);
                       }}
                     >
                       {t.name}
-                    </DropdownMenuItem>
+                    </DarkMenuItem>
                   ))}
-                </DropdownMenuContent>
+                </DarkMenuContent>
               </DropdownMenu>
             )}
             {hasPalette && (
@@ -360,54 +348,54 @@ export function OutputPanel({
                 <span>More</span>
               </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="sm:hidden">
-              {choice === "word" && <DropdownMenuItem onClick={() => void downloadWord(text, fileName, title)}>Download as Word document</DropdownMenuItem>}
-              {editable && onEdit && <DropdownMenuItem onClick={() => setEditing((e) => !e)}>{editing ? "Done editing" : "Edit the result as text"}</DropdownMenuItem>}
-              <DropdownMenuSeparator />
-              <DropdownMenuLabel className="text-xs">Save as a file</DropdownMenuLabel>
-              <DropdownMenuItem onClick={() => void downloadWord(text, fileName, title)}>Word document (.docx)</DropdownMenuItem>
-              {offersPdf && <DropdownMenuItem onClick={savePdf}>PDF document</DropdownMenuItem>}
-              <DropdownMenuItem onClick={() => downloadText(text, `${fileName}.md`, "text/markdown")}>Markdown (.md)</DropdownMenuItem>
-              <DropdownMenuItem onClick={() => downloadText(markdownToPlainText(text), `${fileName}.txt`)}>Plain text (.txt)</DropdownMenuItem>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem onClick={whatsapp}>Share on WhatsApp</DropdownMenuItem>
-              <DropdownMenuSeparator />
-              <DropdownMenuLabel className="text-xs">Email</DropdownMenuLabel>
-              {clientEmail && <DropdownMenuItem onClick={() => void email(clientEmail)}>Email to {clientEmail}</DropdownMenuItem>}
-              <DropdownMenuItem onClick={() => void email()}>Email in the message body</DropdownMenuItem>
-              <DropdownMenuItem onClick={() => void docxThenEmail()}>Download .docx &amp; open email</DropdownMenuItem>
+            <DarkMenuContent align="end" className="sm:hidden">
+              {choice === "word" && <DarkMenuItem onClick={() => void downloadWord(text, fileName, title)}>Download as Word document</DarkMenuItem>}
+              {editable && onEdit && <DarkMenuItem onClick={() => setEditing((e) => !e)}>{editing ? "Done editing" : "Edit the result as text"}</DarkMenuItem>}
+              <DarkMenuSeparator />
+              <DarkMenuLabel className="text-xs">Save as a file</DarkMenuLabel>
+              <DarkMenuItem onClick={() => void downloadWord(text, fileName, title)}>Word document (.docx)</DarkMenuItem>
+              {offersPdf && <DarkMenuItem onClick={savePdf}>PDF document</DarkMenuItem>}
+              <DarkMenuItem onClick={() => downloadText(text, `${fileName}.md`, "text/markdown")}>Markdown (.md)</DarkMenuItem>
+              <DarkMenuItem onClick={() => downloadText(markdownToPlainText(text), `${fileName}.txt`)}>Plain text (.txt)</DarkMenuItem>
+              <DarkMenuSeparator />
+              <DarkMenuItem onClick={whatsapp}>Share on WhatsApp</DarkMenuItem>
+              <DarkMenuSeparator />
+              <DarkMenuLabel className="text-xs">Email</DarkMenuLabel>
+              {clientEmail && <DarkMenuItem onClick={() => void email(clientEmail)}>Email to {clientEmail}</DarkMenuItem>}
+              <DarkMenuItem onClick={() => void email()}>Email in the message body</DarkMenuItem>
+              <DarkMenuItem onClick={() => void docxThenEmail()}>Download .docx &amp; open email</DarkMenuItem>
               {targets.length > 0 && (
                 <>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuLabel className="text-xs">Use this result in</DropdownMenuLabel>
+                  <DarkMenuSeparator />
+                  <DarkMenuLabel className="text-xs">Use this result in</DarkMenuLabel>
                   {targets.map((t) => (
-                    <DropdownMenuItem
+                    <DarkMenuItem
                       key={t.id}
                       onClick={() => {
                         openIn(t.id);
                       }}
                     >
                       {t.name}
-                    </DropdownMenuItem>
+                    </DarkMenuItem>
                   ))}
                 </>
               )}
               {hasPalette && (
                 <>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem onClick={downloadAssets} disabled={packing}>
+                  <DarkMenuSeparator />
+                  <DarkMenuItem onClick={downloadAssets} disabled={packing}>
                     Download Brand Assets (.zip)
-                  </DropdownMenuItem>
+                  </DarkMenuItem>
                 </>
               )}
-            </DropdownMenuContent>
+            </DarkMenuContent>
           </DropdownMenu>
         </div>
       </div>
 
       {offersPdf && !editing && (
         <div className="flex gap-1 border-b-2 border-ink/10 px-4 pt-3 sm:px-6" role="tablist" aria-label="Show the result as">
-          {(["text", "pdf", "whatsapp"] as const).map((v) => (
+          {VIEWS.map((v) => (
             <button
               key={v}
               type="button"
@@ -419,7 +407,7 @@ export function OutputPanel({
                 view === v ? "border-ink bg-card" : "border-transparent text-muted-foreground hover:text-foreground",
               )}
             >
-              {v === "text" ? "Text" : v === "pdf" ? "PDF pages" : "WhatsApp"}
+              {VIEW_LABEL[v]}
             </button>
           ))}
         </div>
@@ -432,6 +420,8 @@ export function OutputPanel({
           <PdfView prepared={prepared} fileName={fileName} title={title} />
         ) : view === "whatsapp" && !editing ? (
           <WhatsAppPreview message={waMessage} onCopy={copyWhatsApp} onShare={shareWhatsApp} />
+        ) : view === "word" && !editing ? (
+          <WordView text={text} fileName={fileName} title={title} />
         ) : editing && onEdit ? (
           <SectionEditor text={text} onChange={onEdit} />
         ) : (
@@ -494,6 +484,42 @@ function waLine(line: string, key: number) {
       {parts.map((p, i) => (/^\*[^*]+\*$/.test(p) ? <strong key={i}>{p.slice(1, -1)}</strong> : p))}
       {"\n"}
     </span>
+  );
+}
+
+/** The four ways to read a result: the same four formats the form offers under "Open first as". */
+type ResultView = "text" | "pdf" | "word" | "whatsapp";
+const VIEWS: ResultView[] = ["text", "pdf", "word", "whatsapp"];
+const VIEW_LABEL: Record<ResultView, string> = { text: "Text", pdf: "PDF pages", word: "Word (.docx)", whatsapp: "WhatsApp" };
+
+/** The Word file as it will open: a formatted preview of the document and a download button. */
+function WordView({ text, fileName, title }: { text: string; fileName: string; title: string }) {
+  const [saving, setSaving] = useState(false);
+  const download = async () => {
+    setSaving(true);
+    try {
+      const saved = await downloadWord(text, fileName, title);
+      toast.success(`Saved ${saved}`);
+    } catch {
+      toast.error("The Word file could not be made. Try the PDF instead.");
+    } finally {
+      setSaving(false);
+    }
+  };
+  return (
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-xs font-semibold text-muted-foreground">
+          <FileType2 className="mr-1 inline h-3.5 w-3.5 align-[-2px]" aria-hidden /> {fileName}.docx · opens in Word, Google Docs and Pages
+        </p>
+        <Button className="min-h-[44px] gap-1.5" onClick={() => void download()} disabled={saving} aria-label="Download Word (.docx)">
+          {saving ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Download className="h-4 w-4" aria-hidden />} Download Word (.docx)
+        </Button>
+      </div>
+      <div className="rounded-xl border-2 border-ink/20 bg-card px-5 py-5 shadow-sm sm:px-8" aria-label="Preview of the Word file">
+        <BilingualMarkdown text={text} />
+      </div>
+    </div>
   );
 }
 

@@ -3,6 +3,7 @@
 // (../_shared/linkedin/finalize.ts), so the report and the app's "Check again" use the same code.
 import { chat, type ChatMessage } from "../_shared/llm.ts";
 import { IMPACT_LABELS, finalizeDeterministic, finalizeMakeover, type MakeoverSources } from "../_shared/linkedin/finalize.ts";
+import { draftSkills } from "../_shared/linkedin/profile.ts";
 
 export { LINKEDIN_APP, dateFacts } from "../_shared/linkedin/finalize.ts";
 
@@ -28,9 +29,18 @@ export function linkedinSources(linkedin: unknown, context: string, inputs: unkn
   };
 }
 
+/** The finished makeover and its skills as plain JSON arrays, so a caller never has to read them out of the text. */
+export interface LinkedinResult {
+  md: string;
+  /** Skills found in the person's own profile, most relevant to the target role first. */
+  verifiedSkills: string[];
+  /** Skills to learn, or add only if true. Names only; each one stays whole, including a bracketed example. */
+  suggestedSkills: string[];
+}
+
 /** The finished result after the fact-check pass, the skills check and the score. Never fails the paid run: if
  *  anything here throws, the deterministic steps alone are tried, and failing that the model's text is returned. */
-export async function linkedinFinal(draft: string, src: MakeoverSources, opts: { model?: string; images: string[] }): Promise<string> {
+export async function linkedinFinal(draft: string, src: MakeoverSources, opts: { model?: string; images: string[] }): Promise<LinkedinResult> {
   const started = Date.now();
   try {
     const done = await finalizeMakeover(draft, src, {
@@ -50,13 +60,15 @@ export async function linkedinFinal(draft: string, src: MakeoverSources, opts: {
         ms: Date.now() - started,
       }),
     );
-    return done.md;
+    return { md: done.md, verifiedSkills: done.verifiedSkills, suggestedSkills: done.suggestedSkills.map((s) => s.name) };
   } catch (e) {
     console.error("linkedin finalize failed, deterministic only:", e);
     try {
-      return finalizeDeterministic(draft, src).md;
+      const done = finalizeDeterministic(draft, src);
+      return { md: done.md, verifiedSkills: done.verifiedSkills, suggestedSkills: done.suggestedSkills.map((s) => s.name) };
     } catch {
-      return draft;
+      const skills = draftSkills(draft);
+      return { md: draft, verifiedSkills: skills.verified, suggestedSkills: skills.suggested };
     }
   }
 }

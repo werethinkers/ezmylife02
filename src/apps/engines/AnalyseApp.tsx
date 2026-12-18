@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useRef, useState } from "react";
+import { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { FileAudio, FileText, Image as ImageIcon, Loader2, RotateCcw, Sparkles } from "lucide-react";
 import { toast } from "sonner";
@@ -17,6 +17,10 @@ import type { AnalyseDef } from "../flagship/types";
 import { runFlagship } from "../flagship/api";
 import { FieldGrid, ResultView, YouGet, card, emptyValues, inputsOf, missingFields, moneyErrors } from "../flagship/parts";
 import { OutputChoice } from "../output/OutputChoice";
+import { FORMAT_TEXT, useOutputChoice } from "../output/choice";
+import { FieldInput } from "../shell/Fields";
+import { BeforeYouStart, ExampleCard, FormatCards, PillRadios, Step, WhatYouGet } from "../flagship/LinkedInIntake";
+import { FIRST_OPEN, formatStep, goalStep, numbersStep, openForExample, openMissing, postsStep, profileStep, readiness, type StepKey } from "../flagship/intakeSteps";
 import { useResults } from "../flagship/useResults";
 import { LINKEDIN_APP, linkedinPdfSubtitle, linkedinTitle } from "../flagship/linkedin";
 import type { HistoryItem } from "../shell/HistoryList";
@@ -116,6 +120,12 @@ export default function AnalyseApp({ toolId, def }: { toolId: string; def: Analy
   const [thinWarn, setThinWarn] = useState(false);
   const [thinOk, setThinOk] = useState(false);
   const formats = acceptedFormats(kinds);
+  // LinkedIn Profile Makeover's page: a stepped form (accordion) with a readiness rail beside it.
+  const LI = toolId === LINKEDIN_APP;
+  const [open, setOpen] = useState<Record<StepKey, boolean>>(FIRST_OPEN);
+  // A submit found a required step missing: those steps open and show what is needed.
+  const [flagged, setFlagged] = useState(false);
+  const [outputChoice] = useOutputChoice(toolId);
 
   const addFiles = async (files: FileList | null) => {
     if (!files) return;
@@ -350,10 +360,322 @@ export default function AnalyseApp({ toolId, def }: { toolId: string; def: Analy
     return { values: vals, text: text || undefined };
   };
 
+  const clearAll = () => {
+    setItems([]);
+    setPasted("");
+    setValues(emptyValues(def.fields));
+    r.reset();
+    setHandoff(null);
+    setUploadErrors([]);
+    setJobPosts(EMPTY_POSTS);
+    setResultParam(null);
+    setOpen(FIRST_OPEN);
+    setFlagged(false);
+  };
+
+  /** "Fill in an example": the goal, target and real numbers, and an example profile in the paste box; opens the steps they go in. */
+  const fillExample = () => {
+    if (def.sample) setValues((v) => ({ ...v, ...def.sample }));
+    if (def.upload.sample && kinds.includes("text")) setPasted(def.upload.sample);
+    setOpen((o) => openForExample(o));
+  };
+  const fillRef = useRef(fillExample);
+  fillRef.current = fillExample;
+  // The "Use this example in the form" button further down the page asks for the same thing.
+  useEffect(() => {
+    if (!LI) return;
+    const on = (e: Event) => {
+      if ((e as CustomEvent<{ toolId?: string }>).detail?.toolId !== toolId) return;
+      fillRef.current();
+      document.getElementById(`${toolId}-form`)?.scrollIntoView({ block: "start", behavior: "smooth" });
+    };
+    window.addEventListener("ez:fill-example", on);
+    return () => window.removeEventListener("ez:fill-example", on);
+  }, [LI, toolId]);
+
   const Icon = (k: Item["kind"]) => (k === "image" ? ImageIcon : k === "audio" ? FileAudio : FileText);
 
+  // ───── pieces of the form shared by the classic layout and the LinkedIn Profile Makeover's stepped one ─────
+  const hasProfile = hasInput;
+  const hasGoal = missingFields(def.fields, values).length === 0;
+  const goal = typeof values.goal === "string" ? values.goal : "";
+  const targetField = def.fields.find((f) => f.key === "target");
+  const goalField = def.fields.find((f) => f.key === "goal");
+  const filesControls = kinds.some((k) => k !== "text") && (
+    <>
+      <input ref={fileRef} type="file" multiple accept={accept} className="hidden" onChange={(e) => { void addFiles(e.target.files); e.target.value = ""; }} />
+      <AddFilesButton
+        onClick={() => fileRef.current?.click()}
+        hint={`${[kinds.includes("pdf") && "PDF or text", kinds.includes("photo") && "photos", kinds.includes("audio") && `a recording up to ${MAX_AUDIO_MB} MB`].filter(Boolean).join(", ")} · read in your browser`}
+        onDropFiles={LI ? (f) => void addFiles(f) : undefined}
+      />
+      <UploadErrors messages={uploadErrors} onDismiss={() => setUploadErrors([])} />
+    </>
+  );
+  const readingEl = reading && (
+    <div className="mt-3 space-y-1">
+      <p className="truncate text-xs">Reading {reading.name}…</p>
+      <Progress value={reading.pct} className="h-1.5" />
+    </div>
+  );
+  const chipsEl =
+    items.length > 0 &&
+    (LI ? (
+      <ul className="mt-4 flex flex-wrap gap-3">
+        {items.map((it, i) => (
+          <li key={`${it.name}-${i}`} className="inline-flex max-w-full items-center gap-2 rounded-full bg-[#C6EA5F] py-1 pl-4 pr-1 text-[16px] font-bold text-[#111111]">
+            {it.kind === "image" && it.data && <img src={it.data} alt="" className="h-7 w-7 rounded object-cover" />}
+            <span className="min-w-0 truncate" title={it.name}>
+              {it.name}
+            </span>
+            {!it.data ? <Loader2 className="h-4 w-4 shrink-0 animate-spin" aria-label="Reading" /> : it.note && <span className="shrink-0 font-medium text-[#2B2B2F]">{it.note}</span>}
+            <button
+              type="button"
+              onClick={() => setItems((x) => x.filter((_, j) => j !== i))}
+              aria-label={`Remove ${it.name}`}
+              className="min-h-11 shrink-0 rounded-full border border-[#111111]/40 bg-white/60 px-4 text-[15px] font-semibold text-[#111111] hover:bg-white focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-[#F472D0]"
+            >
+              Remove
+            </button>
+          </li>
+        ))}
+      </ul>
+    ) : (
+      <ul className="mt-3 space-y-1.5">
+        {items.map((it, i) => {
+          const I = Icon(it.kind);
+          return (
+            <FileChip
+              key={`${it.name}-${i}`}
+              name={it.name}
+              icon={it.kind === "image" && it.data ? <img src={it.data} alt="" className="h-7 w-7 rounded object-cover" /> : <I className="h-4 w-4" aria-hidden />}
+              note={it.note}
+              loading={!it.data}
+              onRemove={() => setItems((x) => x.filter((_, j) => j !== i))}
+            />
+          );
+        })}
+      </ul>
+    ));
+  const profileMissing = LI && flagged && !hasProfile;
+  const pasteEl = kinds.includes("text") && (
+    <div className={cn(LI ? "space-y-2" : "mt-3 space-y-1.5")}>
+      <label htmlFor={`${toolId}-paste`} className={cn("font-semibold", LI ? "block text-[17px]" : "text-sm")}>
+        {LI ? "Paste your profile text" : kinds.length > 1 ? "Or paste text" : "Paste the text"}
+      </label>
+      <Textarea
+        id={`${toolId}-paste`}
+        rows={LI ? 7 : 5}
+        value={pasted}
+        onChange={(e) => setPasted(e.target.value)}
+        placeholder="Paste here…"
+        aria-required={def.upload.required && !items.length ? true : undefined}
+        aria-invalid={profileMissing ? true : undefined}
+        className={cn(LI && "min-h-[170px] rounded-[14px] border-2 border-black/20 bg-white text-[17px] leading-relaxed dark:border-[#3A3A42] dark:bg-[#0E0E11]", profileMissing && "border-[#FF8A5B] dark:border-[#FF8A5B]")}
+      />
+      {profileMissing && (
+        <p role="alert" className="text-[17px] font-semibold text-[#B4350E] dark:text-[#FF9B7A]">
+          Add your profile first: upload a file or paste the text.
+        </p>
+      )}
+    </div>
+  );
+  const longDocEl = totalText > TEXT_BUDGET && <p className="mt-2 rounded-lg border-2 border-ink bg-sun px-2 py-1 text-xs font-semibold text-ink">Long documents: about the first {Math.round(TEXT_BUDGET / 1000)}k characters are read.</p>;
+  const thinWarnEl = thinWarn && (
+    <div role="alert" className="mt-5 rounded-xl border-2 border-[#92400E] bg-[#FEF3C7] p-3 text-sm text-[#78350F]">
+      <p className="font-bold">Your profile has very little detail.</p>
+      <p className="mt-1">
+        We found no About section and no work experience. The makeover only rewrites what you give it, so it won't write any experience for you
+        and the result will be short. Paste your full profile (or your LinkedIn PDF) for a much better makeover.
+      </p>
+      <div className="mt-2.5 flex flex-wrap gap-2">
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          onClick={() => {
+            setThinWarn(false);
+            // Step 1 may be closed: open it first, then go to the paste box once it is showing.
+            setOpen((o) => ({ ...o, s1: true }));
+            requestAnimationFrame(() => {
+              const box = document.getElementById(`${toolId}-paste`);
+              box?.scrollIntoView({ block: "center", behavior: "smooth" });
+              box?.focus();
+            });
+          }}
+        >
+          Add more detail
+        </Button>
+        <Button
+          type="button"
+          size="sm"
+          disabled={!!busy}
+          onClick={() => {
+            setThinOk(true);
+            setThinWarn(false);
+            // Run with the choice already made (state updates land after this click).
+            void runRef.current?.(undefined, true);
+          }}
+        >
+          Continue anyway · {def.credits} credits
+        </Button>
+      </div>
+    </div>
+  );
+  const resultEl = (
+    <ResultView
+      toolId={toolId}
+      def={def}
+      text={r.output}
+      title={appName}
+      fileName={`${def.fileName}-${slug(r.history.find((h) => h.id === r.activeId)?.title ?? appName)}`}
+      onRefine={(i) => void run(i)}
+      refining={busy === "refine"}
+      onEdit={r.edit}
+      handoffInput={handoffInput()}
+      sourceText={LI ? handoffInput()?.text : undefined}
+      scoreSource={LI ? scoreSource() : undefined}
+      jobPosts={jobPosts}
+      onJobPostsChange={LI ? setJobPosts : undefined}
+      resultId={r.activeId}
+      pdfSubtitle={LI ? linkedinPdfSubtitle(r.history.find((h) => h.id === r.activeId)?.inputs ?? values) : undefined}
+    />
+  );
+  const history = (
+    <HistoryList
+      items={r.history}
+      activeId={r.activeId}
+      onOpen={(h) => openSaved(h)}
+      onDelete={(id) => {
+        r.remove(id);
+        if (id === r.activeId) setResultParam(null);
+      }}
+    />
+  );
+
+  // What the job posts match, for the line under step 4 (the boxes work out the same thing again for their own display).
+  const postsMatch = useMemo(() => (LI && profileSourceText.trim() && jobPosts.some((p) => p.trim()) ? keywordMatch(jobPosts, profileSourceText) : null), [LI, jobPosts, profileSourceText]);
+  const toggle = (k: StepKey) => () => setOpen((o) => ({ ...o, [k]: !o[k] }));
+  const fileNames = [...new Set(items.filter((i) => i.data).map((i) => i.name.replace(/ p\d+$/, "")))];
+  const info = {
+    s1: profileStep(fileNames, pasted.trim().length),
+    s2: goalStep(goal, typeof values.target === "string" ? values.target : ""),
+    s3: numbersStep(def.optionalBlock?.keys.map((k) => (typeof values[k] === "string" ? (values[k] as string) : "")) ?? []),
+    s4: postsStep(jobPosts, postsMatch && !postsMatch.tooFew ? postsMatch.percent : null),
+    s5: formatStep(FORMAT_TEXT[outputChoice].label),
+  };
+  const ready = readiness(hasProfile, hasGoal);
+  const submitLinkedIn = () => {
+    if (!ready.ready) {
+      // Show what is missing right here: those steps open, the rows turn coral, the first one scrolls into view.
+      setFlagged(true);
+      setOpen((o) => openMissing(o, ready.missing));
+      requestAnimationFrame(() => document.getElementById(`${toolId}-${ready.missing[0]}`)?.scrollIntoView({ block: "center", behavior: "smooth" }));
+      return;
+    }
+    setFlagged(false);
+    void run();
+  };
+
   return (
-    <AppShell toolId={toolId} intro={def.intro} steps={def.steps} related={def.related} syncState={r.store.syncState} wide>
+    <AppShell toolId={toolId} intro={def.intro} steps={def.steps} related={def.related} syncState={r.store.syncState} wide makeoverHero={LI}>
+      {LI ? (
+        <>
+          <div className="flex flex-wrap items-start gap-8">
+            <div className="min-w-0 flex-[999_1_560px] space-y-4">
+              {handoff && <HandoffBanner fromName={handoff.fromName} stillNeeded={handoff.stillNeeded} onDismiss={() => setHandoff(null)} />}
+              <form
+                id={`${toolId}-form`}
+                className="space-y-4"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  submitLinkedIn();
+                }}
+              >
+                <ExampleCard onFill={fillExample} disabled={!!busy} />
+
+                <Step id={`${toolId}-s1`} n={1} title="Your LinkedIn profile" info={info.s1} open={open.s1} onToggle={toggle("s1")}>
+                  <p className="mb-4 text-[17px] text-black/75 dark:text-[#D4D4DC]">
+                    On LinkedIn, open your profile and choose <strong className="font-bold text-[#111111] dark:text-[#F4F4F7]">More → Save to PDF</strong>, then add the file here. Or paste your profile text or screenshots.
+                  </p>
+                  {filesControls}
+                  {readingEl}
+                  {chipsEl}
+                  <div className="my-6 flex items-center gap-4 text-[16px] text-black/70 dark:text-[#C9C9D2]" aria-hidden>
+                    <span className="h-px flex-1 bg-black/15 dark:bg-[#2A2A31]" />
+                    or paste text
+                    <span className="h-px flex-1 bg-black/15 dark:bg-[#2A2A31]" />
+                  </div>
+                  {pasteEl}
+                  {longDocEl}
+                </Step>
+
+                <Step id={`${toolId}-s2`} n={2} title="What you want from LinkedIn" info={info.s2} open={open.s2} onToggle={toggle("s2")}>
+                  {goalField && <PillRadios label="Goal" options={goalField.options ?? []} value={goal} onChange={(g) => setValues((v) => ({ ...v, goal: g }))} disabled={!!busy} />}
+                  {flagged && !hasGoal && (
+                    <p role="alert" className="mt-3 text-[17px] font-semibold text-[#B4350E] dark:text-[#FF9B7A]">
+                      Pick a goal so the rewrite speaks to the right reader.
+                    </p>
+                  )}
+                  {targetField && (
+                    <div className="mt-6">
+                      <FieldInput
+                        field={{ ...targetField, label: `${targetField.label} (optional)` }}
+                        idPrefix={toolId}
+                        value={values[targetField.key]}
+                        onChange={(x) => setValues((v) => ({ ...v, [targetField.key]: x }))}
+                        variant="soft"
+                      />
+                    </div>
+                  )}
+                </Step>
+
+                <Step id={`${toolId}-s3`} n={3} title={def.optionalBlock?.title.replace(/\s*\(.*$/, "") ?? "Add real numbers"} info={info.s3} open={open.s3} onToggle={toggle("s3")}>
+                  <p className="mb-5 text-[17px] text-black/75 dark:text-[#D4D4DC]">{def.optionalBlock?.hint}</p>
+                  <div className="space-y-5">
+                    {def.fields
+                      .filter((f) => blockKeys.has(f.key))
+                      .map((f) => (
+                        <FieldInput key={f.key} field={f} idPrefix={toolId} value={values[f.key]} onChange={(x) => setValues((v) => ({ ...v, [f.key]: x }))} variant="soft" />
+                      ))}
+                  </div>
+                </Step>
+
+                <Step id={`${toolId}-s4`} n={4} title="Compare with target job posts" info={info.s4} open={open.s4} onToggle={toggle("s4")}>
+                  <p className="mb-4 text-[17px] text-black/75 dark:text-[#D4D4DC]">Paste up to 3 job posts you are aiming for. This check is free and runs in your browser.</p>
+                  <JobPostMatch bare posts={jobPosts} onChange={setJobPosts} profileText={profileSourceText} profileLabel="Your profile" />
+                </Step>
+
+                <Step id={`${toolId}-s5`} n={5} title="Open first as" info={info.s5} open={open.s5} onToggle={toggle("s5")}>
+                  <FormatCards toolId={toolId} />
+                </Step>
+              </form>
+              {history}
+            </div>
+
+            <aside className="flex min-w-0 flex-[1_1_360px] flex-col gap-4 lg:sticky lg:top-24 lg:self-start">
+              <WhatYouGet items={def.youGet} working={busy === "final"} />
+              <BeforeYouStart
+                hasProfile={hasProfile}
+                hasGoal={hasGoal}
+                flagged={flagged}
+                ctaLabel={`${def.cta} · ${def.credits} credits`}
+                formId={`${toolId}-form`}
+                ready={ready.ready}
+                busy={!!busy || !!reading || hasBadAmounts}
+                working={busy === "final"}
+                onClear={clearAll}
+                clearDisabled={!!busy}
+                warning={thinWarnEl}
+              />
+            </aside>
+          </div>
+          {/* The finished report sits below, at full width: its Before | After view and tables need the room. */}
+          <div id={`${toolId}-output`} className="mt-8 min-w-0 scroll-mt-24">
+            {busy !== "final" && r.output ? resultEl : null}
+          </div>
+        </>
+      ) : (
       <div className="grid gap-5 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
         <div className="space-y-4">
           <form
@@ -374,55 +696,11 @@ export default function AnalyseApp({ toolId, def }: { toolId: string; def: Analy
               {def.upload.required && <span className="sr-only">(required)</span>}
             </StepLabel>
             <p className="-mt-2 mb-3 text-sm text-muted-foreground">{def.upload.hint}</p>
-            {kinds.some((k) => k !== "text") && (
-              <>
-                <input ref={fileRef} type="file" multiple accept={accept} className="hidden" onChange={(e) => { void addFiles(e.target.files); e.target.value = ""; }} />
-                <AddFilesButton
-                  onClick={() => fileRef.current?.click()}
-                  hint={`${[kinds.includes("pdf") && "PDF or text", kinds.includes("photo") && "photos", kinds.includes("audio") && `a recording up to ${MAX_AUDIO_MB} MB`].filter(Boolean).join(", ")} · read in your browser`}
-                />
-                <UploadErrors messages={uploadErrors} onDismiss={() => setUploadErrors([])} />
-              </>
-            )}
-            {reading && (
-              <div className="mt-3 space-y-1">
-                <p className="truncate text-xs">Reading {reading.name}…</p>
-                <Progress value={reading.pct} className="h-1.5" />
-              </div>
-            )}
-            {items.length > 0 && (
-              <ul className="mt-3 space-y-1.5">
-                {items.map((it, i) => {
-                  const I = Icon(it.kind);
-                  return (
-                    <FileChip
-                      key={`${it.name}-${i}`}
-                      name={it.name}
-                      icon={it.kind === "image" && it.data ? <img src={it.data} alt="" className="h-7 w-7 rounded object-cover" /> : <I className="h-4 w-4" aria-hidden />}
-                      note={it.note}
-                      loading={!it.data}
-                      onRemove={() => setItems((x) => x.filter((_, j) => j !== i))}
-                    />
-                  );
-                })}
-              </ul>
-            )}
-            {kinds.includes("text") && (
-              <div className="mt-3 space-y-1.5">
-                <label htmlFor={`${toolId}-paste`} className="text-sm font-semibold">
-                  {kinds.length > 1 ? "Or paste text" : "Paste the text"}
-                </label>
-                <Textarea
-                  id={`${toolId}-paste`}
-                  rows={5}
-                  value={pasted}
-                  onChange={(e) => setPasted(e.target.value)}
-                  placeholder="Paste here…"
-                  aria-required={def.upload.required && !items.length ? true : undefined}
-                />
-              </div>
-            )}
-            {totalText > TEXT_BUDGET && <p className="mt-2 rounded-lg border-2 border-ink bg-sun px-2 py-1 text-xs font-semibold text-ink">Long documents: about the first {Math.round(TEXT_BUDGET / 1000)}k characters are read.</p>}
+            {filesControls}
+            {readingEl}
+            {chipsEl}
+            {pasteEl}
+            {longDocEl}
             {mainFields.length > 0 && (
               <div className="mt-5 border-t-2 border-ink/10 pt-4">
                 {isTax ? (
@@ -452,7 +730,6 @@ export default function AnalyseApp({ toolId, def }: { toolId: string; def: Analy
                 </div>
               </Suspense>
             )}
-            {toolId === LINKEDIN_APP && <JobPostMatch className="mt-5" posts={jobPosts} onChange={setJobPosts} profileText={profileSourceText} profileLabel="Your profile" />}
             <OutputChoice toolId={toolId} className="mt-5" />
             {blockFields.length > 0 && def.optionalBlock && (
               <fieldset className="mt-5 rounded-xl border-2 border-dashed border-foreground/30 p-4">
@@ -461,79 +738,18 @@ export default function AnalyseApp({ toolId, def }: { toolId: string; def: Analy
                 <FieldGrid toolId={toolId} fields={blockFields} values={values} onChange={setValues} disabled={!!busy} errors={badAmounts} />
               </fieldset>
             )}
-            {thinWarn && (
-              <div role="alert" className="mt-5 rounded-xl border-2 border-[#92400E] bg-[#FEF3C7] p-3 text-sm text-[#78350F]">
-                <p className="font-bold">Your profile has very little detail.</p>
-                <p className="mt-1">
-                  We found no About section and no work experience. The makeover only rewrites what you give it, so it won't write any experience for you
-                  and the result will be short. Paste your full profile (or your LinkedIn PDF) for a much better makeover.
-                </p>
-                <div className="mt-2.5 flex flex-wrap gap-2">
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    onClick={() => {
-                      setThinWarn(false);
-                      const box = document.getElementById(`${toolId}-paste`);
-                      box?.scrollIntoView({ block: "center", behavior: "smooth" });
-                      box?.focus();
-                    }}
-                  >
-                    Add more detail
-                  </Button>
-                  <Button
-                    type="button"
-                    size="sm"
-                    disabled={!!busy}
-                    onClick={() => {
-                      setThinOk(true);
-                      setThinWarn(false);
-                      // Run with the choice already made (state updates land after this click).
-                      void runRef.current?.(undefined, true);
-                    }}
-                  >
-                    Continue anyway · {def.credits} credits
-                  </Button>
-                </div>
-              </div>
-            )}
             <div className="mt-5 flex flex-wrap items-center gap-2">
               <Button type="submit" className="gap-2" disabled={!!busy || !!reading || hasBadAmounts}>
                 {busy === "final" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
                 {def.cta} · {def.credits} credits
               </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                className="gap-1.5"
-                onClick={() => {
-                  setItems([]);
-                  setPasted("");
-                  setValues(emptyValues(def.fields));
-                  r.reset();
-                  setHandoff(null);
-                  setUploadErrors([]);
-                  setJobPosts(EMPTY_POSTS);
-                  setResultParam(null);
-                }}
-                disabled={!!busy}
-              >
+              <Button type="button" variant="ghost" size="sm" className="gap-1.5" onClick={clearAll} disabled={!!busy}>
                 <RotateCcw className="h-3.5 w-3.5" /> Clear
               </Button>
             </div>
             <p className="mt-2 text-xs text-muted-foreground">Files are read on your device and sent only to make this report. They are not stored. Pasted text is saved with the result in Recent, so you can reopen it.</p>
           </form>
-          <HistoryList
-            items={r.history}
-            activeId={r.activeId}
-            onOpen={(h) => openSaved(h)}
-            onDelete={(id) => {
-              r.remove(id);
-              if (id === r.activeId) setResultParam(null);
-            }}
-          />
+          {history}
         </div>
         <div id={`${toolId}-output`} className="min-w-0 scroll-mt-24">
           {busy === "final" || !r.output ? (
@@ -546,26 +762,11 @@ export default function AnalyseApp({ toolId, def }: { toolId: string; def: Analy
               <YouGet items={def.youGet} working={busy === "final"} title={isTax ? `What the ${def.credits}-credit report adds` : undefined} />
             </div>
           ) : (
-            <ResultView
-              toolId={toolId}
-              def={def}
-              text={r.output}
-              title={appName}
-              fileName={`${def.fileName}-${slug(r.history.find((h) => h.id === r.activeId)?.title ?? appName)}`}
-              onRefine={(i) => void run(i)}
-              refining={busy === "refine"}
-              onEdit={r.edit}
-              handoffInput={handoffInput()}
-              sourceText={toolId === LINKEDIN_APP ? handoffInput()?.text : undefined}
-              scoreSource={toolId === LINKEDIN_APP ? scoreSource() : undefined}
-              jobPosts={jobPosts}
-              onJobPostsChange={toolId === LINKEDIN_APP ? setJobPosts : undefined}
-              resultId={r.activeId}
-              pdfSubtitle={toolId === LINKEDIN_APP ? linkedinPdfSubtitle(r.history.find((h) => h.id === r.activeId)?.inputs ?? values) : undefined}
-            />
+            resultEl
           )}
         </div>
       </div>
+      )}
     </AppShell>
   );
 }

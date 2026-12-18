@@ -18,6 +18,7 @@ import { LogoConcepts, type LogoState } from "../output/logoConcepts";
 import { SectionRegen } from "../output/sectionRegen";
 import { ScoreCard } from "../output/ScoreCard";
 import { LINKEDIN_APP, linkedinWhatsApp } from "./linkedin";
+import { PITCH_DECK_APP, pitchDeckWhatsApp } from "../../../supabase/functions/_shared/pitchDeck";
 import { LinkedInChecklist, LinkedInWorkbench } from "./LinkedInWorkbench";
 import { LinkedInScore } from "./LinkedInScore";
 import { JobPostMatch } from "./JobPostMatch";
@@ -382,19 +383,24 @@ export function ResultView({
   // The tax planner's WhatsApp message is a short summary read from the report's calculated sections;
   // the LinkedIn makeover's is its score, best headline and top quick wins (the full report is far too long for a chat).
   const [waSummary, setWaSummary] = useState<string | undefined>();
+  // The impact answers count as the person's own facts, as on the server.
+  const impactAnswers = ["built", "scale", "result"].map((k) => handoffInput?.values?.[k] ?? "").filter(Boolean);
+  const factsKey = impactAnswers.join("\n");
+  const postsKey = (jobPosts ?? []).join("\u0001");
   useEffect(() => {
-    if (toolId === LINKEDIN_APP) return setWaSummary(linkedinWhatsApp(text) ?? undefined);
+    if (toolId === LINKEDIN_APP) return setWaSummary(linkedinWhatsApp(text, { originalText: scoreSource, jobPosts: jobPosts ?? [], facts: factsKey }) ?? undefined);
+    // The pitch deck's is a digest (one-liner, key numbers, one line per slide, top investor questions), not the first 3,500 characters.
+    if (toolId === PITCH_DECK_APP) return setWaSummary(pitchDeckWhatsApp(text) ?? undefined);
     if (toolId !== "income-tax-regime-planner") return setWaSummary(undefined);
     let live = true;
     void import("../../../supabase/functions/_shared/taxEngine").then((m) => live && setWaSummary(m.taxWhatsAppSummary(text) ?? undefined));
     return () => {
       live = false;
     };
-  }, [toolId, text]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [toolId, text, scoreSource, postsKey, factsKey]);
   const selectedLogo = logoState?.slots[logoState.selected];
   // The rewritten draft as profile text, for the job-post keyword match (Suggested Additions are not counted).
-  // The impact answers count as the person's own facts, as on the server.
-  const impactAnswers = ["built", "scale", "result"].map((k) => handoffInput?.values?.[k] ?? "").filter(Boolean);
   const draftText = useMemo(() => (toolId === LINKEDIN_APP ? partsText(partsFromDraft(text)) : ""), [toolId, text]);
   // Honest: a draft keyword counts only if the original has it too, and never one of its suggested skills.
   const draftMatchOptions = useMemo(

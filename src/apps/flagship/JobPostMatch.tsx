@@ -22,6 +22,7 @@ export function JobPostMatch({
   profileLabel,
   matchOptions,
   className,
+  bare,
 }: {
   posts: string[];
   onChange: (posts: string[]) => void;
@@ -34,10 +35,13 @@ export function JobPostMatch({
   /** E.g. a rewritten draft: count a keyword only if the original has it too, never the suggested skills. */
   matchOptions?: MatchOptions;
   className?: string;
+  /** Just the boxes and the match, always open, with no frame or heading of its own (for a panel that has them). */
+  bare?: boolean;
 }) {
   const id = useId();
   const filled = posts.filter((p) => p.trim()).length;
-  const [open, setOpen] = useState(filled > 0);
+  const [openState, setOpen] = useState(filled > 0);
+  const open = bare || openState;
   const [added, setAdded] = useState(1);
   // Boxes shown: at least every filled post (e.g. 3 restored from a saved result), or as many as were added.
   const lastFilled = posts.reduce((n, p, i) => (p.trim() ? i + 1 : n), 0);
@@ -51,7 +55,8 @@ export function JobPostMatch({
   };
 
   return (
-    <div className={cn("rounded-xl border-2 border-foreground/25", className)}>
+    <div className={cn(!bare && "rounded-xl border-2 border-foreground/25", className)}>
+      {!bare && (
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
@@ -68,9 +73,10 @@ export function JobPostMatch({
         </span>
         <ChevronDown className={cn("h-4 w-4 shrink-0 transition-transform", open && "rotate-180")} aria-hidden />
       </button>
+      )}
 
       {open && (
-        <div id={`${id}-body`} className="space-y-3 border-t-2 border-foreground/10 px-4 pb-4 pt-3">
+        <div id={`${id}-body`} className={cn("space-y-3", !bare && "border-t-2 border-foreground/10 px-4 pb-4 pt-3")}>
           {Array.from({ length: shown }, (_, i) => (
             <div key={i} className="space-y-1">
               <div className="flex items-center justify-between gap-2">

@@ -4,7 +4,7 @@
  * Headline, About and each Experience role — so the result view can show Before | After, a Copy button
  * and LinkedIn's own character limits for each (see ./LinkedInWorkbench.tsx).
  */
-import { items, looksLikeName, markdownToPlainText, section } from "./text.ts";
+import { items, looksLikeName, markdownToPlainText, section, splitOutsideParens, tidySkillName } from "./text.ts";
 
 /** LinkedIn's limits, in characters (spaces included). */
 export const LIMITS = { headline: 220, about: 2600, role: 2000 } as const;
@@ -244,12 +244,12 @@ export function profileDetail(text: string): { hasAbout: boolean; roles: number;
   return { hasAbout, roles, hasExperience, thin: !!text.trim() && !hasAbout && !hasExperience };
 }
 
-/** "Python, SQL • Excel" / one per line → ["Python", "SQL", "Excel"]. */
+/** "Python, SQL • Excel" / one per line → ["Python", "SQL", "Excel"]. Brackets stay whole ("Tools (e.g., Tableau, SQL)")
+ *  and are then taken off the name. */
 export const splitSkills = (text: string) => [
   ...new Set(
-    text
-      .split(/[\n,;•·|]+/)
-      .map((s) => s.replace(/^\s*[-*]\s+/, "").replace(/\(.*?\)/g, "").replace(/\*\*/g, "").trim())
+    splitOutsideParens(text)
+      .map((s) => s.replace(/^\s*[-*]\s+/, "").replace(/\(.*?\)/g, "").replace(/\*\*/g, "").replace(/\s+/g, " ").trim())
       .filter((s) => s.length >= 2 && s.length <= 40),
   ),
 ];
@@ -325,15 +325,19 @@ export function skillLineText(raw: string): string | null {
   return l;
 }
 
-/** A real skill name: one to five words, not a sentence, not an instruction or label. */
+/** A real skill name: one to five words (a bracketed example such as "(e.g., Tableau)" doesn't count), not a sentence,
+ *  not an instruction or label. */
 export function isSkillName(name: string): boolean {
   const n = name.trim();
-  if (n.length < 1 || n.length > 40 || !/^[\p{L}\p{N}.#+]/u.test(n)) return false;
-  const words = n.split(/\s+/);
-  if (words.length > 5) return false;
-  if (/[!?]|\.\s/.test(n)) return false; // a sentence, not a name ("Node.js" and ".NET" pass)
-  return !/^(?:notes?|tips?|important|remember|disclaimer|please|add|learn|only|these|this|your|you|none|nothing|the|a|an)$/i.test(words[0]);
+  const base = n.replace(/\s*[([][^)\]]*[)\]]/g, " ").replace(/\s+/g, " ").trim();
+  if (base.length < 1 || base.length > 40 || n.length > 70 || !/^[\p{L}\p{N}.#+]/u.test(n)) return false;
+  if (base.split(/\s+/).length > 5) return false;
+  if (/[!?]|\.\s/.test(base)) return false; // a sentence, not a name ("Node.js" and ".NET" pass)
+  return !/^(?:notes?|tips?|important|remember|disclaimer|please|add|learn|only|these|this|your|you|none|nothing|the|a|an)$/i.test(base.split(/\s+/)[0]);
 }
+
+/** A skill name without its bracketed example: "Data Analytics Tools (e.g., Tableau)" → "Data Analytics Tools". */
+export const baseSkillName = (name: string) => name.replace(/\s*[([][^)\]]*[)\]]/g, " ").replace(/\s+/g, " ").trim();
 
 /** Words that start a description, never a skill name ("which complements…", "Helpful for…"). */
 const NOTE_START = /^(?:which|that|and|or|but|helpful|useful|needed|asked|required|requested|common|popular|great|good|important|for|to|it|this|as|so|because|since|often|used|in)\b/i;
@@ -347,7 +351,7 @@ export function skillLineParts(line: string): { names: string[]; note?: string }
   let l = line.trim();
   const colon = l.match(/^([^:]{1,40}):\s+(.+)$/);
   if (colon) {
-    const list = colon[2].split(/\s*[,;|•·]\s*/).map((x) => x.trim()).filter(Boolean);
+    const list = splitOutsideParens(colon[2], ",;|•·");
     const isList = list.length >= 2 && list.every((x) => x.split(/\s+/).length <= 3 && !NOTE_START.test(x));
     if (isList) l = colon[2];
     else return { names: splitNames(colon[1]), note: colon[2].trim() || undefined };
@@ -360,10 +364,10 @@ export function skillLineParts(line: string): { names: string[]; note?: string }
   return { names: splitNames(l) };
 }
 
+/** Names in a skills line, split only on commas outside brackets; a bracketed example stays with its name. */
 const splitNames = (head: string) =>
-  head
-    .split(/\s*[,;|•·]\s*/)
-    .map((n) => n.replace(/\s*\((?:mentioned|in|asked)\b.*?\)/gi, "").replace(/[.]+$/, "").trim())
+  splitOutsideParens(head, ",;|•·")
+    .map((n) => tidySkillName(n.replace(/\s*\((?:mentioned|in|asked)\b.*?\)/gi, "").replace(/[.]+$/, "")))
     .filter((n) => n && !NOTE_START.test(n));
 
 const skillNames = (text: string) =>
@@ -373,7 +377,7 @@ const skillNames = (text: string) =>
         .split("\n")
         .map((l) => skillLineText(l) ?? "")
         .flatMap((l) => (l ? skillLineParts(l).names : []))
-        .map((n) => n.replace(/\(.*?\)/g, "").trim())
+        .map((n) => baseSkillName(n))
         .filter((n) => n.length >= 2 && n.length <= 40),
     ),
   ].filter(isSkillName);
