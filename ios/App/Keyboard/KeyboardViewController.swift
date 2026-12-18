@@ -2853,6 +2853,13 @@ final class KeyButton: UIButton {
             layer.shadowPath = UIBezierPath(roundedRect: bounds, cornerRadius: layer.cornerRadius).cgPath
         }
     }
+
+    // Apple's own keyboard keys are tappable well past their drawn edges -- the gaps between
+    // keys still belong to whichever key is closest. Without this, a tap that lands in the gap
+    // (easiest to do at the row edges and corners: "a", shift, backspace, "p") hits nothing.
+    override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
+        bounds.insetBy(dx: -5, dy: -6).contains(point)
+    }
 }
 
 final class ChipButton: UIButton {
