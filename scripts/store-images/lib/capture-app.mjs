@@ -40,8 +40,12 @@ export async function captureApp(base, item, dir) {
   mkdirSync(dir, { recursive: true });
   const got = {};
   // 1. what it does (promo page)
-  let p = await openPage(item.route.startsWith("/tool/") ? `/promo/${item.id}` : item.route);
+  // The app's promo page when it has one (apps with their own page have one too), else the app itself.
+  let p = await openPage(`/promo/${item.id}`);
   await settle(p);
+  const hasPromo = await p.evaluate(() => /See what it does/i.test(document.body.innerText));
+  if (!hasPromo) { await p.close(); p = await openPage(item.route); await settle(p); }
+  got.promo = hasPromo ? 1 : 0;
   await p.screenshot({ path: join(dir, "hero.png") }); got.hero = 1;
   const gg = await p.evaluate(() => {
     const own = (el) => [...el.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join("").trim();
@@ -63,22 +67,31 @@ export async function captureApp(base, item, dir) {
   if (await clickText(p, /^(Fill in an example|Load sample data|Try an example|Use sample|Use an example|Load example|Try with sample)/)) { got.example = 1; await wait(2500); }
   await p.keyboard.press("Escape").catch(() => {});
   m = await measure(p); got.m = m;
-  await at(p, (m.firstInput ?? 260) - 230, join(dir, "work.png")); got.work = 1;
+  // Apps that open with a sign-in screen: show what the promo page says instead of the sign-in.
+  const gated = m.n === 0 && (await p.evaluate(() => /Sign up free|Welcome back|Sign in to use/i.test(document.body.innerText.slice(0, 4000))));
+  if (gated && hasPromo) {
+    await p.close();
+    p = await openPage(`/promo/${item.id}`);
+    await settle(p);
+    const y = await p.evaluate(() => { const e = [...document.querySelectorAll("h2,h3,p,span,div")].find((x) => x.children.length < 3 && /^About this (app|studio)/i.test(x.textContent.trim())); return e ? e.getBoundingClientRect().top + window.scrollY : null; });
+    await at(p, (y ?? 900) - 100, join(dir, "work.png")); got.work = "promo"; got.gated = 1;
+    m = { ...m, ctrl: null, res: null, n: 0 };
+  } else { await at(p, (m.firstInput ?? 260) - 230, join(dir, "work.png")); got.work = 1; }
   if (m.res != null) { await at(p, m.res - 140, join(dir, "result.png")); got.result = "app"; }
   if (m.ctrl != null && Math.abs(m.ctrl - (m.firstInput ?? 0)) > 350 && (m.res == null || Math.abs(m.ctrl - m.res) > 300)) { await at(p, m.ctrl - 260, join(dir, "controls.png")); got.controls = "options"; }
   else if (m.n > 6) { await at(p, (m.firstInput ?? 0) + 560, join(dir, "controls.png")); got.controls = "more"; }
   // A worked example the app keeps under "See an example".
-  if (!got.result && (await clickText(p, /^See an example/))) {
+  if (!got.result && !got.gated && (await clickText(p, /^See an example/))) {
     await wait(1200);
     const y = await p.evaluate(() => { const e = [...document.querySelectorAll("button,summary")].find((x) => /^See an example/i.test(x.textContent.trim())); return e ? e.getBoundingClientRect().top + window.scrollY : null; });
     if (y != null) { await at(p, y - 120, join(dir, "result.png")); got.result = "example"; }
   }
   // Studios and step-by-step apps: the next step.
-  if (!got.controls && (await clickText(p, /^Next\b/))) {
+  if (!got.controls && !got.gated && (await clickText(p, /^Next\b/))) {
     await wait(1200); m = await measure(p);
     await at(p, (m.firstInput ?? 260) - 300, join(dir, "controls.png")); got.controls = "step2";
   }
-  if (!got.result && m.get != null) { await at(p, m.get - 120, join(dir, "result.png")); got.result = "whatyouget"; }
+  if (!got.result && !got.gated && m.get != null) { await at(p, m.get - 120, join(dir, "result.png")); got.result = "whatyouget"; }
   await p.close();
   if (!got.result) {
     // What the promo page shows under "Preview & sample outputs" / "What you get".
@@ -88,8 +101,16 @@ export async function captureApp(base, item, dir) {
     if (y != null) { await at(p, y - 100, join(dir, "result.png")); got.result = "promo"; }
     await p.close();
   }
+  // Little else to show: one more screen further down the app.
+  if (!got.result && !got.controls && !got.how && !got.gated) {
+    p = await openPage(item.route, { paid: item.id });
+    await settle(p);
+    const h = await p.evaluate(() => document.documentElement.scrollHeight);
+    if (h > 1500) { await at(p, Math.min(1400, h - 844), join(dir, "more.png")); got.more = 1; }
+    await p.close();
+  }
   // 5. on a laptop
-  p = await openPage(item.route, { width: 1440, height: 900, scale: 1, paid: item.id });
+  p = await openPage(got.gated ? `/promo/${item.id}` : item.route, { width: 1440, height: 900, scale: 1, paid: item.id });
   await settle(p);
   if (got.example) { await clickText(p, /^Fill in an example/); await wait(1500); await p.evaluate(() => window.scrollTo(0, 0)); await wait(300); }
   await p.screenshot({ path: join(dir, "desk.png") }); got.desk = 1;

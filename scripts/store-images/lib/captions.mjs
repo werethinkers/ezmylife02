@@ -19,12 +19,14 @@ export function appCaptions(item, got) {
     : got.example
       ? { h: pick(["Start from a ready example", "Fill it in, or try an example", "Your details, filled in fast"], item.id), s: give ? `You give: ${give}` : "Type your details once and reuse them" }
       : { h: pick(["Add your details", "Fill in a few details", "Just the details it needs"], item.id), s: give ? `You give: ${give}` : "Type your details once and reuse them" };
+  if (got.work === "promo") c.work = { h: pick(["See what it does", "Everything it does, explained"], item.id), s: shortSub(item.summary) };
   c.result = got.result === "app"
     ? { h: pick(["Your result, right here", "See the answer instantly", "Ready to use in seconds"], item.id, 2), s: get ? `You get ${get}` : shortSub(item.summary) }
     : { h: studio ? "Take the finished result" : pick(["See what you get", "A finished result, not a draft", "Know what comes out"], item.id, 2), s: get ? `You get ${get}` : shortSub(item.summary) };
   c.controls = got.controls === "step2"
     ? { h: "Step by step, in order", s: "Each part is built in turn so nothing is missed" }
     : { h: pick(["Set it up your way", "Every option in one place", "Change any detail in a tap"], item.id, 3), s: got.controls === "options" ? "Pick styles, sizes and settings that suit you" : "Add rows, edit fields and fine-tune the details" };
+  c.more = { h: pick(["Everything in one place", "More of what it does"], item.id, 6), s: shortSub(item.summary) };
   c.how = { h: pick(["Three simple steps", "Simple from start to finish"], item.id, 4), s: "Open it, fill it in and get your result" };
   c.desk = { h: pick(["Works on phone and laptop", "Same app on every screen", "Use it anywhere"], item.id, 5), s: "Opens in your browser. Nothing to install." };
   for (const k in c) c[k].h = cap(c[k].h);

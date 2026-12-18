@@ -22,6 +22,7 @@ export async function composeApp(item, dir, got) {
   if (has("result")) plan.push("result");
   if (has("controls")) plan.push("controls");
   if (plan.length < 4 && has("how")) plan.push("how");
+  if (plan.length < 4 && has("more")) plan.push("more");
   const files = [];
   for (const key of plan) files.push(await render(item, files.length + 1, { theme, brand, headline: c[key].h, sub: c[key].s, screen: join(dir, `${key}.png`) }));
   files.push(await render(item, files.length + 1, { theme, brand, layout: "both", headline: c.desk.h, sub: c.desk.s, screen: join(dir, "hero.png"), desktop: join(dir, "desk.png") }));
