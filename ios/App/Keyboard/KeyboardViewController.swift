@@ -2879,6 +2879,16 @@ final class ChipButton: UIButton {
         UIDevice.current.playInputClick()
         handler?()
     }
+
+    // Without an explicit shadowPath, Core Animation re-rasterizes each chip's shadow shape on
+    // every layout pass. The "/" picker rebuilds its whole row of chips on every keystroke, so this
+    // one is worth caching the same way KeyButton already does for the keys themselves.
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        if bounds.width > 0, layer.shadowPath?.boundingBox.size != bounds.size {
+            layer.shadowPath = UIBezierPath(roundedRect: bounds, cornerRadius: layer.cornerRadius).cgPath
+        }
+    }
 }
 
 /// Lets the keys make the standard keyboard click (when Keyboard Clicks is on in Settings).
