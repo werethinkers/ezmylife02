@@ -29,6 +29,8 @@ export interface Handoff {
   /** What the result was made from, so the next app can fill its own form (see ./handoffPrefill.ts):
    *  the source app's form values and the text the person pasted (e.g. their LinkedIn profile). */
   input?: { values?: Record<string, string>; text?: string };
+  /** From the Pitch Deck Builder: the finished deck, slide by slide, with the answers it was made from (see ../pitchdeck/handoffMap.ts). */
+  deck?: import("../pitchdeck/handoffMap").DeckHandoff;
 }
 
 const KEY = "ez.handoff";

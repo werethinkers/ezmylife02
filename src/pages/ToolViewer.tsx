@@ -302,7 +302,7 @@ const ToolViewer = () => {
           <Logo compact />
           <span className="truncate text-sm font-bold text-foreground">{toolTitle}</span>
         </div>
-        <Button onClick={toggleFullscreen} variant="ghost" size="sm" className="gap-2">
+        <Button onClick={toggleFullscreen} variant="ghost" size="sm" className="gap-2" aria-label="Exit full screen">
           <Minimize2 className="h-4 w-4" />
           <span className="hidden sm:inline">Exit full screen</span>
         </Button>
@@ -360,7 +360,7 @@ const ToolViewer = () => {
             </button>
             <div className="flex items-center gap-2">
               {toolId && <BulkButton toolId={toolId} className={PILL_BTN} />}
-              <Button onClick={toggleFullscreen} variant="outline" size="sm" className={cn("h-auto", PILL_BTN)}>
+              <Button onClick={toggleFullscreen} variant="outline" size="sm" aria-label="Full screen" className={cn("h-auto", PILL_BTN)}>
                 <Maximize2 className="h-3.5 w-3.5" />
                 <span className="hidden sm:inline">Full screen</span>
               </Button>
@@ -389,7 +389,7 @@ const ToolViewer = () => {
             </div>
             <div className="flex items-center gap-2">
               {toolId && <BulkButton toolId={toolId} className={SOFT_BTN} />}
-              <Button onClick={toggleFullscreen} variant="outline" size="sm" className={cn("h-9", SOFT_BTN)}>
+              <Button onClick={toggleFullscreen} variant="outline" size="sm" aria-label="Full screen" className={cn("h-9", SOFT_BTN)}>
                 <Maximize2 className="h-3.5 w-3.5" />
                 <span className="hidden text-xs sm:inline">Full screen</span>
               </Button>

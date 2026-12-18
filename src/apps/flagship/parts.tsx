@@ -18,6 +18,7 @@ import { LogoConcepts, type LogoState } from "../output/logoConcepts";
 import { SectionRegen } from "../output/sectionRegen";
 import { ScoreCard } from "../output/ScoreCard";
 import { LINKEDIN_APP, linkedinWhatsApp } from "./linkedin";
+import type { DeckContext } from "../pitchdeck/deck";
 import { PITCH_DECK_APP, pitchDeckWhatsApp } from "../../../supabase/functions/_shared/pitchDeck";
 import { LinkedInChecklist, LinkedInWorkbench } from "./LinkedInWorkbench";
 import { LinkedInScore } from "./LinkedInScore";
@@ -342,6 +343,7 @@ export function ResultView({
   scoreSource,
   jobPosts,
   onJobPostsChange,
+  deck,
 }: {
   toolId: string;
   def: FlagshipDef;
@@ -377,6 +379,8 @@ export function ResultView({
   /** LinkedIn Profile Makeover: the target job posts (up to 3), compared with the rewritten draft. */
   jobPosts?: string[];
   onJobPostsChange?: (posts: string[]) => void;
+  /** Pitch Deck Builder: the Step 2 answers and chosen deck style, for the Slides tab, slide PDF and .pptx. */
+  deck?: DeckContext;
 }) {
   const isBrandKit = toolId === "brand-identity-studio";
   const brand = isBrandKit ? brandContextFrom(text, logoState) : undefined;
@@ -414,6 +418,9 @@ export function ResultView({
       {toolId === LINKEDIN_APP ? <LinkedInScore text={text} originalText={scoreSource} jobPosts={jobPosts ?? []} facts={impactAnswers.join("\n")} /> : <ScoreCard toolId={toolId} text={text} />}
       {toolId === LINKEDIN_APP && onJobPostsChange && (
         <JobPostMatch
+          resultOnly
+          // The boxes for the posts live in step 4 of the form: this only shows the match, and takes the person there.
+          onEditPosts={() => window.dispatchEvent(new CustomEvent("ez:open-step", { detail: { toolId, step: "s4" } }))}
           className="bg-card"
           posts={jobPosts ?? []}
           onChange={onJobPostsChange}
@@ -449,6 +456,9 @@ export function ResultView({
         whatsappText={waSummary}
         pdfSubtitle={pdfSubtitle}
         handoffInput={handoffInput}
+        deck={deck}
+        plainHeader={toolId === LINKEDIN_APP}
+        flowing={toolId === LINKEDIN_APP}
       />
       {toolId === LINKEDIN_APP && <LinkedInChecklist text={text} resultId={resultId} />}
       <FollowUp toolId={toolId} result={text} />

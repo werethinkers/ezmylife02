@@ -379,6 +379,19 @@ export default function AnalyseApp({ toolId, def }: { toolId: string; def: Analy
     if (def.upload.sample && kinds.includes("text")) setPasted(def.upload.sample);
     setOpen((o) => openForExample(o));
   };
+  // The result's "Edit job posts" button asks for step 4 (where the posts are typed) to open and come into view.
+  useEffect(() => {
+    if (!LI) return;
+    const on = (e: Event) => {
+      const d = (e as CustomEvent<{ toolId?: string; step?: StepKey }>).detail;
+      if (d?.toolId !== toolId || !d.step) return;
+      const step = d.step;
+      setOpen((o) => ({ ...o, [step]: true }));
+      requestAnimationFrame(() => document.getElementById(`${toolId}-${step}`)?.scrollIntoView({ block: "start", behavior: "smooth" }));
+    };
+    window.addEventListener("ez:open-step", on);
+    return () => window.removeEventListener("ez:open-step", on);
+  }, [LI, toolId]);
   const fillRef = useRef(fillExample);
   fillRef.current = fillExample;
   // The "Use this example in the form" button further down the page asks for the same thing.

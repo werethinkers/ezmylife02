@@ -327,7 +327,10 @@ export const flagshipBusiness: Record<string, AppDef> = {
       "12 slides: title, problem, solution, product, market, traction, business model, competition, go-to-market, team, financials, the ask and contact",
       "Exact words for each slide, short enough to read in 3 seconds",
       "Speaker notes for each slide",
-      "Chart and visual suggestion for each slide",
+      "Charts drawn from your own numbers (market size, growth, unit economics, use of funds)",
+      "5 investor-ready themes, your logo and brand colour on every slide",
+      "A 16:9 slide view with speaker notes and a 3-second read check",
+      "A PowerPoint (.pptx) you can edit, with speaker notes inside (opens in Google Slides too)",
       "The 10 questions investors will ask, with answers"
     ],
     "fileName": "pitch-deck-builder",

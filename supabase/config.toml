@@ -146,3 +146,6 @@ verify_jwt = false
 
 [functions.app-agent]
 verify_jwt = false
+
+[functions.pitch-share]
+verify_jwt = false

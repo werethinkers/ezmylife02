@@ -17,6 +17,15 @@ import { useModernTheme } from "@/components/modern/theme";
 import { useRefreshWallet } from "@/hooks/useWallet";
 import { GUIDE_DOCK_EVENT, GUIDE_DOCK_ID } from "@/components/guide/dock";
 import { tidyMarkdown } from "../output/tidyMarkdown";
+import { PITCH_DECK_APP } from "../../../supabase/functions/_shared/pitchDeck";
+import { DeckStylePicker } from "../pitchdeck/DeckStylePicker";
+import { PlaceholderFill } from "../pitchdeck/PlaceholderFill";
+import { HandoffBanner } from "../shell/HandoffBanner";
+import { takeHandoff } from "../lib/handoff";
+import { prefillFrom } from "../lib/handoffPrefill";
+import { ensureThemeFonts } from "../pitchdeck/SlideCard";
+import { resolveTheme, type DeckStyle } from "../pitchdeck/themes";
+import { useDeckStyle } from "../pitchdeck/useDeckStyle";
 import { AppIcon } from "@/components/store/AppIcon";
 import { CreditCostBadge } from "@/components/tools/CreditCostBadge";
 import { cn } from "@/lib/utils";
@@ -59,6 +68,14 @@ export default function PlanApp({ toolId, def }: { toolId: string; def: PlanDef 
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [confirmRegenerate, setConfirmRegenerate] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
+  // Another app's result sent here ("Use in…"): fills this form (see ../lib/handoffPrefill.ts) and says so.
+  const [handoff, setHandoff] = useState<{ fromName: string; stillNeeded?: string } | null>(null);
+  // Pitch Deck Builder only: the chosen theme, logo and brand colour (remembered on this device).
+  const isDeck = toolId === PITCH_DECK_APP;
+  const [deckStyle, setDeckStyle] = useDeckStyle();
+  const changeDeckStyle = (next: DeckStyle) => {
+    if (!setDeckStyle(next)) toast.info("This browser could not remember your logo, so it applies to this visit only.");
+  };
   // The 3 auto-generated logo concepts per result, keyed by result id. Kept in memory only (not
   // saved to the device/account, unlike the draft and history above) — each is a full image, and
   // bundling several of those into the same saved blob as the draft/history risks a storage-quota
@@ -78,6 +95,15 @@ export default function PlanApp({ toolId, def }: { toolId: string; def: PlanDef 
   const last = page === def.pages.length - 1;
   const titleFor = () => (Object.values(values).find((v) => typeof v === "string" && v.trim()) as string | undefined) ?? appName;
   const showPreview = busy === "final" || !r.output;
+  const str = (k: string) => (typeof values[k] === "string" ? (values[k] as string) : "");
+  const deckCtx = isDeck
+    ? { ref: r.activeId ?? undefined, inputs: Object.fromEntries(["startup", "oneLiner", "problem", "solution", "audience", "market", "traction", "model", "competition", "team", "ask"].map((k) => [k, str(k)])), style: deckStyle, onStyleChange: changeDeckStyle }
+    : undefined;
+  const deckLook = isDeck ? resolveTheme(deckStyle) : null;
+  useEffect(() => {
+    if (deckLook) void ensureThemeFonts(deckLook);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [deckStyle.themeId]);
 
   // Anything typed or picked that differs from a blank form: "Start again" asks before throwing it away.
   const blank = emptyValues(def.fields);
@@ -105,6 +131,18 @@ export default function PlanApp({ toolId, def }: { toolId: string; def: PlanDef 
     if (typeof draft.page === "number") setPage(draft.page);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [draft]);
+
+  useEffect(() => {
+    const h = takeHandoff(toolId);
+    if (!h) return;
+    const p = prefillFrom(h, toolId, def.fields);
+    if (!Object.keys(p.values).length) return;
+    touchedRef.current = true; // a draft arriving later from the account must not overwrite what was just loaded
+    setValues((v) => ({ ...v, ...p.values }));
+    setPage(0);
+    setHandoff({ fromName: h.fromName, stillNeeded: p.stillNeeded });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [toolId]);
 
   // Gives the guide (Tik) its place in this page's header, so it sits in the layout instead of floating over the
   // result, the Revise button or the footer links. (Same hand-off AppShell does for the other app screens.)
@@ -288,6 +326,7 @@ export default function PlanApp({ toolId, def }: { toolId: string; def: PlanDef 
           {/* Workspace */}
           <div className={cn("mt-6 grid gap-6", showPreview ? "grid-cols-1 lg:grid-cols-12 items-stretch" : "grid-cols-1 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]")}>
             <div className={cn("space-y-4", showPreview && "lg:col-span-7")}>
+              {handoff && <HandoffBanner fromName={handoff.fromName} stillNeeded={handoff.stillNeeded} onDismiss={() => setHandoff(null)} />}
               <form
                 ref={formRef}
                 className="rounded-2xl border-[1.5px] border-[#111111] bg-white p-6 shadow-[4px_4px_0_#111111] dark:border-white/20 dark:bg-[#16161A] dark:shadow-[4px_4px_0_rgba(255,255,255,0.12)]"
@@ -364,6 +403,8 @@ export default function PlanApp({ toolId, def }: { toolId: string; def: PlanDef 
                   </Button>
                 )}
 
+                {last && isDeck && <DeckStylePicker className="mt-5" style={deckStyle} onChange={changeDeckStyle} startup={str("startup")} oneLiner={str("oneLiner")} />}
+
                 {last && <OutputChoice toolId={toolId} className="mt-5" />}
 
                 <div className="mt-5 flex flex-wrap items-center justify-between gap-2">
@@ -419,8 +460,23 @@ export default function PlanApp({ toolId, def }: { toolId: string; def: PlanDef 
             </div>
             <div id={`${toolId}-output`} className={cn("min-w-0 scroll-mt-24", showPreview && "lg:col-span-5")}>
               {showPreview ? (
-                <WhatYouGet items={def.youGet} working={busy === "final"} />
+                <WhatYouGet
+                  items={def.youGet}
+                  working={busy === "final"}
+                  sampleStyle={
+                    deckLook
+                      ? {
+                          colors: [deckLook.accent, deckLook.accent2, deckLook.bg, deckLook.text],
+                          heading: { name: deckLook.headingName, css: deckLook.headingFont },
+                          body: { name: deckLook.bodyName, css: deckLook.bodyFont },
+                          caption: `Sample output preview — ${deckLook.name} theme${deckLook.customAccent ? " with your brand colour" : ""}`,
+                        }
+                      : undefined
+                  }
+                />
               ) : (
+                <>
+                {isDeck && <PlaceholderFill className="mb-4" text={r.output} onApply={(next) => r.edit(next)} />}
                 <ResultView
                   toolId={toolId}
                   def={def}
@@ -435,11 +491,13 @@ export default function PlanApp({ toolId, def }: { toolId: string; def: PlanDef 
                   logoState={r.activeId ? logos[r.activeId] : undefined}
                   onLogoStateChange={(id, state) => setLogos((m) => ({ ...m, [id]: state }))}
                   category={typeof values.category === "string" ? values.category : undefined}
+                  deck={deckCtx}
                   onSectionPatched={(next) => {
                     r.setOutput(next);
                     r.save(titleFor(), next, values);
                   }}
                 />
+                </>
               )}
             </div>
           </div>

@@ -3,6 +3,7 @@
 User-agent: *
 Allow: /
 Disallow: /card/
+Disallow: /pitch/
 Disallow: /admin
 Disallow: /auth/callback
 Disallow: /profile

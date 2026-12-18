@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Archive, Check, Coins, Copy, Download, FileText, FileType2, Loader2, Mail, MoreHorizontal, Send, Share2, Wand2 } from "lucide-react";
+import { Archive, Check, Coins, Copy, Download, FileText, FileType2, Link2, Loader2, Mail, MoreHorizontal, Presentation, Send, Share2, Wand2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -11,6 +11,7 @@ import { buildBrandAssetsZip } from "../output/assetPack";
 import { markdownToBlocks } from "../output/markdown";
 import { extractPalette } from "../output/palette";
 import { useToolsCatalog } from "@/hooks/useToolsCatalog";
+import { useToolPricing } from "@/hooks/useToolPricing";
 import { downloadText, downloadWord, clipForWhatsApp, forWhatsApp, markdownToPlainText } from "../lib/files";
 import { copyTextToClipboard } from "../lib/clipboard";
 import { useWorkspace } from "../lib/workspace";
@@ -24,6 +25,11 @@ import type { PdfDoc } from "../output/types";
 import { HANDOFF_STATE, sendHandoff, type BrandContext, type Handoff } from "../lib/handoff";
 import { useWorkContext } from "../lib/context";
 import { cn } from "@/lib/utils";
+import { buildDeck, type DeckContext } from "../pitchdeck/deck";
+import { buildDeckHandoff } from "../pitchdeck/handoffMap";
+import { resolveTheme } from "../pitchdeck/themes";
+import { SlidesView } from "../pitchdeck/SlidesView";
+import { SharePitch } from "../pitchdeck/SharePitch";
 
 /** Markdown stripped back to something that reads correctly in WhatsApp or an email body. */
 function plainText(md: string): string {
@@ -71,6 +77,9 @@ export function OutputPanel({
   whatsappText,
   pdfSubtitle,
   handoffInput,
+  deck,
+  plainHeader,
+  flowing,
 }: {
   toolId: string;
   text: string;
@@ -95,7 +104,16 @@ export function OutputPanel({
   pdfSubtitle?: string;
   /** What the result was made from (form values, pasted text), sent along by "Use in…" so the next app can fill its own form. */
   handoffInput?: Handoff["input"];
+  /** Pitch Deck Builder: shows the result as 16:9 slides (a "Slides" tab), a themed slide PDF and a .pptx download. */
+  deck?: DeckContext;
+  /** The green header reads just "Your result" and "Save or share", with no step numbers: for an app whose form runs on to
+   *  its own last step (the numbers 3 and 4 would clash with it). */
+  plainHeader?: boolean;
+  /** The report flows in the page's own scroll instead of a box that scrolls inside the card: for a result that sits below
+   *  the form at full width. (Beside a form, the box keeps a long result from stretching the page past it.) */
+  flowing?: boolean;
 }) {
+  const { creditCost, isLoading: priceLoading } = useToolPricing(toolId);
   const [copied, setCopied] = useState(false);
   const [instruction, setInstruction] = useState("");
   const [editing, setEditing] = useState(false);
@@ -109,12 +127,51 @@ export function OutputPanel({
   const [choice] = useOutputChoice(toolId);
   // Any written result can be a PDF, including apps that don't ask the question up front.
   const offersPdf = true;
-  const doc = useMemo(
-    () => (offersPdf ? pdfDoc ?? docFromText({ toolId, text, appName: title, fileName, profile, subtitle: pdfSubtitle }) : null),
-    [offersPdf, pdfDoc, toolId, text, title, fileName, profile, pdfSubtitle],
+  // Pitch deck: the slides, theme and charts every format (Slides tab, PDF, PowerPoint) is made from.
+  const deckKey = deck ? JSON.stringify([deck.inputs, deck.style]) : "";
+  const deckSlides = useMemo(() => (deck ? buildDeck(text, deck.inputs) : null), [text, deckKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  const deckTheme = useMemo(() => (deck ? resolveTheme(deck.style) : null), [deckKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  const hasDeck = !!deckSlides && !!deckTheme && deckSlides.length >= 3;
+  const deckName = deck?.inputs.startup?.trim() || title;
+  const deckDoc = useMemo<PdfDoc | null>(
+    () =>
+      hasDeck
+        ? { template: "report", title: deckName, kicker: "Pitch Deck", date: "", accent: "sun", landscape: true, blocks: [], fileName, deck: { slides: deckSlides!, theme: deckTheme!, name: deckName } }
+        : null,
+    [hasDeck, deckSlides, deckTheme, deckName, fileName],
   );
+  const doc = useMemo(
+    () => (offersPdf ? pdfDoc ?? deckDoc ?? docFromText({ toolId, text, appName: title, fileName, profile, subtitle: pdfSubtitle }) : null),
+    [offersPdf, pdfDoc, deckDoc, toolId, text, title, fileName, profile, pdfSubtitle],
+  );
+  const [pptxBusy, setPptxBusy] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
+  const downloadPptx = async () => {
+    if (!hasDeck || pptxBusy) return;
+    setPptxBusy(true);
+    try {
+      const { buildPptx, PPTX_MIME } = await import("../pitchdeck/pptx");
+      const bytes = await buildPptx(deckSlides!, deckTheme!, { name: deckName });
+      await saveFile(new Blob([bytes], { type: PPTX_MIME }), `${fileName}.pptx`, title);
+      toast.success("PowerPoint saved. Open it in PowerPoint, Keynote or Google Slides (File → Import slides).", { duration: 6000 });
+    } catch (e) {
+      console.error("pptx failed", e);
+      toast.error("The PowerPoint file could not be made on this device. Use the PDF instead.");
+    } finally {
+      setPptxBusy(false);
+    }
+  };
   const prepared = usePreparedPdf(doc);
-  const firstView: ResultView = choice === "pdf" && offersPdf ? "pdf" : choice === "whatsapp" ? "whatsapp" : choice === "word" ? "word" : "text";
+  const firstView: ResultView =
+    hasDeck && (choice === "pdf" || choice === "text")
+      ? "slides"
+      : choice === "pdf" && offersPdf
+        ? "pdf"
+        : choice === "whatsapp"
+          ? "whatsapp"
+          : choice === "word"
+            ? "word"
+            : "text";
   const [view, setView] = useState<ResultView>(firstView);
   useEffect(() => setView(firstView), [firstView]);
   const waMessage = useMemo(() => whatsappText ?? clipForWhatsApp(forWhatsApp(text), 3500), [whatsappText, text]);
@@ -155,7 +212,8 @@ export function OutputPanel({
   /** "Use in…": the result and what it was made from go to the next app, in sessionStorage and in the
    *  router state (so a reload or redirect there doesn't lose it). */
   const openIn = (to: string) => {
-    const h = sendHandoff({ from: toolId, fromName, to, text, brand, input: handoffInput });
+    // A pitch deck goes along as structured slides plus the answers it was made from, for each companion's own form.
+    const h = sendHandoff({ from: toolId, fromName, to, text, brand, input: handoffInput, ...(hasDeck ? { deck: buildDeckHandoff(deckSlides!, deck!.inputs) } : {}) });
     navigate(`/tool/${to}`, { state: { [HANDOFF_STATE]: h } });
   };
 
@@ -206,11 +264,14 @@ export function OutputPanel({
     <div className={cn("overflow-hidden rounded-2xl border-2 border-ink bg-card shadow-block", className)}>
       <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-ink bg-lime px-4 py-2.5 text-ink">
         <p className="flex min-w-0 items-center gap-2 text-[15px] font-bold">
-          <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 border-ink bg-sun text-xs text-ink" aria-hidden>3</span>
-          <span className="truncate">Your result · {title}</span>
+          {!plainHeader && <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 border-ink bg-sun text-xs text-ink" aria-hidden>3</span>}
+          <span className="truncate">{plainHeader ? "Your result" : `Your result · ${title}`}</span>
         </p>
         <div className="flex flex-wrap items-center gap-1.5" aria-label="Save or share">
-          <span className="mr-1 hidden items-center gap-1.5 text-xs font-bold lg:inline-flex"><span className="flex h-5 w-5 items-center justify-center rounded-full border-2 border-ink bg-sand text-[10px] text-ink" aria-hidden>4</span>Save or share:</span>
+          <span className="mr-1 hidden items-center gap-1.5 text-xs font-bold lg:inline-flex">
+            {!plainHeader && <span className="flex h-5 w-5 items-center justify-center rounded-full border-2 border-ink bg-sand text-[10px] text-ink" aria-hidden>4</span>}
+            Save or share:
+          </span>
 
           {/* Always visible, on every screen size: the two most-used actions. */}
           {offersPdf && (
@@ -253,6 +314,18 @@ export function OutputPanel({
                 <span>{editing ? "Done" : "Edit"}</span>
               </Button>
             )}
+            {hasDeck && (
+              <Button size="sm" variant="ghost" className={BAR_GHOST} onClick={() => void downloadPptx()} disabled={pptxBusy} aria-label="Download PowerPoint (.pptx)" title="Download PowerPoint (.pptx), opens in Google Slides too">
+                {pptxBusy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Presentation className="h-3.5 w-3.5" />}
+                <span>PowerPoint</span>
+              </Button>
+            )}
+            {hasDeck && (
+              <Button size="sm" variant="ghost" className={BAR_GHOST} onClick={() => setShareOpen(true)} aria-label="Share pitch link" title="Share a view-only link to this deck">
+                <Link2 className="h-3.5 w-3.5" />
+                <span>Share Pitch Link</span>
+              </Button>
+            )}
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button size="sm" variant="ghost" className={BAR_GHOST} aria-label="Save as a file" title="Save as a file">
@@ -261,6 +334,11 @@ export function OutputPanel({
                 </Button>
               </DropdownMenuTrigger>
               <DarkMenuContent align="end">
+                {hasDeck && (
+                  <DarkMenuItem onClick={() => void downloadPptx()}>
+                    <Presentation className="mr-2 h-3.5 w-3.5" /> PowerPoint (.pptx)
+                  </DarkMenuItem>
+                )}
                 <DarkMenuItem onClick={() => void downloadWord(text, fileName, title)}>Word document (.docx)</DarkMenuItem>
                 {offersPdf && (
                   <DarkMenuItem onClick={savePdf}>
@@ -353,6 +431,8 @@ export function OutputPanel({
               {editable && onEdit && <DarkMenuItem onClick={() => setEditing((e) => !e)}>{editing ? "Done editing" : "Edit the result as text"}</DarkMenuItem>}
               <DarkMenuSeparator />
               <DarkMenuLabel className="text-xs">Save as a file</DarkMenuLabel>
+              {hasDeck && <DarkMenuItem onClick={() => setShareOpen(true)}>Share pitch link</DarkMenuItem>}
+              {hasDeck && <DarkMenuItem onClick={() => void downloadPptx()}>PowerPoint (.pptx)</DarkMenuItem>}
               <DarkMenuItem onClick={() => void downloadWord(text, fileName, title)}>Word document (.docx)</DarkMenuItem>
               {offersPdf && <DarkMenuItem onClick={savePdf}>PDF document</DarkMenuItem>}
               <DarkMenuItem onClick={() => downloadText(text, `${fileName}.md`, "text/markdown")}>Markdown (.md)</DarkMenuItem>
@@ -393,9 +473,12 @@ export function OutputPanel({
         </div>
       </div>
 
+      {hasDeck && <SharePitch open={shareOpen} onOpenChange={setShareOpen} deckRef={deck?.ref} title={title} slides={deckSlides!} theme={deckTheme!} name={deckName} />}
+
       {offersPdf && !editing && (
-        <div className="flex gap-1 border-b-2 border-ink/10 px-4 pt-3 sm:px-6" role="tablist" aria-label="Show the result as">
-          {VIEWS.map((v) => (
+        // Opaque and above the report, so the first lines of the report can never run under a tab label.
+        <div className="relative z-20 flex gap-1 border-b-2 border-ink/10 bg-white px-4 pt-3 dark:border-zinc-800 dark:bg-zinc-900 sm:px-6" role="tablist" aria-label="Show the result as">
+          {(hasDeck ? DECK_VIEWS : VIEWS).map((v) => (
             <button
               key={v}
               type="button"
@@ -404,7 +487,7 @@ export function OutputPanel({
               onClick={() => setView(v)}
               className={cn(
                 "-mb-0.5 rounded-t-lg border-2 border-b-0 px-3 py-1 text-xs font-bold",
-                view === v ? "border-ink bg-card" : "border-transparent text-muted-foreground hover:text-foreground",
+                view === v ? "border-ink bg-card dark:border-zinc-600" : "border-transparent text-muted-foreground hover:text-foreground",
               )}
             >
               {VIEW_LABEL[v]}
@@ -412,11 +495,12 @@ export function OutputPanel({
           ))}
         </div>
       )}
-      {/* No inner scrollbox on mobile — the result flows in the page's own scroll there; on
-          larger screens, where this sits beside the form instead of below it, it keeps its own
-          scroll so a long result doesn't stretch the page past the form. */}
-      <div className="px-4 py-4 sm:max-h-[70vh] sm:overflow-y-auto sm:px-6">
-        {showPdf ? (
+      {/* Mobile has no inner scrollbox; from sm up, a result beside its form keeps one so it can't stretch the page past the
+          form. A `flowing` result (below the form) never scrolls twice. */}
+      <div className={cn("px-4 pb-4 pt-6 sm:px-6", !flowing && "sm:max-h-[70vh] sm:overflow-y-auto")}>
+        {view === "slides" && hasDeck && !editing ? (
+          <SlidesView slides={deckSlides!} theme={deckTheme!} name={deckName} style={deck!.style} onStyleChange={deck!.onStyleChange} onDownloadPptx={() => void downloadPptx()} pptxBusy={pptxBusy} />
+        ) : showPdf ? (
           <PdfView prepared={prepared} fileName={fileName} title={title} />
         ) : view === "whatsapp" && !editing ? (
           <WhatsAppPreview message={waMessage} onCopy={copyWhatsApp} onShare={shareWhatsApp} />
@@ -430,7 +514,7 @@ export function OutputPanel({
       </div>
 
       {onRefine && (
-        <div className="space-y-2 border-t-2 border-ink bg-sand px-4 py-3 text-ink">
+        <div className="space-y-2 border-t-2 border-ink bg-sand px-4 py-3 text-ink dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100">
           {refineChips && refineChips.length > 0 && (
             <div className="flex flex-wrap gap-1.5">
               {refineChips.map((c) => (
@@ -439,7 +523,7 @@ export function OutputPanel({
                   type="button"
                   disabled={refining}
                   onClick={() => refine(c)}
-                  className="rounded-full border-2 border-ink bg-white px-2.5 py-1 text-xs font-semibold text-ink transition-colors hover:bg-sun disabled:opacity-50"
+                  className="rounded-full border-2 border-ink bg-white px-2.5 py-1 text-xs font-semibold text-ink transition-colors hover:bg-sun disabled:opacity-50 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700"
                 >
                   {c}
                 </button>
@@ -458,17 +542,22 @@ export function OutputPanel({
               onChange={(e) => setInstruction(e.target.value)}
               placeholder="Ask for changes — e.g. make it shorter, add a Hindi version"
               disabled={refining}
-              className="h-9"
+              className="h-9 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
               aria-label="Change request"
             />
-            <Button type="submit" size="sm" className="h-9 gap-1.5" disabled={refining || !instruction.trim()}>
+            <Button
+              type="submit"
+              size="sm"
+              className="h-9 gap-1.5 disabled:border-zinc-400 disabled:bg-zinc-300 disabled:text-zinc-700 disabled:opacity-100 dark:disabled:border-zinc-700 dark:disabled:bg-zinc-800 dark:disabled:text-zinc-400"
+              disabled={refining || !instruction.trim()}
+            >
               {refining ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Wand2 className="h-3.5 w-3.5" />}
               Revise
             </Button>
           </form>
-          <p className="flex items-start gap-1.5 text-xs font-semibold text-zinc-800">
+          <p className="flex items-start gap-1.5 text-xs font-semibold text-zinc-800 dark:text-zinc-300">
             <Coins className="mt-px h-3.5 w-3.5 shrink-0" aria-hidden />
-            Each change rewrites the whole result and costs the app's price again, same as the first run.
+            {priceLoading ? "Each change rewrites the whole result and costs the app's price again." : `Revising costs ${creditCost} credit${creditCost === 1 ? "" : "s"}.`}
           </p>
         </div>
       )}
@@ -488,9 +577,11 @@ function waLine(line: string, key: number) {
 }
 
 /** The four ways to read a result: the same four formats the form offers under "Open first as". */
-type ResultView = "text" | "pdf" | "word" | "whatsapp";
+type ResultView = "text" | "slides" | "pdf" | "word" | "whatsapp";
 const VIEWS: ResultView[] = ["text", "pdf", "word", "whatsapp"];
-const VIEW_LABEL: Record<ResultView, string> = { text: "Text", pdf: "PDF pages", word: "Word (.docx)", whatsapp: "WhatsApp" };
+/** A pitch deck adds the Slides tab right after Text. */
+const DECK_VIEWS: ResultView[] = ["text", "slides", "pdf", "word", "whatsapp"];
+const VIEW_LABEL: Record<ResultView, string> = { text: "Text", slides: "Slides", pdf: "PDF pages", word: "Word (.docx)", whatsapp: "WhatsApp" };
 
 /** The Word file as it will open: a formatted preview of the document and a download button. */
 function WordView({ text, fileName, title }: { text: string; fileName: string; title: string }) {

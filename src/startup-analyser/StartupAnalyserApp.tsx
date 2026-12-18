@@ -29,6 +29,9 @@ import { BuyCreditsDialog } from '@/components/wallet/BuyCreditsDialog';
 import LoginPromptDialog from '@/components/auth/LoginPromptDialog';
 import { CreditCostBadge } from '@/components/tools/CreditCostBadge';
 import { SaveBar } from '@/apps/output/SaveBar';
+import { HandoffBanner } from '@/apps/shell/HandoffBanner';
+import { takeHandoff } from '@/apps/lib/handoff';
+import { prefillFrom } from '@/apps/lib/handoffPrefill';
 
 declare global {
   interface Window {
@@ -164,6 +167,18 @@ export default function StartupAnalyserApp(): React.ReactNode {
   const [companyWebsite, setCompanyWebsite] = useState('');
   const [pitchDeckFile, setPitchDeckFile] = useState<File | null>(null);
   const [pitchDeckText, setPitchDeckText] = useState<string | null>(null);
+  // A deck sent here from the Pitch Deck Builder ("Use in…"): fills the form, and says so.
+  const [handoffFrom, setHandoffFrom] = useState<{ fromName: string; stillNeeded?: string } | null>(null);
+  useEffect(() => {
+    const h = takeHandoff('startup-analyser');
+    if (!h || h.from !== 'pitch-deck-builder') return;
+    const p = prefillFrom(h, 'startup-analyser', []);
+    const name = p.values.companyName?.trim();
+    if (!name && !p.text) return;
+    if (name) setCompanyName(name);
+    if (p.text) setPitchDeckText(p.text);
+    setHandoffFrom({ fromName: h.fromName, stillNeeded: p.stillNeeded });
+  }, []);
   const [isExtractingPdf, setIsExtractingPdf] = useState(false);
 
   const [activeTab, setActiveTab] = useState<ResultTab>('all');
@@ -511,6 +526,7 @@ export default function StartupAnalyserApp(): React.ReactNode {
               <p className="mt-2 text-lg text-zinc-500">Generate a comprehensive VC-style investment analysis.</p>
             </div>
             <div className="space-y-4">
+              {handoffFrom && <HandoffBanner fromName={handoffFrom.fromName} stillNeeded={handoffFrom.stillNeeded} onDismiss={() => setHandoffFrom(null)} />}
               <div>
                 <label htmlFor="company-name" className="block text-sm font-medium text-zinc-700 mb-1">Company Name</label>
                 <input type="text" id="company-name" value={companyName} onChange={(e) => setCompanyName(e.target.value)} placeholder="e.g., Stripe" className="w-full px-4 py-3 border border-zinc-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500" />
@@ -523,7 +539,7 @@ export default function StartupAnalyserApp(): React.ReactNode {
                 <label className="block text-sm font-medium text-zinc-700 mb-1">Pitch Deck (Optional)</label>
                 <FileUploader onFileSelect={handlePdfSelect} acceptedFileTypes=".pdf" />
                 {isExtractingPdf && <p className="text-sm text-blue-600 mt-1 animate-pulse">Extracting text from PDF...</p>}
-                {pitchDeckText && !isExtractingPdf && <p className="text-sm text-green-600 mt-1">✓ PDF text extracted ({Math.round(pitchDeckText.length / 1000)}k chars)</p>}
+                {pitchDeckText && !isExtractingPdf && <p className="text-sm text-green-600 mt-1">{handoffFrom ? `✓ Pitch summary loaded from ${handoffFrom.fromName} (${Math.round(pitchDeckText.length / 1000)}k chars)` : `✓ PDF text extracted (${Math.round(pitchDeckText.length / 1000)}k chars)`}</p>}
               </div>
               {error && <p className="text-red-500 text-sm">{error}</p>}
               <div className="flex justify-center pt-1">

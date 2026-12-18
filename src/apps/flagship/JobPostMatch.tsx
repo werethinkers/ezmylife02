@@ -1,5 +1,6 @@
 import { useId, useMemo, useState } from "react";
 import { ChevronDown, Plus, Target, X } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import { keywordMatch, type MatchOptions } from "./keywordMatch";
@@ -23,6 +24,8 @@ export function JobPostMatch({
   matchOptions,
   className,
   bare,
+  resultOnly,
+  onEditPosts,
 }: {
   posts: string[];
   onChange: (posts: string[]) => void;
@@ -37,6 +40,10 @@ export function JobPostMatch({
   className?: string;
   /** Just the boxes and the match, always open, with no frame or heading of its own (for a panel that has them). */
   bare?: boolean;
+  /** Only the match (the percentage, matched and missing keywords), with an "Edit job posts" button: no boxes for the posts,
+   *  which stay in one place only (the form's own step). */
+  resultOnly?: boolean;
+  onEditPosts?: () => void;
 }) {
   const id = useId();
   const filled = posts.filter((p) => p.trim()).length;
@@ -54,57 +61,8 @@ export function JobPostMatch({
     setAdded(Math.max(1, shown - 1));
   };
 
-  return (
-    <div className={cn(!bare && "rounded-xl border-2 border-foreground/25", className)}>
-      {!bare && (
-      <button
-        type="button"
-        onClick={() => setOpen((o) => !o)}
-        aria-expanded={open}
-        aria-controls={`${id}-body`}
-        className="flex w-full items-center gap-2 px-4 py-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-      >
-        <Target className="h-4 w-4 shrink-0" aria-hidden />
-        <span className="min-w-0 flex-1">
-          <span className="block text-[15px] font-bold">Compare with target job posts (up to 3)</span>
-          <span className="block text-xs text-muted-foreground">
-            Optional · free · checked in your browser{filled ? ` · ${filled} added${match && match.percent !== null ? ` · ${match.percent}% match` : ""}` : ""}
-          </span>
-        </span>
-        <ChevronDown className={cn("h-4 w-4 shrink-0 transition-transform", open && "rotate-180")} aria-hidden />
-      </button>
-      )}
-
-      {open && (
-        <div id={`${id}-body`} className={cn("space-y-3", !bare && "border-t-2 border-foreground/10 px-4 pb-4 pt-3")}>
-          {Array.from({ length: shown }, (_, i) => (
-            <div key={i} className="space-y-1">
-              <div className="flex items-center justify-between gap-2">
-                <label htmlFor={`${id}-post-${i}`} className="text-sm font-semibold">
-                  Job post {i + 1}
-                </label>
-                {shown > 1 && (
-                  <button type="button" onClick={() => remove(i)} aria-label={`Remove job post ${i + 1}`} className="flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground hover:text-foreground">
-                    <X className="h-4 w-4" aria-hidden />
-                  </button>
-                )}
-              </div>
-              <Textarea
-                id={`${id}-post-${i}`}
-                rows={4}
-                maxLength={MAX_POST_CHARS}
-                value={posts[i] ?? ""}
-                onChange={(e) => set(i, e.target.value)}
-                placeholder="Paste the full job description: title, responsibilities and requirements."
-              />
-            </div>
-          ))}
-          {shown < MAX_POSTS && (
-            <button type="button" onClick={() => setAdded(shown + 1)} className="inline-flex items-center gap-1.5 text-sm font-semibold underline-offset-4 hover:underline">
-              <Plus className="h-4 w-4" aria-hidden /> Add another job post
-            </button>
-          )}
-
+  const matchBody = (
+    <>
           {filled > 0 && !profileText?.trim() && <p className="text-sm text-muted-foreground">Add your profile to see which of these keywords you already have.</p>}
 
           {match?.tooFew && (
@@ -132,8 +90,8 @@ export function JobPostMatch({
                     </p>
                   )}
                 </div>
-                <div className="mt-1.5 h-2.5 overflow-hidden rounded-full border-2 border-ink bg-sand" role="progressbar" aria-label="Keyword match" aria-valuemin={0} aria-valuemax={100} aria-valuenow={match.percent}>
-                  <div className="h-full bg-lime" style={{ width: `${match.percent}%` }} />
+                <div className="mt-1.5 h-2.5 overflow-hidden rounded-full border-2 border-ink bg-zinc-200 dark:border-zinc-600 dark:bg-zinc-800" role="progressbar" aria-label="Keyword match" aria-valuemin={0} aria-valuemax={100} aria-valuenow={match.percent}>
+                  <div className="h-full bg-[#C6EA5F]" style={{ width: `${match.percent}%` }} />
                 </div>
               </div>
 
@@ -186,6 +144,83 @@ export function JobPostMatch({
               )}
             </div>
           )}
+    </>
+  );
+
+  if (resultOnly) {
+    return (
+      <section aria-label="Job match" className={cn("rounded-xl border-2 border-foreground/25 p-4", className)}>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex min-w-0 items-center gap-2">
+            <Target className="h-4 w-4 shrink-0" aria-hidden />
+            <div className="min-w-0">
+              <h3 className="text-[15px] font-bold">Job match</h3>
+              <p className="text-xs text-muted-foreground">
+                {filled ? `${filled} job post${filled === 1 ? "" : "s"}${match && match.percent !== null ? ` · ${match.percent}% match` : ""}` : "No job posts added yet"}
+              </p>
+            </div>
+          </div>
+          <Button type="button" size="sm" variant="outline" className="h-8 px-3" onClick={onEditPosts}>
+            {filled ? "Edit job posts" : "Add job posts"}
+          </Button>
+        </div>
+        {filled > 0 && <div className="mt-3 space-y-3">{matchBody}</div>}
+      </section>
+    );
+  }
+
+  return (
+    <div className={cn(!bare && "rounded-xl border-2 border-foreground/25", className)}>
+      {!bare && (
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        aria-expanded={open}
+        aria-controls={`${id}-body`}
+        className="flex w-full items-center gap-2 px-4 py-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        <Target className="h-4 w-4 shrink-0" aria-hidden />
+        <span className="min-w-0 flex-1">
+          <span className="block text-[15px] font-bold">Compare with target job posts (up to 3)</span>
+          <span className="block text-xs text-muted-foreground">
+            Optional · free · checked in your browser{filled ? ` · ${filled} added${match && match.percent !== null ? ` · ${match.percent}% match` : ""}` : ""}
+          </span>
+        </span>
+        <ChevronDown className={cn("h-4 w-4 shrink-0 transition-transform", open && "rotate-180")} aria-hidden />
+      </button>
+      )}
+
+      {open && (
+        <div id={`${id}-body`} className={cn("space-y-3", !bare && "border-t-2 border-foreground/10 px-4 pb-4 pt-3")}>
+          {Array.from({ length: shown }, (_, i) => (
+            <div key={i} className="space-y-1">
+              <div className="flex items-center justify-between gap-2">
+                <label htmlFor={`${id}-post-${i}`} className="text-sm font-semibold">
+                  Job post {i + 1}
+                </label>
+                {shown > 1 && (
+                  <button type="button" onClick={() => remove(i)} aria-label={`Remove job post ${i + 1}`} className="flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground hover:text-foreground">
+                    <X className="h-4 w-4" aria-hidden />
+                  </button>
+                )}
+              </div>
+              <Textarea
+                id={`${id}-post-${i}`}
+                rows={4}
+                maxLength={MAX_POST_CHARS}
+                value={posts[i] ?? ""}
+                onChange={(e) => set(i, e.target.value)}
+                placeholder="Paste the full job description: title, responsibilities and requirements."
+              />
+            </div>
+          ))}
+          {shown < MAX_POSTS && (
+            <button type="button" onClick={() => setAdded(shown + 1)} className="inline-flex items-center gap-1.5 text-sm font-semibold underline-offset-4 hover:underline">
+              <Plus className="h-4 w-4" aria-hidden /> Add another job post
+            </button>
+          )}
+
+          {matchBody}
         </div>
       )}
     </div>

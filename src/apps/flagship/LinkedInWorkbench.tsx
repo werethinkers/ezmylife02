@@ -30,7 +30,13 @@ function CopyButton({ text, what }: { text: string; what: string }) {
       type="button"
       size="sm"
       variant="outline"
-      className="h-8 shrink-0 gap-1.5 px-2.5"
+      // Explicit colours in both states: the outline variant's hover turns the fill yellow under white text.
+      className={cn(
+        "h-8 shrink-0 gap-1.5 px-2.5",
+        done
+          ? "border-emerald-600 bg-emerald-700 text-white hover:bg-emerald-700"
+          : "bg-white text-[#111111] hover:bg-black/[0.06] dark:bg-zinc-900 dark:text-zinc-100 dark:hover:bg-zinc-800",
+      )}
       onClick={async () => {
         if (await copyTextToClipboard(text)) setDone(true);
         else toast.error("Copy failed. Select the text and copy it yourself.");
@@ -206,8 +212,6 @@ interface Step {
   path: string[];
 }
 
-const short = (s: string) => (s.length > 60 ? `${s.slice(0, 59).trimEnd()}…` : s);
-
 /** Where each part goes on LinkedIn, click by click, ticked off and kept per result on this device. */
 export function LinkedInChecklist({ text, resultId }: { text: string; resultId?: string | null }) {
   const roles = useMemo(() => parseRewritten(text).roles, [text]);
@@ -218,7 +222,7 @@ export function LinkedInChecklist({ text, resultId }: { text: string; resultId?:
       // One per rewritten role; none when the result has no Experience section (a profile with no work experience).
       ...roles.map((r, i) => ({
         id: `role-${i}-${r.heading.toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 40)}`,
-        title: `Update Experience: ${short(r.heading)}`,
+        title: `Update Experience: ${r.heading}`,
         path: ["Profile", "Experience", "Pencil icon on this role", "Description", "Paste & Save"],
       })),
       { id: "skills", title: "Add Skills", path: ["Profile", "Skills section", "+ icon", "Add each verified skill"] },
@@ -262,14 +266,14 @@ export function LinkedInChecklist({ text, resultId }: { text: string; resultId?:
         </span>
       </div>
       <div
-        className="mt-2 h-2.5 overflow-hidden rounded-full border-2 border-ink bg-sand"
+        className="mt-2 h-2.5 overflow-hidden rounded-full border-2 border-ink bg-zinc-200 dark:border-zinc-600 dark:bg-zinc-800"
         role="progressbar"
         aria-label="LinkedIn updates done"
         aria-valuemin={0}
         aria-valuemax={steps.length}
         aria-valuenow={count}
       >
-        <div className="h-full bg-lime transition-[width]" style={{ width: `${(count / steps.length) * 100}%` }} />
+        <div className="h-full bg-[#C6EA5F] transition-[width]" style={{ width: `${(count / steps.length) * 100}%` }} />
       </div>
       <ul className="mt-4 space-y-3">
         {steps.map((s) => (
@@ -281,8 +285,11 @@ export function LinkedInChecklist({ text, resultId }: { text: string; resultId?:
               onChange={() => toggle(s.id)}
               className="mt-0.5 h-5 w-5 shrink-0 cursor-pointer accent-[#65A30D]"
             />
-            <label htmlFor={`${id}-${s.id}`} className="min-w-0 cursor-pointer">
-              <span className={cn("block text-sm font-semibold", done[s.id] && "text-muted-foreground line-through")}>{s.title}</span>
+            <label htmlFor={`${id}-${s.id}`} className="min-w-0 flex-1 cursor-pointer">
+              {/* One line, cut by the layout (never by the text) with the full title on hover. */}
+              <span title={s.title} className={cn("block min-w-0 truncate text-sm font-semibold", done[s.id] && "text-muted-foreground line-through")}>
+                {s.title}
+              </span>
               <span className="mt-0.5 block text-xs text-muted-foreground [overflow-wrap:anywhere]">{s.path.join(" → ")}</span>
             </label>
           </li>

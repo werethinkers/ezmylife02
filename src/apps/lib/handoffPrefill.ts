@@ -7,6 +7,7 @@ import type { Field } from "../types";
 import type { Handoff } from "./handoff";
 import { LINKEDIN_APP, items, profileHeadline, profileName, section } from "../flagship/linkedin";
 import { draftSkills } from "../flagship/linkedinSections";
+import { PITCH_DECK_ID, deckPrefill, sizingPrefill } from "../pitchdeck/handoffMap";
 
 export interface Prefill {
   /** Form values by field key: only keys the destination has, and only valid options for selects. */
@@ -135,6 +136,9 @@ function fromLinkedIn(h: Handoff, toolId: string, fields: Field[]): Prefill | nu
 export function prefillFrom(h: Handoff, toolId: string, fields: Field[]): Prefill {
   const own = h.from === LINKEDIN_APP ? fromLinkedIn(h, toolId, fields) : null;
   if (own) return own;
+  // The Pitch Deck Builder's deck goes into each companion's own form; the Market Sizing Lab's numbers come back into the deck's.
+  const fromDeck = h.from === PITCH_DECK_ID ? deckPrefill(h, toolId, fields) : h.to === PITCH_DECK_ID && h.from === "market-sizing-lab" ? sizingPrefill(h) : null;
+  if (fromDeck) return { ...fromDeck, values: h.to === PITCH_DECK_ID ? fit(fields, fromDeck.values) : fromDeck.values };
   if (h.values && Object.keys(h.values).length) return { values: fit(fields, h.values) };
   return { values: {}, text: h.text.slice(0, MAX_TEXT) };
 }

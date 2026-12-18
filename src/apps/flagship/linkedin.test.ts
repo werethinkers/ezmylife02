@@ -14,6 +14,7 @@ import { linkedinWhatsApp } from "./linkedin";
 import { bestHeadline } from "./profileScore";
 import { clipAtWord, isNearCopy, splitOutsideParens, tidySkillName } from "../../../supabase/functions/_shared/linkedin/text.ts";
 import { readFileSync } from "node:fs";
+import { blockHtml } from "../output/render";
 import { FIRST_OPEN, badgeInitials, formatStep, goalStep, numbersStep, openForExample, openMissing, postsStep, profileStep, readiness } from "./intakeSteps";
 import {
   IMPACT_LABELS,
@@ -25,6 +26,7 @@ import {
   orderSkills,
   finalizeDeterministic,
   finalizeMakeover,
+  weakRoles,
   readSkillLines,
   readShownScores,
   withoutInstructions,
@@ -667,14 +669,14 @@ test("16d. bug 2: fewer than 5 usable headlines → one retry; its unsupported o
   const done = await finalizeMakeover(draft, NEHA_SRC, {
     chat: async (m) => {
       const t = JSON.stringify(m);
-      calls.push(t.includes("strict fact-checker") ? "check" : "retry");
-      if (t.includes("strict fact-checker")) return "";
+      calls.push(t.includes("strict fact-checker") ? "check" : t.includes("experience bullets of one role") ? "deepen" : "retry");
+      if (t.includes("strict fact-checker") || t.includes("experience bullets of one role")) return "";
       return "1. Payments PM | Kubernetes and Kafka\n2. Product Manager | UPI AutoPay for 1,200 subscription merchants";
     },
     timeoutMs: 2000,
   });
   const heads = headlinesOf(done.md);
-  assert.deepEqual(calls, ["check", "retry"]);
+  assert.deepEqual(calls.filter((c) => c !== "deepen"), ["check", "retry"]);
   assert.equal(heads.length, 5, heads.join(" / "));
   assert.equal(new Set(heads).size, 5);
   assert.ok(heads.includes("Product Manager | UPI AutoPay for 1,200 subscription merchants"), "retry option kept");
@@ -849,14 +851,14 @@ test("17c. bug 3: the prompt asks for short quick wins (under 110 characters)", 
   assert.ok(/Quick wins:[^"]*under 110 characters/.test(spec), "Quick wins rule");
   assert.ok(/120 to 210 characters/.test(spec) && /\\"and\\" to \\"&\\"/.test(spec), "Headline rule");
   assert.ok(/Order them by relevance to the customer's target role/.test(spec), "Skills order rule");
-  assert.ok(/Upgrade EVERY role, the older ones too/.test(spec), "Older roles rule");
+  assert.ok(/Treat EVERY role the same way, the current one and the oldest alike/.test(spec) && /word for word their own[^"]*is a failure/.test(spec), "Older roles rule");
 });
 
 test("17d. bug 4: the panel offers four tabs (Text, PDF pages, Word, WhatsApp) and Word opens when picked; Copy uses the safe helper", () => {
   const panel = readFileSync("src/apps/shell/OutputPanel.tsx", "utf8");
   assert.ok(/const VIEWS: ResultView\[\] = \["text", "pdf", "word", "whatsapp"\]/.test(panel));
   assert.ok(/word: "Word \(\.docx\)"/.test(panel) && /Download Word \(\.docx\)/.test(panel));
-  assert.ok(/choice === "word" \? "word"/.test(panel), "'Word file' under Open first as opens the Word tab");
+  assert.ok(/choice === "word"\s*\? "word"/.test(panel), "'Word file' under Open first as opens the Word tab");
   assert.ok(!/navigator\.clipboard/.test(panel.replace(/\/\/.*$/gm, "")), "no direct Clipboard API call: the shared helper does the synchronous copy first");
   assert.ok(/copyTextToClipboard\(text\)/.test(panel) && /copyTextToClipboard\(waMessage\)/.test(panel));
 });
@@ -1000,6 +1002,108 @@ test("18d. the page is wired for keyboards and screen readers, and other apps ke
   const app = readFileSync("src/apps/engines/AnalyseApp.tsx", "utf8");
   assert.ok(/LI \? \(/.test(app) && /<div className="grid gap-5 lg:grid-cols-\[minmax\(0,5fr\)_minmax\(0,7fr\)\]">/.test(app), "LinkedIn gets the stepped layout, every other analyse app the classic one");
   assert.ok(/makeoverHero=\{LI\}/.test(app), "the new header is opt-in");
+});
+
+
+// ─── 19. Result panel: older roles, PDF scores, copy, revise bar, checklist, one job-post box ───
+
+const BA_WEAK = NEHA_DRAFT.replace(/## Experience rewrites[\s\S]*?(?=## Skills)/, `## Experience rewrites
+### Product Manager, Kiranpay Technologies, Pune (Apr 2022 – Present)
+- Spearheaded the UPI AutoPay launch for 1,200 subscription merchants
+- Partnered with the risk team to cut failed merchant payouts by 18%
+### Business Analyst, Ledgerline Analytics, Pune (Jul 2019 – Mar 2022)
+- Built SQL dashboards on merchant onboarding drop-offs
+- Wrote requirement documents for the lending app
+`);
+const isDeepen = (m: FcMessage[]) => JSON.stringify(m).includes("experience bullets of one role");
+
+test("19a. an older role still in the person's own words is rewritten with one more request; the current role is left alone", async () => {
+  assert.deepEqual(weakRoles(BA_WEAK, NEHA_SRC).map((r) => r.heading), ["Business Analyst, Ledgerline Analytics, Pune (Jul 2019 – Mar 2022)"]);
+  const asked: string[] = [];
+  const done = await finalizeMakeover(BA_WEAK, NEHA_SRC, {
+    chat: async (m) => {
+      if (!isDeepen(m)) return "";
+      asked.push(JSON.stringify(m).match(/ROLE: ([^\\]+)/)?.[1] ?? "");
+      return "- Built [add number] SQL dashboards that tracked merchant onboarding drop-offs, [add result]\n- Authored requirement documents for the lending app, covering [add number] requirements";
+    },
+    timeoutMs: 2000,
+  });
+  assert.equal(asked.length, 1, `asked for the older role only: ${asked}`);
+  assert.ok(/Business Analyst/.test(asked[0]));
+  assert.ok(done.md.includes("- Built [add number] SQL dashboards that tracked merchant onboarding drop-offs, [add result]"), done.md);
+  assert.ok(done.md.includes("- Authored requirement documents for the lending app, covering [add number] requirements"));
+  assert.ok(!/- Built SQL dashboards on merchant onboarding drop-offs\n/.test(done.md), "no longer their own wording");
+  assert.ok(done.md.includes("- Spearheaded the UPI AutoPay launch for 1,200 subscription merchants"), "the current role keeps its rewrite");
+});
+
+test("19b. a rewrite that adds a fact is refused (the bullet keeps what it had); a wrong count is ignored", async () => {
+  const invented = await finalizeMakeover(BA_WEAK, NEHA_SRC, {
+    chat: async (m) => (isDeepen(m) ? "- Led a team of 12 analysts using Tableau\n- Authored requirement documents for the lending app, covering [add number] requirements" : ""),
+    timeoutMs: 2000,
+  });
+  assert.ok(!/12 analysts|Tableau/.test(invented.md), "invented team and tool are out");
+  assert.ok(/- Built SQL dashboards on merchant onboarding drop-offs/.test(invented.md), "that bullet is unchanged");
+  assert.ok(invented.md.includes("covering [add number] requirements"), "the honest one is kept");
+  const wrongCount = await finalizeMakeover(BA_WEAK, NEHA_SRC, { chat: async (m) => (isDeepen(m) ? "- Only one bullet" : ""), timeoutMs: 2000 });
+  assert.ok(/- Wrote requirement documents for the lending app/.test(wrongCount.md) || /- Authored requirement documents/.test(wrongCount.md), "kept as the deterministic pass left it");
+  const failing = await finalizeMakeover(BA_WEAK, NEHA_SRC, { chat: async (m) => { if (isDeepen(m)) throw new Error("gateway 500"); return ""; }, timeoutMs: 2000 });
+  assert.ok(/### Business Analyst/.test(failing.md), "a failed request never breaks the report");
+});
+
+test("19c. PDF page 2: a score such as '20 / 25' never breaks across two lines", () => {
+  const html = blockHtml({ t: "table", head: ["Area", "Now", "After these changes", "What the checker saw now"], rows: [["Headline", "20 / 25", "**18 / 25**", "has a headline; 59/220 characters; names a role; 2 skill/domain keywords; doesn't say what you deliver"]] });
+  assert.ok(/<td class="nw">20 \/ 25<\/td>/.test(html) && /<td class="nw">.*18 \/ 25.*<\/td>/.test(html), html);
+  assert.ok(!/<td[^>]*class="[^"]*nw[^"]*"[^>]*>has a headline/.test(html), "long text still wraps");
+  const css = readFileSync("src/apps/output/render.ts", "utf8");
+  assert.ok(/\.ezpdf-page \.nw\{white-space:nowrap;min-width:5\.6em\}/.test(css), "nowrap and a minimum width");
+});
+
+test("19d. inline Copy: explicit readable colours in both states (no yellow under white text)", () => {
+  const w = readFileSync("src/apps/flagship/LinkedInWorkbench.tsx", "utf8");
+  assert.ok(/border-emerald-600 bg-emerald-700 text-white hover:bg-emerald-700/.test(w), "copied: white on emerald-700 (5.5:1)");
+  assert.ok(/hover:bg-black\/\[0\.06\]/.test(w) && /dark:hover:bg-zinc-800/.test(w), "idle hover never turns yellow");
+});
+
+test("19e. Revise bar: dark card, legible disabled button, the exact credit cost", () => {
+  const panel = readFileSync("src/apps/shell/OutputPanel.tsx", "utf8");
+  assert.ok(/dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100/.test(panel), "dark card");
+  assert.ok(/disabled:opacity-100/.test(panel) && /dark:disabled:bg-zinc-800 dark:disabled:text-zinc-400/.test(panel) && /dark:disabled:border-zinc-700/.test(panel), "disabled button");
+  assert.ok(/Revising costs \$\{creditCost\} credit/.test(panel) && !/same as the first run/.test(panel), "exact cost, not 'the app's price again, same as the first run'");
+});
+
+test("19f. checklist: an empty track is dark, the fill is exactly the done share, titles are cut by CSS and never by code", () => {
+  const w = readFileSync("src/apps/flagship/LinkedInWorkbench.tsx", "utf8");
+  assert.ok(/bg-zinc-200 dark:border-zinc-600 dark:bg-zinc-800/.test(w) && /bg-\[#C6EA5F\] transition-\[width\]/.test(w) && /width: `\$\{\(count \/ steps\.length\) \* 100\}%`/.test(w), "track and fill");
+  assert.ok(!/const short = /.test(w) && /title: `Update Experience: \$\{r\.heading\}`/.test(w), "no sliced role titles");
+  assert.ok(/title=\{s\.title\} className=\{cn\("block min-w-0 truncate/.test(w), "CSS truncation with the full title on hover");
+  const jp = readFileSync("src/apps/flagship/JobPostMatch.tsx", "utf8");
+  assert.ok(/bg-zinc-200 dark:border-zinc-600 dark:bg-zinc-800/.test(jp), "same fix for the keyword-match bar");
+});
+
+test("19g. one set of job-post boxes: the form's step 4; the result only shows the match, with 'Edit job posts'", () => {
+  const parts = readFileSync("src/apps/flagship/parts.tsx", "utf8");
+  assert.ok(/<JobPostMatch\s+resultOnly/.test(parts) && /ez:open-step/.test(parts), "the result's card is result-only");
+  const jp = readFileSync("src/apps/flagship/JobPostMatch.tsx", "utf8").replace(/\r\n/g, "\n");
+  const resultBranch = jp.slice(jp.indexOf("if (resultOnly)"), jp.indexOf("return (\n    <div className={cn(!bare"));
+  assert.ok(!/<Textarea/.test(resultBranch) && /Edit job posts/.test(resultBranch), "no boxes in the result");
+  const app = readFileSync("src/apps/engines/AnalyseApp.tsx", "utf8");
+  assert.ok(/addEventListener\("ez:open-step"/.test(app) && /<JobPostMatch bare/.test(app), "step 4 opens on request and holds the only boxes");
+});
+
+test("19h. the report flows in the page (no box that scrolls inside the card); the tab bar is opaque; the green bar has no step numbers", () => {
+  const panel = readFileSync("src/apps/shell/OutputPanel.tsx", "utf8");
+  assert.ok(/!flowing && "sm:max-h-\[70vh\] sm:overflow-y-auto"/.test(panel) && /flowing=\{toolId === LINKEDIN_APP\}/.test(readFileSync("src/apps/flagship/parts.tsx", "utf8")), "no nested scroll for this app; other apps keep theirs");
+  assert.ok(/relative z-20 flex gap-1 border-b-2[^"]*bg-white[^"]*dark:bg-zinc-900/.test(panel) && /px-4 pb-4 pt-6 sm:px-6/.test(panel), "opaque tab bar above a padded body");
+  assert.ok(/plainHeader \? "Your result"/.test(panel) && /\{!plainHeader && <span/.test(panel), "'Your result' and 'Save or share' without 3 and 4");
+  assert.ok(/plainHeader=\{toolId === LINKEDIN_APP\}/.test(readFileSync("src/apps/flagship/parts.tsx", "utf8")), "only this app");
+});
+
+
+test("19i. a result with Windows line endings is read the same as one with plain newlines", () => {
+  const lf = finalizeDeterministic(BA_WEAK, NEHA_SRC).md;
+  const crlf = finalizeDeterministic(BA_WEAK.replace(/\n/g, "\r\n"), NEHA_SRC).md;
+  assert.equal(crlf, lf);
+  assert.ok(lf.includes("- Authored requirement documents for the lending app"), lf);
 });
 
 (async () => {

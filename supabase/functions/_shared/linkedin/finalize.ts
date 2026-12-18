@@ -334,7 +334,7 @@ export function factCheckMessages(md: string, src: MakeoverSources, images: stri
     [
       "Fix the draft, then return it:",
       '1. Delete every claim, metric, number, tool, technology, duty, deliverable or outcome the SOURCE does not directly state. Delete only those words: keep the rest of the rewrite, and never put their original wording back in place of a rewritten line. Do not replace a deleted claim with something else. Example: if the source only says "Wrote unit tests", keep that bullet about writing unit tests and remove additions such as "integration test suites", "fixing critical bugs in old code" or "zero-regression deployments". [add number] and [add detail] gaps may stay; where THEIR OWN ANSWERS give that number, use it instead of the gap.',
-      "Keep five different headline options of 120 to 210 characters each, none a copy of their current headline (their headline with \"and\" turned into \"&\" is a copy). Never shorten a rewritten headline back to their original.",
+      "Keep five different headline options of 120 to 210 characters each, none a copy of their current headline (their headline with \"and\" turned into \"&\" is a copy). Never shorten a rewritten headline back to their original. Keep every experience bullet as rewritten (verb, structure and [add number] / [add result] gaps), the oldest role included: delete only the words the source does not support.",
       "2. Make every duration match the role's dates and today's date (use the role durations above). Remove or fix any that contradict them.",
       "3. Fix spelling and grammar mistakes (for example \"Authore\" → \"Authored\").",
       "4. Keep everything the source supports: same meaning, voice, headings, list format, the same roles in the same order (one ### per role), and five headline options of at most 220 characters each. Keep the About section within 2,600 characters.",
@@ -830,7 +830,9 @@ export function bestHeadlineFirst(md: string, src: MakeoverSources): string {
 }
 
 /** Steps 2–4: skills, skill counts and the score. Deterministic: same input, same output. */
-export function finalizeDeterministic(md: string, src: MakeoverSources, factChecked: string[] = []): Finalised {
+export function finalizeDeterministic(mdIn: string, src: MakeoverSources, factChecked: string[] = []): Finalised {
+  // Windows line endings (\r\n) would hide every bullet from the line readers below.
+  const md = mdIn.replace(/\r\n?/g, "\n");
   const source = factsText(src);
   const lines = readSkillLines(md);
   const skillsChecked = !!source.trim();
@@ -862,6 +864,87 @@ export function finalizeDeterministic(md: string, src: MakeoverSources, factChec
   return { md: out.replace(/\n{3,}/g, "\n\n").trim() + "\n", factChecked, skillsChecked, verifiedSkills: verified, suggestedSkills: suggested, before, after };
 }
 
+// ─── Every role rewritten, the oldest too ───
+
+export const DEEPEN_SYSTEM = "You rewrite the experience bullets of one role on a LinkedIn profile. You use only the facts you are given and never add a tool, number, team, duty or outcome.";
+
+export interface WeakRole {
+  heading: string;
+  /** The bullets as they came back, most of them still the person's own wording. */
+  bullets: string[];
+}
+
+/** Roles whose bullets are still mostly the person's own words (half or more): the rewrite did not really touch them. */
+export function weakRoles(md: string, src: MakeoverSources): WeakRole[] {
+  const own = ownLineKeys(src.profileText);
+  const parts = section(md, "Experience rewrites").split(/^(?=###\s)/m).filter((p) => /^###\s/.test(p));
+  const out: WeakRole[] = [];
+  for (const part of parts) {
+    const lines = part.split("\n");
+    const bullets = lines.filter((l) => BULLET_LINE.test(l)).map((l) => l.match(BULLET_LINE)![3].trim());
+    if (!bullets.length) continue;
+    const same = bullets.filter((b) => own.has(lineKey(b))).length;
+    if (same / bullets.length >= 0.5) out.push({ heading: lines[0].replace(/^###\s+/, "").trim(), bullets });
+  }
+  return out;
+}
+
+/** The request to rewrite one role's bullets, one for one. */
+export function deepenMessages(role: WeakRole, src: MakeoverSources): FcMessage[] {
+  const answers = src.impactAnswers.map((a, i) => (a?.trim() ? `${IMPACT_LABELS[i] ?? "Answer"}: ${a.trim()}` : "")).filter(Boolean);
+  const text = [
+    "SOURCE — the only facts you may use:",
+    `=== THEIR PROFILE ===\n${src.profileText.trim().slice(0, 20_000)}`,
+    answers.length ? `=== THEIR OWN ANSWERS ===\n${answers.join("\n")}` : "",
+    "=== END OF SOURCE ===",
+    `ROLE: ${role.heading}`,
+    `Their bullets for this role, still in their own words:\n${role.bullets.map((b) => `- ${b}`).join("\n")}`,
+    [
+      `Rewrite these ${role.bullets.length} bullet${role.bullets.length === 1 ? "" : "s"}, one for one and in the same order. Each new bullet: a strong past-tense action verb + what they did + for whom, where or with what (only as the source says) + the result they gave, or a gap such as [add number] or [add result] where they gave none.`,
+      'Example: "Built SQL dashboards on merchant onboarding drop-offs" → "Built [add number] SQL dashboards that tracked merchant onboarding drop-offs, [add result]".',
+      'Never keep a bullet word for word. Never add a tool, number, team, duty or outcome the source does not state, and never use a stronger verb that claims more ("Worked on" is not "Led").',
+      `Return only a "-" list of exactly ${role.bullets.length} bullet${role.bullets.length === 1 ? "" : "s"}.`,
+    ].join("\n"),
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+  return [
+    { role: "system", content: DEEPEN_SYSTEM },
+    { role: "user", content: text },
+  ];
+}
+
+/** A role's rewritten bullets put into the result, each only when it is a real rewrite (not their wording, not a one-word
+ *  swap unless it carries a gap) that adds nothing the source does not say; anything else keeps the bullet it had. */
+export function applyDeepened(md: string, role: WeakRole, reply: string, src: MakeoverSources): string {
+  const list = items(reply);
+  if (list.length !== role.bullets.length) return md;
+  const own = ownLineKeys(src.profileText);
+  const facts = factsText(src);
+  const accept = list.map((nb, i) => {
+    const was = role.bullets[i];
+    const real = !own.has(lineKey(nb)) && lineKey(nb) !== lineKey(was) && (GAPS.test(nb.replace(/\s+$/, "")) || !isNearCopy(nb, was));
+    GAPS.lastIndex = 0;
+    return real && bulletGrounded(nb, facts) ? nb : null;
+  });
+  if (!accept.some(Boolean)) return md;
+  const parts = section(md, "Experience rewrites").split(/^(?=###\s)/m);
+  const fixed = parts.map((part) => {
+    if (!/^###\s/.test(part) || part.split("\n")[0].replace(/^###\s+/, "").trim() !== role.heading) return part;
+    let k = -1;
+    return part
+      .split("\n")
+      .map((line) => {
+        const m = line.match(BULLET_LINE);
+        if (!m) return line;
+        k++;
+        return accept[k] ? `${m[1]}${m[2]} ${accept[k]}` : line;
+      })
+      .join("\n");
+  });
+  return replaceSection(md, "Experience rewrites", fixed.join(""));
+}
+
 export const HEADLINE_RETRY_SYSTEM = "You write LinkedIn headline options. You use only the facts you are given and never add a tool, skill, number or claim.";
 
 /** The request for more headline options when the first ones came back too few, repeated, or as their current one. */
@@ -888,7 +971,8 @@ export function headlineRetryMessages(src: MakeoverSources, keep: string[], need
 
 /** Everything after the model answers: the fact-check pass (when deps are given), more headlines if fewer than five
  *  different ones are left, then steps 2–4. */
-export async function finalizeMakeover(md: string, src: MakeoverSources, deps?: FactCheckDeps): Promise<Finalised> {
+export async function finalizeMakeover(mdIn: string, src: MakeoverSources, deps?: FactCheckDeps): Promise<Finalised> {
+  const md = mdIn.replace(/\r\n?/g, "\n");
   let draft = md;
   let factChecked: string[] = [];
   if (deps && (src.profileText.trim() || deps.images?.length) && DRAFT_PARTS.some((p) => section(md, p.start).trim())) {
@@ -911,6 +995,16 @@ export async function finalizeMakeover(md: string, src: MakeoverSources, deps?: 
       const more = items(reply ?? "").filter((h) => headlineSafe(h, src) && (profileDetail(src.profileText).hasExperience || grounded(h, factsText(src))));
       const list = distinctHeadlines([...good, ...more], src).slice(0, 5);
       if (list.length > good.length) draft = replaceSection(draft, "Headlines", list.map((h, i) => `${i + 1}. ${h}`).join("\n"));
+    }
+  }
+  // Roles that still read like their own wording (the oldest one, usually): one more request each, for just that role.
+  if (deps && profileDetail(src.profileText).hasExperience) {
+    const weak = weakRoles(draft, src);
+    if (weak.length) {
+      const replies = await Promise.all(weak.map((w) => within(deps.chat(deepenMessages(w, src), { model: deps.model, maxTokens: 900, temperature: 0.4 }), Math.min(deps.timeoutMs ?? 40_000, 20_000))));
+      weak.forEach((w, i) => {
+        if (replies[i]?.trim()) draft = applyDeepened(draft, w, replies[i]!, src);
+      });
     }
   }
   return finalizeDeterministic(draft, src, factChecked);

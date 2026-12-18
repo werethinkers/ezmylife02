@@ -73,27 +73,54 @@ export function parsePitchSlides(md: string): PitchSlide[] {
   });
 }
 
+export interface SlideParts {
+  /** What is printed on the slide, one cleaned line each (bullets and bold removed), without any table. */
+  lines: string[];
+  /** A Markdown table written under "On the slide", if any. */
+  table?: { head: string[]; rows: string[][] };
+  /** The "Visual:" note: what picture or chart the slide wants. */
+  visual: string;
+  /** The "Say this:" speaker notes. */
+  notes: string;
+}
+
+/** Splits one slide into what is on it, its table, its visual note and its speaker notes. */
+export function slideParts(slide: PitchSlide): SlideParts {
+  const MARK = /^\W*(on the slide|visual|say this|speaker notes?)\b\W*(.*)$/i;
+  const on: string[] = [];
+  const visual: string[] = [];
+  const notes: string[] = [];
+  const tableRows: string[][] = [];
+  let state: "on" | "visual" | "notes" = "on";
+  for (const raw of slide.body.split("\n")) {
+    const m = raw.match(MARK);
+    if (m && !/^\s*\|/.test(raw)) {
+      const key = m[1].toLowerCase();
+      state = key.startsWith("on") ? "on" : key.startsWith("visual") ? "visual" : "notes";
+      const rest = clean(m[2]);
+      if (rest) (state === "on" ? on : state === "visual" ? visual : notes).push(rest);
+      continue;
+    }
+    if (state === "on" && /^\s*\|.*\|\s*$/.test(raw)) {
+      const rawCells = raw.trim().replace(/^\||\|$/g, "").split("|").map((c) => c.trim());
+      if (!rawCells.every((c) => /^:?-{2,}:?$/.test(c))) tableRows.push(rawCells.map((c) => clean(c)));
+      continue;
+    }
+    const c = clean(raw);
+    if (!c) continue;
+    (state === "on" ? on : state === "visual" ? visual : notes).push(c);
+  }
+  return {
+    lines: on,
+    table: tableRows.length >= 2 ? { head: tableRows[0], rows: tableRows.slice(1) } : undefined,
+    visual: visual.join(" "),
+    notes: notes.join(" "),
+  };
+}
+
 /** The lines written under "On the slide" (what is actually printed on the slide), cleaned of bullets and bold. */
 export function onSlideLines(slide: PitchSlide): string[] {
-  const lines = slide.body.split("\n");
-  const isOnSlide = (l: string) => /^\W*on the slide\b/i.test(l);
-  const isOther = (l: string) => /^\W*(visual|say this|speaker notes?)\b/i.test(l);
-  let from = lines.findIndex(isOnSlide);
-  const out: string[] = [];
-  if (from >= 0) {
-    // "On the slide: first line" keeps whatever follows the colon.
-    const rest = clean(lines[from].replace(/^\W*on the slide\W*/i, ""));
-    if (rest) out.push(rest);
-    from += 1;
-  } else {
-    from = 0;
-  }
-  for (let i = from; i < lines.length; i++) {
-    if (isOther(lines[i])) break;
-    const c = clean(lines[i]);
-    if (c) out.push(c);
-  }
-  return out;
+  return slideParts(slide).lines;
 }
 
 /** The investor Q&A: numbered questions with the answer text that follows each. */

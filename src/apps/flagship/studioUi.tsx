@@ -71,7 +71,18 @@ const SAMPLE_FONTS = {
   body: { name: "Inter", css: "'Inter', 'Hind', system-ui, -apple-system, sans-serif", text: "Short, clear words an investor can read in three seconds." },
 } as const;
 
-export function WhatYouGet({ items, working, sample = true }: { items: string[]; working: boolean; sample?: boolean }) {
+/** A sample preview's look: four colour dots and the heading/body fonts (a deck's chosen theme, for instance). */
+export interface SampleStyle {
+  colors: string[];
+  heading: { name: string; css: string };
+  body: { name: string; css: string };
+  /** The line under the fonts. */
+  caption?: string;
+}
+
+export function WhatYouGet({ items, working, sample = true, sampleStyle }: { items: string[]; working: boolean; sample?: boolean; sampleStyle?: SampleStyle }) {
+  const fonts = sampleStyle ? { heading: { ...SAMPLE_FONTS.heading, ...sampleStyle.heading }, body: { ...SAMPLE_FONTS.body, ...sampleStyle.body } } : SAMPLE_FONTS;
+  const dots = sampleStyle?.colors ?? ["#F472D0", "#FACC15", "#C8E967", "#111111"];
   const [done, setDone] = useState(0);
   useEffect(() => {
     if (!working) {
@@ -105,28 +116,28 @@ export function WhatYouGet({ items, working, sample = true }: { items: string[];
         <div className="mt-6 rounded-xl border border-white/10 bg-white/5 p-3">
           <div className="flex items-start gap-3">
             <div className="flex shrink-0 -space-x-1 pt-1" aria-hidden>
-              {["#F472D0", "#FACC15", "#C8E967", "#111111"].map((c) => (
+              {dots.map((c) => (
                 <span key={c} className="h-6 w-6 rounded-full border-2 border-white/30" style={{ backgroundColor: c }} />
               ))}
             </div>
             <div className="w-px self-stretch bg-white/10" aria-hidden />
             <div className="min-w-0 flex-1 space-y-2">
               <div>
-                <p className="text-[11px] font-semibold uppercase tracking-wide text-white/50">Heading · {SAMPLE_FONTS.heading.name}</p>
-                <p className="mt-0.5 text-[15px] font-bold leading-snug text-white" style={{ fontFamily: SAMPLE_FONTS.heading.css }}>
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-white/50">Heading · {fonts.heading.name}</p>
+                <p className="mt-0.5 text-[15px] font-bold leading-snug text-white" style={{ fontFamily: fonts.heading.css }}>
                   {SAMPLE_FONTS.heading.text}
                 </p>
               </div>
               <div>
-                <p className="text-[11px] font-semibold uppercase tracking-wide text-white/50">Body · {SAMPLE_FONTS.body.name}</p>
-                <p className="mt-0.5 text-[13px] leading-snug text-white/80" style={{ fontFamily: SAMPLE_FONTS.body.css }}>
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-white/50">Body · {fonts.body.name}</p>
+                <p className="mt-0.5 text-[13px] leading-snug text-white/80" style={{ fontFamily: fonts.body.css }}>
                   {SAMPLE_FONTS.body.text}
                 </p>
               </div>
             </div>
           </div>
           <p className="mt-2.5 text-xs text-white/60">
-            Sample output preview — <span className="font-semibold text-white/80">palette + font pairing</span>
+            {sampleStyle?.caption ? sampleStyle.caption : <>Sample output preview — <span className="font-semibold text-white/80">palette + font pairing</span></>}
           </p>
         </div>
       )}

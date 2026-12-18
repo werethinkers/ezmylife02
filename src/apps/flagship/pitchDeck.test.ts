@@ -1,6 +1,11 @@
 // Run: npm run test:pitchdeck
 import assert from "node:assert/strict";
 import "../output/tidyMarkdown.test";
+import "../pitchdeck/deck.test";
+import "../pitchdeck/handoffMap.test";
+import "../pitchdeck/placeholders.test";
+import "../pitchdeck/share.test";
+import "../pitchdeck/pptx.test";
 import { PITCH_SLIDES, clipWords, parseInvestorQA, parsePitchSlides, pitchDeckProblems, pitchDeckWhatsApp } from "../../../supabase/functions/_shared/pitchDeck";
 
 const slideNames = PITCH_SLIDES;

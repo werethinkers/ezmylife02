@@ -60,6 +60,7 @@ export const PDF_CSS = `
 .ezpdf-page tfoot td{font-weight:700;border-top:1.6px solid #121212;border-bottom:none}
 .ezpdf-page .ezpdf-kvt td:first-child{width:34%;color:#5d574d}
 .ezpdf-page .num{text-align:right;white-space:nowrap}
+.ezpdf-page .nw{white-space:nowrap;min-width:5.6em}
 .ezpdf-box{border:1.8px solid #121212;border-radius:11px;padding:13px 17px;margin:8px 0 16px}
 .ezpdf-box.tint{background:#fff8ec}
 .ezpdf-box>:last-child{margin-bottom:0}
@@ -120,6 +121,8 @@ export function inline(s: string): string {
 }
 
 const NUMERIC = /^[\s(−\-+]*(₹|rs\.?|inr|\$)?\s*[\d,]+(\.\d+)?\s*(%|x|×|cr|lakh|k)?\)?$/i;
+/** A score such as "20 / 25" (bold or not): it must stay on one line, so its cell never breaks at the spaces. */
+const SCORE_CELL = /^\**\s*\d+(?:\.\d+)?\s*\/\s*\d+(?:\.\d+)?\s*\**$/;
 
 function tableHtml(b: Extract<PdfBlock, { t: "table" }>): string {
   const cols = b.head.length;
@@ -127,10 +130,13 @@ function tableHtml(b: Extract<PdfBlock, { t: "table" }>): string {
     const vals = b.rows.map((r) => (r[i] ?? "").replace(/\*\*/g, "").trim()).filter(Boolean);
     return i > 0 && vals.length > 0 && vals.filter((v) => NUMERIC.test(v)).length / vals.length >= 0.7;
   });
-  const cls = (i: number) => (numeric[i] ? ' class="num"' : "");
+  const cls = (i: number, cell = "") => {
+    const c = [numeric[i] ? "num" : "", SCORE_CELL.test(cell.trim()) ? "nw" : ""].filter(Boolean).join(" ");
+    return c ? ` class="${c}"` : "";
+  };
   const head = b.head.some((h) => h.trim()) ? `<thead><tr>${b.head.map((h, i) => `<th${cls(i)}>${inline(h)}</th>`).join("")}</tr></thead>` : "";
   return `<table${head ? "" : ' class="ezpdf-kvt"'}>${head}<tbody>${b.rows
-    .map((r) => `<tr>${r.map((c, i) => `<td${cls(i)}>${inline(c)}</td>`).join("")}</tr>`)
+    .map((r) => `<tr>${r.map((c, i) => `<td${cls(i, c)}>${inline(c)}</td>`).join("")}</tr>`)
     .join("")}</tbody>${b.foot ? `<tfoot><tr>${b.foot.map((c, i) => `<td${cls(i)}>${inline(c.replace(/\*\*/g, ""))}</td>`).join("")}</tr></tfoot>` : ""}</table>`;
 }
 
@@ -426,6 +432,8 @@ function shrink(canvas: HTMLCanvasElement, width: number): string {
 
 /** Makes the PDF file in the browser. The two libraries load only the first time a PDF is made. */
 export async function makePdf(doc: PdfDoc, onProgress?: (done: number, total: number) => void): Promise<MadePdf> {
+  // A pitch deck is drawn as slides, not document pages.
+  if (doc.deck) return (await import("../pitchdeck/deckPdf")).makeDeckPdf(doc, onProgress);
   ensurePdfStyles();
   const [{ default: html2canvas }, { jsPDF }] = await Promise.all([import("html2canvas"), import("jspdf")]);
   const host = document.createElement("div");

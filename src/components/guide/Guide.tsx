@@ -30,7 +30,7 @@ const FN = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1`;
 const HEADERS = { "Content-Type": "application/json", Authorization: `Bearer ${import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY}` };
 const OFF_KEY = "ez.guide.off";
 const SEEN_KEY = "ez.guide.seen";
-const HIDE_PREFIXES = ["/auth", "/admin", "/bulk/", "/p/", "/create", "/my-pages", "/developer/preview/"];
+const HIDE_PREFIXES = ["/auth", "/admin", "/bulk/", "/p/", "/pitch/", "/create", "/my-pages", "/developer/preview/"];
 
 const TIPS: [string, string][] = [
   ["/credits", "Year-end sale: every pack gives 30% more credits until 31 December. Same price."],
