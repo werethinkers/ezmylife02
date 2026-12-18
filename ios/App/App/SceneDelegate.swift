@@ -9,7 +9,13 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         guard let windowScene = scene as? UIWindowScene else { return }
 
         window = UIWindow(windowScene: windowScene)
-        window?.rootViewController = MainViewController()
+        if OnboardingViewController.shown {
+            window?.rootViewController = MainViewController()
+        } else {
+            window?.rootViewController = OnboardingViewController { [weak self] in
+                self?.window?.rootViewController = MainViewController()
+            }
+        }
         window?.makeKeyAndVisible()
 
         SceneDelegateProxy.shared.scene(scene, willConnectTo: session, options: connectionOptions)

@@ -16,6 +16,7 @@
 		504EC30F1FED79650016851F /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 504EC30E1FED79650016851F /* Assets.xcassets */; };
 		504EC3121FED79650016851F /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 504EC3101FED79650016851F /* LaunchScreen.storyboard */; };
 		50B271D11FEDC1A000F3C39B /* public in Resources */ = {isa = PBXBuildFile; fileRef = 50B271D01FEDC1A000F3C39B /* public */; };
+		55DC4346D838D698AF201C74 /* OnboardingViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 015CEB2B1BC5359B70D1E343 /* OnboardingViewController.swift */; };
 		6949E6795F66BD06D44F8499 /* EzyKeyboardPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 596DA4F422AFF9FD871719EB /* EzyKeyboardPlugin.swift */; };
 		83B8CC945E17C72E9A6D8751 /* EzyShared.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3BB9BCD8A90BD813833C9CF1 /* EzyShared.swift */; };
 		9582B6832FE993A70072D4E8 /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9582B6822FE993A50072D4E8 /* SceneDelegate.swift */; };
@@ -51,6 +52,7 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		015CEB2B1BC5359B70D1E343 /* OnboardingViewController.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = OnboardingViewController.swift; sourceTree = "<group>"; };
 		2E7A24C7712AB773004AA63A /* Keyboard.entitlements */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.entitlements; path = Keyboard.entitlements; sourceTree = "<group>"; };
 		2FAD9762203C412B000D30F8 /* config.xml */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = config.xml; sourceTree = "<group>"; };
 		3BB9BCD8A90BD813833C9CF1 /* EzyShared.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = EzyShared.swift; sourceTree = "<group>"; };
@@ -142,6 +144,7 @@
 				596DA4F422AFF9FD871719EB /* EzyKeyboardPlugin.swift */,
 				3DFC9152F9805D786EE30AF4 /* AskEzyourlifeIntent.swift */,
 				B4EA28EBFE8AC8C7F6E0190C /* App.entitlements */,
+				015CEB2B1BC5359B70D1E343 /* OnboardingViewController.swift */,
 			);
 			path = App;
 			sourceTree = "<group>";
@@ -294,6 +297,7 @@
 				6949E6795F66BD06D44F8499 /* EzyKeyboardPlugin.swift in Sources */,
 				49B967DEE39DA44D995ADBEE /* AskEzyourlifeIntent.swift in Sources */,
 				83B8CC945E17C72E9A6D8751 /* EzyShared.swift in Sources */,
+				55DC4346D838D698AF201C74 /* OnboardingViewController.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

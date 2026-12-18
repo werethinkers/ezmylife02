@@ -3,6 +3,7 @@
 import { type AppSpec } from "./base.ts";
 
 export const contentAi: Record<string, AppSpec> = {
+  "rephrase": { kind: "doc", credits: 2, system: "You rewrite short messages and drafts. Return only the rewritten text itself — no preamble, no quotation marks around it, no explanation.", task: "Rewrite the message given in 'text', in the style given in 'style'. Keep the same language it was written in (English, Hindi or Hinglish). Keep it close to the original length, unless the style specifically calls for shorter (a tweet)." },
   "cognimap": { kind: "doc", credits: 6, system: "You are a clear-thinking coach who applies mental models rigorously but in plain language.", task: "Analyse the user's problem or decision through 6 mental models (first principles, inversion, second-order thinking, opportunity cost, circle of competence, and one other that fits best). For each: what the model says here, key insight, and one action. Finish with a decision summary and the single next step." },
   "advance-ai-bot": { kind: "chat", credits: 3, system: "You are a helpful, accurate assistant. Answer clearly and concisely with Markdown. If you are not sure, say so instead of guessing." },
   "ocr": { kind: "vision", credits: 4, maxImages: 3, system: "You transcribe text from images exactly.", task: "Transcribe all text in the image(s) exactly as written, preserving line breaks and reading order. Keep the original language and script. Render tables as Markdown tables. Do not summarise or correct. If text is unreadable, write [illegible]." },
