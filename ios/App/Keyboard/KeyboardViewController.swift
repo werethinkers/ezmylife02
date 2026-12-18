@@ -4,6 +4,7 @@ import CoreImage
 import Vision
 import PDFKit
 import Photos
+import AudioToolbox
 
 /*
  * The EZYOURLIFE keyboard: a normal iPhone-style keyboard with one strip on top.
@@ -653,9 +654,18 @@ final class KeyboardViewController: UIInputViewController {
 
     // MARK: Key actions
 
+    /// A real tap of the Taptic Engine on every key press, matching system-keyboard "feel".
+    /// `UIImpactFeedbackGenerator` does nothing in a keyboard extension (Apple blocks the Haptic
+    /// Engine there) — this plays Apple's own "Actuate" system sound instead, which is the one
+    /// documented way an app extension can still reach the Taptic Engine.
+    private static func tapHaptic() {
+        AudioServicesPlaySystemSoundWithCompletion(1519, nil)
+    }
+
     @objc private func keyDown(_ key: KeyButton) {
         key.backgroundColor = key.pressedColor
         UIDevice.current.playInputClick()
+        Self.tapHaptic()
         showCallout(for: key)
         UIView.animate(withDuration: 0.06, delay: 0, options: [.curveEaseOut, .allowUserInteraction, .beginFromCurrentState], animations: {
             key.transform = CGAffineTransform(scaleX: 0.92, y: 0.92)
@@ -734,37 +744,44 @@ final class KeyboardViewController: UIInputViewController {
         }
     }
 
-    private var callout: UIView?
-
-    /// The enlarged letter above the pressed key, like Apple's keyboard.
-    private func showCallout(for key: KeyButton) {
-        hideCallout()
-        guard let text = key.title(for: .normal), text.count == 1, key.keyValue.count == 1,
-              !["/", "\\"].contains(key.keyValue) || page != .letters else { return }
-        let frame = key.convert(key.bounds, to: view)
-        let width = frame.width + 18
-        let pop = UILabel(frame: CGRect(x: min(max(frame.midX - width / 2, 2), view.bounds.width - width - 2),
-                                        y: max(frame.minY - 50, 0), width: width, height: 56))
-        pop.text = text
+    // One reused label for the whole keyboard's life: allocating and inserting a fresh UIView into
+    // the hierarchy on every keystroke (then removing it again) is real per-keystroke work that
+    // fast typing feels, especially stacked with everything else a keystroke already triggers.
+    private lazy var callout: UILabel = {
+        let pop = UILabel()
         pop.textAlignment = .center
         pop.font = .systemFont(ofSize: 34)
-        pop.textColor = keyTextColor
-        pop.backgroundColor = letterKeyColor
         pop.layer.cornerRadius = 8
         pop.layer.masksToBounds = true
         pop.isUserInteractionEnabled = false
-        pop.transform = CGAffineTransform(scaleX: 0.6, y: 0.6)
+        pop.isHidden = true
         view.addSubview(pop)
-        callout = pop
+        return pop
+    }()
+
+    /// The enlarged letter above the pressed key, like Apple's keyboard.
+    private func showCallout(for key: KeyButton) {
+        guard let text = key.title(for: .normal), text.count == 1, key.keyValue.count == 1,
+              !["/", "\\"].contains(key.keyValue) || page != .letters else { hideCallout(); return }
+        let frame = key.convert(key.bounds, to: view)
+        let width = frame.width + 18
+        callout.layer.removeAllAnimations()
+        callout.frame = CGRect(x: min(max(frame.midX - width / 2, 2), view.bounds.width - width - 2),
+                                y: max(frame.minY - 50, 0), width: width, height: 56)
+        callout.text = text
+        callout.textColor = keyTextColor
+        callout.backgroundColor = letterKeyColor
+        callout.isHidden = false
+        callout.transform = CGAffineTransform(scaleX: 0.6, y: 0.6)
+        view.bringSubviewToFront(callout)
         UIView.animate(withDuration: 0.1, delay: 0, usingSpringWithDamping: 0.55, initialSpringVelocity: 0.6,
-                        options: [.curveEaseOut, .allowUserInteraction], animations: {
-            pop.transform = .identity
+                        options: [.curveEaseOut, .allowUserInteraction, .beginFromCurrentState], animations: {
+            self.callout.transform = .identity
         })
     }
 
     private func hideCallout() {
-        callout?.removeFromSuperview()
-        callout = nil
+        callout.isHidden = true
     }
 
     /// Where typing goes: into the box being edited on the details card, otherwise into the app's text box.
@@ -812,17 +829,21 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     private func afterTyping() {
-        updateAutoShift()
+        // Fetched once and threaded through: `contextBefore` can cross into the host app, and
+        // asking twice on every keystroke is avoidable work fast typing (two-three fingers at
+        // once) can't afford.
+        let before = contextBefore
+        updateAutoShift(before: before)
         buildKeys()
-        refreshStrip()
+        refreshStrip(before: before)
     }
 
-    private func updateAutoShift() {
+    private func updateAutoShift(before: String? = nil) {
         guard shift != .locked, page == .letters else { return }
         let type = editingKey != nil ? UITextAutocapitalizationType.sentences : (textDocumentProxy.autocapitalizationType ?? .sentences)
         if type == UITextAutocapitalizationType.none { shift = .off; return }
         if type == .allCharacters { shift = .once; return }
-        let before = contextBefore
+        let before = before ?? contextBefore
         let trimmed = before.trimmingCharacters(in: .whitespaces)
         if before.isEmpty || before.hasSuffix("\n") {
             shift = .once
@@ -837,11 +858,11 @@ final class KeyboardViewController: UIInputViewController {
 
     // MARK: - The strip
 
-    private func refreshStrip(force: Bool = false) {
+    private func refreshStrip(force: Bool = false, before: String? = nil) {
         guard isViewLoaded else { return }
         applyMode()
         // Typing ordinary text changes nothing in the strip: skip the redraw.
-        let command = card == nil ? EzyMatch.command(in: textDocumentProxy.documentContextBeforeInput)?.text : nil
+        let command = card == nil ? EzyMatch.command(in: before ?? contextBefore)?.text : nil
         let editingValue = editingKey.flatMap { card?.values[$0] } ?? ""
         var parts: [String] = []
         parts.append(busy ?? "")
