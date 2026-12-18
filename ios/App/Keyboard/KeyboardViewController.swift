@@ -629,6 +629,9 @@ final class KeyboardViewController: UIInputViewController {
         key.backgroundColor = key.pressedColor
         UIDevice.current.playInputClick()
         showCallout(for: key)
+        UIView.animate(withDuration: 0.06, delay: 0, options: [.curveEaseOut, .allowUserInteraction, .beginFromCurrentState], animations: {
+            key.transform = CGAffineTransform(scaleX: 0.92, y: 0.92)
+        })
         if key.keyValue == "⌫" {
             deleteBackward()
             deleteRepeats = 0
@@ -648,12 +651,18 @@ final class KeyboardViewController: UIInputViewController {
         key.backgroundColor = key.baseColor
         hideCallout()
         deleteTimer?.invalidate()
+        UIView.animate(withDuration: 0.12, delay: 0, options: [.curveEaseOut, .allowUserInteraction, .beginFromCurrentState], animations: {
+            key.transform = .identity
+        })
     }
 
     @objc private func keyUp(_ key: KeyButton) {
         key.backgroundColor = key.baseColor
         hideCallout()
         deleteTimer?.invalidate()
+        UIView.animate(withDuration: 0.12, delay: 0, options: [.curveEaseOut, .allowUserInteraction, .beginFromCurrentState], animations: {
+            key.transform = .identity
+        })
         switch key.keyValue {
         case "⌫":
             break
@@ -819,6 +828,13 @@ final class KeyboardViewController: UIInputViewController {
         let signature = parts.joined(separator: "¦")
         if !force && signature == stripSignature { return }
         stripSignature = signature
+        // A quick crossfade instead of the chips just popping in and out.
+        UIView.transition(with: strip, duration: 0.15, options: [.transitionCrossDissolve, .allowUserInteraction], animations: { [weak self] in
+            self?.rebuildStripContent()
+        })
+    }
+
+    private func rebuildStripContent() {
         stripStack.arrangedSubviews.forEach { $0.removeFromSuperview() }
         // Keep the panel if we're editing an instant card field; setPanel(0) only when not.
         if instantCard?.editingField == nil { setPanel(0) }
@@ -1210,20 +1226,57 @@ final class KeyboardViewController: UIInputViewController {
 
     private func applyMode() {
         let showCard = showsCard
-        cardView.isHidden = !showCard
-        keysStack.isHidden = showCard
-        strip.isHidden = showCard
+        let wasShowingCard = !cardView.isHidden
         view.backgroundColor = showCard ? EzyLook.cream : nil
         if showCard { setPanel(0) } else { setPanel(panelHeight?.constant ?? 0) }
         if showCard { if outcome != nil { renderOutcome() } else { renderCard() } }
+
+        guard wasShowingCard != showCard, let container = view else {
+            cardView.isHidden = !showCard
+            keysStack.isHidden = showCard
+            strip.isHidden = showCard
+            return
+        }
+        // Keys <-> AI card: a quick crossfade + spring, like switching the keyboard's input view in Raycast.
+        if showCard { cardView.alpha = 0; cardView.isHidden = false }
+        container.layoutIfNeeded() // commit the old frame before animating to the new one
+        UIView.animate(withDuration: 0.24, delay: 0, usingSpringWithDamping: 0.88, initialSpringVelocity: 0.3,
+                        options: [.curveEaseOut, .allowUserInteraction], animations: {
+            self.keysStack.alpha = showCard ? 0 : 1
+            self.strip.alpha = showCard ? 0 : 1
+            self.cardView.alpha = showCard ? 1 : 0
+            container.layoutIfNeeded()
+        }, completion: { _ in
+            self.cardView.isHidden = !showCard
+            self.keysStack.isHidden = showCard
+            self.strip.isHidden = showCard
+            self.keysStack.alpha = 1
+            self.strip.alpha = 1
+            self.cardView.alpha = 1
+        })
     }
 
     /// Shows the panel above the keys at this height (0 hides it) and sizes the keyboard to fit.
     private func setPanel(_ height: CGFloat) {
         if height == 0 { panel.subviews.forEach { $0.removeFromSuperview() } }
+        let oldHeight = panelHeight?.constant ?? 0
         panelHeight?.constant = height
-        panel.isHidden = height == 0
-        heightConstraint?.constant = showsCard ? 400 : 270 + (height > 0 ? height + 2 : 0)
+        let newContainerHeight: CGFloat = showsCard ? 400 : 270 + (height > 0 ? height + 2 : 0)
+        guard oldHeight != height, let container = view else {
+            panel.isHidden = height == 0
+            heightConstraint?.constant = newContainerHeight
+            return
+        }
+        // Animate the panel opening/closing (details card editor, instant card form) instead of snapping.
+        panel.isHidden = false
+        heightConstraint?.constant = newContainerHeight
+        container.layoutIfNeeded()
+        UIView.animate(withDuration: 0.22, delay: 0, usingSpringWithDamping: 0.9, initialSpringVelocity: 0.25,
+                        options: [.curveEaseOut, .allowUserInteraction], animations: {
+            container.layoutIfNeeded()
+        }, completion: { _ in
+            self.panel.isHidden = height == 0
+        })
     }
 
     private func renderCard() {
@@ -2065,6 +2118,16 @@ final class KeyboardViewController: UIInputViewController {
         let value = card.values[key] ?? ""
         let ink = dark ? UIColor.white : EzyLook.ink
 
+        // A direct way out: tap any bar to jump straight to that field, no paging through every one.
+        let closeBtn = ChipButton(type: .system)
+        closeBtn.setImage(UIImage(systemName: "list.bullet", withConfiguration: UIImage.SymbolConfiguration(pointSize: 13, weight: .bold)), for: .normal)
+        closeBtn.tintColor = EzyLook.ink
+        EzyLook.block(closeBtn, radius: 8, fill: .white)
+        closeBtn.accessibilityLabel = "Back to all fields"
+        closeBtn.handler = { [weak self] in self?.finishEditing() }
+        closeBtn.addTarget(closeBtn, action: #selector(ChipButton.tapped), for: .touchUpInside)
+        closeBtn.widthAnchor.constraint(equalToConstant: 32).isActive = true
+
         let caption = EzyLook.label(field.label.uppercased(), EzyLook.body(11, .bold), dark ? UIColor(white: 0.8, alpha: 1) : EzyLook.muted)
         caption.lineBreakMode = .byTruncatingTail
         let step = EzyLook.label("\(index + 1) of \(list.count)", EzyLook.body(12, .bold), ink)
@@ -2073,10 +2136,10 @@ final class KeyboardViewController: UIInputViewController {
         back.alpha = index == 0 ? 0.4 : 1
         let last = index == list.count - 1
         let next = blockButton(last ? "Done" : "Next", fill: EzyLook.sun, text: EzyLook.ink, size: 13, shadow: 0) { [weak self] in self?.moveEditing(by: 1) }
-        for b in [back, next] { b.widthAnchor.constraint(equalToConstant: 62).isActive = true }
-        let top = UIStackView(arrangedSubviews: [caption, step, back, next])
+        for b in [back, next] { b.widthAnchor.constraint(equalToConstant: 58).isActive = true }
+        let top = UIStackView(arrangedSubviews: [closeBtn, caption, step, back, next])
         top.axis = .horizontal
-        top.spacing = 8
+        top.spacing = 6
         top.alignment = .center
 
         let bars = UIStackView()
@@ -2084,9 +2147,12 @@ final class KeyboardViewController: UIInputViewController {
         bars.spacing = 4
         bars.distribution = .fillEqually
         for (i, f) in list.prefix(10).enumerated() {
-            let bar = UIView()
+            let bar = ChipButton(type: .custom)
             let has = !(card.values[f.key] ?? "").isEmpty
             EzyLook.block(bar, radius: 3, fill: i == index ? EzyLook.ink : (has ? EzyLook.teal : .white), border: 1.5)
+            // Jump straight to any field by tapping its bar, instead of stepping through every one.
+            bar.handler = { [weak self] in self?.editingKey = f.key; self?.page = f.type == "number" || f.type == "money" ? .numbers : .letters; self?.afterTyping() }
+            bar.addTarget(bar, action: #selector(ChipButton.tapped), for: .touchUpInside)
             bars.addArrangedSubview(bar)
         }
 
