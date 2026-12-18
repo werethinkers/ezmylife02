@@ -121,6 +121,26 @@ final class KeyboardViewController: UIInputViewController {
         var offersPDF: Bool { !["device", "image", "images", "coach"].contains(app.mode ?? "") && coach == nil }
         /// A coaching session in progress: its ticket and the conversation so far.
         var coach: Coach?
+
+        // MARK: Multi-step wizard (Raycast-style): a Card with more than one section walks through them
+        // one at a time instead of showing every box on one long scrolling screen.
+        /// Which section is showing: 0..<sectionNames.count is a field section, sectionNames.count is Review.
+        var step: Int = 0
+        /// Tells new "+ Add item" boxes apart from the ones a plan already filled in ("i1", "i2"…).
+        var itemSeq: Int = 0
+        /// The sections a plan's boxes are grouped into, in the order they were first seen. One name only
+        /// (every box with no `section`, or every box sharing the same one) means "show it as one screen",
+        /// exactly as before — the wizard only appears for an app whose plan actually has more than one.
+        var sectionNames: [String] {
+            var seen: [String] = []
+            for f in fields {
+                let s = f.section ?? "Details"
+                if !seen.contains(s) { seen.append(s) }
+            }
+            return seen
+        }
+        var isWizard: Bool { sectionNames.count > 1 }
+        func fields(inSection name: String) -> [EzyField] { fields.filter { ($0.section ?? "Details") == name } }
     }
     private struct Coach {
         var ticket: String
@@ -1632,6 +1652,7 @@ final class KeyboardViewController: UIInputViewController {
         guard let current = card else { return }
         let empty: (EzyField) -> Bool = { ($0.required ?? false) && (current.values[$0.key] ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
         if let missing = current.fields.first(where: empty) {
+            if current.isWizard, let i = current.sectionNames.firstIndex(of: missing.section ?? "Details") { card?.step = i }
             editingKey = missing.key
             afterTyping()
             return
@@ -1862,6 +1883,10 @@ final class KeyboardViewController: UIInputViewController {
             renderCoach(card)
             return
         }
+        if card.isWizard {
+            renderWizardCard(card)
+            return
+        }
 
         let header = cardHeader(card.app.name) { [weak self] in self?.closeCard() }
 
@@ -1927,6 +1952,268 @@ final class KeyboardViewController: UIInputViewController {
             note.trailingAnchor.constraint(equalTo: cardView.trailingAnchor),
             note.bottomAnchor.constraint(equalTo: cardView.bottomAnchor),
             note.heightAnchor.constraint(equalToConstant: 16),
+        ])
+    }
+
+    // MARK: Multi-step wizard (Invoice Generator and, by giving their boxes a `section`, any app that
+    // follows it): one section at a time, a dot for every section plus Review, Back/Continue instead of
+    // one long scroll, and a dedicated line-item editor for a line-item ("items") field.
+
+    private struct InvoiceLine {
+        var name: String
+        var qty: Double
+        var rate: Double
+        var discountPct: Double
+        var taxPct: Double
+        var subtotal: Double { qty * rate }
+        var discountAmt: Double { subtotal * discountPct / 100 }
+        var taxable: Double { subtotal - discountAmt }
+        var taxAmt: Double { taxable * taxPct / 100 }
+        var total: Double { taxable + taxAmt }
+    }
+
+    private static func parseNumber(_ s: String?) -> Double {
+        Double((s ?? "").filter { "0123456789.".contains($0) }) ?? 0
+    }
+
+    /// Every "item:<id>:…" box in a section, grouped back into one item per id, in first-seen order.
+    private func itemGroups(_ fields: [EzyField]) -> [(id: String, fields: [EzyField])] {
+        let order = ["name", "hsn", "qty", "unit", "rate", "discountPct", "taxPct"]
+        var ids: [String] = []
+        var groups: [String: [EzyField]] = [:]
+        for f in fields {
+            let parts = f.key.components(separatedBy: ":")
+            guard parts.count == 3, parts[0] == "item" else { continue }
+            if groups[parts[1]] == nil { ids.append(parts[1]) }
+            groups[parts[1], default: []].append(f)
+        }
+        return ids.map { id in
+            let sorted = (groups[id] ?? []).sorted {
+                (order.firstIndex(of: $0.key.components(separatedBy: ":").last ?? "") ?? 99)
+                    < (order.firstIndex(of: $1.key.components(separatedBy: ":").last ?? "") ?? 99)
+            }
+            return (id, sorted)
+        }
+    }
+
+    private func line(for id: String, card: Card) -> InvoiceLine {
+        let v: (String) -> String = { card.values["item:\(id):\($0)"] ?? "" }
+        let taxPctText = v("taxPct")
+        return InvoiceLine(
+            name: v("name"),
+            qty: Self.parseNumber(v("qty")),
+            rate: Self.parseNumber(v("rate")),
+            discountPct: min(100, max(0, Self.parseNumber(v("discountPct")))),
+            taxPct: taxPctText.isEmpty ? 18 : Self.parseNumber(taxPctText)
+        )
+    }
+
+    private static let invoiceItemTemplate: [(key: String, label: String, type: String, required: Bool, def: String?)] = [
+        ("name", "Name", "text", true, nil),
+        ("hsn", "HSN/SAC", "text", false, nil),
+        ("qty", "Qty", "number", true, "1"),
+        ("unit", "Unit", "text", false, "pcs"),
+        ("rate", "Rate (₹)", "money", true, nil),
+        ("discountPct", "Discount %", "number", false, nil),
+        ("taxPct", "GST %", "number", false, "18"),
+    ]
+
+    private func addInvoiceItem(section: String) {
+        guard var c = card else { return }
+        c.itemSeq += 1
+        let id = "c\(c.itemSeq)"
+        for t in Self.invoiceItemTemplate {
+            let f = EzyField(key: "item:\(id):\(t.key)", label: t.label, type: t.type, required: t.required, placeholder: nil, options: nil, defaultValue: t.def, help: nil, section: section)
+            c.fields.append(f)
+            if let def = t.def { c.values[f.key] = def }
+        }
+        card = c
+        afterTyping()
+    }
+
+    private func removeInvoiceItem(_ id: String) {
+        guard var c = card else { return }
+        c.fields.removeAll { $0.key.hasPrefix("item:\(id):") }
+        for key in c.values.keys where key.hasPrefix("item:\(id):") { c.values.removeValue(forKey: key) }
+        card = c
+        afterTyping()
+    }
+
+    private func goToStep(_ i: Int) {
+        card?.step = i
+        afterTyping()
+    }
+
+    private func wizardDots(_ card: Card) -> UIView {
+        let names = card.sectionNames + ["Review"]
+        let row = UIStackView()
+        row.axis = .horizontal
+        row.spacing = 5
+        row.distribution = .fillEqually
+        for (i, _) in names.enumerated() {
+            let dot = ChipButton(type: .custom)
+            let done = i < card.step
+            let current = i == card.step
+            EzyLook.block(dot, radius: 4, fill: current ? EzyLook.primary : (done ? EzyLook.teal : .white), border: 1.5)
+            dot.heightAnchor.constraint(equalToConstant: 8).isActive = true
+            dot.handler = { [weak self] in self?.goToStep(i) }
+            dot.addTarget(dot, action: #selector(ChipButton.tapped), for: .touchUpInside)
+            row.addArrangedSubview(dot)
+        }
+        return row
+    }
+
+    private func wizardItemsSection(_ field: EzyField, card: Card) -> [UIView] {
+        var views: [UIView] = []
+        let groups = itemGroups(card.fields(inSection: field.section ?? "Items"))
+        for (i, group) in groups.enumerated() {
+            let line = self.line(for: group.id, card: card)
+            let head = EzyLook.label("Item \(i + 1) of \(groups.count)\(line.name.isEmpty ? "" : " — \(line.name)")", EzyLook.body(13, .bold), EzyLook.ink, lines: 1)
+            let remove = ChipButton(type: .system)
+            remove.setTitle("Remove", for: .normal)
+            remove.titleLabel?.font = EzyLook.body(12, .semibold)
+            remove.setTitleColor(EzyLook.coral, for: .normal)
+            remove.isHidden = groups.count <= 1
+            remove.handler = { [weak self] in self?.removeInvoiceItem(group.id) }
+            remove.addTarget(remove, action: #selector(ChipButton.tapped), for: .touchUpInside)
+            let head1 = UIStackView(arrangedSubviews: [head, remove])
+            head1.axis = .horizontal
+            head1.distribution = .equalSpacing
+            views.append(head1)
+            for f in group.fields { views.append(fieldRow(f, card: card)) }
+            if line.qty > 0 && line.rate > 0 {
+                let totals = "Subtotal \(Self.rupees(line.taxable)) · GST \(Self.rupees(line.taxAmt)) · Total \(Self.rupees(line.total))"
+                views.append(EzyLook.label(totals, EzyLook.body(12, .semibold), EzyLook.muted))
+            }
+        }
+        let add = blockButton("+ Add item", fill: .white, text: EzyLook.ink, size: 14, shadow: 2) { [weak self] in
+            self?.addInvoiceItem(section: field.section ?? "Items")
+        }
+        add.heightAnchor.constraint(equalToConstant: 40).isActive = true
+        views.append(add)
+        return views
+    }
+
+    private static func rupees(_ n: Double) -> String {
+        "₹" + String(format: "%.2f", n)
+    }
+
+    /// The whole invoice's numbers, computed the same deterministic way the server will, so the Review
+    /// step can show a true grand total before anything is generated or charged.
+    private func wizardTotals(_ card: Card) -> (taxable: Double, tax: Double, grand: Double) {
+        let groups = itemGroups(card.fields.filter { $0.key.hasPrefix("item:") })
+        var taxable = 0.0, tax = 0.0
+        for g in groups {
+            let l = line(for: g.id, card: card)
+            guard l.qty > 0, l.rate > 0 else { continue }
+            taxable += l.taxable
+            tax += l.taxAmt
+        }
+        return (taxable, tax, taxable + tax)
+    }
+
+    private func wizardReviewView(_ card: Card) -> [UIView] {
+        var views: [UIView] = []
+        for section in card.sectionNames {
+            let fields = card.fields(inSection: section).filter { !$0.key.hasPrefix("item:") && $0.type != "items" }
+            if fields.isEmpty { continue }
+            let title = EzyLook.label(section.uppercased(), EzyLook.body(11, .bold), EzyLook.muted)
+            views.append(title)
+            for f in fields {
+                let v = card.values[f.key]?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+                guard !v.isEmpty else { continue }
+                views.append(EzyLook.label("\(f.label): \(v)", EzyLook.body(14), EzyLook.ink, lines: 2))
+            }
+        }
+        let groups = itemGroups(card.fields.filter { $0.key.hasPrefix("item:") })
+        if !groups.isEmpty {
+            views.append(EzyLook.label("ITEMS", EzyLook.body(11, .bold), EzyLook.muted))
+            for g in groups {
+                let l = line(for: g.id, card: card)
+                guard l.qty > 0, l.rate > 0 else { continue }
+                let qtyText = l.qty.truncatingRemainder(dividingBy: 1) == 0 ? String(Int(l.qty)) : String(format: "%.2f", l.qty)
+                views.append(EzyLook.label("\(l.name) — \(qtyText) × \(Self.rupees(l.rate)) · \(Int(l.taxPct))% GST · \(Self.rupees(l.total))", EzyLook.body(14), EzyLook.ink, lines: 2))
+            }
+            let t = wizardTotals(card)
+            let gstType = card.values["GST type"] ?? ""
+            views.append(EzyLook.label("Taxable value: \(Self.rupees(t.taxable))", EzyLook.body(13), EzyLook.muted))
+            if gstType.contains("IGST") {
+                views.append(EzyLook.label("IGST: \(Self.rupees(t.tax))", EzyLook.body(13), EzyLook.muted))
+            } else {
+                views.append(EzyLook.label("CGST: \(Self.rupees(t.tax / 2))  ·  SGST: \(Self.rupees(t.tax / 2))", EzyLook.body(13), EzyLook.muted))
+            }
+            views.append(EzyLook.label("Grand total: \(Self.rupees(t.grand))", EzyLook.body(16, .bold), EzyLook.ink))
+        }
+        return views
+    }
+
+    private func renderWizardCard(_ card: Card) {
+        let names = card.sectionNames
+        let onReview = card.step >= names.count
+        let title = onReview ? "Review" : names[card.step]
+        let header = cardHeader("\(card.app.name) · \(title)") { [weak self] in
+            guard let self else { return }
+            if card.step > 0 { self.goToStep(card.step - 1) } else { self.closeCard() }
+        }
+        let dots = wizardDots(card)
+
+        let scroll = UIScrollView()
+        scroll.translatesAutoresizingMaskIntoConstraints = false
+        scroll.clipsToBounds = true
+        let list = UIStackView()
+        list.axis = .vertical
+        list.spacing = 8
+        list.translatesAutoresizingMaskIntoConstraints = false
+        scroll.addSubview(list)
+
+        if onReview {
+            for v in wizardReviewView(card) { list.addArrangedSubview(v) }
+        } else {
+            let section = names[card.step]
+            for f in card.fields(inSection: section) {
+                if f.type == "items" { for v in wizardItemsSection(f, card: card) { list.addArrangedSubview(v) } }
+                else { list.addArrangedSubview(fieldRow(f, card: card)) }
+            }
+        }
+
+        let last = card.step >= names.count
+        let price = card.app.priceLabel.isEmpty ? "" : " · \(card.app.priceLabel)"
+        let go = blockButton(last ? "Make it\(price)" : "Continue", fill: last ? EzyLook.primary : EzyLook.sun, text: last ? .white : EzyLook.ink, size: 17) { [weak self] in
+            guard let self else { return }
+            if last { self.generate() } else { self.goToStep(card.step + 1) }
+        }
+
+        for v in [header, dots, go] as [UIView] {
+            v.translatesAutoresizingMaskIntoConstraints = false
+            cardView.addSubview(v)
+        }
+        cardView.addSubview(scroll)
+        NSLayoutConstraint.activate([
+            header.topAnchor.constraint(equalTo: cardView.topAnchor),
+            header.leadingAnchor.constraint(equalTo: cardView.leadingAnchor),
+            header.trailingAnchor.constraint(equalTo: cardView.trailingAnchor),
+            header.heightAnchor.constraint(equalToConstant: 40),
+
+            dots.topAnchor.constraint(equalTo: header.bottomAnchor, constant: 2),
+            dots.leadingAnchor.constraint(equalTo: cardView.leadingAnchor, constant: 6),
+            dots.trailingAnchor.constraint(equalTo: cardView.trailingAnchor, constant: -6),
+            dots.heightAnchor.constraint(equalToConstant: 8),
+
+            scroll.topAnchor.constraint(equalTo: dots.bottomAnchor, constant: 8),
+            scroll.leadingAnchor.constraint(equalTo: cardView.leadingAnchor, constant: 2),
+            scroll.trailingAnchor.constraint(equalTo: cardView.trailingAnchor, constant: -4),
+            scroll.bottomAnchor.constraint(equalTo: go.topAnchor, constant: -8),
+
+            list.topAnchor.constraint(equalTo: scroll.contentLayoutGuide.topAnchor),
+            list.bottomAnchor.constraint(equalTo: scroll.contentLayoutGuide.bottomAnchor, constant: -4),
+            list.leadingAnchor.constraint(equalTo: scroll.contentLayoutGuide.leadingAnchor),
+            list.trailingAnchor.constraint(equalTo: scroll.contentLayoutGuide.trailingAnchor),
+            list.widthAnchor.constraint(equalTo: scroll.frameLayoutGuide.widthAnchor),
+
+            go.leadingAnchor.constraint(equalTo: cardView.leadingAnchor, constant: 2),
+            go.trailingAnchor.constraint(equalTo: cardView.trailingAnchor, constant: -5),
+            go.bottomAnchor.constraint(equalTo: cardView.bottomAnchor, constant: -4),
+            go.heightAnchor.constraint(equalToConstant: 48),
         ])
     }
 
