@@ -4,7 +4,6 @@ import CoreImage
 import Vision
 import PDFKit
 import Photos
-import AudioToolbox
 
 /*
  * The EZYOURLIFE keyboard: a normal iPhone-style keyboard with one strip on top.
@@ -654,18 +653,9 @@ final class KeyboardViewController: UIInputViewController {
 
     // MARK: Key actions
 
-    /// A real tap of the Taptic Engine on every key press, matching system-keyboard "feel".
-    /// `UIImpactFeedbackGenerator` does nothing in a keyboard extension (Apple blocks the Haptic
-    /// Engine there) — this plays Apple's own "Actuate" system sound instead, which is the one
-    /// documented way an app extension can still reach the Taptic Engine.
-    private static func tapHaptic() {
-        AudioServicesPlaySystemSoundWithCompletion(1519, nil)
-    }
-
     @objc private func keyDown(_ key: KeyButton) {
         key.backgroundColor = key.pressedColor
         UIDevice.current.playInputClick()
-        Self.tapHaptic()
         showCallout(for: key)
         UIView.animate(withDuration: 0.06, delay: 0, options: [.curveEaseOut, .allowUserInteraction, .beginFromCurrentState], animations: {
             key.transform = CGAffineTransform(scaleX: 0.92, y: 0.92)
