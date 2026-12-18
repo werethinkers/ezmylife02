@@ -17,9 +17,14 @@ class MainViewController: CAPBridgeViewController {
         webView?.allowsBackForwardNavigationGestures = true
         bridge?.registerPluginInstance(EzyKeyboardPlugin())
         bridge?.registerPluginInstance(AppleSignInPlugin())
-        // Built against the fixed site domain (capacitor.config.ts' server.url), not webView.url:
-        // right here the initial page load has only just been kicked off, so webView.url can still
-        // be nil and silently skip this.
+    }
+
+    override open func viewDidLoad() {
+        // Loads the home page (capacitor.config.ts' server.url) -- capacitorDidLoad runs earlier,
+        // before the web view is even in the view hierarchy, so setting landingPath there was
+        // always overwritten by this home-page load right after. Overriding it here, right after
+        // super kicks it off, is what actually wins the race.
+        super.viewDidLoad()
         if let path = Self.landingPath, let dest = URL(string: "https://ezyourlife.com" + path) {
             Self.landingPath = nil
             webView?.load(URLRequest(url: dest))
