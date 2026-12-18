@@ -1,0 +1,13 @@
+{
+  "name": "ezyourlife-store-images",
+  "private": true,
+  "type": "module",
+  "description": "Makes the Play Store style pictures in public/store-images. Kept apart from the app's own packages.",
+  "scripts": {
+    "make": "node make.mjs"
+  },
+  "dependencies": {
+    "puppeteer": "^24.0.0",
+    "sharp": "^0.34.0"
+  }
+}
