@@ -4,6 +4,7 @@ import CoreImage
 import Vision
 import PDFKit
 import Photos
+import AudioToolbox
 
 /*
  * The EZYOURLIFE keyboard: a normal iPhone-style keyboard with one strip on top.
@@ -649,9 +650,18 @@ final class KeyboardViewController: UIInputViewController {
 
     // MARK: Key actions
 
+    /// A real tap of the Taptic Engine on every key press, matching system-keyboard "feel".
+    /// `UIImpactFeedbackGenerator` does nothing in a keyboard extension (Apple blocks the Haptic
+    /// Engine there) — this plays Apple's own "Actuate" system sound instead, which is the one
+    /// documented way an app extension can still reach the Taptic Engine.
+    private static func tapHaptic() {
+        AudioServicesPlaySystemSoundWithCompletion(1519, nil)
+    }
+
     @objc private func keyDown(_ key: KeyButton) {
         key.backgroundColor = key.pressedColor
         UIDevice.current.playInputClick()
+        Self.tapHaptic()
         showCallout(for: key)
         UIView.animate(withDuration: 0.06, delay: 0, options: [.curveEaseOut, .allowUserInteraction, .beginFromCurrentState], animations: {
             key.transform = CGAffineTransform(scaleX: 0.92, y: 0.92)
@@ -857,10 +867,10 @@ final class KeyboardViewController: UIInputViewController {
         let signature = parts.joined(separator: "¦")
         if !force && signature == stripSignature { return }
         stripSignature = signature
-        // A quick crossfade instead of the chips just popping in and out.
-        UIView.transition(with: strip, duration: 0.15, options: [.transitionCrossDissolve, .allowUserInteraction], animations: { [weak self] in
-            self?.rebuildStripContent()
-        })
+        // No animation here: this runs on every keystroke, and a transition snapshot on each one
+        // made typing feel laggy. The strip's content just updates; applyMode's crossfade (keys <->
+        // card, and the AI result arriving) is the one that's rare enough to animate.
+        rebuildStripContent()
     }
 
     private func rebuildStripContent() {
