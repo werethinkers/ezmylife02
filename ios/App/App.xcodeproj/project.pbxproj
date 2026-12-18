@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		1497B7BA54BEB3173253656B /* OpenKeyboardKit in Frameworks */ = {isa = PBXBuildFile; productRef = 694F26C68D546AB53F07F929 /* OpenKeyboardKit */; };
 		2FAD9763203C412B000D30F8 /* config.xml in Resources */ = {isa = PBXBuildFile; fileRef = 2FAD9762203C412B000D30F8 /* config.xml */; };
 		49B967DEE39DA44D995ADBEE /* AskEzyourlifeIntent.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3DFC9152F9805D786EE30AF4 /* AskEzyourlifeIntent.swift */; };
 		4D22ABE92AF431CB00220026 /* CapApp-SPM in Frameworks */ = {isa = PBXBuildFile; productRef = 4D22ABE82AF431CB00220026 /* CapApp-SPM */; };
@@ -90,6 +91,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				B600A8EA2FB293A9179C3D43 /* Foundation.framework in Frameworks */,
+				1497B7BA54BEB3173253656B /* OpenKeyboardKit in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -190,6 +192,9 @@
 			dependencies = (
 			);
 			name = Keyboard;
+			packageProductDependencies = (
+				694F26C68D546AB53F07F929 /* OpenKeyboardKit */,
+			);
 			productName = Keyboard;
 			productReference = 96782CE8E0516824449092CD /* Keyboard.appex */;
 			productType = "com.apple.product-type.app-extension";
@@ -243,6 +248,7 @@
 			mainGroup = 504EC2FB1FED79650016851F;
 			packageReferences = (
 				D4C12C0A2AAA248700AAC8A2 /* XCLocalSwiftPackageReference "CapApp-SPM" */,
+				D5050497E1E8DB6D59BFF2A6 /* XCRemoteSwiftPackageReference "OpenKeyboardKit" */,
 			);
 			productRefGroup = 504EC3051FED79650016851F /* Products */;
 			projectDirPath = "";
@@ -577,11 +583,27 @@
 		};
 /* End XCLocalSwiftPackageReference section */
 
+/* Begin XCRemoteSwiftPackageReference section */
+		D5050497E1E8DB6D59BFF2A6 /* XCRemoteSwiftPackageReference "OpenKeyboardKit" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/valomedia/OpenKeyboardKit.git";
+			requirement = {
+				branch = main;
+				kind = branch;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
 /* Begin XCSwiftPackageProductDependency section */
 		4D22ABE82AF431CB00220026 /* CapApp-SPM */ = {
 			isa = XCSwiftPackageProductDependency;
 			package = D4C12C0A2AAA248700AAC8A2 /* XCLocalSwiftPackageReference "CapApp-SPM" */;
 			productName = "CapApp-SPM";
+		};
+		694F26C68D546AB53F07F929 /* OpenKeyboardKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = D5050497E1E8DB6D59BFF2A6 /* XCRemoteSwiftPackageReference "OpenKeyboardKit" */;
+			productName = OpenKeyboardKit;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};
