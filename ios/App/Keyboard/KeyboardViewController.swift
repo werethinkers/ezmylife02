@@ -558,28 +558,20 @@ final class KeyboardViewController: UIInputViewController {
                 rowStack.addArrangedSubview(key)
                 if isCharacterKey(title, bottomRow: bottom) { letterKeys.append(key) }
             }
+            let middle = index == 1 && page == .letters
             // Character keys share one width; the rest take what is left (like Apple's layout).
-            if let first = letterKeys.first {
-                for other in letterKeys.dropFirst() {
+            // In the middle letter row, "a" and "l" stretch to the edges instead.
+            let equal = middle ? Array(letterKeys.dropFirst().dropLast()) : letterKeys
+            if let first = equal.first {
+                for other in equal.dropFirst() {
                     other.widthAnchor.constraint(equalTo: first.widthAnchor).isActive = true
                 }
             }
-            if index == 1 && page == .letters {
-                // The middle letter row is inset by half a key on both sides.
-                let wrapper = UIStackView()
-                wrapper.isMultipleTouchEnabled = true
-                wrapper.axis = .horizontal
-                let left = UIView(), right = UIView()
-                wrapper.addArrangedSubview(left)
-                wrapper.addArrangedSubview(rowStack)
-                wrapper.addArrangedSubview(right)
-                left.widthAnchor.constraint(equalTo: right.widthAnchor).isActive = true
-                if let first = letterKeys.first {
-                    left.widthAnchor.constraint(equalTo: first.widthAnchor, multiplier: 0.5).isActive = true
-                }
-                keysStack.addArrangedSubview(wrapper)
-            } else {
-                keysStack.addArrangedSubview(rowStack)
+            keysStack.addArrangedSubview(rowStack)
+            if middle, let a = letterKeys.first, let l = letterKeys.last, let inner = equal.first {
+                // The same width as a top-row key: ten of them with nine 6pt gaps.
+                inner.widthAnchor.constraint(equalTo: rowStack.widthAnchor, multiplier: 0.1, constant: -5.4).isActive = true
+                a.widthAnchor.constraint(equalTo: l.widthAnchor).isActive = true
             }
             // Function keys in rows 3 and 4 get fixed proportions.
             for case let key as KeyButton in rowStack.arrangedSubviews {
@@ -2973,7 +2965,9 @@ final class KeysStack: UIStackView {
         var startX: CGFloat
         var lastTrackpadX: CGFloat
         var isTrackpad = false
+        var serial = 0
     }
+    private var touchSerial = 0
     private var activeTouches: [ObjectIdentifier: ActiveTouch] = [:]
 
     /// The stack takes the touches itself (except the globe's), so redrawing the keys mid-press
@@ -2992,6 +2986,11 @@ final class KeysStack: UIStackView {
             activeTouches.removeValue(forKey: id)
             onKeyUp?(state.key)
         }
+    }
+
+    private func startCursorSlide(_ state: inout ActiveTouch) {
+        state.isTrackpad = true
+        state.key.setTitle("←  cursor  →", for: .normal)
     }
 
     private func isCharacter(_ key: KeyButton) -> Bool {
@@ -3026,8 +3025,18 @@ final class KeysStack: UIStackView {
             layoutIfNeeded() // the commit may have switched pages: the new keys need their frames
             guard let key = nearestKey(at: pt) else { continue }
             let id = ObjectIdentifier(touch)
-            activeTouches[id] = ActiveTouch(key: key, startX: pt.x, lastTrackpadX: pt.x)
+            touchSerial += 1
+            let serial = touchSerial
+            activeTouches[id] = ActiveTouch(key: key, startX: pt.x, lastTrackpadX: pt.x, serial: serial)
             onKeyDown?(key)
+            if key.keyValue == "space" {
+                // Holding the spacebar turns it into the cursor slider, as on the iPhone keyboard.
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in
+                    guard let self, var state = self.activeTouches[id], state.serial == serial, !state.isTrackpad else { return }
+                    self.startCursorSlide(&state)
+                    self.activeTouches[id] = state
+                }
+            }
         }
     }
 
@@ -3037,12 +3046,12 @@ final class KeysStack: UIStackView {
             guard var state = activeTouches[id] else { continue }
             let pt = touch.location(in: self)
 
-            // Spacebar cursor trackpad: dragging horizontally > 10pt on spacebar scrubs the cursor.
+            // Spacebar cursor slider: after a hold, or a sideways drag of more than 10pt.
             if state.key.keyValue == "space" {
-                if !state.isTrackpad && abs(pt.x - state.startX) > 10 {
-                    state.isTrackpad = true
-                    state.lastTrackpadX = pt.x
-                    state.key.setTitle("←  cursor  →", for: .normal)
+                if !state.isTrackpad {
+                    if abs(pt.x - state.startX) > 10 { startCursorSlide(&state) }
+                    state.lastTrackpadX = pt.x // slide from where the finger is now
+                    activeTouches[id] = state
                 }
                 if state.isTrackpad {
                     let step: CGFloat = 9
