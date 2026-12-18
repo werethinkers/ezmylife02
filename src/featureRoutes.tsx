@@ -12,6 +12,7 @@ export const featureRoutes: FeatureRoute[] = [
   { path: "/admin/influencers", page: lazy(() => import("./pages/AdminRedirect")), signedIn: true },
   { path: "/admin/refunds", page: lazy(() => import("./pages/AdminRedirect")), signedIn: true },
   { path: "/studios", page: lazy(() => import("./pages/Studios")) },
+  { path: "/workflows", page: lazy(() => import("./pages/Workflows")) },
   { path: "/studios/site-watch", page: lazy(() => import("./pages/SiteWatchDemo")) },
   { path: "/studios/bhed-prabhed", page: lazy(() => import("./pages/BhedPrabhed")) },
   { path: "/studios/furniture-sheets", page: lazy(() => import("./pages/FurnitureSheets")) },

@@ -57,6 +57,7 @@ export const FOOTER_MAKE_LINKS: FooterLink[] = [
 ];
 
 export const FOOTER_SPECIAL_LINKS: FooterLink[] = [
+  { to: "/workflows", label: "Workflows: one request, the whole job" },
   { to: "/startup-analyser", label: "Startup Analyser" },
   { to: "/meet-nudge", label: "Meet Nudge — save people you meet" },
   { to: "/notebook", label: "Speedy Notebook" },
@@ -91,7 +92,7 @@ export const CARD_CATEGORIES = ["celebrations", "festivals", "events"] as const;
 export function sectionOf(pathname: string, productCategory?: string | null): SectionId | null {
   if (pathname === "/") return "home";
   if (/^\/(ai-apps|tool|tool-preview|promo|explore|ai-for|ai-tool-for)(\/|$)/.test(pathname)) return "apps";
-  if (/^\/studios(\/|$)/.test(pathname)) return "studios";
+  if (/^\/(studios|workflows)(\/|$)/.test(pathname)) return "studios";
   if (/^\/websites(\/|$)/.test(pathname)) return "websites";
   if (/^\/cards(\/|$)/.test(pathname)) return "cards";
   if (/^\/(create|make)\//.test(pathname) && productCategory) {

@@ -10,6 +10,7 @@ export const MODERN_PATHS: RegExp[] = [
   /^\/cards\/?$/,
   /^\/create\/?$/,
   /^\/studios\/?$/,
+  /^\/workflows\/?$/,
   /^\/credits\/?$/,
   /^\/about\/?$/,
   /^\/auth\/?$/,

@@ -103,6 +103,17 @@ export const SITE_PAGES: SitePage[] = [
     links: [["Earn as a creator", "/creators"], ...MAIN_LINKS],
   },
   {
+    path: "/workflows",
+    title: "Workflows: one request, the whole job done",
+    description: "See every EZYOURLIFE workflow with a picture of each step: what you can run today, ready-made app sequences for your work, and the whole jobs we are building next.",
+    h1: "One request. The whole job done.",
+    text: [
+      "Workflows on EZYOURLIFE put apps in order so one request turns into finished work: your business online from one description, a studio that hands you a full package, and ready-made app sequences for accountants, shop owners, restaurants, founders, teachers and more.",
+      "Next we are joining steps you can already do one by one into single requests: from seeing a product to selling it, from a sofa photo to a carpenter's package, from purchase bills to sorted accounts. You approve anything that buys, publishes or changes your books, and you pay in credits only when you get a result.",
+    ],
+    links: [["Studios", "/studios"], ...MAIN_LINKS],
+  },
+  {
     path: "/studios/site-watch",
     title: "Site Watch: see problems on your sites and get them fixed",
     description: "Try Site Watch on sample data. Photos and footage from roads, solar plants and construction sites become alerts, tasks for your crew and proof of work.",

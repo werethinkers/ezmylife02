@@ -203,6 +203,9 @@ const Studios = () => {
               <a href="#all" className={BTN_PRIMARY}>
                 Pick a studio <ArrowRight className="h-4 w-4" aria-hidden />
               </a>
+              <Link to="/workflows" className={BTN_OUTLINE}>
+                See workflows
+              </Link>
               <Link to="/credits" className={BTN_OUTLINE}>
                 See prices
               </Link>
