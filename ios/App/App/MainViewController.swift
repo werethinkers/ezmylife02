@@ -8,11 +8,19 @@ import CryptoKit
 /// the EzyKeyboard plugin that connects the EZYOURLIFE keyboard (docs/ios-keyboard.md),
 /// and native Sign in with Apple (AppleSignInPlugin below, docs/ios-app.md).
 class MainViewController: CAPBridgeViewController {
+    /// Set before this is shown (e.g. right after onboarding) to land on a specific page
+    /// instead of the home page, so the person doesn't have to go find it themselves.
+    static var landingPath: String?
+
     override open func capacitorDidLoad() {
         super.capacitorDidLoad()
         webView?.allowsBackForwardNavigationGestures = true
         bridge?.registerPluginInstance(EzyKeyboardPlugin())
         bridge?.registerPluginInstance(AppleSignInPlugin())
+        if let path = Self.landingPath, let base = webView?.url, let dest = URL(string: path, relativeTo: base) {
+            Self.landingPath = nil
+            webView?.load(URLRequest(url: dest))
+        }
     }
 }
 

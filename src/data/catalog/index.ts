@@ -1,6 +1,7 @@
 import type { ToolEntry } from "../toolsDatabase";
 import { businessDocs } from "./business-docs";
 import { customTools } from "./custom-tools";
+import { contentAiTools } from "./content-ai";
 import { bhedTools } from "./bhed";
 import { furnitureTools } from "./furniture";
 import { calculators } from "./calculators";
@@ -31,6 +32,7 @@ import { mailBrainTools } from "./mail-brain";
 export const CATALOG_GROUPS: Record<string, ToolEntry[]> = {
   businessDocs,
   customTools,
+  contentAiTools,
   bhedTools,
   furnitureTools,
   calculators,

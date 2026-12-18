@@ -4,6 +4,7 @@ import CoreImage
 import Vision
 import PDFKit
 import Photos
+import AudioToolbox
 
 /*
  * The EZYOURLIFE keyboard: a normal iPhone-style keyboard with one strip on top.
@@ -55,6 +56,27 @@ final class KeyboardViewController: UIInputViewController {
     private var searchTask: Task<Void, Never>?
     private var busy: String?
     private var notice: String?
+
+    // MARK: "/" picker tabs (Cards, Apps, Rephrase, Workflow)
+
+    private enum PickerTab: String, CaseIterable { case cards = "Cards", apps = "Apps", rephrase = "Rephrase", workflow = "Workflow" }
+    private var pickerTab: PickerTab = .apps
+    private enum RephraseState {
+        case picking
+        case busy(style: String)
+        case result(style: String, text: String)
+        case failed(String)
+    }
+    private var rephraseState: RephraseState = .picking
+    /// `option` matches one of the "rephrase" app's "style" choices exactly (src/apps/defs/content-ai.tsx)
+    /// — the server picks its instructions from that string, not from anything sent in free text.
+    private static let rephraseStyles: [(name: String, symbol: String, option: String)] = [
+        ("Rephrase as Tweet", "bird", "A short, punchy tweet"),
+        ("Make it Confident", "flame", "More confident and assertive"),
+        ("Make it Casual", "face.smiling", "More casual and friendly"),
+        ("Improve Writing", "sparkles", "Clearer, better writing, same meaning"),
+        ("Fix Spelling & Grammar", "checkmark.seal", "Just fix spelling and grammar"),
+    ]
 
     // MARK: Instant card (pre-made cards / websites) state
 
@@ -130,6 +152,9 @@ final class KeyboardViewController: UIInputViewController {
     private var outcome: Outcome? {
         didSet { outcomeContext = outcome == nil ? nil : textDocumentProxy.documentContextBeforeInput ?? "" }
     }
+    /// So applyMode can tell "the result just arrived/left" apart from "still typing into a field",
+    /// and only crossfade the former — like Raycast's busy-spinner-to-result swap.
+    private var wasShowingOutcome = false
     /// The text before the cursor when the result showed; when it changes (the person pasted), the panel closes.
     private var outcomeContext: String?
     private var planTask: Task<Void, Never>?
@@ -625,10 +650,22 @@ final class KeyboardViewController: UIInputViewController {
 
     // MARK: Key actions
 
+    /// A real tap of the Taptic Engine on every key press, matching system-keyboard "feel".
+    /// `UIImpactFeedbackGenerator` does nothing in a keyboard extension (Apple blocks the Haptic
+    /// Engine there) — this plays Apple's own "Actuate" system sound instead, which is the one
+    /// documented way an app extension can still reach the Taptic Engine.
+    private static func tapHaptic() {
+        AudioServicesPlaySystemSoundWithCompletion(1519, nil)
+    }
+
     @objc private func keyDown(_ key: KeyButton) {
         key.backgroundColor = key.pressedColor
         UIDevice.current.playInputClick()
+        Self.tapHaptic()
         showCallout(for: key)
+        UIView.animate(withDuration: 0.06, delay: 0, options: [.curveEaseOut, .allowUserInteraction, .beginFromCurrentState], animations: {
+            key.transform = CGAffineTransform(scaleX: 0.92, y: 0.92)
+        })
         if key.keyValue == "⌫" {
             deleteBackward()
             deleteRepeats = 0
@@ -648,12 +685,18 @@ final class KeyboardViewController: UIInputViewController {
         key.backgroundColor = key.baseColor
         hideCallout()
         deleteTimer?.invalidate()
+        UIView.animate(withDuration: 0.12, delay: 0, options: [.curveEaseOut, .allowUserInteraction, .beginFromCurrentState], animations: {
+            key.transform = .identity
+        })
     }
 
     @objc private func keyUp(_ key: KeyButton) {
         key.backgroundColor = key.baseColor
         hideCallout()
         deleteTimer?.invalidate()
+        UIView.animate(withDuration: 0.12, delay: 0, options: [.curveEaseOut, .allowUserInteraction, .beginFromCurrentState], animations: {
+            key.transform = .identity
+        })
         switch key.keyValue {
         case "⌫":
             break
@@ -716,8 +759,13 @@ final class KeyboardViewController: UIInputViewController {
         pop.layer.cornerRadius = 8
         pop.layer.masksToBounds = true
         pop.isUserInteractionEnabled = false
+        pop.transform = CGAffineTransform(scaleX: 0.6, y: 0.6)
         view.addSubview(pop)
         callout = pop
+        UIView.animate(withDuration: 0.1, delay: 0, usingSpringWithDamping: 0.55, initialSpringVelocity: 0.6,
+                        options: [.curveEaseOut, .allowUserInteraction], animations: {
+            pop.transform = .identity
+        })
     }
 
     private func hideCallout() {
@@ -819,6 +867,13 @@ final class KeyboardViewController: UIInputViewController {
         let signature = parts.joined(separator: "¦")
         if !force && signature == stripSignature { return }
         stripSignature = signature
+        // No animation here: this runs on every keystroke, and a transition snapshot on each one
+        // made typing feel laggy. The strip's content just updates; applyMode's crossfade (keys <->
+        // card, and the AI result arriving) is the one that's rare enough to animate.
+        rebuildStripContent()
+    }
+
+    private func rebuildStripContent() {
         stripStack.arrangedSubviews.forEach { $0.removeFromSuperview() }
         // Keep the panel if we're editing an instant card field; setPanel(0) only when not.
         if instantCard?.editingField == nil { setPanel(0) }
@@ -875,12 +930,22 @@ final class KeyboardViewController: UIInputViewController {
             if let last = EzyShared.lastResult, last.isFresh {
                 addChip("Insert: \(last.title)", style: .primary) { [weak self] in self?.insertLastResult(last) }
             }
-            addChip("Type / for shortcuts and apps", style: .note)
-            addChip("🎙 Voice", style: .plain) { [weak self] in
+            addChip("Type / for shortcuts, apps & rephrase", style: .note, icon: "command")
+            addChip("Voice", style: .plain, icon: "mic.fill") { [weak self] in
                 // One tap: start the command, then the person taps iOS's own mic and speaks.
                 self?.textDocumentProxy.insertText("/")
                 self?.afterTyping()
             }
+            return
+        }
+
+        addPickerTabs()
+        if pickerTab == .workflow {
+            addChip("Workflows — coming soon", style: .note, icon: "point.3.connected.trianglepath.dotted")
+            return
+        }
+        if pickerTab == .rephrase {
+            renderRephrasePanel(fullBefore: textDocumentProxy.documentContextBeforeInput ?? "", command: command)
             return
         }
 
@@ -908,20 +973,25 @@ final class KeyboardViewController: UIInputViewController {
         let shown = Set(items.compactMap { item -> String? in if case .app(let a, _) = item { return a.id } else { return nil } })
         items += apps.prefix(8).filter { !shown.contains($0.id) }.map { PickItem.app($0, nil) }
         items += shortcutHits.filter { !exact.contains($0) }.map { PickItem.shortcut($0) }
-        // Show pre-made cards and business website chips: all when "/" alone, matching ones when text follows.
+        // Cards & websites only, matching ones when text follows.
         let allCards = EzyShared.instantCards
         let matchingCards = first.isEmpty ? allCards : allCards.filter {
             $0.name.lowercased().contains(first.lowercased()) ||
             $0.glyph.contains(first)
         }
-        if !matchingCards.isEmpty {
-            addHeader("Cards & websites")
-            for ezyCard in matchingCards.prefix(8) {
-                let title = "\(ezyCard.glyph) \(ezyCard.name)"
-                addChip(title, style: .plain) { [weak self] in self?.openInstantCard(ezyCard) }
+
+        if pickerTab == .cards {
+            if matchingCards.isEmpty {
+                addChip("No matching cards or websites", style: .note)
+            } else {
+                for ezyCard in matchingCards.prefix(12) {
+                    let title = "\(ezyCard.glyph) \(ezyCard.name)"
+                    addChip(title, style: .plain) { [weak self] in self?.openInstantCard(ezyCard) }
+                }
             }
-            addStripSeparator()
+            return
         }
+
         addHeader(first.isEmpty ? (apps.isEmpty ? "Apps" : "Recent apps") : "Apps for /\(first)")
         if items.isEmpty {
             addChip(first.isEmpty ? "Tap the mic (bottom right) and speak, or type /invoice" : "Searching…", style: .note)
@@ -932,6 +1002,133 @@ final class KeyboardViewController: UIInputViewController {
         if words.count >= 2 && !shortcutHits.contains(where: { $0.key.lowercased() == command.text.lowercased() }) {
             planSoon(command.text, open: jumped)
         }
+    }
+
+    /// The "/" picker's mode switch: Cards, Apps, Rephrase, and Workflow (soon) — like Raycast's own
+    /// command/AI-commands split, so each kind of thing has its own simple list instead of one long mix.
+    private func addPickerTabs() {
+        for tab in PickerTab.allCases {
+            let chip = ChipButton(type: .system)
+            chip.setTitle(tab.rawValue, for: .normal)
+            chip.titleLabel?.font = .systemFont(ofSize: 13, weight: tab == pickerTab ? .bold : .medium)
+            chip.contentEdgeInsets = UIEdgeInsets(top: 6, left: 12, bottom: 6, right: 12)
+            chip.layer.cornerRadius = 14
+            if tab == pickerTab {
+                chip.backgroundColor = brand
+                chip.setTitleColor(.white, for: .normal)
+            } else {
+                chip.backgroundColor = .clear
+                chip.layer.borderWidth = 1
+                chip.layer.borderColor = (dark ? UIColor.white : EzyLook.ink).withAlphaComponent(0.25).cgColor
+                chip.setTitleColor(keyTextColor, for: .normal)
+            }
+            chip.handler = { [weak self] in
+                guard let self, self.pickerTab != tab else { return }
+                self.pickerTab = tab
+                self.rephraseState = .picking
+                self.refreshStrip(force: true)
+            }
+            chip.addTarget(chip, action: #selector(ChipButton.tapped), for: .touchUpInside)
+            stripStack.addArrangedSubview(chip)
+        }
+    }
+
+    // MARK: Rephrase (Raycast-style: pick a style, see the result, Insert or Replace)
+
+    /// Runs in the keyboard's own panel, on whatever text is already in the message box before the "/"
+    /// that opened this — not the slash command's own words. Mirrors Raycast's sparkle -> AI Commands ->
+    /// result-with-Insert/Replace flow, but the list of styles is ours, not a model picker.
+    private func renderRephrasePanel(fullBefore: String, command: (text: String, length: Int)) {
+        let source = String(fullBefore.dropLast(command.length)).trimmingCharacters(in: .whitespacesAndNewlines)
+        switch rephraseState {
+        case .picking:
+            guard !source.isEmpty else {
+                addChip("Type your message first, then /rephrase", style: .note)
+                return
+            }
+            for style in Self.rephraseStyles {
+                addChip(style.name, style: .plain, icon: style.symbol) { [weak self] in self?.runRephrase(style: style, source: source) }
+            }
+        case .busy(let style):
+            addChip("\(style)…", style: .note)
+        case .failed(let message):
+            addChip(message, style: .note)
+            addChip("Try again", style: .plain) { [weak self] in self?.rephraseState = .picking; self?.refreshStrip(force: true) }
+        case .result(let style, let text):
+            renderRephraseResult(style: style, text: text, originalLength: source.count)
+        }
+    }
+
+    private func runRephrase(style: (name: String, symbol: String, option: String), source: String) {
+        rephraseState = .busy(style: style.name)
+        refreshStrip(force: true)
+        Task { [weak self] in
+            guard let self else { return }
+            do {
+                let plan = EzyPlan(app: EzyApp(id: "rephrase", name: "Rephrase", credits: 2, runnable: true, url: nil, mode: nil, description: nil, category: nil),
+                                    inputs: ["text": source, "style": style.option], prompt: nil, missing: nil, ready: true, message: nil, fields: nil, fromProfile: nil, alternatives: nil)
+                let result = try await EzyAPI.run(plan)
+                await MainActor.run {
+                    self.rephraseState = .result(style: style.name, text: result.text)
+                    self.refreshStrip(force: true)
+                }
+            } catch {
+                await MainActor.run {
+                    self.rephraseState = .failed("Couldn't rephrase that — try again in a moment.")
+                    self.refreshStrip(force: true)
+                }
+            }
+        }
+    }
+
+    /// Mirrors Raycast's result screen: a "thought process"-style label up top, the rewritten text
+    /// in full underneath (in the panel, where there's room to read it), then Insert / Replace.
+    private func renderRephraseResult(style: String, text: String, originalLength: Int) {
+        let tick = UIView()
+        EzyLook.block(tick, radius: 11, fill: EzyLook.teal)
+        let mark = UIImageView(image: UIImage(systemName: "sparkles", withConfiguration: UIImage.SymbolConfiguration(pointSize: 11, weight: .bold)))
+        mark.tintColor = EzyLook.ink
+        mark.translatesAutoresizingMaskIntoConstraints = false
+        tick.addSubview(mark)
+        tick.widthAnchor.constraint(equalToConstant: 22).isActive = true
+        tick.heightAnchor.constraint(equalToConstant: 22).isActive = true
+        NSLayoutConstraint.activate([
+            mark.centerXAnchor.constraint(equalTo: tick.centerXAnchor),
+            mark.centerYAnchor.constraint(equalTo: tick.centerYAnchor),
+        ])
+        let label = EzyLook.label(style, EzyLook.body(13, .bold), EzyLook.ink)
+        stripStack.addArrangedSubview(tick)
+        stripStack.addArrangedSubview(label)
+        addChip("Insert", style: .primary) { [weak self] in
+            self?.textDocumentProxy.insertText(text)
+            self?.rephraseState = .picking
+            self?.refreshStrip(force: true)
+        }
+        addChip("Replace", style: .plain) { [weak self] in
+            guard let self else { return }
+            for _ in 0..<originalLength { self.textDocumentProxy.deleteBackward() }
+            self.textDocumentProxy.insertText(text)
+            self.rephraseState = .picking
+            self.refreshStrip(force: true)
+        }
+
+        let box = UIView()
+        EzyLook.block(box, radius: 12, shadow: 3)
+        let preview = EzyLook.label(text, EzyLook.body(14), EzyLook.ink, lines: 0)
+        preview.translatesAutoresizingMaskIntoConstraints = false
+        box.addSubview(preview)
+        box.translatesAutoresizingMaskIntoConstraints = false
+        panel.addSubview(box)
+        NSLayoutConstraint.activate([
+            preview.topAnchor.constraint(equalTo: box.topAnchor, constant: 10),
+            preview.bottomAnchor.constraint(equalTo: box.bottomAnchor, constant: -10),
+            preview.leadingAnchor.constraint(equalTo: box.leadingAnchor, constant: 12),
+            preview.trailingAnchor.constraint(equalTo: box.trailingAnchor, constant: -12),
+            box.topAnchor.constraint(equalTo: panel.topAnchor, constant: 4),
+            box.leadingAnchor.constraint(equalTo: panel.leadingAnchor),
+            box.trailingAnchor.constraint(equalTo: panel.trailingAnchor, constant: -4),
+        ])
+        setPanel(min(max(CGFloat(text.count) * 0.55, 60), 150))
     }
 
     private func search(_ word: String) {
@@ -1210,20 +1407,68 @@ final class KeyboardViewController: UIInputViewController {
 
     private func applyMode() {
         let showCard = showsCard
-        cardView.isHidden = !showCard
-        keysStack.isHidden = showCard
-        strip.isHidden = showCard
+        let wasShowingCard = !cardView.isHidden
         view.backgroundColor = showCard ? EzyLook.cream : nil
         if showCard { setPanel(0) } else { setPanel(panelHeight?.constant ?? 0) }
-        if showCard { if outcome != nil { renderOutcome() } else { renderCard() } }
+        let showingOutcome = outcome != nil
+        if showCard {
+            let renderContent = { if showingOutcome { self.renderOutcome() } else { self.renderCard() } }
+            // The result (or the return to the card) just arrived while the card was already on screen:
+            // crossfade it in, instead of the AI's answer just popping into place.
+            if wasShowingCard && showingOutcome != wasShowingOutcome {
+                UIView.transition(with: cardView, duration: 0.2, options: [.transitionCrossDissolve, .allowUserInteraction], animations: renderContent)
+            } else {
+                renderContent()
+            }
+        }
+        wasShowingOutcome = showingOutcome
+
+        guard wasShowingCard != showCard, let container = view else {
+            cardView.isHidden = !showCard
+            keysStack.isHidden = showCard
+            strip.isHidden = showCard
+            return
+        }
+        // Keys <-> AI card: a quick crossfade + spring, like switching the keyboard's input view in Raycast.
+        if showCard { cardView.alpha = 0; cardView.isHidden = false }
+        container.layoutIfNeeded() // commit the old frame before animating to the new one
+        UIView.animate(withDuration: 0.24, delay: 0, usingSpringWithDamping: 0.88, initialSpringVelocity: 0.3,
+                        options: [.curveEaseOut, .allowUserInteraction], animations: {
+            self.keysStack.alpha = showCard ? 0 : 1
+            self.strip.alpha = showCard ? 0 : 1
+            self.cardView.alpha = showCard ? 1 : 0
+            container.layoutIfNeeded()
+        }, completion: { _ in
+            self.cardView.isHidden = !showCard
+            self.keysStack.isHidden = showCard
+            self.strip.isHidden = showCard
+            self.keysStack.alpha = 1
+            self.strip.alpha = 1
+            self.cardView.alpha = 1
+        })
     }
 
     /// Shows the panel above the keys at this height (0 hides it) and sizes the keyboard to fit.
     private func setPanel(_ height: CGFloat) {
         if height == 0 { panel.subviews.forEach { $0.removeFromSuperview() } }
+        let oldHeight = panelHeight?.constant ?? 0
         panelHeight?.constant = height
-        panel.isHidden = height == 0
-        heightConstraint?.constant = showsCard ? 400 : 270 + (height > 0 ? height + 2 : 0)
+        let newContainerHeight: CGFloat = showsCard ? 400 : 270 + (height > 0 ? height + 2 : 0)
+        guard oldHeight != height, let container = view else {
+            panel.isHidden = height == 0
+            heightConstraint?.constant = newContainerHeight
+            return
+        }
+        // Animate the panel opening/closing (details card editor, instant card form) instead of snapping.
+        panel.isHidden = false
+        heightConstraint?.constant = newContainerHeight
+        container.layoutIfNeeded()
+        UIView.animate(withDuration: 0.22, delay: 0, usingSpringWithDamping: 0.9, initialSpringVelocity: 0.25,
+                        options: [.curveEaseOut, .allowUserInteraction], animations: {
+            container.layoutIfNeeded()
+        }, completion: { _ in
+            self.panel.isHidden = height == 0
+        })
     }
 
     private func renderCard() {
@@ -2065,6 +2310,16 @@ final class KeyboardViewController: UIInputViewController {
         let value = card.values[key] ?? ""
         let ink = dark ? UIColor.white : EzyLook.ink
 
+        // A direct way out: tap any bar to jump straight to that field, no paging through every one.
+        let closeBtn = ChipButton(type: .system)
+        closeBtn.setImage(UIImage(systemName: "list.bullet", withConfiguration: UIImage.SymbolConfiguration(pointSize: 13, weight: .bold)), for: .normal)
+        closeBtn.tintColor = EzyLook.ink
+        EzyLook.block(closeBtn, radius: 8, fill: .white)
+        closeBtn.accessibilityLabel = "Back to all fields"
+        closeBtn.handler = { [weak self] in self?.finishEditing() }
+        closeBtn.addTarget(closeBtn, action: #selector(ChipButton.tapped), for: .touchUpInside)
+        closeBtn.widthAnchor.constraint(equalToConstant: 32).isActive = true
+
         let caption = EzyLook.label(field.label.uppercased(), EzyLook.body(11, .bold), dark ? UIColor(white: 0.8, alpha: 1) : EzyLook.muted)
         caption.lineBreakMode = .byTruncatingTail
         let step = EzyLook.label("\(index + 1) of \(list.count)", EzyLook.body(12, .bold), ink)
@@ -2073,10 +2328,10 @@ final class KeyboardViewController: UIInputViewController {
         back.alpha = index == 0 ? 0.4 : 1
         let last = index == list.count - 1
         let next = blockButton(last ? "Done" : "Next", fill: EzyLook.sun, text: EzyLook.ink, size: 13, shadow: 0) { [weak self] in self?.moveEditing(by: 1) }
-        for b in [back, next] { b.widthAnchor.constraint(equalToConstant: 62).isActive = true }
-        let top = UIStackView(arrangedSubviews: [caption, step, back, next])
+        for b in [back, next] { b.widthAnchor.constraint(equalToConstant: 58).isActive = true }
+        let top = UIStackView(arrangedSubviews: [closeBtn, caption, step, back, next])
         top.axis = .horizontal
-        top.spacing = 8
+        top.spacing = 6
         top.alignment = .center
 
         let bars = UIStackView()
@@ -2084,9 +2339,12 @@ final class KeyboardViewController: UIInputViewController {
         bars.spacing = 4
         bars.distribution = .fillEqually
         for (i, f) in list.prefix(10).enumerated() {
-            let bar = UIView()
+            let bar = ChipButton(type: .custom)
             let has = !(card.values[f.key] ?? "").isEmpty
             EzyLook.block(bar, radius: 3, fill: i == index ? EzyLook.ink : (has ? EzyLook.teal : .white), border: 1.5)
+            // Jump straight to any field by tapping its bar, instead of stepping through every one.
+            bar.handler = { [weak self] in self?.editingKey = f.key; self?.page = f.type == "number" || f.type == "money" ? .numbers : .letters; self?.afterTyping() }
+            bar.addTarget(bar, action: #selector(ChipButton.tapped), for: .touchUpInside)
             bars.addArrangedSubview(bar)
         }
 
@@ -2457,9 +2715,14 @@ final class KeyboardViewController: UIInputViewController {
         stripStack.addArrangedSubview(sep)
     }
 
-    private func addChip(_ title: String, style: ChipStyle, truncateHead: Bool = false, action: (() -> Void)? = nil) {
+    private func addChip(_ title: String, style: ChipStyle, icon: String? = nil, truncateHead: Bool = false, action: (() -> Void)? = nil) {
         let chip = ChipButton(type: .system)
         chip.setTitle(title, for: .normal)
+        if let icon {
+            chip.setImage(UIImage(systemName: icon, withConfiguration: UIImage.SymbolConfiguration(pointSize: 13, weight: .semibold)), for: .normal)
+            chip.imageEdgeInsets = UIEdgeInsets(top: 0, left: -2, bottom: 0, right: 2)
+            chip.titleEdgeInsets = UIEdgeInsets(top: 0, left: 2, bottom: 0, right: -2)
+        }
         chip.titleLabel?.font = .systemFont(ofSize: 15, weight: style == .primary ? .semibold : .regular)
         chip.titleLabel?.lineBreakMode = truncateHead ? .byTruncatingHead : .byTruncatingTail
         chip.contentEdgeInsets = UIEdgeInsets(top: 6, left: 12, bottom: 6, right: 12)
