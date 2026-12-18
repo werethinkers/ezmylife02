@@ -56,6 +56,25 @@ final class KeyboardViewController: UIInputViewController {
     private var busy: String?
     private var notice: String?
 
+    // MARK: "/" picker tabs (Cards, Apps, Rephrase, Workflow)
+
+    private enum PickerTab: String, CaseIterable { case cards = "Cards", apps = "Apps", rephrase = "Rephrase", workflow = "Workflow" }
+    private var pickerTab: PickerTab = .apps
+    private enum RephraseState {
+        case picking
+        case busy(style: String)
+        case result(style: String, text: String)
+        case failed(String)
+    }
+    private var rephraseState: RephraseState = .picking
+    private static let rephraseStyles: [(name: String, symbol: String, prompt: String)] = [
+        ("Rephrase as Tweet", "bird", "Rewrite this as a short, punchy tweet, under 280 characters"),
+        ("Make it Confident", "flame", "Rewrite this in a more confident, assertive tone, same length roughly"),
+        ("Make it Casual", "face.smiling", "Rewrite this in a relaxed, casual, friendly tone"),
+        ("Improve Writing", "sparkles", "Improve the clarity, flow and grammar of this, keeping the same meaning"),
+        ("Fix Spelling & Grammar", "checkmark.seal", "Fix only the spelling and grammar mistakes in this, changing nothing else"),
+    ]
+
     // MARK: Instant card (pre-made cards / websites) state
 
     private struct InstantCardState {
@@ -899,12 +918,22 @@ final class KeyboardViewController: UIInputViewController {
             if let last = EzyShared.lastResult, last.isFresh {
                 addChip("Insert: \(last.title)", style: .primary) { [weak self] in self?.insertLastResult(last) }
             }
-            addChip("Type / for shortcuts and apps", style: .note)
-            addChip("🎙 Voice", style: .plain) { [weak self] in
+            addChip("Type / for shortcuts, apps & rephrase", style: .note, icon: "command")
+            addChip("Voice", style: .plain, icon: "mic.fill") { [weak self] in
                 // One tap: start the command, then the person taps iOS's own mic and speaks.
                 self?.textDocumentProxy.insertText("/")
                 self?.afterTyping()
             }
+            return
+        }
+
+        addPickerTabs()
+        if pickerTab == .workflow {
+            addChip("Workflows — coming soon", style: .note, icon: "point.3.connected.trianglepath.dotted")
+            return
+        }
+        if pickerTab == .rephrase {
+            renderRephrasePanel(fullBefore: textDocumentProxy.documentContextBeforeInput ?? "", command: command)
             return
         }
 
@@ -932,20 +961,25 @@ final class KeyboardViewController: UIInputViewController {
         let shown = Set(items.compactMap { item -> String? in if case .app(let a, _) = item { return a.id } else { return nil } })
         items += apps.prefix(8).filter { !shown.contains($0.id) }.map { PickItem.app($0, nil) }
         items += shortcutHits.filter { !exact.contains($0) }.map { PickItem.shortcut($0) }
-        // Show pre-made cards and business website chips: all when "/" alone, matching ones when text follows.
+        // Cards & websites only, matching ones when text follows.
         let allCards = EzyShared.instantCards
         let matchingCards = first.isEmpty ? allCards : allCards.filter {
             $0.name.lowercased().contains(first.lowercased()) ||
             $0.glyph.contains(first)
         }
-        if !matchingCards.isEmpty {
-            addHeader("Cards & websites")
-            for ezyCard in matchingCards.prefix(8) {
-                let title = "\(ezyCard.glyph) \(ezyCard.name)"
-                addChip(title, style: .plain) { [weak self] in self?.openInstantCard(ezyCard) }
+
+        if pickerTab == .cards {
+            if matchingCards.isEmpty {
+                addChip("No matching cards or websites", style: .note)
+            } else {
+                for ezyCard in matchingCards.prefix(12) {
+                    let title = "\(ezyCard.glyph) \(ezyCard.name)"
+                    addChip(title, style: .plain) { [weak self] in self?.openInstantCard(ezyCard) }
+                }
             }
-            addStripSeparator()
+            return
         }
+
         addHeader(first.isEmpty ? (apps.isEmpty ? "Apps" : "Recent apps") : "Apps for /\(first)")
         if items.isEmpty {
             addChip(first.isEmpty ? "Tap the mic (bottom right) and speak, or type /invoice" : "Searching…", style: .note)
@@ -956,6 +990,133 @@ final class KeyboardViewController: UIInputViewController {
         if words.count >= 2 && !shortcutHits.contains(where: { $0.key.lowercased() == command.text.lowercased() }) {
             planSoon(command.text, open: jumped)
         }
+    }
+
+    /// The "/" picker's mode switch: Cards, Apps, Rephrase, and Workflow (soon) — like Raycast's own
+    /// command/AI-commands split, so each kind of thing has its own simple list instead of one long mix.
+    private func addPickerTabs() {
+        for tab in PickerTab.allCases {
+            let chip = ChipButton(type: .system)
+            chip.setTitle(tab.rawValue, for: .normal)
+            chip.titleLabel?.font = .systemFont(ofSize: 13, weight: tab == pickerTab ? .bold : .medium)
+            chip.contentEdgeInsets = UIEdgeInsets(top: 6, left: 12, bottom: 6, right: 12)
+            chip.layer.cornerRadius = 14
+            if tab == pickerTab {
+                chip.backgroundColor = brand
+                chip.setTitleColor(.white, for: .normal)
+            } else {
+                chip.backgroundColor = .clear
+                chip.layer.borderWidth = 1
+                chip.layer.borderColor = (dark ? UIColor.white : EzyLook.ink).withAlphaComponent(0.25).cgColor
+                chip.setTitleColor(keyTextColor, for: .normal)
+            }
+            chip.handler = { [weak self] in
+                guard let self, self.pickerTab != tab else { return }
+                self.pickerTab = tab
+                self.rephraseState = .picking
+                self.refreshStrip(force: true)
+            }
+            chip.addTarget(chip, action: #selector(ChipButton.tapped), for: .touchUpInside)
+            stripStack.addArrangedSubview(chip)
+        }
+    }
+
+    // MARK: Rephrase (Raycast-style: pick a style, see the result, Insert or Replace)
+
+    /// Runs in the keyboard's own panel, on whatever text is already in the message box before the "/"
+    /// that opened this — not the slash command's own words. Mirrors Raycast's sparkle -> AI Commands ->
+    /// result-with-Insert/Replace flow, but the list of styles is ours, not a model picker.
+    private func renderRephrasePanel(fullBefore: String, command: (text: String, length: Int)) {
+        let source = String(fullBefore.dropLast(command.length)).trimmingCharacters(in: .whitespacesAndNewlines)
+        switch rephraseState {
+        case .picking:
+            guard !source.isEmpty else {
+                addChip("Type your message first, then /rephrase", style: .note)
+                return
+            }
+            for style in Self.rephraseStyles {
+                addChip(style.name, style: .plain, icon: style.symbol) { [weak self] in self?.runRephrase(style: style, source: source) }
+            }
+        case .busy(let style):
+            addChip("\(style)…", style: .note)
+        case .failed(let message):
+            addChip(message, style: .note)
+            addChip("Try again", style: .plain) { [weak self] in self?.rephraseState = .picking; self?.refreshStrip(force: true) }
+        case .result(let style, let text):
+            renderRephraseResult(style: style, text: text, originalLength: source.count)
+        }
+    }
+
+    private func runRephrase(style: (name: String, symbol: String, prompt: String), source: String) {
+        rephraseState = .busy(style: style.name)
+        refreshStrip(force: true)
+        Task { [weak self] in
+            guard let self else { return }
+            do {
+                let plan = EzyPlan(app: EzyApp(id: "rephrase", name: "Rephrase", credits: nil, runnable: true, url: nil, mode: nil, description: nil, category: nil),
+                                    inputs: nil, prompt: "\(style.prompt):\n\n\(source)", missing: nil, ready: true, message: nil, fields: nil, fromProfile: nil, alternatives: nil)
+                let result = try await EzyAPI.run(plan)
+                await MainActor.run {
+                    self.rephraseState = .result(style: style.name, text: result.text)
+                    self.refreshStrip(force: true)
+                }
+            } catch {
+                await MainActor.run {
+                    self.rephraseState = .failed("Rephrase isn't live on the server yet.")
+                    self.refreshStrip(force: true)
+                }
+            }
+        }
+    }
+
+    /// Mirrors Raycast's result screen: a "thought process"-style label up top, the rewritten text
+    /// in full underneath (in the panel, where there's room to read it), then Insert / Replace.
+    private func renderRephraseResult(style: String, text: String, originalLength: Int) {
+        let tick = UIView()
+        EzyLook.block(tick, radius: 11, fill: EzyLook.teal)
+        let mark = UIImageView(image: UIImage(systemName: "sparkles", withConfiguration: UIImage.SymbolConfiguration(pointSize: 11, weight: .bold)))
+        mark.tintColor = EzyLook.ink
+        mark.translatesAutoresizingMaskIntoConstraints = false
+        tick.addSubview(mark)
+        tick.widthAnchor.constraint(equalToConstant: 22).isActive = true
+        tick.heightAnchor.constraint(equalToConstant: 22).isActive = true
+        NSLayoutConstraint.activate([
+            mark.centerXAnchor.constraint(equalTo: tick.centerXAnchor),
+            mark.centerYAnchor.constraint(equalTo: tick.centerYAnchor),
+        ])
+        let label = EzyLook.label(style, EzyLook.body(13, .bold), EzyLook.ink)
+        stripStack.addArrangedSubview(tick)
+        stripStack.addArrangedSubview(label)
+        addChip("Insert", style: .primary) { [weak self] in
+            self?.textDocumentProxy.insertText(text)
+            self?.rephraseState = .picking
+            self?.refreshStrip(force: true)
+        }
+        addChip("Replace", style: .plain) { [weak self] in
+            guard let self else { return }
+            for _ in 0..<originalLength { self.textDocumentProxy.deleteBackward() }
+            self.textDocumentProxy.insertText(text)
+            self.rephraseState = .picking
+            self.refreshStrip(force: true)
+        }
+
+        let box = UIView()
+        EzyLook.block(box, radius: 12, shadow: 3)
+        let preview = EzyLook.label(text, EzyLook.body(14), EzyLook.ink, lines: 0)
+        preview.translatesAutoresizingMaskIntoConstraints = false
+        box.addSubview(preview)
+        box.translatesAutoresizingMaskIntoConstraints = false
+        panel.addSubview(box)
+        NSLayoutConstraint.activate([
+            preview.topAnchor.constraint(equalTo: box.topAnchor, constant: 10),
+            preview.bottomAnchor.constraint(equalTo: box.bottomAnchor, constant: -10),
+            preview.leadingAnchor.constraint(equalTo: box.leadingAnchor, constant: 12),
+            preview.trailingAnchor.constraint(equalTo: box.trailingAnchor, constant: -12),
+            box.topAnchor.constraint(equalTo: panel.topAnchor, constant: 4),
+            box.leadingAnchor.constraint(equalTo: panel.leadingAnchor),
+            box.trailingAnchor.constraint(equalTo: panel.trailingAnchor, constant: -4),
+        ])
+        setPanel(min(max(CGFloat(text.count) * 0.55, 60), 150))
     }
 
     private func search(_ word: String) {
@@ -2542,9 +2703,14 @@ final class KeyboardViewController: UIInputViewController {
         stripStack.addArrangedSubview(sep)
     }
 
-    private func addChip(_ title: String, style: ChipStyle, truncateHead: Bool = false, action: (() -> Void)? = nil) {
+    private func addChip(_ title: String, style: ChipStyle, icon: String? = nil, truncateHead: Bool = false, action: (() -> Void)? = nil) {
         let chip = ChipButton(type: .system)
         chip.setTitle(title, for: .normal)
+        if let icon {
+            chip.setImage(UIImage(systemName: icon, withConfiguration: UIImage.SymbolConfiguration(pointSize: 13, weight: .semibold)), for: .normal)
+            chip.imageEdgeInsets = UIEdgeInsets(top: 0, left: -2, bottom: 0, right: 2)
+            chip.titleEdgeInsets = UIEdgeInsets(top: 0, left: 2, bottom: 0, right: -2)
+        }
         chip.titleLabel?.font = .systemFont(ofSize: 15, weight: style == .primary ? .semibold : .regular)
         chip.titleLabel?.lineBreakMode = truncateHead ? .byTruncatingHead : .byTruncatingTail
         chip.contentEdgeInsets = UIEdgeInsets(top: 6, left: 12, bottom: 6, right: 12)
