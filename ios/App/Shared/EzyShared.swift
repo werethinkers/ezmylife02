@@ -180,9 +180,12 @@ struct EzyField: Codable, Hashable {
     var options: [String]?
     var defaultValue: String?
     var help: String?
+    /// Groups boxes into a step of a multi-step wizard (Invoice Generator's "Customer details", "Items"…).
+    /// Apps with one section (or none) still show as a single screen, exactly as before.
+    var section: String?
 
     enum CodingKeys: String, CodingKey {
-        case key, label, type, required, placeholder, options, help
+        case key, label, type, required, placeholder, options, help, section
         case defaultValue = "default"
     }
 }
