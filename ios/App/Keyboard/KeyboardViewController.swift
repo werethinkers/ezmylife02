@@ -2838,6 +2838,17 @@ final class KeyButton: UIButton {
     var keyValue = ""
     var baseColor: UIColor = .white
     var pressedColor: UIColor = .lightGray
+
+    // Without this, Core Animation has to re-derive the shadow's shape from the layer's own
+    // pixels every time it redraws -- which happens on every tap, since tapping recolors the
+    // key. A fixed shadowPath makes that a cheap, cached GPU composite instead, which is most
+    // of why the keys now feel snappier under fast typing.
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        if bounds.width > 0, layer.shadowPath?.boundingBox.size != bounds.size {
+            layer.shadowPath = UIBezierPath(roundedRect: bounds, cornerRadius: layer.cornerRadius).cgPath
+        }
+    }
 }
 
 final class ChipButton: UIButton {

@@ -17,7 +17,10 @@ class MainViewController: CAPBridgeViewController {
         webView?.allowsBackForwardNavigationGestures = true
         bridge?.registerPluginInstance(EzyKeyboardPlugin())
         bridge?.registerPluginInstance(AppleSignInPlugin())
-        if let path = Self.landingPath, let base = webView?.url, let dest = URL(string: path, relativeTo: base) {
+        // Built against the fixed site domain (capacitor.config.ts' server.url), not webView.url:
+        // right here the initial page load has only just been kicked off, so webView.url can still
+        // be nil and silently skip this.
+        if let path = Self.landingPath, let dest = URL(string: "https://ezyourlife.com" + path) {
             Self.landingPath = nil
             webView?.load(URLRequest(url: dest))
         }
