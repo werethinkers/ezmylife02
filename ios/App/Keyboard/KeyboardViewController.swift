@@ -130,6 +130,9 @@ final class KeyboardViewController: UIInputViewController {
     private var outcome: Outcome? {
         didSet { outcomeContext = outcome == nil ? nil : textDocumentProxy.documentContextBeforeInput ?? "" }
     }
+    /// So applyMode can tell "the result just arrived/left" apart from "still typing into a field",
+    /// and only crossfade the former — like Raycast's busy-spinner-to-result swap.
+    private var wasShowingOutcome = false
     /// The text before the cursor when the result showed; when it changes (the person pasted), the panel closes.
     private var outcomeContext: String?
     private var planTask: Task<Void, Never>?
@@ -725,8 +728,13 @@ final class KeyboardViewController: UIInputViewController {
         pop.layer.cornerRadius = 8
         pop.layer.masksToBounds = true
         pop.isUserInteractionEnabled = false
+        pop.transform = CGAffineTransform(scaleX: 0.6, y: 0.6)
         view.addSubview(pop)
         callout = pop
+        UIView.animate(withDuration: 0.1, delay: 0, usingSpringWithDamping: 0.55, initialSpringVelocity: 0.6,
+                        options: [.curveEaseOut, .allowUserInteraction], animations: {
+            pop.transform = .identity
+        })
     }
 
     private func hideCallout() {
@@ -1229,7 +1237,18 @@ final class KeyboardViewController: UIInputViewController {
         let wasShowingCard = !cardView.isHidden
         view.backgroundColor = showCard ? EzyLook.cream : nil
         if showCard { setPanel(0) } else { setPanel(panelHeight?.constant ?? 0) }
-        if showCard { if outcome != nil { renderOutcome() } else { renderCard() } }
+        let showingOutcome = outcome != nil
+        if showCard {
+            let renderContent = { if showingOutcome { self.renderOutcome() } else { self.renderCard() } }
+            // The result (or the return to the card) just arrived while the card was already on screen:
+            // crossfade it in, instead of the AI's answer just popping into place.
+            if wasShowingCard && showingOutcome != wasShowingOutcome {
+                UIView.transition(with: cardView, duration: 0.2, options: [.transitionCrossDissolve, .allowUserInteraction], animations: renderContent)
+            } else {
+                renderContent()
+            }
+        }
+        wasShowingOutcome = showingOutcome
 
         guard wasShowingCard != showCard, let container = view else {
             cardView.isHidden = !showCard
