@@ -1004,14 +1004,14 @@ export const API_CATALOG: Record<string, ApiApp> = {
    },
    {
     "key": "language",
-    "label": "Language of the result",
+    "label": "Language",
     "type": "select",
     "options": [
-     "English",
-     "Hindi",
-     "Hinglish"
+     "English only",
+     "English + Hinglish",
+     "English + Hindi"
     ],
-    "default": "English"
+    "default": "English only"
    }
   ],
   "sample": {
@@ -1022,7 +1022,7 @@ export const API_CATALOG: Record<string, ApiApp> = {
    "tone": "Warm and friendly",
    "avoid": "No neon, no glossy black",
    "likes": "Nicobar, Good Earth, Jaypore",
-   "language": "English"
+   "language": "English only"
   }
  },
  "break-even-calculator": {
@@ -3566,46 +3566,11 @@ export const API_CATALOG: Record<string, ApiApp> = {
  "emi-calculator": {
   "runner": "ai-app",
   "mode": "form",
-  "engine": "calc",
+  "engine": "custom",
   "kind": "doc",
   "charge": "emi-calculator",
   "credits": 1,
-  "intro": "Your monthly EMI, the total interest and a year-by-year repayment table for any loan.",
-  "fields": [
-   {
-    "key": "amount",
-    "label": "Loan amount (₹)",
-    "type": "money",
-    "required": true
-   },
-   {
-    "key": "rate",
-    "label": "Interest rate (% a year)",
-    "type": "number"
-   },
-   {
-    "key": "tenure",
-    "label": "Tenure",
-    "type": "number",
-    "required": true
-   },
-   {
-    "key": "unit",
-    "label": "Tenure in",
-    "type": "select",
-    "options": [
-     "Years",
-     "Months"
-    ],
-    "default": "Years"
-   }
-  ],
-  "sample": {
-   "amount": "1000000",
-   "rate": "9",
-   "tenure": "15",
-   "unit": "Years"
-  }
+  "intro": "Your monthly EMI, the total interest and a year-by-year repayment table for any loan."
  },
  "employee-handbook-writer": {
   "runner": "flagship-app",
@@ -6854,11 +6819,32 @@ export const API_CATALOG: Record<string, ApiApp> = {
     "key": "target",
     "label": "Target role or audience",
     "type": "text"
+   },
+   {
+    "key": "built",
+    "label": "What did you build or own?",
+    "type": "textarea",
+    "placeholder": "e.g. Led the UPI AutoPay launch for subscription merchants"
+   },
+   {
+    "key": "scale",
+    "label": "How many users / customers / team members?",
+    "type": "text",
+    "placeholder": "e.g. 1,200 merchants; 2 squads of 7 engineers"
+   },
+   {
+    "key": "result",
+    "label": "What measurable result did you get?",
+    "type": "textarea",
+    "placeholder": "e.g. Failed payouts down 18% in 6 months"
    }
   ],
   "sample": {
    "goal": "Get hired",
-   "target": "Senior product manager roles in fintech"
+   "target": "Senior product manager roles in fintech",
+   "built": "Led the UPI AutoPay launch for subscription merchants",
+   "scale": "1,200 subscription merchants; 2 engineering squads (14 people)",
+   "result": "Failed merchant payouts down 18% in the 6 months after launch"
   }
  },
  "literature-review-builder": {
@@ -10021,6 +10007,42 @@ export const API_CATALOG: Record<string, ApiApp> = {
    "story": "Vacated on 31 Aug after 11 months with one month's notice. Landlord is holding the ₹1.2 lakh deposit, claiming painting and 'damages' without bills."
   }
  },
+ "rephrase": {
+  "runner": "ai-app",
+  "mode": "form",
+  "engine": "doc",
+  "kind": "doc",
+  "charge": "rephrase",
+  "credits": 2,
+  "intro": "Rewrite a message in a different style — a tweet, more confident, more casual, or just cleaner writing. Used by the EZYOURLIFE keyboard's Rephrase tab.",
+  "cta": "Rewrite it",
+  "fields": [
+   {
+    "key": "text",
+    "label": "Your message",
+    "type": "textarea",
+    "required": true,
+    "placeholder": "Mehak can you please confirm the dates for 7 to 14th April"
+   },
+   {
+    "key": "style",
+    "label": "Rewrite it as",
+    "type": "select",
+    "required": true,
+    "options": [
+     "A short, punchy tweet",
+     "More confident and assertive",
+     "More casual and friendly",
+     "Clearer, better writing, same meaning",
+     "Just fix spelling and grammar"
+    ]
+   }
+  ],
+  "sample": {
+   "text": "Mehak can you please confirm the dates for 7 to 14th April",
+   "style": "More confident and assertive"
+  }
+ },
  "report-card-remarks-writer": {
   "runner": "flagship-app",
   "mode": "document",
@@ -12383,7 +12405,7 @@ export const API_CATALOG: Record<string, ApiApp> = {
     "key": "Start",
     "label": "Plan starts",
     "type": "date",
-    "default": "2026-11-13"
+    "default": "2026-12-18"
    },
    {
     "key": "Months",
@@ -12676,7 +12698,7 @@ export const API_CATALOG: Record<string, ApiApp> = {
     "key": "Date",
     "label": "Date of complaint",
     "type": "date",
-    "default": "2026-11-13"
+    "default": "2026-12-18"
    },
    {
     "key": "Type",
@@ -12915,7 +12937,7 @@ export const API_CATALOG: Record<string, ApiApp> = {
     "key": "Effective",
     "label": "Effective from",
     "type": "date",
-    "default": "2026-11-13"
+    "default": "2026-12-18"
    },
    {
     "key": "Review",
@@ -14554,7 +14576,7 @@ export const API_CATALOG: Record<string, ApiApp> = {
     "key": "Validity",
     "label": "Valid till",
     "type": "date",
-    "default": "2026-11-28",
+    "default": "2027-01-02",
     "help": "Most quotations hold for 15–30 days."
    },
    {
@@ -14744,7 +14766,7 @@ export const API_CATALOG: Record<string, ApiApp> = {
     "key": "Date",
     "label": "PO date",
     "type": "date",
-    "default": "2026-11-13"
+    "default": "2026-12-18"
    },
    {
     "key": "Supplier",
@@ -14797,7 +14819,7 @@ export const API_CATALOG: Record<string, ApiApp> = {
     "key": "Deliver by",
     "label": "Required by",
     "type": "date",
-    "default": "2026-11-28"
+    "default": "2027-01-02"
    },
    {
     "key": "Payment",
@@ -14874,7 +14896,7 @@ export const API_CATALOG: Record<string, ApiApp> = {
     "key": "Date",
     "label": "Date",
     "type": "date",
-    "default": "2026-11-13"
+    "default": "2026-12-18"
    },
    {
     "key": "Reason",
@@ -15000,7 +15022,7 @@ export const API_CATALOG: Record<string, ApiApp> = {
     "key": "Date",
     "label": "Date",
     "type": "date",
-    "default": "2026-11-13"
+    "default": "2026-12-18"
    },
    {
     "key": "Customer",
@@ -15128,7 +15150,7 @@ export const API_CATALOG: Record<string, ApiApp> = {
     "key": "Start",
     "label": "Start date",
     "type": "date",
-    "default": "2026-11-13"
+    "default": "2026-12-18"
    },
    {
     "key": "Milestones",
@@ -15389,7 +15411,7 @@ export const API_CATALOG: Record<string, ApiApp> = {
     "key": "Deadline",
     "label": "Refund wanted by",
     "type": "date",
-    "default": "2026-11-28"
+    "default": "2027-01-02"
    },
    {
     "key": "Escalation",
@@ -15856,7 +15878,7 @@ export const API_CATALOG: Record<string, ApiApp> = {
     "label": "Date of joining",
     "type": "date",
     "required": true,
-    "default": "2026-11-28"
+    "default": "2027-01-02"
    },
    {
     "key": "Reports to",
@@ -15916,7 +15938,7 @@ export const API_CATALOG: Record<string, ApiApp> = {
     "key": "Accept by",
     "label": "Please accept by",
     "type": "date",
-    "default": "2026-11-20"
+    "default": "2026-12-25"
    },
    {
     "key": "Sender",
@@ -16201,14 +16223,14 @@ export const API_CATALOG: Record<string, ApiApp> = {
     "label": "Resignation received on",
     "type": "date",
     "required": true,
-    "default": "2026-11-13"
+    "default": "2026-12-18"
    },
    {
     "key": "Last day",
     "label": "Last working day",
     "type": "date",
     "required": true,
-    "default": "2026-12-13"
+    "default": "2027-01-17"
    },
    {
     "key": "Notice",
@@ -16269,7 +16291,7 @@ export const API_CATALOG: Record<string, ApiApp> = {
     "key": "Settlement date",
     "label": "Full and final settlement by",
     "type": "date",
-    "default": "2026-12-28"
+    "default": "2027-02-01"
    },
    {
     "key": "Sender",
@@ -16340,7 +16362,7 @@ export const API_CATALOG: Record<string, ApiApp> = {
     "label": "Effective from",
     "type": "date",
     "required": true,
-    "default": "2026-11-14"
+    "default": "2026-12-19"
    },
    {
     "key": "Reports to",
@@ -16524,7 +16546,7 @@ export const API_CATALOG: Record<string, ApiApp> = {
     "key": "Start",
     "label": "Starts on",
     "type": "date",
-    "default": "2026-11-13"
+    "default": "2026-12-18"
    },
    {
     "key": "Length",
@@ -16654,7 +16676,7 @@ export const API_CATALOG: Record<string, ApiApp> = {
     "label": "Start date",
     "type": "date",
     "required": true,
-    "default": "2026-11-20"
+    "default": "2026-12-25"
    },
    {
     "key": "Term",
@@ -16836,7 +16858,7 @@ export const API_CATALOG: Record<string, ApiApp> = {
     "key": "Start",
     "label": "Start date",
     "type": "date",
-    "default": "2026-11-13"
+    "default": "2026-12-18"
    },
    {
     "key": "End",
@@ -16994,7 +17016,7 @@ export const API_CATALOG: Record<string, ApiApp> = {
     "key": "Start",
     "label": "Starts on",
     "type": "date",
-    "default": "2026-11-13"
+    "default": "2026-12-18"
    },
    {
     "key": "Increase",
@@ -17165,7 +17187,7 @@ export const API_CATALOG: Record<string, ApiApp> = {
     "key": "Vacate by",
     "label": "Vacate by",
     "type": "date",
-    "default": "2026-12-13"
+    "default": "2027-01-17"
    },
    {
     "key": "State",
@@ -17549,7 +17571,7 @@ export const API_CATALOG: Record<string, ApiApp> = {
     "key": "Start",
     "label": "Partnership starts on",
     "type": "date",
-    "default": "2026-11-13"
+    "default": "2026-12-18"
    },
    {
     "key": "Partners",
@@ -18212,7 +18234,7 @@ export const API_CATALOG: Record<string, ApiApp> = {
     "key": "Disbursed on",
     "label": "Money given on",
     "type": "date",
-    "default": "2026-11-13"
+    "default": "2026-12-18"
    },
    {
     "key": "Mode",
@@ -18564,7 +18586,7 @@ export const API_CATALOG: Record<string, ApiApp> = {
     "label": "Ends on",
     "type": "date",
     "required": true,
-    "default": "2026-12-13"
+    "default": "2027-01-17"
    },
    {
     "key": "Details",
@@ -18699,7 +18721,7 @@ export const API_CATALOG: Record<string, ApiApp> = {
     "key": "From",
     "label": "Valid from",
     "type": "date",
-    "default": "2026-11-13"
+    "default": "2026-12-18"
    },
    {
     "key": "Till",
@@ -19035,7 +19057,7 @@ export const API_CATALOG: Record<string, ApiApp> = {
     "key": "Start",
     "label": "Starts on",
     "type": "date",
-    "default": "2026-11-13"
+    "default": "2026-12-18"
    },
    {
     "key": "Term",
@@ -19136,7 +19158,7 @@ export const API_CATALOG: Record<string, ApiApp> = {
     "key": "Date",
     "label": "Date",
     "type": "date",
-    "default": "2026-11-13"
+    "default": "2026-12-18"
    },
    {
     "key": "Contractor",
@@ -19190,13 +19212,13 @@ export const API_CATALOG: Record<string, ApiApp> = {
     "key": "Start by",
     "label": "Start by",
     "type": "date",
-    "default": "2026-11-16"
+    "default": "2026-12-21"
    },
    {
     "key": "Finish by",
     "label": "Finish by",
     "type": "date",
-    "default": "2026-12-04"
+    "default": "2027-01-08"
    },
    {
     "key": "Materials",
@@ -19285,7 +19307,7 @@ export const API_CATALOG: Record<string, ApiApp> = {
     "key": "Needed by",
     "label": "Needed by",
     "type": "date",
-    "default": "2026-11-27"
+    "default": "2027-01-01"
    },
    {
     "key": "Budget",
@@ -19417,7 +19439,7 @@ export const API_CATALOG: Record<string, ApiApp> = {
     "key": "Purchase date",
     "label": "Date of purchase",
     "type": "date",
-    "default": "2026-11-13"
+    "default": "2026-12-18"
    },
    {
     "key": "Period",
@@ -19605,7 +19627,7 @@ export const API_CATALOG: Record<string, ApiApp> = {
     "key": "Date",
     "label": "Delivery date",
     "type": "date",
-    "default": "2026-11-13"
+    "default": "2026-12-18"
    },
    {
     "key": "Delivered to",
@@ -19727,7 +19749,7 @@ export const API_CATALOG: Record<string, ApiApp> = {
     "key": "Date",
     "label": "Date",
     "type": "date",
-    "default": "2026-11-13"
+    "default": "2026-12-18"
    },
    {
     "key": "Customer",
@@ -19807,7 +19829,7 @@ export const API_CATALOG: Record<string, ApiApp> = {
     "key": "By when",
     "label": "Return us by",
     "type": "date",
-    "default": "2026-11-20"
+    "default": "2026-12-25"
    },
    {
     "key": "Condition",
@@ -20395,7 +20417,7 @@ export const API_CATALOG: Record<string, ApiApp> = {
     "key": "Date",
     "label": "Effective date",
     "type": "date",
-    "default": "2026-11-13"
+    "default": "2026-12-18"
    }
   ],
   "sample": {
@@ -20663,7 +20685,7 @@ export const API_CATALOG: Record<string, ApiApp> = {
     "key": "Date",
     "label": "Date of sale",
     "type": "date",
-    "default": "2026-11-13"
+    "default": "2026-12-18"
    },
    {
     "key": "Condition",
@@ -20814,7 +20836,7 @@ export const API_CATALOG: Record<string, ApiApp> = {
     "label": "Pay and collect by",
     "type": "date",
     "required": true,
-    "default": "2026-11-28"
+    "default": "2027-01-02"
    },
    {
     "key": "If ignored",
@@ -21096,7 +21118,7 @@ export const API_CATALOG: Record<string, ApiApp> = {
     "key": "Valid on",
     "label": "Valid on / from",
     "type": "date",
-    "default": "2026-11-13"
+    "default": "2026-12-18"
    },
    {
     "key": "Valid till",
@@ -21454,14 +21476,14 @@ export const API_CATALOG: Record<string, ApiApp> = {
     "label": "From",
     "type": "date",
     "required": true,
-    "default": "2026-11-20"
+    "default": "2026-12-25"
    },
    {
     "key": "To date",
     "label": "To",
     "type": "date",
     "required": true,
-    "default": "2026-11-22"
+    "default": "2026-12-27"
    },
    {
     "key": "Reason",
@@ -21539,7 +21561,7 @@ export const API_CATALOG: Record<string, ApiApp> = {
     "label": "Date of joining",
     "type": "date",
     "required": true,
-    "default": "2026-11-13"
+    "default": "2026-12-18"
    },
    {
     "key": "Reports to",
@@ -21664,7 +21686,7 @@ export const API_CATALOG: Record<string, ApiApp> = {
     "label": "Last working day",
     "type": "date",
     "required": true,
-    "default": "2026-11-13"
+    "default": "2026-12-18"
    },
    {
     "key": "Interviewer",
@@ -21968,7 +21990,7 @@ export const API_CATALOG: Record<string, ApiApp> = {
     "key": "Date",
     "label": "Date",
     "type": "date",
-    "default": "2026-11-13"
+    "default": "2026-12-18"
    },
    {
     "key": "Raised by",
@@ -22021,7 +22043,7 @@ export const API_CATALOG: Record<string, ApiApp> = {
     "key": "Needed by",
     "label": "Needed by",
     "type": "date",
-    "default": "2026-12-04"
+    "default": "2027-01-08"
    },
    {
     "key": "Urgency",
@@ -22116,7 +22138,7 @@ export const API_CATALOG: Record<string, ApiApp> = {
     "key": "Date",
     "label": "Date",
     "type": "date",
-    "default": "2026-11-13"
+    "default": "2026-12-18"
    },
    {
     "key": "Received from",
@@ -22223,7 +22245,7 @@ export const API_CATALOG: Record<string, ApiApp> = {
     "key": "Date",
     "label": "Date",
     "type": "date",
-    "default": "2026-11-13"
+    "default": "2026-12-18"
    },
    {
     "key": "Reference",

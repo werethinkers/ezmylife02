@@ -67,12 +67,14 @@ final class KeyboardViewController: UIInputViewController {
         case failed(String)
     }
     private var rephraseState: RephraseState = .picking
-    private static let rephraseStyles: [(name: String, symbol: String, prompt: String)] = [
-        ("Rephrase as Tweet", "bird", "Rewrite this as a short, punchy tweet, under 280 characters"),
-        ("Make it Confident", "flame", "Rewrite this in a more confident, assertive tone, same length roughly"),
-        ("Make it Casual", "face.smiling", "Rewrite this in a relaxed, casual, friendly tone"),
-        ("Improve Writing", "sparkles", "Improve the clarity, flow and grammar of this, keeping the same meaning"),
-        ("Fix Spelling & Grammar", "checkmark.seal", "Fix only the spelling and grammar mistakes in this, changing nothing else"),
+    /// `option` matches one of the "rephrase" app's "style" choices exactly (src/apps/defs/content-ai.tsx)
+    /// — the server picks its instructions from that string, not from anything sent in free text.
+    private static let rephraseStyles: [(name: String, symbol: String, option: String)] = [
+        ("Rephrase as Tweet", "bird", "A short, punchy tweet"),
+        ("Make it Confident", "flame", "More confident and assertive"),
+        ("Make it Casual", "face.smiling", "More casual and friendly"),
+        ("Improve Writing", "sparkles", "Clearer, better writing, same meaning"),
+        ("Fix Spelling & Grammar", "checkmark.seal", "Just fix spelling and grammar"),
     ]
 
     // MARK: Instant card (pre-made cards / websites) state
@@ -1047,14 +1049,14 @@ final class KeyboardViewController: UIInputViewController {
         }
     }
 
-    private func runRephrase(style: (name: String, symbol: String, prompt: String), source: String) {
+    private func runRephrase(style: (name: String, symbol: String, option: String), source: String) {
         rephraseState = .busy(style: style.name)
         refreshStrip(force: true)
         Task { [weak self] in
             guard let self else { return }
             do {
-                let plan = EzyPlan(app: EzyApp(id: "rephrase", name: "Rephrase", credits: nil, runnable: true, url: nil, mode: nil, description: nil, category: nil),
-                                    inputs: nil, prompt: "\(style.prompt):\n\n\(source)", missing: nil, ready: true, message: nil, fields: nil, fromProfile: nil, alternatives: nil)
+                let plan = EzyPlan(app: EzyApp(id: "rephrase", name: "Rephrase", credits: 2, runnable: true, url: nil, mode: nil, description: nil, category: nil),
+                                    inputs: ["text": source, "style": style.option], prompt: nil, missing: nil, ready: true, message: nil, fields: nil, fromProfile: nil, alternatives: nil)
                 let result = try await EzyAPI.run(plan)
                 await MainActor.run {
                     self.rephraseState = .result(style: style.name, text: result.text)
@@ -1062,7 +1064,7 @@ final class KeyboardViewController: UIInputViewController {
                 }
             } catch {
                 await MainActor.run {
-                    self.rephraseState = .failed("Rephrase isn't live on the server yet.")
+                    self.rephraseState = .failed("Couldn't rephrase that — try again in a moment.")
                     self.refreshStrip(force: true)
                 }
             }
