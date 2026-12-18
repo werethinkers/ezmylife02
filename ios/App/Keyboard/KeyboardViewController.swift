@@ -1582,7 +1582,8 @@ final class KeyboardViewController: UIInputViewController {
         pickingKey = nil
         pickedAssets = []
         card = Card(plan: plan, app: app, fields: fields, values: values, fromProfile: Set(plan.fromProfile ?? []), commandText: text)
-        card?.format = EzyShared.store.string(forKey: "format.\(app.id)") ?? "text"
+        let fallback = card?.isWizard == true ? "pdf" : "text" // read before writing to `card`
+        card?.format = EzyShared.store.string(forKey: "format.\(app.id)") ?? fallback
         page = .letters
         afterTyping()
     }
@@ -1666,7 +1667,7 @@ final class KeyboardViewController: UIInputViewController {
         }
         card = nil
         editingKey = nil
-        busy = "Making your \(current.app.name)…"
+        busy = current.app.id == "tool-1" && current.isWizard ? "Building GST Invoice PDF…" : "Making your \(current.app.name)…"
         afterTyping()
         if current.app.mode == "device" {
             runOnDevice(current.app, values: current.values)
@@ -1712,6 +1713,8 @@ final class KeyboardViewController: UIInputViewController {
             } catch {
                 await MainActor.run {
                     self?.busy = nil
+                    // Nothing typed is lost: the form comes back as it was.
+                    if current.isWizard, self?.card == nil { self?.card = current }
                     if case EzyError.network = error {
                         self?.notice = "No internet · check Full Access in Settings › EZYOURLIFE"
                     } else {
@@ -2044,21 +2047,27 @@ final class KeyboardViewController: UIInputViewController {
         afterTyping()
     }
 
+    /// The labelled segments: one per section, then Review, then the PDF that gets made.
     private func wizardDots(_ card: Card) -> UIView {
-        let names = card.sectionNames + ["Review"]
+        let names = card.sectionNames + ["Review", "PDF"]
         let row = UIStackView()
         row.axis = .horizontal
-        row.spacing = 5
+        row.spacing = 4
         row.distribution = .fillEqually
-        for (i, _) in names.enumerated() {
-            let dot = ChipButton(type: .custom)
-            let done = i < card.step
+        for (i, name) in names.enumerated() {
             let current = i == card.step
-            EzyLook.block(dot, radius: 4, fill: current ? EzyLook.primary : (done ? EzyLook.teal : .white), border: 1.5)
-            dot.heightAnchor.constraint(equalToConstant: 8).isActive = true
-            dot.handler = { [weak self] in self?.goToStep(i) }
-            dot.addTarget(dot, action: #selector(ChipButton.tapped), for: .touchUpInside)
-            row.addArrangedSubview(dot)
+            let segment = ChipButton(type: .custom)
+            segment.setTitle(name, for: .normal)
+            segment.titleLabel?.font = EzyLook.body(11, current ? .bold : .medium)
+            segment.titleLabel?.adjustsFontSizeToFitWidth = true
+            segment.setTitleColor(current ? .white : EzyLook.ink, for: .normal)
+            segment.backgroundColor = current ? EzyLook.ink : (i < card.step ? EzyLook.teal : .white)
+            segment.layer.cornerRadius = 6
+            segment.accessibilityTraits = current ? [.button, .selected] : .button
+            segment.isUserInteractionEnabled = i <= card.sectionNames.count // PDF is reached by making it
+            segment.handler = { [weak self] in self?.goToStep(i) }
+            segment.addTarget(segment, action: #selector(ChipButton.tapped), for: .touchUpInside)
+            row.addArrangedSubview(segment)
         }
         return row
     }
@@ -2116,7 +2125,8 @@ final class KeyboardViewController: UIInputViewController {
         var views: [UIView] = []
         for section in card.sectionNames {
             let fields = card.fields(inSection: section).filter { !$0.key.hasPrefix("item:") && $0.type != "items" }
-            if fields.isEmpty { continue }
+            // No heading over a section with nothing typed in it.
+            if !fields.contains(where: { !(card.values[$0.key] ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }) { continue }
             let title = EzyLook.label(section.uppercased(), EzyLook.body(11, .bold), EzyLook.muted)
             views.append(title)
             for f in fields {
@@ -2178,7 +2188,10 @@ final class KeyboardViewController: UIInputViewController {
 
         let last = card.step >= names.count
         let price = card.app.priceLabel.isEmpty ? "" : " · \(card.app.priceLabel)"
-        let go = blockButton(last ? "Make it\(price)" : "Continue", fill: last ? EzyLook.primary : EzyLook.sun, text: last ? .white : EzyLook.ink, size: 17) { [weak self] in
+        let invoice = card.app.id == "tool-1"
+        let nextName = card.step + 1 < names.count ? names[card.step + 1] : "Review"
+        let nextTitle = !invoice ? "Continue" : (nextName == "Client" ? "Next: Customer Details" : (nextName == "Review" ? "Review Invoice" : "Next: \(nextName)"))
+        let go = blockButton(last ? (invoice ? "Generate Invoice PDF\(price)" : "Make it\(price)") : nextTitle, fill: last ? EzyLook.primary : EzyLook.sun, text: last ? .white : EzyLook.ink, size: 17) { [weak self] in
             guard let self else { return }
             if last { self.generate() } else { self.goToStep(card.step + 1) }
         }
@@ -2197,7 +2210,7 @@ final class KeyboardViewController: UIInputViewController {
             dots.topAnchor.constraint(equalTo: header.bottomAnchor, constant: 2),
             dots.leadingAnchor.constraint(equalTo: cardView.leadingAnchor, constant: 6),
             dots.trailingAnchor.constraint(equalTo: cardView.trailingAnchor, constant: -6),
-            dots.heightAnchor.constraint(equalToConstant: 8),
+            dots.heightAnchor.constraint(equalToConstant: 22),
 
             scroll.topAnchor.constraint(equalTo: dots.bottomAnchor, constant: 8),
             scroll.leadingAnchor.constraint(equalTo: cardView.leadingAnchor, constant: 2),
