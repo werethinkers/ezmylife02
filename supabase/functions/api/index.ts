@@ -445,6 +445,11 @@ async function runNative(who: Who, id: string, body: Record<string, unknown>) {
     else if (typeof v === "number") inputs[f.key] = String(v);
     else if (f.default) inputs[f.key] = f.default;
   }
+  // A line-item field ("Items", see /v1/command) is never one of app.fields itself — it's a dynamic group of
+  // "item:<id>:<key>" boxes, one group per item, so an app can take any number of them.
+  for (const [key, v] of Object.entries(raw)) {
+    if (key.startsWith("item:") && typeof v === "string" && v.trim()) inputs[key] = v.slice(0, 200);
+  }
   if (typeof body.prompt === "string" && !inputs[app.fields[0].key]) inputs[app.fields[0].key] = body.prompt.slice(0, 30_000);
   const missing = app.fields.filter((f) => f.required && !inputs[f.key]).map((f) => f.label);
   if (missing.length) return fail(400, "missing_inputs", `Add: ${missing.join(", ")}.`);
@@ -754,7 +759,7 @@ async function planCommand(who: Who, body: Record<string, unknown>) {
       prompt: spec.fields?.length ? undefined : (spec.promptLabel ?? "prompt"),
     };
   });
-  let pick: { app_id?: string | null; alternatives?: unknown; inputs?: Record<string, unknown>; prompt?: string } = {};
+  let pick: { app_id?: string | null; alternatives?: unknown; inputs?: Record<string, unknown>; prompt?: string; items?: unknown } = {};
   try {
     const out = await chat([
       {
@@ -763,14 +768,17 @@ async function planCommand(who: Who, body: Record<string, unknown>) {
           "You turn one spoken or typed request into an app run. Pick the single best app from the list, or null if none fits. " +
           "Fill its fields only with facts in the request (keep the person's language; numbers as digits; select fields must use one of the options; " +
           "a 'rows' field is one plain-text line per item, like '2 x Steel chair @ 1500, GST 18%'). " +
+          "A field of type 'items' is a list of line items (an invoice, a bill, an order): leave that field's key out of 'inputs' and instead return " +
+          "every item the request mentions as 'items': an array of {name, hsn, qty, unit, rate, discountPct, taxPct} (numbers as numbers; omit a key you don't know; " +
+          "split 'two chairs at 1500 and a table at 8000' into two separate items, not one). " +
           "Never invent names, amounts or dates. Apps with no fields take the whole request, cleaned up, as 'prompt'. " +
           "The request may be a problem or a need rather than a command (in any language): then pick the app that would solve it and get it done, " +
           "and answer null only if no app on the list could plausibly help at all, " +
           "and list up to 3 other apps from the list that could also help, best first, as 'alternatives'. " +
-          'Answer JSON only: {"app_id": string|null, "alternatives": string[], "inputs": {fieldKey: value}, "prompt": string|null}.',
+          'Answer JSON only: {"app_id": string|null, "alternatives": string[], "inputs": {fieldKey: value}, "items": object[], "prompt": string|null}.',
       },
       { role: "user", content: JSON.stringify({ request: text, apps: candidates }) },
-    ], { model: "google/gemini-3.5-flash-lite", json: true, maxTokens: 800, temperature: 0 });
+    ], { model: "google/gemini-3.5-flash-lite", json: true, maxTokens: 1200, temperature: 0 });
     pick = parseJson(out);
   } catch (e) {
     console.error("command plan", e);
@@ -795,6 +803,7 @@ async function planCommand(who: Who, body: Record<string, unknown>) {
     return !words.length || words.some((w) => said.includes(w));
   };
   for (const f of fields) {
+    if (f.type === "items") continue; // expanded separately below, never a plain text value
     const raw = asText(pick.inputs?.[f.key]);
     const v = raw && !echoed(f, raw) && inRequest(f, raw) ? raw : "";
     if (v) inputs[f.key] = v.slice(0, 4000);
@@ -804,7 +813,51 @@ async function planCommand(who: Who, body: Record<string, unknown>) {
       fromProfile.push(f.key);
     }
   }
-  const missing = fields.filter((f) => f.required && !inputs[f.key]).map((f) => ({ key: f.key, label: f.label }));
+
+  // A line-item field ("Items") becomes one group of boxes per item the model found, so the invoice's
+  // own quantities/rates are checked and computed in code, not guessed by a model — see invoice-generate.
+  type OutField = { key: string; label: string; type: string; required: boolean; placeholder?: string; options?: string[]; default?: string; help?: string; section?: string };
+  const outFields: OutField[] = [];
+  const itemSubfields: { key: string; label: string; type: string; required?: boolean; default?: string }[] = [
+    { key: "name", label: "Name", type: "text", required: true },
+    { key: "hsn", label: "HSN/SAC", type: "text" },
+    { key: "qty", label: "Qty", type: "number", required: true, default: "1" },
+    { key: "unit", label: "Unit", type: "text", default: "pcs" },
+    { key: "rate", label: "Rate (₹)", type: "money", required: true },
+    { key: "discountPct", label: "Discount %", type: "number" },
+    { key: "taxPct", label: "GST %", type: "number", default: "18" },
+  ];
+  for (const f of fields) {
+    if (f.type !== "items") {
+      outFields.push({ key: f.key, label: f.label, type: f.type, required: !!f.required, placeholder: f.placeholder, options: f.options, default: f.default, help: f.help, section: f.section });
+      continue;
+    }
+    const rawItems = Array.isArray(pick.items) ? pick.items : [];
+    const picked = rawItems
+      .filter((it): it is Record<string, unknown> => !!it && typeof it === "object")
+      .map((it) => ({
+        name: asText(it.name).slice(0, 200),
+        hsn: asText(it.hsn).slice(0, 20),
+        qty: asText(it.qty),
+        unit: asText(it.unit).slice(0, 20),
+        rate: asText(it.rate),
+        discountPct: asText(it.discountPct),
+        taxPct: asText(it.taxPct),
+      }))
+      .filter((it) => it.name)
+      .slice(0, 50);
+    const groups = picked.length ? picked : [{ name: "", hsn: "", qty: "", unit: "", rate: "", discountPct: "", taxPct: "" }];
+    groups.forEach((it, i) => {
+      const id = `i${i + 1}`;
+      for (const sub of itemSubfields) {
+        const key = `item:${id}:${sub.key}`;
+        outFields.push({ key, label: sub.label, type: sub.type, required: !!sub.required, default: sub.default, section: f.section });
+        const v = (it as Record<string, string>)[sub.key];
+        if (v) inputs[key] = v.slice(0, 200);
+      }
+    });
+  }
+  const missing = outFields.filter((f) => f.required && !inputs[f.key]).map((f) => ({ key: f.key, label: f.label }));
   // Other apps that could solve the same problem: the model's list first, then the next best matches.
   const altIds = (Array.isArray(pick.alternatives) ? pick.alternatives : []).map(String);
   const alternatives = [...new Set([...altIds, ...ranked.map((x) => x.r.id)])]
@@ -822,7 +875,7 @@ async function planCommand(who: Who, body: Record<string, unknown>) {
     missing,
     ready: missing.length === 0,
     // Every box the app takes, so a keyboard or assistant can show them for checking before it runs.
-    fields: fields.map((f) => ({ key: f.key, label: f.label, type: f.type, required: !!f.required, placeholder: f.placeholder, options: f.options, default: f.default, help: f.help })),
+    fields: outFields,
     from_profile: fromProfile,
   });
 }
