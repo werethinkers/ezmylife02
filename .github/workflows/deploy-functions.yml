@@ -1,8 +1,7 @@
 # Deploys Supabase edge functions to the live project (cmwnjexfpcfpoeyemxhb) from the commit it runs on.
 # Two ways to start it:
 #   - Actions → "Deploy edge functions" → Run workflow (once this file is on main), naming the functions.
-#   - Push a tag named deploy-functions-<anything> on the commit to deploy; the tag's message or the
-#     default list below says which functions.
+#   - Push the commit to deploy to the branch `deploy-functions` (api and ai-app by default).
 # Needs one repository secret: SUPABASE_ACCESS_TOKEN (supabase.com → Account → Access tokens).
 # Roll back by running it again on main (or the previous release) with the same function names.
 name: Deploy edge functions
@@ -14,8 +13,8 @@ on:
         required: true
         default: "api ai-app"
   push:
-    tags:
-      - "deploy-functions-*"
+    branches:
+      - deploy-functions
 jobs:
   deploy:
     runs-on: ubuntu-latest
