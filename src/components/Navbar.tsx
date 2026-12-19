@@ -18,6 +18,7 @@ import WalletBadge from "@/components/wallet/WalletBadge";
 import { Logo } from "@/components/brand/Logo";
 import { ACCOUNT_LINKS, EARN_LINKS, NAV_SECTIONS, sectionOf, type SectionId } from "@/components/brand/nav";
 import { cn } from "@/lib/utils";
+import { useInLegacyShell } from "@/components/modern/LegacyShell";
 
 /**
  * Site header. It stays at the top while you scroll, names every section in plain words and
@@ -31,12 +32,14 @@ export const Navbar = ({ section }: { section?: SectionId | null }) => {
   const [open, setOpen] = useState(false);
   const [earnOpen, setEarnOpen] = useState(false);
   const current = section ?? sectionOf(pathname);
+  const inShell = useInLegacyShell();
 
   const handleSignOut = async () => {
     await authService.signOut();
     navigate("/");
   };
 
+  if (inShell) return null; // the modern header is already on the page
   return (
     <header className="sticky top-0 z-50 border-b-2 border-ink bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/85">
       <div className="mx-auto flex h-16 max-w-7xl items-center gap-4 px-4">

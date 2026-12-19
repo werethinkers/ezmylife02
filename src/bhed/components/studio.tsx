@@ -227,9 +227,10 @@ export function Studio() {
         </button>
         <div className="flex min-w-0 items-center gap-2">
           <span className="grid size-8 shrink-0 place-items-center rounded-lg border-2 border-ink bg-pink shadow-block-sm" aria-hidden><Network className="size-4" /></span>
-          <p className="truncate font-display text-lg leading-none">
-            Bhed<span className="hidden md:inline"> Prabhed</span>
-          </p>
+          <h1 className="truncate font-display text-lg font-normal leading-none">
+            <span aria-hidden>Bhed<span className="hidden md:inline"> Prabhed</span></span>
+            <span className="sr-only">Bhed Prabhed</span>
+          </h1>
         </div>
         <div className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-1 sm:gap-2">
           <div className="flex rounded-full bg-muted p-1">
@@ -372,13 +373,13 @@ export function Studio() {
         )}
         {ready && error && (
           <div className="mx-auto max-w-lg px-6 py-16 text-center">
-            <h1 className="font-display text-3xl">Charts didn’t open</h1>
+            <h2 className="font-display text-3xl">Charts didn’t open</h2>
             <p className="mt-3 text-muted-foreground">{error}</p>
           </div>
         )}
         {ready && !error && !chart && (
           <div className="mx-auto max-w-lg px-6 py-16">
-            <h1 className="font-display text-4xl text-balance">Start a chart</h1>
+            <h2 className="font-display text-4xl text-balance">Start a chart</h2>
             <p className="mt-3 text-muted-foreground">
               One topic becomes a table of भेद. Each of those can open into प्रभेद, and those can open again.
             </p>
@@ -559,7 +560,7 @@ export function Studio() {
                       <button
                         type="button"
                         aria-label={`Delete ${displayTitle(item.title)}`}
-                        className="inline-flex size-11 items-center justify-center text-primary"
+                        className="inline-flex size-11 items-center justify-center text-destructive"
                         onClick={() => setConfirmDelete(item.id)}
                       >
                         <Trash2 className="size-4" />

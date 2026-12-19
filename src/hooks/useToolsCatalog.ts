@@ -32,18 +32,21 @@ export interface CatalogTool {
 const COLUMNS =
   "id,name,description,category,tool_types,source,is_live,is_free,display_order,icon_url,rating,review_count,preview_image_url,preview_image_fit,icon_fit,home_section,dedicated_route,created_at,updated_at";
 
-async function fetchToolsCatalog(): Promise<CatalogTool[]> {
+export async function fetchToolsCatalog(): Promise<CatalogTool[]> {
   // Only the columns the store needs — the long demo texts are fetched by the app page itself.
   // `extra_categories` and `placements` are newer than the rest; if the database does not have them yet,
   // load without them so the store never breaks.
   const load = (columns: string) => supabase.from("tools_catalog").select(columns).order("created_at", { ascending: true });
+  // The admin categories are independent of the apps: ask for both at once, not one after the other.
+  // (A supabase-js query is only sent when awaited, so start it explicitly here.)
+  const catsRequest = Promise.resolve(supabase.from("catalog_categories").select("*"));
   let res = await load(`${COLUMNS},extra_categories,placements`);
   if (res.error) res = await load(`${COLUMNS},extra_categories`);
   if (res.error) res = await load(COLUMNS);
   if (res.error) throw res.error;
 
   // Categories made in admin. Optional too: without the table the built-in map in goals.ts is used.
-  const cats = await supabase.from("catalog_categories").select("*");
+  const cats = await catsRequest;
   if (!cats.error && cats.data) {
     registerCategories(cats.data as unknown as CategoryRow[]);
     try {
@@ -73,7 +76,7 @@ try {
 } catch {
   /* storage blocked or bad data */
 }
-function cachedCatalog(): { at: number; list: CatalogTool[] } | undefined {
+export function cachedCatalog(): { at: number; list: CatalogTool[] } | undefined {
   try {
     const raw = localStorage.getItem(CACHE_KEY);
     return raw ? JSON.parse(raw) : undefined;

@@ -1,5 +1,6 @@
 // Display prices (credits per run). The server copy in supabase/functions/_shared/appSpecs/ is what is charged.
 export const contentAi: Record<string, number> = {
+  "rephrase": 2,
   "cognimap": 6,
   "advance-ai-bot": 3,
   "ocr": 4,

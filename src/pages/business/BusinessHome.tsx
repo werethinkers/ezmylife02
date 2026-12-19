@@ -2,12 +2,13 @@
 
 import { useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { ArrowRight, Check, HardDrive, Search } from "lucide-react";
+import { ArrowRight, Check, ChevronDown, HardDrive, Search } from "lucide-react";
 import { ModernPage } from "@/components/modern/ModernPage";
 import { CONTAINER } from "@/components/modern/styles";
 import { PageSeo } from "@/components/seo/PageSeo";
 import { seoFor } from "@/lib/seo/pages";
-import { APP_COUNT_FALLBACK } from "@/lib/appCount";
+import { APP_COUNT } from "@/config/site";
+import { LICENCES, PHOTO_CREDITS, commonsSearch } from "./photoCredits";
 import { Switch } from "@/components/ui/switch";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
@@ -23,7 +24,7 @@ import { MODULE_NAMES } from "./modules";
 export default function BusinessHomePage() {
   return (
     <BusinessProvider>
-      <PageSeo {...seoFor("/business", APP_COUNT_FALLBACK)} />
+      <PageSeo {...seoFor("/business", APP_COUNT)} />
       <ModernPage section="apps">
         <BusinessHome />
       </ModernPage>
@@ -87,7 +88,22 @@ function BusinessHome() {
         <div className="mt-4 hidden gap-3 sm:grid sm:grid-cols-3 lg:grid-cols-4">
           {POPULAR.map((id) => BIZ_TYPES.find((t) => t.id === id)).filter(Boolean).map((t) => <TypeCard key={t!.id} t={t!} onPick={setPicked} />)}
         </div>
-        <a href="/business-types/CREDITS.md" target="_blank" rel="noreferrer" className="mt-3 inline-block text-xs text-muted-foreground underline-offset-2 hover:underline">Photo credits</a>
+        <details className="group mt-3 text-xs text-muted-foreground">
+          <summary className="-my-1.5 inline-flex min-h-6 cursor-pointer list-none items-center gap-1 py-1.5 underline-offset-2 hover:underline [&::-webkit-details-marker]:hidden">
+            Photo credits <ChevronDown className="h-3.5 w-3.5 transition-transform group-open:rotate-180" aria-hidden />
+          </summary>
+          <ul className="mt-2 grid gap-1 sm:grid-cols-2">
+            {PHOTO_CREDITS.map((c) => (
+              <li key={c.what}>
+                {c.what}:{" "}
+                <a href={commonsSearch(c.title)} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 hover:text-foreground">{c.author}</a>
+                {", "}
+                <a href={LICENCES[c.licence]} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 hover:text-foreground">{c.licence}</a>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-2">Photos from Wikimedia Commons, resized and re-encoded.</p>
+        </details>
       </section>
 
       <section className={cn(CONTAINER, "pb-10")}>

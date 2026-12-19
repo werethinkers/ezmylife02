@@ -45,6 +45,49 @@ const googleToken = (accountId: string) => googleAccessToken(db, accountId);
 
 const hdr = (h: Row[], n: string) => h.find((x) => String(x.name).toLowerCase() === n)?.value ?? "";
 
+// Gmail answers too many requests from one person with 429, or with 403 and a rate-limit reason.
+// Those are worth waiting out; any other 403 (scope, API switched off) is not.
+const RATE_REASONS = new Set(["rateLimitExceeded", "userRateLimitExceeded", "quotaExceeded", "dailyLimitExceeded"]);
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+interface GmailFailure { status: number; reason: string; message: string; busy: boolean; retryAfter: number }
+async function gmailFailure(r: Response): Promise<GmailFailure> {
+  let reason = "", message = "";
+  try {
+    const j = await r.json();
+    reason = String(j?.error?.errors?.[0]?.reason ?? j?.error?.status ?? "");
+    message = String(j?.error?.message ?? "");
+  } catch { /* not JSON */ }
+  const busy = r.status === 429 || (r.status === 403 && RATE_REASONS.has(reason));
+  const retryAfter = Math.min(60, Math.max(5, Number(r.headers.get("retry-after")) || 15));
+  return { status: r.status, reason, message, busy, retryAfter };
+}
+/** GET from Gmail, waiting out short rate limits (up to about 7 seconds in all). */
+async function gmailGet(url: string, token: string): Promise<Response> {
+  let r = await fetch(url, { headers: { authorization: `Bearer ${token}` } });
+  for (const wait of [1000, 2000, 4000]) {
+    if (r.status !== 429 && r.status !== 403) return r;
+    const peek = await gmailFailure(r.clone());
+    if (!peek.busy) return r;
+    await sleep(wait + Math.floor(Math.random() * 400));
+    r = await fetch(url, { headers: { authorization: `Bearer ${token}` } });
+  }
+  return r;
+}
+/** Turns a Gmail refusal into an answer the page can act on, and logs Google's reason. */
+function gmailRefusal(f: GmailFailure, accountId: string): Response {
+  console.error("mail-desk gmail refused", accountId, f.status, f.reason, f.message);
+  if (f.busy) {
+    return fail(429, "gmail_busy", { message: "Gmail asked us to slow down. Trying again shortly.", retry_after: f.retryAfter, reason: f.reason });
+  }
+  if (f.status === 401 || f.reason === "insufficientPermissions" || f.reason === "ACCESS_TOKEN_SCOPE_INSUFFICIENT") {
+    return fail(409, "gmail_reconnect", { message: "Gmail needs this account connected again. Open Accounts and press Connect.", reason: f.reason });
+  }
+  if (f.reason === "accessNotConfigured" || f.reason === "SERVICE_DISABLED") {
+    return fail(503, "gmail_api_off", { message: "Gmail reading is switched off on our side. We're on it.", reason: f.reason });
+  }
+  return fail(502, "gmail_error", { message: `Gmail said ${f.status}${f.reason ? ` (${f.reason})` : ""}`, reason: f.reason });
+}
+
 // ---------- actions ----------
 async function userEmail(uid: string): Promise<string> {
   const { data } = await db.auth.admin.getUserById(uid);
@@ -121,18 +164,23 @@ async function sync(uid: string, body: Row) {
   const q = new URLSearchParams({ labelIds: "INBOX", maxResults: "100" });
   if (acct.sync_cursor) q.set("pageToken", acct.sync_cursor);
   else if (newest?.[0]) q.set("q", `after:${Math.floor(new Date(newest[0].received_at).getTime() / 1000) - 86400}`);
-  const lr = await fetch(`https://gmail.googleapis.com/gmail/v1/users/me/messages?${q}`, { headers: { authorization: `Bearer ${token}` } });
-  if (!lr.ok) return fail(502, "gmail_error", { message: `Gmail said ${lr.status}` });
+  const lr = await gmailGet(`https://gmail.googleapis.com/gmail/v1/users/me/messages?${q}`, token);
+  if (!lr.ok) return gmailRefusal(await gmailFailure(lr), acct.id);
   const list = await lr.json();
   const ids: string[] = (list.messages ?? []).map((m: Row) => m.id);
   const { data: known } = ids.length ? await db.from("mail_desk_mails").select("ext_id").eq("account_id", acct.id).in("ext_id", ids) : { data: [] };
   const have = new Set((known ?? []).map((k: Row) => k.ext_id));
   const fresh = ids.filter((i) => !have.has(i));
   let added = 0;
-  for (let i = 0; i < fresh.length; i += 8) {
-    const msgs = await Promise.all(fresh.slice(i, i + 8).map(async (id) => {
-      const r = await fetch(`https://gmail.googleapis.com/gmail/v1/users/me/messages/${id}?format=full`, { headers: { authorization: `Bearer ${token}` } });
-      return r.ok ? await r.json() : null;
+  let busy = null as GmailFailure | null; // set when Gmail kept refusing for rate limits; the page is then read again later
+  // 4 at a time: Gmail limits how many requests one person may have open at once.
+  for (let i = 0; i < fresh.length && !busy; i += 4) {
+    const msgs = await Promise.all(fresh.slice(i, i + 4).map(async (id) => {
+      const r = await gmailGet(`https://gmail.googleapis.com/gmail/v1/users/me/messages/${id}?format=full`, token);
+      if (r.ok) return await r.json();
+      const f = await gmailFailure(r);
+      if (f.busy) busy = f; // a mail deleted in the meantime (404) is simply skipped
+      return null;
     }));
     const rows = msgs.filter(Boolean).map((m: Row) => {
       const h = m.payload?.headers ?? [];
@@ -150,6 +198,9 @@ async function sync(uid: string, body: Row) {
       added += rows.length;
     }
   }
+  // Keep the page cursor where it is, so the mails Gmail held back are read on the next try
+  // (the ones already saved are skipped then, since they're known).
+  if (busy) return gmailRefusal(busy, acct.id);
   const { count } = await db.from("mail_desk_mails").select("id", { count: "exact", head: true }).eq("account_id", acct.id);
   const next = (list.nextPageToken && (count ?? 0) < MAX_STORED_PER_ACCOUNT) ? list.nextPageToken : null;
   await db.from("mail_desk_accounts").update({ sync_cursor: next, ...(next ? {} : { last_synced_at: new Date().toISOString() }) }).eq("id", acct.id);

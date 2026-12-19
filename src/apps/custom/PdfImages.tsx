@@ -87,7 +87,7 @@ export default function PdfImages({ toolId }: { toolId: string }) {
       ) : (
         <>
           <div className="mb-3 flex flex-wrap items-center gap-2">
-            <p className="text-sm font-semibold">{name} · {doc.numPages} pages</p>
+            <p className="text-sm font-semibold">{name} · {doc.numPages} {doc.numPages === 1 ? "page" : "pages"}</p>
             <select className="h-9 rounded-xl border-2 border-input bg-card px-2 text-sm" value={quality} onChange={(e) => setQuality(+e.target.value)} aria-label="Image quality">
               <option value={1200}>Screen (1200 px)</option><option value={2000}>High (2000 px)</option><option value={3200}>Print (3200 px)</option>
             </select>

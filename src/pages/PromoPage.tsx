@@ -33,7 +33,7 @@ import { MetricsStrip } from "@/components/modern/MetricsStrip";
 import { AboutCard } from "@/components/modern/AboutCard";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { BTN_PRIMARY, BTN_OUTLINE, CARD, CONTAINER, FOCUS_RING } from "@/components/modern/styles";
-import { categoryInfo, goalOf, inCategory, KIND_TEXT } from "@/data/goals";
+import { appInfo, goalOf, inCategory, KIND_TEXT } from "@/data/goals";
 import { appIntroOf, appKindOf, appStepsOf } from "@/data/appKind";
 import { STUDIO_IDS } from "@/data/studios";
 import { OUTPUT_FORMAT } from "@/data/outputFormat";
@@ -41,6 +41,7 @@ import { formatSummary } from "@/apps/output/choice";
 import { CATALOG, getProduct } from "@/instant/catalog";
 import ProductPromo from "@/pages/instant/ProductPromo";
 import { cn } from "@/lib/utils";
+import { canBuyInThisApp } from "@/lib/nativeApp";
 
 /*
  * Promo (landing) page for one item, at /promo/:slug — a tool/business app, a studio, a website
@@ -91,12 +92,20 @@ interface Step {
 const promoSlug = (name: string) =>
   name.toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
 
-const GUARANTEES = [
+const WEB_GUARANTEES = [
   { Icon: Wallet, title: "Pay per use", body: "Buy credits from ₹10. No lock-in." },
   { Icon: Globe, title: "Nothing to install", body: "Runs right in your browser." },
   { Icon: ShieldCheck, title: "Secure checkout", body: "Payments handled by Razorpay." },
   { Icon: Mail, title: "Need help?", body: "Write to support@ezyourlife.com" },
 ];
+// In the iOS app credits are bought only with Apple in-app purchase (guideline 3.1.1): no web prices or checkout.
+const APP_GUARANTEES = [
+  { Icon: Wallet, title: "Pay per use", body: "Credits are used only when an app works." },
+  { Icon: Globe, title: "Nothing to install", body: "Every app runs right here." },
+  { Icon: ShieldCheck, title: "Paid with Apple", body: "Credits are bought with your Apple ID." },
+  { Icon: Mail, title: "Need help?", body: "Write to support@ezyourlife.com" },
+];
+const guarantees = () => (canBuyInThisApp() ? WEB_GUARANTEES : APP_GUARANTEES);
 
 // Below md: a single-row snap-scroll strip so cards peek in from the right; at md+ this is a plain grid.
 const ROW_CLASS = "flex overflow-x-auto snap-x snap-mandatory items-stretch gap-3.5 pb-3 -mx-4 px-4 scroll-px-4 no-scrollbar md:grid md:gap-4 md:pb-0 md:mx-0 md:px-0";
@@ -260,7 +269,7 @@ export default function PromoPage() {
   );
 
   const goal = goalOf(category);
-  const info = categoryInfo(category);
+  const info = appInfo(category, toolId);
   const kind = KIND_TEXT[appKindOf(toolId, category)];
   const intro = row?.hero_subtitle ?? appIntroOf(toolId) ?? tool?.description ?? "";
   const engineSteps = appStepsOf(toolId);
@@ -289,15 +298,15 @@ export default function PromoPage() {
         {/* ───────── Hero ───────── */}
         <section className={cn(CONTAINER, "pb-10 pt-6 md:pt-8")}>
           <nav aria-label="Breadcrumb" className="mb-4 flex flex-wrap items-center gap-1.5 text-sm font-medium text-zinc-500 dark:text-zinc-400">
-            <Link to={isStudio ? "/studios" : "/ai-apps"} className={cn("underline underline-offset-4 hover:text-zinc-900 dark:hover:text-white", FOCUS_RING)}>
+            <Link to={isStudio ? "/studios" : "/ai-apps"} className={cn("-my-1.5 inline-flex min-h-6 items-center py-1.5 underline underline-offset-4 hover:text-zinc-900 dark:hover:text-white", FOCUS_RING)}>
               {isStudio ? "Studios" : "Business apps"}
             </Link>
             {category && !isStudio && (
               <>
                 <span aria-hidden>›</span>
-                <Link to={`/ai-apps?goal=${goal.id}`} className={cn("underline underline-offset-4 hover:text-zinc-900 dark:hover:text-white", FOCUS_RING)}>{goal.name}</Link>
+                <Link to={`/ai-apps?goal=${goal.id}`} className={cn("-my-1.5 inline-flex min-h-6 items-center py-1.5 underline underline-offset-4 hover:text-zinc-900 dark:hover:text-white", FOCUS_RING)}>{goal.name}</Link>
                 <span aria-hidden>›</span>
-                <Link to={`/ai-apps?category=${encodeURIComponent(category)}`} className={cn("underline underline-offset-4 hover:text-zinc-900 dark:hover:text-white", FOCUS_RING)}>{category}</Link>
+                <Link to={`/ai-apps?category=${encodeURIComponent(category)}`} className={cn("-my-1.5 inline-flex min-h-6 items-center py-1.5 underline underline-offset-4 hover:text-zinc-900 dark:hover:text-white", FOCUS_RING)}>{category}</Link>
               </>
             )}
           </nav>
@@ -450,7 +459,7 @@ export default function PromoPage() {
               </p>
               <p className="mt-2 text-[15px] text-white/90">each time {name} gives you a result. If it fails, you are not charged.</p>
               <p className="mt-3 text-[15px] text-white/90">
-                Credit packs start at ₹{minPack.inr} for {minPack.credits} credits. New accounts get 100 free credits.
+                {canBuyInThisApp() ? `Credit packs start at ₹${minPack.inr} for ${minPack.credits} credits. ` : ""}New accounts get 100 free credits.
               </p>
               <div className="mt-6 space-y-2.5 lg:mt-auto lg:pt-6">
                 <button type="button" onClick={handleUseIt} className={cn(BTN_PRIMARY, "h-12 w-full")}>
@@ -500,7 +509,7 @@ export default function PromoPage() {
             </div>
 
             <div className={cn(ROW_CLASS, "mt-10 md:grid-cols-4 md:gap-5")}>
-              {GUARANTEES.map(({ Icon, title: t, body }) => (
+              {guarantees().map(({ Icon, title: t, body }) => (
                 <div key={t} className={cn("flex items-start gap-3 p-4", CARD, CARD_ITEM)}>
                   <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-orange-100 dark:bg-orange-950">
                     <Icon className="h-5 w-5 text-orange-700 dark:text-orange-300" aria-hidden />

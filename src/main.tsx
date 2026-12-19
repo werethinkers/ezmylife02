@@ -3,6 +3,9 @@ import App from "./App.tsx";
 import "./index.css";
 import { initNativeApp } from "./lib/nativeInit";
 
+// No hop from www.ezyourlife.com to ezyourlife.com here: the host sends ezyourlife.com straight back to
+// www (308), so a hop only loaded every page twice. Pick the one address in the host's domain settings.
+
 // After a new deploy, an open tab may request old file names that no longer exist
 // ("Importing a module script failed"). Reload once to pick up the new version.
 const RELOAD_KEY = "ez-chunk-reload-at";
@@ -26,7 +29,21 @@ window.addEventListener("error", (e) => {
   if (isChunkError(String(e.message || ""))) recover();
 });
 
-createRoot(document.getElementById("root")!).render(<App />);
+// The build inlines the first screen's CSS and loads the full stylesheet without blocking paint
+// (scripts/critical-css.mjs). React waits for it before drawing, so the app itself never shows unstyled;
+// meanwhile the page's background is already on screen (its built text stays hidden; see index.html).
+function fullStylesheetReady(): Promise<void> {
+  const link = document.querySelector<HTMLLinkElement>('link[rel="preload"][as="style"][href*="/assets/index-"]');
+  if (!link) return Promise.resolve(); // already a stylesheet (loaded), or a build without critical CSS
+  return new Promise((resolve) => {
+    const done = () => requestAnimationFrame(() => resolve());
+    link.addEventListener("load", done, { once: true });
+    link.addEventListener("error", done, { once: true });
+    setTimeout(done, 8000); // never hold the app back forever on a very slow line
+  });
+}
+
+void fullStylesheetReady().then(() => createRoot(document.getElementById("root")!).render(<App />));
 
 // Inside the iOS app only: downloads, sharing, splash screen. Does nothing in a browser.
 initNativeApp().catch((e) => console.warn("[app] native setup failed", e));

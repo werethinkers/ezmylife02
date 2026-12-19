@@ -10,6 +10,10 @@ import { Backdrop, FormFold, Marquee, SIG_CSS, sigClass, usePointerFx } from "..
 type Project = { title: string; note?: string; url?: string; photo?: string };
 
 export default function Profile({ product, theme, content: c, mode, slug }: RenderProps) {
+  // The page title is an h1 and the body a main landmark on the published page; inside a preview on another page
+  // (the /make sample, the editor) they step down so that page keeps a single h1 and main.
+  const H1 = mode === "preview" ? "h2" : "h1";
+  const Main = mode === "preview" ? "div" : "main";
   useThemeFonts(theme);
   const o = product.opts;
   const layout: "resume" | "portfolio" | "links" | "card" = o.layout;
@@ -117,7 +121,7 @@ export default function Profile({ product, theme, content: c, mode, slug }: Rend
                 <span className="chip" aria-hidden="true" />
               </div>
             </section>
-            <h1 className={"pf-cardname" + (prime ? " sig-h" : "")}>{c.name}</h1>
+            <H1 className={"pf-cardname" + (prime ? " sig-h" : "")}>{c.name}</H1>
             {c.title && <p className="pf-cardrole">{c.title}{c.company ? ` · ${c.company}` : ""}</p>}
             {c.about && <p className="pf-about">{c.about}</p>}
             {actions}
@@ -129,7 +133,7 @@ export default function Profile({ product, theme, content: c, mode, slug }: Rend
               {portrait}
               <div className="pf-who">
                 {c.location && <p className="pf-loc"><Icon.map /> {c.location}</p>}
-                <h1 className={"pf-h" + (prime ? " sig-h" : "")} style={fitWords(String(c.name ?? ""))}>{c.name}</h1>
+                <H1 className={"pf-h" + (prime ? " sig-h" : "")} style={fitWords(String(c.name ?? ""))}>{c.name}</H1>
                 {c.title && <p className="pf-ttl">{c.title}{c.company ? ` · ${c.company}` : ""}</p>}
                 {c.about && <p className="pf-about">{c.about}</p>}
                 {actions}
@@ -138,7 +142,7 @@ export default function Profile({ product, theme, content: c, mode, slug }: Rend
           </header>
         )}
 
-        <main className="ip-wrap pf-body">
+        <Main className="ip-wrap pf-body">
           {layout === "links" || layout === "card" ? <>{linkList}{work}{expList}{skillList}{message}</> : (
             <div className="pf-cols">
               <div className="pf-main">{work}{expList}</div>
@@ -147,7 +151,7 @@ export default function Profile({ product, theme, content: c, mode, slug }: Rend
           )}
           {usesStock && <p className="pf-cr">Sample photos from <a href="https://unsplash.com/?utm_source=ezyourlife&utm_medium=referral" target="_blank" rel="noopener noreferrer">Unsplash</a></p>}
           <MadeWith product={product} />
-        </main>
+        </Main>
       </div>
       {open !== null && root.current && createPortal(<Lightbox photos={shots} start={open} title={o.workTitle ?? "Work"} onClose={() => setOpen(null)} keyPrefix="pf" />, root.current)}
     </div>

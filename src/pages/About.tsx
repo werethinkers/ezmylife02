@@ -123,7 +123,7 @@ const About = () => {
 
   return (
     <MotionConfig reducedMotion="user">
-      <ModernPage section="about" className="overflow-x-hidden">
+      <ModernPage main section="about" className="overflow-x-hidden">
         <SEOHead
           {...seoFor("/about", countLabel)}
           keywords="what is ezyourlife, about ezyourlife, ezyourlife ai platform, ai app store mission, ezyourlife story, ezyourlife founders"
@@ -231,7 +231,7 @@ const About = () => {
                 <motion.div {...fadeUp} className="space-y-5 text-lg leading-relaxed text-zinc-600 dark:text-zinc-400">
                   <p>
                     At <span className="font-semibold text-zinc-900 dark:text-zinc-100">EZYOURLIFE</span>, we are building an AI-powered
-                    AI app marketplace designed to make digital work faster, simpler, and more accessible for everyone.
+                    app marketplace designed to make digital work faster, simpler, and more accessible for everyone.
                   </p>
                   <p>
                     The idea comes from a simple belief: AI should not feel complicated. It should feel useful. Today,
@@ -252,7 +252,7 @@ const About = () => {
                       transition={{ ...fadeUp.transition, delay: i * 0.08 }}
                       className={cn("relative p-5", CARD)}
                     >
-                      <span className="absolute right-4 top-4 font-display text-sm font-semibold text-zinc-400 dark:text-zinc-600">
+                      <span className="absolute right-4 top-4 font-display text-sm font-semibold text-zinc-600 dark:text-zinc-300">
                         0{i + 1}
                       </span>
                       <div className="mb-4 flex h-11 w-11 items-center justify-center rounded-xl bg-orange-100 dark:bg-orange-950">

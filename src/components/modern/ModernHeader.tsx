@@ -109,7 +109,7 @@ export function ModernHeader({ section }: { section?: SectionId | null }) {
         <span className="hidden sm:inline">
           {countLabel} business apps{studios > 0 ? ` · ${roundedLabel(studios)} studios` : ""} · websites and cards in minutes.{" "}
         </span>
-        <Link to={user ? "/credits" : "/auth?mode=signup"} className={cn("font-semibold text-foreground underline-offset-4 hover:underline", FOCUS_RING)}>
+        <Link to={user ? "/credits" : "/auth?mode=signup"} className={cn("-my-2 inline-flex min-h-6 items-center py-2 font-semibold text-foreground underline-offset-4 hover:underline", FOCUS_RING)}>
           {user ? "Add credits" : "Start with 100 free credits"} →
         </Link>
       </div>

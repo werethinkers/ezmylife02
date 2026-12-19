@@ -158,7 +158,7 @@ export const SalaryCalculator = () => {
           <CardContent className="p-4">
             <div className="flex items-center gap-2 text-green-500 mb-1">
               <PlusCircle className="h-4 w-4" />
-              <span className="text-xs font-medium">Gross Earnings</span>
+              <span className="text-xs font-medium text-green-700">Gross Earnings</span>
             </div>
             <div className="text-xl font-bold">₹{calculateGrossEarnings().toLocaleString('en-IN')}</div>
           </CardContent>
@@ -168,7 +168,7 @@ export const SalaryCalculator = () => {
           <CardContent className="p-4">
             <div className="flex items-center gap-2 text-red-500 mb-1">
               <MinusCircle className="h-4 w-4" />
-              <span className="text-xs font-medium">Deductions</span>
+              <span className="text-xs font-medium text-red-700">Deductions</span>
             </div>
             <div className="text-xl font-bold">₹{(calculateTotalDeductions() + calculateLOPDeduction()).toLocaleString('en-IN')}</div>
           </CardContent>
@@ -178,7 +178,7 @@ export const SalaryCalculator = () => {
           <CardContent className="p-4">
             <div className="flex items-center gap-2 text-amber-500 mb-1">
               <Calculator className="h-4 w-4" />
-              <span className="text-xs font-medium">Days Worked</span>
+              <span className="text-xs font-medium text-yellow-800">Days Worked</span>
             </div>
             <div className="text-xl font-bold">{daysWorked} / {totalWorkingDays}</div>
           </CardContent>
@@ -188,7 +188,7 @@ export const SalaryCalculator = () => {
           <CardContent className="p-4">
             <div className="flex items-center gap-2 text-primary mb-1">
               <IndianRupee className="h-4 w-4" />
-              <span className="text-xs font-medium">Net Salary</span>
+              <span className="text-xs font-medium text-foreground">Net Salary</span>
             </div>
             <div className="text-xl font-bold">₹{calculateNetSalary().toLocaleString('en-IN')}</div>
           </CardContent>
@@ -199,8 +199,8 @@ export const SalaryCalculator = () => {
         {/* Earnings */}
         <Card className="border-primary/20 bg-card/50 backdrop-blur">
           <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-green-500">
-              <PlusCircle className="h-5 w-5" />
+            <CardTitle className="flex items-center gap-2 text-green-700">
+              <PlusCircle className="h-5 w-5 text-green-500" />
               Earnings
             </CardTitle>
           </CardHeader>
@@ -282,8 +282,8 @@ export const SalaryCalculator = () => {
         {/* Deductions */}
         <Card className="border-primary/20 bg-card/50 backdrop-blur">
           <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-red-500">
-              <MinusCircle className="h-5 w-5" />
+            <CardTitle className="flex items-center gap-2 text-red-700">
+              <MinusCircle className="h-5 w-5 text-red-500" />
               Deductions
             </CardTitle>
           </CardHeader>
@@ -402,7 +402,7 @@ export const SalaryCalculator = () => {
                   className="bg-muted"
                 />
                 {lop > 0 && (
-                  <span className="text-sm text-red-500 whitespace-nowrap">
+                  <span className="text-sm text-red-700 whitespace-nowrap">
                     -₹{calculateLOPDeduction().toLocaleString('en-IN')}
                   </span>
                 )}

@@ -1,4 +1,5 @@
 import { SITE } from "./dev-shared";
+import { APP_COUNT } from "../../../config/site";
 
 /*
  * The rules and the conversion playbook Claude gets from dev_get_standards. They are served live from the MCP
@@ -9,7 +10,7 @@ export const STANDARDS = `# Putting an app on EzYourLife
 (Rules version 2026-10-22. These rules are served live and change without notice: follow this text over anything remembered or cached, and call dev_get_standards at the start of every session.)
 
 ## The goal
-Turn the developer's app, in whatever form it arrives (usually a full multi-file project), into an EzYourLife app the same way the 440+ apps already in the store were made. Show the developer how it will look on the site, let them test it, and send it to Team EzYourLife for approval. Nothing goes live until a person on the team approves it. You never set a price, approve or publish.
+Turn the developer's app, in whatever form it arrives (usually a full multi-file project), into an EzYourLife app the same way the ${APP_COUNT} apps already in the store were made. Show the developer how it will look on the site, let them test it, and send it to Team EzYourLife for approval. Nothing goes live until a person on the team approves it. You never set a price, approve or publish.
 
 ## Run it from dev_next_step
 After every change, and whenever you are unsure, call dev_next_step(app_id). It runs the checks and tells you the one next action, and lists the few things only the developer can answer. Do what it says. The whole job ("build me this app on ezyourlife", "publish this there") is: Step 0, create, upload, AI step if the app uses AI, test run with a real example, listing and screenshots, preview, ask, submit. Do not stop at a half-done app and do not hand the developer a to-do list; the developer is asked only for choices (how theirs differs from a similar app, how they want to charge, a support email, whether to submit).

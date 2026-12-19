@@ -1,0 +1,103 @@
+// Reads why an AI provider refused a request (429 and friends) and turns it into a message a
+// customer can act on: when to try again, and that nothing was charged.
+// Pure (no Deno, no fetch), so the browser test bundle can check it.
+
+export interface Refusal {
+  /** HTTP status the provider returned (0 = network error or timeout). */
+  status: number;
+  /** Seconds the provider asked us to wait, when it said. */
+  retryAfter?: number;
+  /** The provider's daily quota is used up: retrying today will not help. */
+  daily?: boolean;
+  /** The key has no quota at all for this model ("limit: 0"): retrying will never help. */
+  noQuota?: boolean;
+  /** The request ran out of time. */
+  timeout?: boolean;
+}
+
+const secondsOf = (s: string) => {
+  const n = parseFloat(s);
+  return Number.isFinite(n) && n >= 0 ? Math.ceil(n) : undefined;
+};
+
+/** Reads a provider's error answer. `retryAfterHeader` is the HTTP Retry-After header, if any. */
+export function readRefusal(status: number, retryAfterHeader: string | null, body: string): Refusal {
+  const out: Refusal = { status };
+  if (retryAfterHeader) {
+    const n = secondsOf(retryAfterHeader);
+    if (n !== undefined) out.retryAfter = n;
+    else {
+      const at = Date.parse(retryAfterHeader);
+      if (!Number.isNaN(at)) out.retryAfter = Math.max(0, Math.ceil((at - Date.now()) / 1000));
+    }
+  }
+  // Gemini: details[].retryDelay "37s", or "Please retry in 37.6s." in the message.
+  const delay = body.match(/"retryDelay"\s*:\s*"(\d+(?:\.\d+)?)s"/) ?? body.match(/retry in (\d+(?:\.\d+)?)\s*s/i);
+  if (out.retryAfter === undefined && delay) out.retryAfter = secondsOf(delay[1]);
+  if (/PerDay/i.test(body)) out.daily = true;
+  if (/limit:\s*0\b/.test(body)) out.noQuota = true;
+  return out;
+}
+
+export interface Verdict {
+  status: number;
+  message: string;
+  /** Seconds to wait before trying again, when known. */
+  retryAfter?: number;
+}
+
+const NOT_CHARGED = "You were not charged.";
+
+/** "about 40 seconds", "about 2 minutes", "about 1 hour". */
+export function waitText(seconds: number): string {
+  if (seconds < 60) return `about ${Math.max(5, Math.ceil(seconds / 5) * 5)} seconds`;
+  const m = Math.ceil(seconds / 60);
+  if (m < 60) return `about ${m} minute${m === 1 ? "" : "s"}`;
+  const h = Math.ceil(m / 60);
+  return `about ${h} hour${h === 1 ? "" : "s"}`;
+}
+
+/**
+ * One customer message for a failed image after every provider was tried.
+ * A provider that is only busy for a while wins over one whose quota is gone for the day,
+ * because the shortest honest wait is the useful one.
+ */
+export function imageVerdict(refusals: Refusal[], what = "picture"): Verdict {
+  // A key with no quota at all ("limit: 0", or the gateway's 402 "out of credits") says nothing
+  // about whether the service is busy, so it never hides another provider's real reason.
+  const real = refusals.filter((r) => !r.noQuota);
+  if (!real.length) {
+    return refusals.length
+      ? { status: 503, message: `Making ${what}s is not available right now. Please try again later. ${NOT_CHARGED}` }
+      : { status: 502, message: `The ${what} couldn't be made just now. Please try again in a minute. ${NOT_CHARGED}` };
+  }
+  const busy = real.filter((r) => r.status === 429);
+  const shortBusy = busy.filter((r) => !r.daily);
+  if (shortBusy.length) {
+    const waits = shortBusy.map((r) => r.retryAfter).filter((n): n is number => typeof n === "number");
+    const retryAfter = waits.length ? Math.min(...waits) : 60;
+    return {
+      status: 429,
+      retryAfter,
+      message: `Too many ${what}s are being made right now. Please try again in ${waitText(retryAfter)}. ${NOT_CHARGED}`,
+    };
+  }
+  if (busy.length) {
+    return { status: 429, retryAfter: 6 * 3600, message: `The ${what} maker has reached its limit for today. Please try again tomorrow. ${NOT_CHARGED}` };
+  }
+  if (real.every((r) => r.timeout)) {
+    return { status: 504, message: `The ${what} took too long to make. Please try again. ${NOT_CHARGED}` };
+  }
+  return { status: 502, message: `The ${what} couldn't be made just now. Please try again in a minute. ${NOT_CHARGED}` };
+}
+
+/** Same idea for text answers (chat). */
+export function chatVerdict(refusals: Refusal[]): Verdict {
+  const v = imageVerdict(refusals);
+  const say = (message: string) => ({ ...v, message: `${message} ${NOT_CHARGED}` });
+  if (v.status === 429 && v.message.includes("limit for today")) return say("The AI has reached its limit for today. Please try again tomorrow.");
+  if (v.status === 429) return say(`The AI is busy right now. Please try again in ${waitText(v.retryAfter ?? 60)}.`);
+  if (v.status === 503) return say("The AI is not available right now. Please try again later.");
+  if (v.status === 504) return say("The AI took too long to answer. Please try again.");
+  return say("The AI couldn't answer just now. Please try again in a minute.");
+}

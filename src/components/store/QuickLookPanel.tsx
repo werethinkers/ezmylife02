@@ -13,7 +13,7 @@ import { useFavorites, useToggleFavorite } from "@/hooks/useFavorites";
 import { usePricingMap } from "@/hooks/usePricingMap";
 import LoginPromptDialog from "@/components/auth/LoginPromptDialog";
 import { PERSONAS } from "@/data/personas";
-import { categoryInfo, goalOf, inCategory, KIND_TEXT } from "@/data/goals";
+import { appInfo, goalOf, inCategory, KIND_TEXT } from "@/data/goals";
 import { appIntroOf, appKindOf, appStepsOf } from "@/data/appKind";
 import { STUDIO_IDS } from "@/data/studios";
 import { OUTPUT_FORMAT } from "@/data/outputFormat";
@@ -118,7 +118,7 @@ function QuickLookBody({ toolId, onClose, mobile }: { toolId: string; onClose: (
 
   const category = tool.category;
   const goal = goalOf(category);
-  const info = categoryInfo(category);
+  const info = appInfo(category, toolId);
   const kind = KIND_TEXT[appKindOf(toolId, category)];
   const intro = appIntroOf(toolId) ?? tool.description ?? "";
   const engineSteps = appStepsOf(toolId);

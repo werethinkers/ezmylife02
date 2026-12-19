@@ -21,19 +21,17 @@ function extractToolId(pathname: string): string | null {
 const FN_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/log-pageview`;
 const ANON = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string;
 
-async function logView(payload: Record<string, unknown>): Promise<string | null> {
-  try {
-    const res = await fetch(FN_URL, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", apikey: ANON, Authorization: `Bearer ${ANON}` },
-      body: JSON.stringify(payload),
-      keepalive: true,
-    });
-    const j = await res.json().catch(() => ({}));
-    return (j?.id as string) ?? null;
-  } catch {
-    return null;
-  }
+/** Fire-and-forget: analytics never throws, never blocks navigation and never retries. */
+function logView(payload: Record<string, unknown>): Promise<string | null> {
+  return fetch(FN_URL, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", apikey: ANON, Authorization: `Bearer ${ANON}` },
+    body: JSON.stringify(payload),
+    keepalive: true,
+  })
+    .then((res) => (res.ok ? res.json() : null))
+    .then((j) => (typeof j?.id === "string" ? j.id : null))
+    .catch(() => null);
 }
 
 function sendBeacon(updateId: string, ms: number) {
@@ -48,7 +46,7 @@ function sendBeacon(updateId: string, ms: number) {
         headers: { "Content-Type": "application/json", apikey: ANON, Authorization: `Bearer ${ANON}` },
         body,
         keepalive: true,
-      });
+      }).catch(() => {});
     }
   } catch {
     // ignore
@@ -78,7 +76,7 @@ export function usePageTracking() {
     const toolId = extractToolId(location.pathname);
 
     const fire = async () => {
-      const { data: { session } } = await supabase.auth.getSession();
+      const session = await supabase.auth.getSession().then((r) => r.data.session).catch(() => null);
       const id = await logView({
         path: location.pathname,
         referrer: document.referrer || null,
@@ -105,10 +103,14 @@ export function usePageTracking() {
         sendBeacon(currentViewId.current, Date.now() - enteredAt.current);
       }
     };
-    window.addEventListener("beforeunload", flush);
-    document.addEventListener("visibilitychange", () => {
+    const onHide = () => {
       if (document.visibilityState === "hidden") flush();
-    });
-    return () => window.removeEventListener("beforeunload", flush);
+    };
+    window.addEventListener("beforeunload", flush);
+    document.addEventListener("visibilitychange", onHide);
+    return () => {
+      window.removeEventListener("beforeunload", flush);
+      document.removeEventListener("visibilitychange", onHide);
+    };
   }, []);
 }

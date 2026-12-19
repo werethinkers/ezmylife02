@@ -239,7 +239,7 @@ export default function CreateGallery({ kind }: { kind?: "websites" | "cards" })
                     <button
                       type="button"
                       onClick={() => set({ cat: sh.more, type: null })}
-                      className={cn("inline-flex shrink-0 items-center gap-1 rounded text-xs font-semibold text-orange-700 underline-offset-4 hover:underline dark:text-orange-400", FOCUS_RING)}
+                      className={cn("-my-1.5 inline-flex min-h-6 shrink-0 items-center gap-1 rounded py-1.5 text-xs font-semibold text-orange-700 underline-offset-4 hover:underline dark:text-orange-400", FOCUS_RING)}
                     >
                       See all {sh.items.length} <ArrowRight className="h-3.5 w-3.5" aria-hidden />
                     </button>

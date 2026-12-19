@@ -44,7 +44,7 @@ function TabMenu({
         </button>
         <button
           type="button"
-          className={cn(ghost, "w-full justify-start text-primary")}
+          className={cn(ghost, "w-full justify-start text-destructive")}
           onClick={() => {
             if (!confirm) {
               setConfirm(true);

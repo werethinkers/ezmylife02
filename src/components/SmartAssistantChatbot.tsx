@@ -173,7 +173,7 @@ export const SmartAssistantChatbot = () => {
           >
             <a
               role="menuitem"
-              href={`https://wa.me/${HELP_WHATSAPP}?text=${encodeURIComponent("Hi Ezyourlife, I need help")}`}
+              href={`https://wa.me/${HELP_WHATSAPP}?text=${encodeURIComponent("Hi EZYOURLIFE, I need help")}`}
               target="_blank"
               rel="noopener noreferrer"
               onClick={() => setMenu(false)}
@@ -223,10 +223,10 @@ export const SmartAssistantChatbot = () => {
         onClick={() => (open ? setOpen(false) : setMenu((v) => !v))}
         aria-expanded={open || menu}
         className={cn(
-          "fixed right-4 z-[60] h-12 w-12 rounded-full md:bottom-6 md:right-6 md:h-14 md:w-14",
+          "fixed right-4 z-[60] h-12 w-12 rounded-full md:bottom-[calc(1.5rem+env(safe-area-inset-bottom))] md:right-6 md:h-14 md:w-14",
           m(
-            "bottom-[100px] border border-border bg-card/80 text-foreground shadow-[0_10px_40px_-10px_hsl(var(--ember)/0.6)] backdrop-blur-xl",
-            "bottom-20 border-2 border-ink bg-sun shadow-[3px_3px_0_0_hsl(var(--ink))]",
+            "bottom-[calc(100px+env(safe-area-inset-bottom))] border border-border bg-card/80 text-foreground shadow-[0_10px_40px_-10px_hsl(var(--ember)/0.6)] backdrop-blur-xl",
+            "bottom-[calc(5rem+env(safe-area-inset-bottom))] border-2 border-ink bg-sun shadow-[3px_3px_0_0_hsl(var(--ink))]",
           ),
         )}
         aria-label={open || menu ? "Close help" : "Get help: WhatsApp or the assistant"}

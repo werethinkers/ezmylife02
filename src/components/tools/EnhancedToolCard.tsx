@@ -8,6 +8,7 @@ import { motion } from "framer-motion";
 import { cn } from "@/lib/utils";
 import { getToolTypeConfig } from "@/data/toolTypes";
 import { useToolMedia } from "@/hooks/useToolMedia";
+import { onToolIconError } from "@/lib/toolIconFallback";
 import { FloatingMediaPreview } from "@/components/tools/FloatingMediaPreview";
 
 interface EnhancedToolCardProps {
@@ -105,7 +106,7 @@ export const EnhancedToolCard = ({
               aiIconUrl ? "p-1.5" : "p-3"
             )}>
               {aiIconUrl ? (
-                <img src={aiIconUrl} alt={displayName} className="h-9 w-9 object-contain rounded-lg" />
+                <img src={aiIconUrl} alt={displayName} onError={onToolIconError} className="h-9 w-9 object-contain rounded-lg" />
               ) : (
                 <div className="text-primary h-6 w-6 flex items-center justify-center">
                   {icon}

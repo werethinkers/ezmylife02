@@ -34,6 +34,21 @@ export function splitLabel(label: string): { label: string; hint?: string } {
   return m ? { label: m[1], hint: `(${m[2]})` } : { label };
 }
 
+const UNIT_IN_LABEL = /\s*\((₹|%)\)/;
+
+/** splitLabel, plus the field's unit shown inside its box (₹ before, % or "/ month" after) instead of
+ *  as "(₹)" / "(%)" in the label or under the box. Wherever the unit sits in the label — "Fixed monthly
+ *  costs (₹): rent, salaries, bills" too — it is taken out. Money fields are always ₹. */
+export function fieldLabelParts(f: { label: string; type?: string }): { label: string; hint?: string; prefix?: string; suffix?: string } {
+  const unit = f.label.match(UNIT_IN_LABEL)?.[1] ?? (f.type === "money" ? "₹" : undefined);
+  const { label, hint } = splitLabel(f.label.replace(UNIT_IN_LABEL, ""));
+  if (unit === "₹") return { label, hint, prefix: "₹" };
+  if (unit === "%") return { label, hint, suffix: "%" };
+  // A count per month ("Expected sales per month at start"): say the period in the box too.
+  if (f.type === "number" && /\bper month\b/i.test(label)) return { label, hint, suffix: "/ month" };
+  return { label, hint };
+}
+
 export function SyncChip({ state }: { state: "local" | "syncing" | "synced" | "error" }) {
   const map = {
     local: { Icon: HardDrive, text: "Saved on this device", cls: "text-black/50 dark:text-white/50" },

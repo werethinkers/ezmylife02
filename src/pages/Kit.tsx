@@ -266,6 +266,8 @@ export default function Kit() {
         </div>
       </header>
 
+      <main id="main-content">
+
       {clock && !clock.over && (
         <div className="border-b-2 border-[#121212]" style={{ background: "#FF8157" }}>
           <div className={`${wrap} flex flex-wrap items-center justify-center gap-x-4 gap-y-2 py-2.5`}>
@@ -514,6 +516,8 @@ export default function Kit() {
           <Trust />
         </div>
       </section>
+
+      </main>
 
       <footer className="flex-1" style={{ background: INK, color: CREAM }}>
         <div className={`${wrap} flex flex-wrap items-center justify-between gap-x-6 gap-y-1.5 py-[22px] text-sm`}>

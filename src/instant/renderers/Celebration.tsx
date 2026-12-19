@@ -44,6 +44,10 @@ function NameLetters({ text, colors }: { text: string; colors: string[] }) {
 const EMBLEM: Record<string, string> = { wish: "✈️", hug: "🧶", bouquet: "💐", trophy: "🏆", diploma: "🎓", baby: "👶", candle: "🕯️" };
 
 export default function Celebration({ product, theme, content: c, mode, slug }: RenderProps) {
+  // The page title is an h1 and the body a main landmark on the published page; inside a preview on another page
+  // (the /make sample, the editor) they step down so that page keeps a single h1 and main.
+  const H1 = mode === "preview" ? "h2" : "h1";
+  const Main = mode === "preview" ? "div" : "main";
   useThemeFonts(theme);
   const o = product.opts;
   const solemn = o.opening === "candle";
@@ -77,7 +81,7 @@ export default function Celebration({ product, theme, content: c, mode, slug }: 
   const memories = (Array.isArray(c.memories) ? c.memories : []).filter((m: { photo?: string }) => resolveImg(m?.photo, "m"));
   const sty = theme.s;
   const prime = sty === "prime";
-  const fxRef = usePointerFx<HTMLElement>();
+  const fxRef = usePointerFx<HTMLDivElement>();
   const cover: string | undefined = sty !== "minimal" ? memories[0]?.photo : undefined;
   const [view, setView] = useState<number | null>(null);
   const age = parseInt(c.age, 10) || 0;
@@ -110,14 +114,14 @@ export default function Celebration({ product, theme, content: c, mode, slug }: 
       )}
 
       {opened && (
-        <main ref={fxRef}>
+        <Main ref={fxRef}>
           <section className={"cel-greet" + (prime ? " sig-hero" : "")}>
             {prime && <Backdrop id={product.id + "-in"} />}
             {cover && sty === "photo" && <div className="cel-bg" aria-hidden="true"><Img src={cover} alt="" sampleKey="m0" sizes="100vw" eager /></div>}
             <div className="ip-wrap"><div className="cel-greet-in">
               {cover && sty !== "photo" && <button type="button" className="cel-hero-ph" onClick={() => setView(0)} aria-label="Open photo"><Img src={cover} alt={memories[0]?.caption || ""} sampleKey="m0" sizes="(min-width: 700px) 340px, 70vw" eager /></button>}
               <div className="cel-greet-t">
-              <h1 className="cel-hb" style={fitWords(greeting)}><Letters text={greeting} /></h1>
+              <H1 className="cel-hb" style={fitWords(greeting)}><Letters text={greeting} /></H1>
               {!greeting.includes(String(c.recipient || "~")) && c.recipient && (
                 <span className="cel-name" style={fitLine(String(c.recipient))} aria-label={c.recipient}><NameLetters text={String(c.recipient)} colors={[theme.c.ac, theme.c.ac2, theme.c.ac3]} /></span>
               )}
@@ -191,7 +195,7 @@ export default function Celebration({ product, theme, content: c, mode, slug }: 
               <MadeWith product={product} />
             </div>
           </section>
-        </main>
+        </Main>
       )}
       {view !== null && root.current && createPortal(<Lightbox photos={memories} start={view} title={fill(o.memoriesTitle, vars)} onClose={() => setView(null)} keyPrefix="m" />, root.current)}
 
@@ -294,7 +298,7 @@ const CSS = `
 .ipr-cel.solemn::before{opacity:.12;background-image:radial-gradient(circle at 50% 50%,var(--ac) 0 1px,transparent 2px);background-size:90px 90px}
 .cel-gift{position:relative;min-height:var(--ip-vh,100svh);display:grid;place-items:center;padding:48px 16px;text-align:center;overflow:hidden}
 .cel-gift-in{display:grid;justify-items:center;gap:20px}
-.cel-for{font:700 clamp(2.4rem,11cqi,3.6rem)/1 var(--fh);color:var(--ac2);margin:0}
+.cel-for{font:700 clamp(2.4rem,11cqi,3.6rem)/1 var(--fh);color:var(--acl2,var(--ac2));margin:0}
 .cel-from{margin:0;font-size:1.1rem;color:var(--mu);max-width:28ch}
 .cel-obj{position:relative;width:min(60cqi,230px);height:min(60cqi,230px);margin-top:14px;border:0;background:none;padding:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .cel-box .box{position:absolute;left:6%;right:6%;bottom:0;height:68%;border-radius:10px 10px 16px 16px;background:repeating-linear-gradient(45deg,var(--ac) 0 18px,color-mix(in srgb,var(--ac) 82%,#fff) 18px 36px);box-shadow:inset 0 -14px 0 rgba(0,0,0,.12),0 30px 40px -18px rgba(0,0,0,.5)}

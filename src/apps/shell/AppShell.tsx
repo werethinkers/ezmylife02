@@ -1,9 +1,10 @@
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { Cloud, HardDrive, Loader2, ShieldCheck } from "lucide-react";
 import { useToolsCatalog } from "@/hooks/useToolsCatalog";
 import { AppIcon } from "@/components/store/AppIcon";
 import { CreditCostBadge } from "@/components/tools/CreditCostBadge";
+import { GUIDE_DOCK_EVENT, GUIDE_DOCK_ID } from "@/components/guide/dock";
 import { cn } from "@/lib/utils";
 import { GiveGet } from "@/components/brand/GiveGet";
 import { appGiveGetOf } from "@/data/appKind";
@@ -32,6 +33,13 @@ export function AppShell({
   wide?: boolean;
   priceNote?: string;
 }) {
+  // Tell the guide its place in this header exists (and, on leaving, that it is gone).
+  useEffect(() => {
+    window.dispatchEvent(new Event(GUIDE_DOCK_EVENT));
+    return () => {
+      window.setTimeout(() => window.dispatchEvent(new Event(GUIDE_DOCK_EVENT)), 0);
+    };
+  }, []);
   const { data: catalog = [] } = useToolsCatalog();
   const preview = usePreview();
   const tool = catalog.find((t) => t.id === toolId);
@@ -50,22 +58,24 @@ export function AppShell({
         </div>
         <div className="flex flex-wrap items-center gap-2 sm:justify-end">
           {preview ? (
-            <span className="rounded-full border-2 border-ink bg-sun px-2.5 py-0.5 text-xs font-bold">Preview · price is set when the team approves</span>
+            <span className="rounded-full border-2 border-ink bg-sun px-2.5 py-0.5 text-xs font-bold text-ink">Preview · price is set when the team approves</span>
           ) : (
             <CreditCostBadge toolId={toolId} />
           )}
           {priceNote && <span className="text-xs text-muted-foreground">{priceNote}</span>}
           {syncState && <SyncChip state={syncState} />}
+          {/* Tik's place on app pages (components/guide/Guide.tsx), so the guide never floats over the result. */}
+          <span id={GUIDE_DOCK_ID} className="inline-flex" />
         </div>
       </header>
 
       {category && <GiveGet className="mt-4 max-w-2xl" {...appGiveGetOf(toolId, category)} time={null} />}
 
       {steps && steps.length > 0 && (
-        <ol className="mt-4 flex snap-x gap-2 overflow-x-auto pb-1 text-[13px] font-semibold text-ink no-scrollbar" aria-label="How to use it">
+        <ol className="mt-4 flex min-w-0 max-w-full snap-x gap-2 overflow-x-auto pb-1 text-[13px] font-semibold text-foreground no-scrollbar" aria-label="How to use it">
           {steps.map((s, i) => (
-            <li key={s} className="flex shrink-0 snap-start items-center gap-2 rounded-full border-2 border-ink bg-card px-3 py-1.5">
-              <span className="flex h-5 w-5 items-center justify-center rounded-full border-2 border-ink bg-sun text-[11px] font-bold">{i + 1}</span>
+            <li key={s} className="flex shrink-0 snap-start items-center gap-2 rounded-full border-2 border-ink bg-card px-3 py-1.5 text-card-foreground">
+              <span className="flex h-5 w-5 items-center justify-center rounded-full border-2 border-ink bg-sun text-[11px] font-bold text-ink">{i + 1}</span>
               {s}
             </li>
           ))}

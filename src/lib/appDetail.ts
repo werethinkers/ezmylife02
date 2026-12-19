@@ -43,6 +43,8 @@ interface Loose {
   items?: { label: string; outW?: number; outH?: number; width?: number; height?: number; minKB?: number; maxKB?: number; background?: string; rules?: string[] }[];
   acceptLabel?: string;
   outputLabel?: string;
+  /** Upload-and-analyse apps: the file or text they read, which counts as a detail to fill in. */
+  upload?: { label: string; required?: boolean };
   multiple?: boolean;
   promptLabel?: string;
   styles?: string[];
@@ -82,15 +84,19 @@ export function appDetail(app: { name: string; description?: string; category: s
   if (d.engine === "preset" && d.exam) who.push(`It is for people filling in the ${d.exam} application, where the photo and signature files must meet exact size rules.`);
   if (who.length) sections.push({ heading: `Who ${name} is for`, paragraphs: who });
 
-  // What you fill in.
-  const fields = (d.fields ?? []).filter((f) => f.label);
+  // What you fill in. An upload app's file or pasted text comes first: it is usually the main thing it needs.
+  const fields = [...(d.upload?.label ? [{ key: "upload", label: d.upload.label, required: d.upload.required }] : []), ...(d.fields ?? []).filter((f) => f.label)];
   if (fields.length) {
     const required = fields.filter((f) => f.required).map((f) => f.label);
     const shown = fields.slice(0, 10).map((f) => f.label + (f.required ? " (needed)" : ""));
     const more = fields.length > 10 ? [`and ${fields.length - 10} more`] : [];
     sections.push({
       heading: "What you fill in",
-      paragraphs: [`${name} asks for ${fields.length} ${fields.length === 1 ? "detail" : "details"}${required.length ? `, ${required.length} of them needed` : ""}.`],
+      paragraphs: [
+        `${name} asks for ${fields.length} ${fields.length === 1 ? "detail" : "details"}.${
+          required.length ? ` ${required.length === fields.length ? (fields.length === 1 ? "It is" : "All are") : required.length === 1 ? `Only ${required[0]} is` : `${list(required)} are`} required.` : ""
+        }`,
+      ],
       items: [...shown, ...more],
     });
     faqs.push([`What do I need to use ${name}?`, `${name} asks for ${list(fields.slice(0, 4).map((f) => f.label.toLowerCase()))}${fields.length > 4 ? " and a few more details" : ""}. You do not need an account to look around; sign in when you are ready to use it.`]);

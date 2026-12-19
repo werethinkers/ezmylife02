@@ -20,7 +20,7 @@ export default function Home() {
   useEffect(() => setList(listBusinesses()), []);
 
   return (
-    <ModernPage section="apps">
+    <ModernPage main section="apps">
       {/* ───────── Hero ───────── */}
       <section className={cn(CONTAINER, "pb-12 pt-8 md:pt-14")}>
         <div className="grid items-center gap-10 lg:grid-cols-12 lg:gap-12">

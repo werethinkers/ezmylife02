@@ -199,7 +199,7 @@ export const ImageCompressor = () => {
                 <div className="mt-4 p-3 bg-muted rounded-lg">
                   <div className="flex justify-between text-sm">
                     <span>Compressed: {formatBytes(compressedSize)}</span>
-                    <span className="text-green-600 font-medium">-{compressionRatio}%</span>
+                    <span className="text-green-700 font-medium">-{compressionRatio}%</span>
                   </div>
                   <div className="w-full bg-muted-foreground/20 rounded-full h-2 mt-2">
                     <div 

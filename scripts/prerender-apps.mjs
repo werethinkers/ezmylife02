@@ -8,14 +8,19 @@
 // Runs inside "vite build" (see vite.config.ts) and by hand: node scripts/prerender-apps.mjs
 import fs from "node:fs";
 import path from "node:path";
-import { loadApps, ROOT } from "./lib/load-apps.mjs";
+import { hrefOf, loadApps, loadLiveDevApps, loadModules, ROOT } from "./lib/load-apps.mjs";
 
 const SITE = "https://ezyourlife.com";
 
 const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 const slug = (id) => encodeURIComponent(id);
 
-export function pageFor(d, app, byId) {
+/**
+ * One app's page. An app with its own page elsewhere (dedicatedRoute: /virasat, /studios/bhed-prabhed, ...) still
+ * gets this /tool/<id> copy for old links, but its canonical address is the real page, and it is noindex when that
+ * page is not public (publicPaths: the paths in src/lib/seo/pages.ts), e.g. /google-business, which needs sign-in.
+ */
+export function pageFor(d, app, byId, publicPaths, refined) {
   const def = d.APPS[app.id];
   const info = d.categoryInfo(app.category);
   const goal = d.GOALS.find((g) => g.id === info.goal);
@@ -23,7 +28,8 @@ export function pageFor(d, app, byId) {
   const how = d.KIND_TEXT[kind];
   // What the app produces, not only what its category usually produces.
   const { give, get } = d.giveGetFor(app.category, { kind });
-  const url = `${SITE}/tool/${slug(app.id)}`;
+  const url = `${SITE}${hrefOf(app)}`;
+  const noindex = Boolean(app.dedicatedRoute && publicPaths && !publicPaths.has(app.dedicatedRoute));
 
   const { sentence, appSeoTitle, appSeoDescription, appSeoKeywords } = d.seo;
   const intro = sentence(def?.intro ?? app.description);
@@ -37,10 +43,10 @@ export function pageFor(d, app, byId) {
     .map((s) => `<h2>${esc(s.heading)}</h2>${(s.paragraphs ?? []).map((p) => `<p>${esc(p)}</p>`).join("")}${s.items?.length ? `<ul>${s.items.map((i) => `<li>${esc(i)}</li>`).join("")}</ul>` : ""}`)
     .join("\n        ");
   const faqHtml = `<h2>Questions about ${esc(app.name)}</h2>${detail.faqs.map(([q, a]) => `<h3>${esc(q)}</h3><p>${esc(a)}</p>`).join("")}`;
-  const link = (t) => `<li><a href="/tool/${slug(t.id)}">${esc(t.name)}</a> — ${esc(t.description)}</li>`;
+  const link = (t) => `<li><a href="${esc(hrefOf(t))}">${esc(t.name)}</a> — ${esc(t.description)}</li>`;
 
   const body = `
-      <main style="max-width:860px;margin:0 auto;padding:32px 20px;font-family:Hind,system-ui,sans-serif;color:#141414;line-height:1.55">
+      <main data-static style="max-width:860px;margin:0 auto;padding:32px 20px;font-family:Hind,system-ui,sans-serif;color:inherit;line-height:1.55">
         <nav aria-label="Breadcrumb" style="font-size:14px"><a href="/">EZYOURLIFE</a> › <a href="/ai-apps">Business apps</a> › <a href="/ai-apps?goal=${esc(goal.id)}">${esc(goal.name)}</a> › <a href="/ai-apps?category=${esc(encodeURIComponent(app.category))}">${esc(app.category)}</a></nav>
         <h1>${esc(app.name)}</h1>
         <p>${esc(intro)}</p>
@@ -87,7 +93,15 @@ export function pageFor(d, app, byId) {
       ],
     },
   ];
-  return { title, description, url, body, jsonLd, keywords: appSeoKeywords(app.name, app.category, app.toolType) };
+  // Studio and document apps open on the black refined page: paint black from the first frame (index.html).
+  const boot = refined?.(app.id, def?.engine) ? "dark" : undefined;
+  return { title, description, url, noindex, boot, body, jsonLd, keywords: appSeoKeywords(app.name, app.category, app.toolType) };
+}
+
+/** Paths of the public fixed pages (src/lib/seo/pages.ts): the only dedicated routes search engines can read. */
+export async function publicPagePaths() {
+  const { SITE_PAGES } = (await loadModules(["src/lib/seo/pages.ts"]))["src/lib/seo/pages.ts"];
+  return new Set(SITE_PAGES.map((p) => p.path));
 }
 
 /** Swaps the home page's head tags and body text for one app's. Throws if the template changed shape. */
@@ -97,6 +111,10 @@ export function render(template, page) {
     if (!re.test(html)) throw new Error(`index.html no longer has ${what}; update scripts/prerender-apps.mjs`);
     html = html.replace(re, () => to);
   };
+  if (page.boot) {
+    if (!/<html[^>]*>/.test(html)) throw new Error("index.html no longer has an <html> tag; update scripts/prerender-apps.mjs");
+    html = html.replace(/<html([^>]*)>/, (_, attrs) => `<html${attrs} data-boot="${esc(page.boot)}">`);
+  }
   swap(/<title>[\s\S]*?<\/title>/, `<title>${esc(page.title)}</title>\n    <link rel="canonical" href="${esc(page.url)}" />`, "a <title>");
   swap(/<meta name="description" content="[^"]*"\s*\/?>/, `<meta name="description" content="${esc(page.description)}" />`, "a description tag");
   swap(/<meta name="keywords" content="[^"]*"\s*\/?>/, `<meta name="keywords" content="${esc(page.keywords ?? "")}" />`, "a keywords tag");
@@ -126,12 +144,15 @@ export async function prerenderApps({ dist = path.join(ROOT, "dist"), log = cons
   if (!fs.existsSync(templateFile)) throw new Error(`${templateFile} not found — run the build first`);
   const template = fs.readFileSync(templateFile, "utf8");
   const d = await loadApps();
-  const live = d.catalogue.filter((t) => t.isLive && !d.REMOVED_APPS.has(t.id));
+  // Catalogue apps plus live developer apps ("dev-*"), which exist only in the database.
+  const live = [...d.catalogue.filter((t) => t.isLive && !d.REMOVED_APPS.has(t.id)), ...(await loadLiveDevApps())];
   const byId = new Map(live.map((t) => [t.id, t]));
+  const publicPaths = await publicPagePaths();
+  const { hasRefinedChrome } = (await loadModules(["src/data/refinedTools.ts"]))["src/data/refinedTools.ts"];
   const titles = new Map();
   let n = 0;
   for (const app of live) {
-    const page = pageFor(d, app, byId);
+    const page = pageFor(d, app, byId, publicPaths, hasRefinedChrome);
     if (titles.has(page.title)) throw new Error(`"${app.id}" and "${titles.get(page.title)}" would get the same page title`);
     titles.set(page.title, app.id);
     // Two copies, because static hosts differ in which one they serve for /tool/<id>.
@@ -165,6 +186,13 @@ export function appPages() {
         await prerenderPages({ dist: outDir });
       } catch (e) {
         console.warn(`\nPages for search and the sitemap were NOT written: ${e.message}\nThe site itself is fine; those addresses fall back to the shared page and public/sitemap.xml.\n`);
+      }
+      // Last: inline the first screen's CSS and stop the full stylesheet from blocking paint (scripts/critical-css.mjs).
+      try {
+        const { inlineCriticalCss } = await import("./critical-css.mjs");
+        await inlineCriticalCss({ dist: outDir });
+      } catch (e) {
+        console.warn(`\nCritical CSS was NOT inlined: ${e.message}\nThe site itself is fine; pages keep the normal stylesheet link.\n`);
       }
     },
   };

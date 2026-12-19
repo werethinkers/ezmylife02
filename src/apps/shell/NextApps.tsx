@@ -150,7 +150,7 @@ export function NextApps({
               {rolesHere.map((r) => <option key={r.id} value={r.id}>{r.label}</option>)}
             </select>
           )}
-          <button type="button" onClick={() => setHidden(true)} className={cn("rounded-full p-1 text-muted-foreground hover:bg-muted", rolesHere.length > 1 ? "" : "ml-auto")} aria-label="Hide suggestions">
+          <button type="button" onClick={() => setHidden(true)} className={cn("-m-1 rounded-full p-2 text-muted-foreground hover:bg-muted", rolesHere.length > 1 ? "" : "ml-auto")} aria-label="Hide suggestions">
             <X className="h-3.5 w-3.5" />
           </button>
         </div>

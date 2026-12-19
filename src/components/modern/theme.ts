@@ -44,25 +44,5 @@ export function useModernTheme() {
   return { dark, toggle: toggleModernTheme };
 }
 
-/**
- * Pages drawn in the modern look. Parts of the site chrome that live outside the page (the phone
- * tab bar) read this to match. Add a path here when a new page is wrapped in <ModernPage>.
- */
-const MODERN_PATHS = [
-  /^\/$/,
-  /^\/ai-apps\/?$/,
-  /^\/websites\/?$/,
-  /^\/cards\/?$/,
-  /^\/create\/?$/,
-  /^\/studios\/?$/,
-  /^\/credits\/?$/,
-  /^\/about\/?$/,
-  /^\/auth\/?$/,
-  /^\/creators\/?$/,
-  /^\/list-your-app\/?$/,
-  /^\/explore\/?$/,
-  /^\/promo\/.+$/,
-  /^\/make\/.+$/,
-];
-
-export const isModernPath = (pathname: string) => MODERN_PATHS.some((r) => r.test(pathname));
+// The list of modern pages lives in ./modernPaths (the build also writes it into index.html).
+export { isModernPath, LEGACY_PATHS, MODERN_PATHS } from "./modernPaths";

@@ -28,6 +28,11 @@ A new App Store build is needed only when the shell itself changes: `capacitor.c
 
 ## How the site behaves inside the app
 
+- **Sign in with Apple in the app** uses Apple's own sheet (`AppleSignInPlugin` in
+  `ios/App/App/MainViewController.swift`, `src/lib/appleSignIn.ts`) and signs in with the identity token
+  (`signInWithIdToken`). Apple's web sign-in inside the app's web view failed in App Review (guideline 2.1,
+  Dec 2026). The auth server's Apple provider must list `com.ezyourlife.app` under **Client IDs** (no secret
+  is needed for this). Website Apple sign-in still needs the Services ID and secret key set on the server.
 - **Sign-in:** email, "Continue with Apple" and "Continue with Google". Google refuses to sign in inside an
   app's own web view, so in the app the Google button opens Safari's secure window and Safari hands the
   result back through the `ezyourlife://oauth-callback` link (`src/lib/googleSignIn.ts`, URL scheme in

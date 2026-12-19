@@ -3,6 +3,17 @@ import { p, LANG } from "./shared";
 import type { AppDef } from "../types";
 
 export const contentAi: Record<string, AppDef> = {
+  "rephrase": {
+    engine: "doc", credits: p("rephrase"), fileName: "rephrased", cta: "Rewrite it",
+    intro: "Rewrite a message in a different style — a tweet, more confident, more casual, or just cleaner writing. Used by the EZYOURLIFE keyboard's Rephrase tab.",
+    steps: ["Paste or type your message", "Pick a style", "Copy the rewrite, or send it on"],
+    related: ["advance-ai-bot", "cognimap"],
+    sample: { text: "Mehak can you please confirm the dates for 7 to 14th April", style: "More confident and assertive" },
+    fields: [
+      { key: "text", label: "Your message", type: "textarea", rows: 4, required: true, placeholder: "Mehak can you please confirm the dates for 7 to 14th April" },
+      { key: "style", label: "Rewrite it as", type: "select", required: true, options: ["A short, punchy tweet", "More confident and assertive", "More casual and friendly", "Clearer, better writing, same meaning", "Just fix spelling and grammar"] },
+    ],
+  },
   "cognimap": {
     engine: "doc", credits: p("cognimap"), fileName: "mental-models", cta: "Think it through",
     intro: "Run a decision or problem through six mental models — first principles, inversion, second-order effects and more.",
