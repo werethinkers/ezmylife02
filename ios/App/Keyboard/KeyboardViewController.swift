@@ -397,8 +397,9 @@ final class KeyboardViewController: UIInputViewController, UIDocumentPickerDeleg
         fadeInPanel()
         guard state.price == nil else { return }
         let id = ezyCard.id
+        let name = ezyCard.name
         Task { [weak self] in
-            let price = await EzyAPI.cardPrice(id)
+            let price = await EzyAPI.cardPrice(id, name: name)
             guard let self, self.instantCard?.card.id == id, let price else { return }
             self.instantCard?.price = price
             self.refreshStrip(force: true)

@@ -480,12 +480,15 @@ enum EzyAPI {
     }
 
     /// The live price of a card or website design, in credits (GET /v1/cards, free). Nil when unknown.
-    static func cardPrice(_ productId: String) async -> Int? {
-        let q = productId.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? productId
-        guard let json = try? await request("/cards?q=\(q)", auth: false),
-              let rows = json["cards"] as? [[String: Any]],
-              let row = rows.first(where: { ($0["id"] as? String) == productId }) else { return nil }
-        return row["price_credits"] as? Int
+    /// The search matches names, not ids, so look the design up by its name first, then in the full list.
+    static func cardPrice(_ productId: String, name: String) async -> Int? {
+        let q = name.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? name
+        for path in ["/cards?q=\(q)", "/cards"] {
+            guard let json = try? await request(path, auth: false),
+                  let rows = json["cards"] as? [[String: Any]] else { continue }
+            if let row = rows.first(where: { ($0["id"] as? String) == productId }) { return row["price_credits"] as? Int }
+        }
+        return nil
     }
 
     /// The wallet balance, saved for the keyboard's balance pill.
