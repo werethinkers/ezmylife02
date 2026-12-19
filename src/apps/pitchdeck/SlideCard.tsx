@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { DeckChartView } from "./ChartViews";
+import { DeckChartView, legendColors } from "./ChartViews";
+import { legendOf } from "./charts";
 import { bodyTop, chartPanelH, headlineSize, type DeckSlide } from "./deck";
 import type { ResolvedTheme } from "./themes";
 
@@ -59,6 +60,9 @@ export function SlideCard({ slide, theme, name, total }: { slide: DeckSlide; the
   }
 
   const hasSide = !!slide.chart;
+  const legend = slide.chart ? legendOf(slide.chart) : [];
+  const swatches = slide.chart ? legendColors(slide.chart, t) : [];
+  const compactLegend = legend.length > 3;
   const words = slide.words;
   const size = bulletSize(words, hasSide);
   return (
@@ -74,8 +78,23 @@ export function SlideCard({ slide, theme, name, total }: { slide: DeckSlide; the
         <span style={{ fontSize: 22, fontWeight: 700, letterSpacing: 3, color: t.muted, textTransform: "uppercase" }}>{slide.kicker}</span>
       </div>
       <div style={{ ...heading, position: "absolute", left: 72, right: 72, top: 118, fontSize: headlineSize(slide), fontWeight: 800, lineHeight: "1.18" }}>{slide.headline}</div>
-      <div style={{ position: "absolute", left: 72, right: 72, top: bodyTop(slide), bottom: 92, display: "flex", gap: 48, justifyContent: !slide.bullets.length && !slide.table ? "center" : "flex-start" }}>
+      <div style={{ position: "absolute", left: 72, right: 72, top: bodyTop(slide), bottom: 92, display: "flex", gap: 48, justifyContent: !slide.bullets.length && !slide.table && !legend.length ? "center" : "flex-start" }}>
         <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 14, overflow: "hidden" }}>
+          {legend.length > 0 && (
+            // Up to 3 rows: a bold line with its detail underneath. More than that: title and detail share a line, so the
+            // legend and the bullets after it always fit on the slide.
+            <div style={{ display: "flex", flexDirection: "column", gap: compactLegend ? 10 : 16, marginBottom: slide.bullets.length ? 10 : 0 }}>
+              {legend.map((l, i) => (
+                <div key={i} style={{ display: "flex", gap: 14, alignItems: "flex-start" }}>
+                  <span style={{ flex: "none", width: compactLegend ? 20 : 24, height: compactLegend ? 20 : 24, marginTop: compactLegend ? 5 : 5, borderRadius: 6, background: swatches[i], border: `2px solid ${t.muted}` }} />
+                  <span style={{ minWidth: 0 }}>
+                    <span style={{ fontSize: compactLegend ? 26 : 30, fontWeight: 800, lineHeight: 1.2, display: compactLegend ? "inline" : "block" }}>{l.title}</span>
+                    {l.detail && <span style={{ fontSize: compactLegend ? 22 : 24, color: t.muted, lineHeight: 1.3, display: compactLegend ? "inline" : "block", marginLeft: compactLegend ? 12 : 0 }}>{l.detail}</span>}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
           {slide.bullets.map((b, i) => (
             <div key={i} style={{ display: "flex", gap: 16, fontSize: size, lineHeight: 1.28 }}>
               <span style={{ flex: "none", width: 12, height: 12, marginTop: size * 0.5 - 6, borderRadius: 3, background: t.accent2 }} />

@@ -27,12 +27,15 @@ export function AppIcon({
   name,
   size = "md",
   className,
+  initialsOnly,
 }: {
   toolId: string;
   category?: string;
   name: string;
   size?: keyof typeof SIZES;
   className?: string;
+  /** Always the two-letter badge on the goal's colour, never the app's artwork: for a row where every app should look alike. */
+  initialsOnly?: boolean;
 }) {
   const media = useToolMedia(toolId, category);
   const goal = goalOf(category);
@@ -40,7 +43,7 @@ export function AppIcon({
   // to the initials badge instead of a browser's broken-image icon.
   const [broken, setBroken] = useState(false);
   useEffect(() => setBroken(false), [media.iconUrl]);
-  const showImage = !!media.iconUrl && !broken;
+  const showImage = !!media.iconUrl && !broken && !initialsOnly;
   return (
     <div
       className={cn("relative shrink-0 overflow-hidden rounded-xl border-2 border-ink", SIZES[size], className)}

@@ -1,4 +1,5 @@
-import type { DeckChart } from "./charts";
+import { legendOf, type DeckChart } from "./charts";
+import { notesToPlain } from "../../../supabase/functions/_shared/pitchDeck";
 import { bodyTop, chartPanelH, headlineSize, type DeckSlide } from "./deck";
 import { mix, onColor, type ResolvedTheme } from "./themes";
 
@@ -92,8 +93,7 @@ function addChart(pres: Pres, s: Slide, chart: DeckChart, t: ResolvedTheme, box:
       s.addText(
         [
           { text: r.label, options: { fontSize: 11, bold: true, color: hex(onColor(fill)), breakLine: true, charSpacing: 2 } },
-          { text: r.value, options: { fontSize: inner ? 15 : 17, bold: true, color: hex(onColor(fill)), breakLine: !!r.note, fontFace: t.pptxHeading } },
-          ...(r.note ? [{ text: r.note, options: { fontSize: 9, color: hex(onColor(fill)) } }] : []),
+          { text: r.value, options: { fontSize: inner ? 15 : 17, bold: true, color: hex(onColor(fill)), fontFace: t.pptxHeading } },
         ],
         { x: cx - 1.3, y: top, w: 2.6, h: inner ? radii[i] : (radii[i] - (radii[i + 1] ?? 0)) * 1.8, align: "center", valign: "top", fontFace: font, margin: 0, fit: "shrink" },
       );
@@ -159,7 +159,7 @@ export async function buildPptx(slides: DeckSlide[], theme: ResolvedTheme, opts:
       s.addText("INVESTOR PITCH", { x: x(96), y: x(230), w: x(250), h: x(46), align: "center", valign: "middle", fontSize: pt(20), bold: true, charSpacing: 3, color: hex(t.onAccent), fontFace: t.pptxBody, margin: 0 });
       s.addText(d.headline, { placeholder: "title", fontSize: pt(d.headline.length > 22 ? 78 : 96), y: x(300) });
       if (d.bullets[0]) s.addText(d.bullets[0], { x: x(96), y: x(530), w: x(780), h: x(120), fontSize: pt(34), color: hex(t.muted), fontFace: t.pptxBody, valign: "top", margin: 0, fit: "shrink" });
-      if (d.notes) s.addNotes(d.notes);
+      if (d.notes) s.addNotes(notesToPlain(d.notes));
       continue;
     }
 
@@ -171,15 +171,18 @@ export async function buildPptx(slides: DeckSlide[], theme: ResolvedTheme, opts:
 
     const top = bodyTop(d);
     const panelH = chartPanelH(d);
-    const centered = !!d.chart && !d.bullets.length && !d.table;
+    const centered = !!d.chart && !d.bullets.length && !d.table && !legendOf(d.chart).length;
     const bodyH = 720 - 92 - top;
     const hasChart = !!d.chart;
     const textW = hasChart ? 1136 - 520 - 48 : 1136;
     const size = bulletPx(d.words, hasChart);
-    if (d.bullets.length) {
+    // A market or use-of-funds chart keeps its full wording in a legend on the left, as on the slide.
+    const legend = d.chart ? legendOf(d.chart) : [];
+    const left = [...legend.map((l) => (l.detail ? `${l.title} · ${l.detail}` : l.title)), ...d.bullets];
+    if (left.length) {
       s.addText(
-        d.bullets.map((b) => ({ text: b, options: { bullet: { indent: 22 }, breakLine: true, paraSpaceAfter: 10 } })),
-        { x: x(72), y: x(top), w: x(textW), h: x(d.table ? Math.min(bodyH - 220, d.bullets.length * size * 1.7) : bodyH), fontSize: pt(size), color: hex(t.text), fontFace: t.pptxBody, valign: "top", margin: 0, fit: "shrink" },
+        left.map((b) => ({ text: b, options: { bullet: { indent: 22 }, breakLine: true, paraSpaceAfter: 10 } })),
+        { x: x(72), y: x(top), w: x(textW), h: x(d.table ? Math.min(bodyH - 220, left.length * size * 1.7) : bodyH), fontSize: pt(size), color: hex(t.text), fontFace: t.pptxBody, valign: "top", margin: 0, fit: "shrink" },
       );
     }
     if (d.table) {
@@ -187,7 +190,7 @@ export async function buildPptx(slides: DeckSlide[], theme: ResolvedTheme, opts:
         d.table.head.map((h) => ({ text: h, options: { bold: true, color: hex(t.onAccent), fill: { color: hex(t.accent) } } })),
         ...d.table.rows.slice(0, 6).map((r, ri) => r.map((c) => ({ text: c, options: { color: hex(t.text), fill: { color: hex(ri % 2 ? t.bg : t.surface) } } }))),
       ];
-      const ty = d.bullets.length ? top + Math.min(bodyH - 220, d.bullets.length * size * 1.7) + 12 : top;
+      const ty = left.length ? top + Math.min(bodyH - 220, left.length * size * 1.7) + 12 : top;
       s.addTable(rows, { x: x(72), y: x(ty), w: x(hasChart ? textW : 1136), fontSize: 14, fontFace: t.pptxBody, border: { type: "solid", pt: 0.5, color: hex(t.surface) }, margin: [0.05, 0.1, 0.05, 0.1] });
     }
     if (d.chart) {
@@ -199,7 +202,7 @@ export async function buildPptx(slides: DeckSlide[], theme: ResolvedTheme, opts:
     s.addText(opts.name, { x: x(72), y: x(662), w: x(700), h: x(30), valign: "middle", fontSize: pt(18), bold: true, color: hex(t.muted), fontFace: t.pptxBody, margin: 0 });
     s.addText(`${d.n} / ${total}`, { x: x(1208 - 120), y: x(662), w: x(120), h: x(30), align: "right", valign: "middle", fontSize: pt(18), color: hex(t.muted), fontFace: t.pptxBody, margin: 0 });
     if (t.logo) s.addImage({ data: t.logo, x: x(1208 - 120 - 170), y: x(657), w: x(150), h: x(40), sizing: { type: "contain", w: x(150), h: x(40) } });
-    if (d.notes) s.addNotes(d.notes);
+    if (d.notes) s.addNotes(notesToPlain(d.notes));
   }
   return (await pres.write({ outputType: "arraybuffer" })) as ArrayBuffer;
 }

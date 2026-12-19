@@ -188,6 +188,9 @@ export function OutputPanel({
     if (await copyTextToClipboard(text)) {
       setCopied(true);
       setTimeout(() => setCopied(false), 1500);
+      // A gap such as [add number] pasted as it is would go live as it is.
+      const gaps = (text.match(/\[add [^\]\n]*\]/gi) ?? []).length;
+      if (gaps > 0) toast.warning(`Copied. Replace the ${gaps === 1 ? "[add …] gap" : `${gaps} [add …] gaps`} before you paste it.`, { duration: 6000 });
     } else {
       toast.error("Copy failed — select the text and copy it manually.");
     }
@@ -281,10 +284,12 @@ export function OutputPanel({
               className={choice === "pdf" ? BAR_ON : BAR_GHOST}
               onClick={savePdf}
               aria-label="Download as PDF"
-              title="Download as PDF"
+              aria-busy={prepared.state === "making" && !prepared.previous}
+              title={prepared.state === "making" && !prepared.previous ? "Making your PDF…" : "Download as PDF"}
             >
-              {prepared.state === "making" && !prepared.previous ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <FileText className="h-3.5 w-3.5" />}
-              <span>PDF</span>
+              {/* Always the same icon: a spinner here read as a stray "C" beside the label while the PDF was still being made. */}
+              <FileText className="h-3.5 w-3.5" aria-hidden />
+              <span>{plainHeader ? "Download PDF" : "PDF"}</span>
             </Button>
           )}
           <Button size="sm" variant="ghost" className={BAR_GHOST} onClick={copy} aria-label={copied ? "Copied to clipboard" : "Copy result to clipboard"} title="Copy">
@@ -298,7 +303,7 @@ export function OutputPanel({
             {choice === "word" && (
               <Button size="sm" className={BAR_ON} onClick={() => void downloadWord(text, fileName, title)} aria-label="Download as Word document" title="Download as Word document">
                 <FileType2 className="h-3.5 w-3.5" />
-                <span>Word</span>
+                <span>{plainHeader ? "Download Word" : "Word"}</span>
               </Button>
             )}
             {editable && onEdit && (
@@ -349,16 +354,18 @@ export function OutputPanel({
                 <DarkMenuItem onClick={() => downloadText(markdownToPlainText(text), `${fileName}.txt`)}>Plain text (.txt)</DarkMenuItem>
               </DarkMenuContent>
             </DropdownMenu>
+            {/* Where the format tabs sit right below, this button only acts (opens WhatsApp with the message), as "Share";
+                it never repeats the WhatsApp tab, which previews the message. */}
             <Button
               size="sm"
-              variant={choice === "whatsapp" ? "default" : "ghost"}
-              className={choice === "whatsapp" ? BAR_ON : BAR_GHOST}
-              onClick={whatsapp}
+              variant={choice === "whatsapp" && !plainHeader ? "default" : "ghost"}
+              className={choice === "whatsapp" && !plainHeader ? BAR_ON : BAR_GHOST}
+              onClick={plainHeader ? shareWhatsApp : whatsapp}
               aria-label="Share on WhatsApp"
               title="Share on WhatsApp"
             >
               <Share2 className="h-3.5 w-3.5" />
-              <span>WhatsApp</span>
+              <span>{plainHeader ? "Share" : "WhatsApp"}</span>
             </Button>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>

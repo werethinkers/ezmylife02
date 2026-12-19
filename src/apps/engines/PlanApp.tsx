@@ -17,7 +17,7 @@ import { useModernTheme } from "@/components/modern/theme";
 import { useRefreshWallet } from "@/hooks/useWallet";
 import { GUIDE_DOCK_EVENT, GUIDE_DOCK_ID } from "@/components/guide/dock";
 import { tidyMarkdown } from "../output/tidyMarkdown";
-import { PITCH_DECK_APP } from "../../../supabase/functions/_shared/pitchDeck";
+import { PITCH_DECK_APP, cleanDeckText } from "../../../supabase/functions/_shared/pitchDeck";
 import { DeckStylePicker } from "../pitchdeck/DeckStylePicker";
 import { PlaceholderFill } from "../pitchdeck/PlaceholderFill";
 import { HandoffBanner } from "../shell/HandoffBanner";
@@ -238,7 +238,8 @@ export default function PlanApp({ toolId, def }: { toolId: string; def: PlanDef 
       // The server has charged by the time it answers: update the header's credit balance now, before the result is
       // saved and long before the PDF is drawn, instead of leaving the old number up until something else refetches it.
       refreshWallet();
-      const output = tidyMarkdown(rawOutput); // puts back spaces the model dropped next to bold text ("likeIFFCO")
+      const tidied = tidyMarkdown(rawOutput); // puts back spaces the model dropped next to bold text ("likeIFFCO")
+      const output = isDeck ? cleanDeckText(tidied) : tidied;
       r.save(titleFor(), output, values, instruction ? undefined : r.newId());
       if (!instruction) r.clearDraft();
     } catch (e) {
@@ -256,7 +257,8 @@ export default function PlanApp({ toolId, def }: { toolId: string; def: PlanDef 
 
   return (
     <div className={cn("ez-modern", dark && "dark")}>
-      <div className="relative overflow-hidden bg-[#FAF7F2] dark:bg-[#0D0D0F]">
+      {/* overflow-x-clip, not overflow-hidden: hidden makes this a scroll container, which stops the sticky "What you get" panel from sticking. */}
+      <div className="relative overflow-x-clip bg-[#FAF7F2] dark:bg-[#0D0D0F]">
         <AmbientGlow />
 
         <div className="relative mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
@@ -452,13 +454,14 @@ export default function PlanApp({ toolId, def }: { toolId: string; def: PlanDef 
                 items={r.history}
                 activeId={r.activeId}
                 onOpen={(h) => {
-                  r.open(h);
+                  // A deck saved earlier may carry a "Key message:" label or "[placeholder: …]": repair it as it opens.
+                  r.open(isDeck ? { ...h, output: cleanDeckText(h.output) } : h);
                   if (h.inputs) setValues({ ...emptyValues(def.fields), ...h.inputs });
                 }}
                 onDelete={r.remove}
               />
             </div>
-            <div id={`${toolId}-output`} className={cn("min-w-0 scroll-mt-24", showPreview && "lg:col-span-5")}>
+            <div id={`${toolId}-output`} className={cn("min-w-0 scroll-mt-24", showPreview && "lg:sticky lg:top-24 lg:col-span-5 lg:self-start")}>
               {showPreview ? (
                 <WhatYouGet
                   items={def.youGet}
@@ -511,7 +514,7 @@ export default function PlanApp({ toolId, def }: { toolId: string; def: PlanDef 
           <AlertDialogHeader>
             <AlertDialogTitle>Clear all entered details and start over?</AlertDialogTitle>
             <AlertDialogDescription>
-              Everything you typed in the form will be removed. Results already made stay saved in History below.
+              Everything you typed in the form will be removed. Results already made stay saved under Recent below.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -533,7 +536,7 @@ export default function PlanApp({ toolId, def }: { toolId: string; def: PlanDef 
           <AlertDialogHeader>
             <AlertDialogTitle>Make a new version?</AlertDialogTitle>
             <AlertDialogDescription>
-              This makes a brand new result and costs {def.credits} credits, the same as the first run. Your current result stays saved in History below.
+              This makes a brand new result and costs {def.credits} credits, the same as the first run. Your current result stays saved under Recent below.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

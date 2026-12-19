@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import "../output/tidyMarkdown.test";
 import "../pitchdeck/deck.test";
+import "../pitchdeck/clean.test";
 import "../pitchdeck/handoffMap.test";
 import "../pitchdeck/placeholders.test";
 import "../pitchdeck/share.test";

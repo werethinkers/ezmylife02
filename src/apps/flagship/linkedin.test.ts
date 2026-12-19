@@ -14,6 +14,9 @@ import { linkedinWhatsApp } from "./linkedin";
 import { bestHeadline } from "./profileScore";
 import { clipAtWord, isNearCopy, splitOutsideParens, tidySkillName } from "../../../supabase/functions/_shared/linkedin/text.ts";
 import { readFileSync } from "node:fs";
+import { appDetail } from "../../lib/appDetail";
+import { visibleHistory, whenFull } from "../shell/HistoryList";
+import { items as itemsOf } from "./linkedin";
 import { blockHtml } from "../output/render";
 import { FIRST_OPEN, badgeInitials, formatStep, goalStep, numbersStep, openForExample, openMissing, postsStep, profileStep, readiness } from "./intakeSteps";
 import {
@@ -27,6 +30,8 @@ import {
   finalizeDeterministic,
   finalizeMakeover,
   weakRoles,
+  totalExperience,
+  dateFacts,
   readSkillLines,
   readShownScores,
   withoutInstructions,
@@ -850,7 +855,7 @@ test("17c. bug 3: the prompt asks for short quick wins (under 110 characters)", 
   const spec = readFileSync("supabase/functions/_shared/appSpecs/flagship-careers.ts", "utf8");
   assert.ok(/Quick wins:[^"]*under 110 characters/.test(spec), "Quick wins rule");
   assert.ok(/120 to 210 characters/.test(spec) && /\\"and\\" to \\"&\\"/.test(spec), "Headline rule");
-  assert.ok(/Order them by relevance to the customer's target role/.test(spec), "Skills order rule");
+  assert.ok(/Rank them strictly by relevance to the customer's target role/.test(spec) && /Do not write a \\"Top 3\\" list yourself/.test(spec), "Skills order rule");
   assert.ok(/Treat EVERY role the same way, the current one and the oldest alike/.test(spec) && /word for word their own[^"]*is a failure/.test(spec), "Older roles rule");
 });
 
@@ -1104,6 +1109,125 @@ test("19i. a result with Windows line endings is read the same as one with plain
   const crlf = finalizeDeterministic(BA_WEAK.replace(/\n/g, "\r\n"), NEHA_SRC).md;
   assert.equal(crlf, lf);
   assert.ok(lf.includes("- Authored requirement documents for the lending app"), lf);
+});
+
+
+// ─── 20. Score baseline, years, pins, accordions, Recent, About text, report cards ───
+
+test("20a. 'Check again' keeps the original's score as the report states it, whatever job posts are added later", () => {
+  const POSTS = ["Requirements\n• SQL\n• A/B testing\n• Product roadmaps\n• JIRA\n• Fintech"];
+  const reported = finalizeDeterministic(NEHA_DRAFT, { ...NEHA_SRC, jobPosts: [] });
+  const asShown = readShownScores(reported.md).before!.total;
+  assert.equal(asShown, reported.before!.total);
+  // This is what used to move the "before": scoring the original again with the posts in.
+  const again = scoreProfile(partsFromText(NEHA), keywordMatch(POSTS, NEHA)).total;
+  assert.notEqual(again, asShown, `the same profile scores ${again} with job posts and ${asShown} without: the baseline must not be re-scored`);
+  const src = readFileSync("src/apps/flagship/LinkedInScore.tsx", "utf8");
+  assert.ok(/const before = shown\.before \?\? \(original/.test(src), "baseline = the report's own numbers first");
+  assert.ok(/scrollIntoView\(\{ behavior: calm \? "auto" : "smooth", block: "center" \}\)/.test(src) && /shadow-\[0_0_0_4px_#F472D0\]/.test(src), "scrolls to and outlines the new comparison");
+});
+
+test("20b. total years are worked out from the role dates (overlaps once) and handed to the model", () => {
+  const t = totalExperience(NEHA, "2026-12-17")!;
+  assert.equal(t.label, "7 years 6 months");
+  assert.ok(dateFacts(NEHA, "2026-12-17").includes("Total work experience across all the listed roles, overlaps counted once: 7 years 6 months as of 2026-12-17"));
+  const overlap = totalExperience("Me\nExperience\nDev at A (Jan 2020 – Dec 2021)\n- x\n\nLead at B (Jan 2021 – Dec 2022)\n- y\nSkills: Go", "2026-12-17")!;
+  assert.equal(overlap.label, "3 years", "Jan 2020 to Dec 2022, the overlap not counted twice");
+  assert.equal(totalExperience("Me\nBackend Developer\nSkills: Go", "2026-12-17"), null);
+  const spec = readFileSync("supabase/functions/_shared/appSpecs/flagship-careers.ts", "utf8");
+  assert.ok(/Write the opening two or three lines again from scratch as a hook/.test(spec) && /never repeat the original opening/.test(spec) && /never write a number of years that the roles listed in the profile contradict/.test(spec), "About rule");
+});
+
+test("20c. five headline angles are asked for, in order, with no labels inside and the filler named", () => {
+  const spec = readFileSync("supabase/functions/_shared/appSpecs/flagship-careers.ts", "utf8");
+  for (const a of ["Recruiter SEO", "Impact-led", "Concise", "Domain specialist", "Builder / value"]) assert.ok(spec.includes(a), a);
+  assert.ok(/option 3 is under 120/.test(spec) && /put no label such as/.test(spec) && /a college name, \\"Stakeholder Management\\"/.test(spec));
+});
+
+test("20d. the Skills section ends with 'Top 3 skills to pin', each with an honest reason; the pins are never read as extra skills", () => {
+  const draft = NEHA_DRAFT.replace("- UPI\n- Payments\n- SQL\n", "- UPI\n- Payments\n- SQL\n- A/B testing\n- Product roadmaps\n");
+  const src = { ...NEHA_SRC, jobPosts: ["Requirements\n• SQL\n• A/B testing\n• JIRA"] };
+  const out = finalizeDeterministic(draft, src);
+  const block = out.md.split("### Top 3 skills to pin")[1]?.split(/^###? /m)[0] ?? "";
+  const lines = block.trim().split("\n");
+  assert.equal(lines.length, 3, block);
+  assert.ok(/^1\. \*\*(SQL|A\/B testing)\*\* — asked for in 1 of 1 job post/.test(lines[0]), lines[0]);
+  assert.ok(lines.every((l) => /^\d\. \*\*.+\*\* — .+/.test(l)));
+  assert.deepEqual(readSkillLines(out.md).verified.map((x) => x.name), out.verifiedSkills, "pins are not skills");
+  assert.deepEqual(draftSkills(out.md).verified, out.verifiedSkills);
+  assert.equal(finalizeDeterministic(out.md, src).md, out.md, "idempotent");
+  // with no target or job post, the rewrite's own order stands (it was chosen for the role as a whole)
+  const own = finalizeDeterministic(draft.replace("- UPI\n- Payments\n- SQL\n- A/B testing\n- Product roadmaps\n", "- Product roadmaps\n- Payments\n- UPI\n- SQL\n"), { ...NEHA_SRC, jobPosts: [], target: "" });
+  assert.deepEqual(own.verifiedSkills.slice(0, 3), ["Product roadmaps", "Payments", "UPI"]);
+  assert.ok(own.md.includes("### Top 3 skills to pin\n1. **Product roadmaps**"));
+});
+
+test("20e. Expand all / Collapse all reach every About and FAQ row (one state), and 'More apps' is explicitly separate", () => {
+  const a = readFileSync("src/components/tools/AppAbout.tsx", "utf8");
+  assert.ok(/const ids = \[\.\.\.sections\.map\(\(_, i\) => `s-\$\{i\}`\), \.\.\.faqs\.map\(\(_, i\) => `f-\$\{i\}`\)\]/.test(a), "ids of both lists");
+  assert.ok(/setOpen\(Object\.fromEntries\(ids\.map/.test(a) && /setOpen\(\{\}\)/.test(a), "expand and collapse act on all");
+  assert.ok(!/useState\(0\)/.test(a) && /open=\{!!open\[`f-\$\{i\}`\]\}/.test(a), "the questions use the same state");
+  assert.ok(/is its own section and is not part of either button/.test(a));
+});
+
+test("20f. Recent: first few rows, 'Show more (N)', the open one always visible, and a full time on each row", () => {
+  const rows = Array.from({ length: 12 }, (_, i) => ({ id: `r${i}` }));
+  assert.equal(visibleHistory(rows, 3, false, null).length, 3);
+  assert.equal(visibleHistory(rows, 3, true, null).length, 12);
+  assert.equal(visibleHistory(rows, undefined, false, null).length, 12, "other apps show all");
+  const withActive = visibleHistory(rows, 3, false, "r9");
+  assert.deepEqual(withActive.map((r) => r.id), ["r0", "r1", "r9"]);
+  assert.ok(/^\d{1,2} [A-Z][a-z]{2}, \d{1,2}:\d{2}/.test(whenFull(Date.UTC(2026, 11, 18, 14, 43))), whenFull(Date.UTC(2026, 11, 18, 14, 43)));
+  const app = readFileSync("src/apps/engines/AnalyseApp.tsx", "utf8");
+  assert.ok(/limit=\{LI \? 3 : undefined\}/.test(app) && /\.target as string \| undefined\)\?\.trim\(\)/.test(app), "target role under each row");
+});
+
+test("20g. About text: the form's five steps, not '6 details'", () => {
+  const def = flagshipCareers[LINKEDIN_APP];
+  const d = appDetail({ name: "LinkedIn Profile Makeover", category: "Jobs & Careers" }, def, { categoryLine: "x", give: "a", get: "b", goalName: "Learn & grow" });
+  const fill = d.sections.find((x) => x.heading === "What you fill in")!;
+  assert.ok(/takes you through 5 steps/.test(fill.paragraphs?.[0] ?? ""), fill.paragraphs?.[0]);
+  assert.ok(!/6 details/.test(JSON.stringify(d.sections)));
+  assert.equal(fill.items?.length, 5);
+  assert.ok(/^Step 1: Your LinkedIn profile \(needed\)/.test(fill.items?.[0] ?? ""));
+  const other = appDetail({ name: "X", category: "C" }, { fields: [{ key: "a", label: "A" }, { key: "b", label: "B" }] }, { categoryLine: "", give: "", get: "", goalName: "" });
+  assert.ok(/asks for 2 details/.test(other.sections.find((x) => x.heading === "What you fill in")?.paragraphs?.[0] ?? ""), "other apps unchanged");
+});
+
+test("20h. the report's cards: Featured ideas and First 10 posts are copy-ready; [add …] warns on copy; the loaded report shows its real score", () => {
+  const featured = itemsOf(NEHA_FEATURED.split("## First 10 posts")[0].split("## Featured section ideas")[1]);
+  const posts = itemsOf(NEHA_FEATURED.split("## First 10 posts")[1]);
+  assert.equal(featured.length, 2);
+  assert.equal(posts.length, 3);
+  const w = readFileSync("src/apps/flagship/LinkedInWorkbench.tsx", "utf8");
+  assert.ok(/<IdeaList title="Featured section ideas"/.test(w) && /<IdeaList title="First 10 posts to write"/.test(w) && /<CopyButton text=\{t\}/.test(w), "cards with their own Copy");
+  assert.ok(/Replace the \$\{gaps === 1 \? "\[add …\] gap"/.test(w), "inline copy warns");
+  const panel = readFileSync("src/apps/shell/OutputPanel.tsx", "utf8");
+  assert.ok(/Replace the \$\{gaps === 1 \? "\[add …\] gap"/.test(panel), "the top bar copy warns");
+  const li = readFileSync("src/apps/flagship/LinkedInIntake.tsx", "utf8");
+  assert.ok(/score\.after \?\? score\.now/.test(li) && /now → \$\{score\.after\} after these changes/.test(li), "ring shows 66 → 87");
+  const app = readFileSync("src/apps/engines/AnalyseApp.tsx", "utf8");
+  assert.ok(/!showResult && <ExampleCard/.test(app) && /hidden=\{showResult && !editInputs\}/.test(app) && /Edit inputs/.test(li), "folded form with Edit inputs");
+});
+const NEHA_FEATURED = `## Featured section ideas
+- Link to the UPI AutoPay launch write-up: [add link]
+- A short case study on cutting failed payouts
+## First 10 posts
+1. How we launched UPI AutoPay for subscription merchants
+2. What I learned running sprint planning with 2 engineering squads
+3. Five things I check before a payments launch
+`;
+
+test("20i. page copy: LinkedIn follow-up example, PDF line, one toolbar, same monograms, no signed-in offer", () => {
+  const parts = readFileSync("src/apps/flagship/parts.tsx", "utf8");
+  assert.ok(/e\.g\. Make headline #2 punchier for Series B fintech roles/.test(parts));
+  const li = readFileSync("src/apps/flagship/LinkedInIntake.tsx", "utf8");
+  assert.ok(/pdf: "Ready to print, save, or share"/.test(li));
+  const panel = readFileSync("src/apps/shell/OutputPanel.tsx", "utf8");
+  assert.ok(/plainHeader \? "Download PDF" : "PDF"/.test(panel) && /plainHeader \? "Share" : "WhatsApp"/.test(panel) && /onClick=\{plainHeader \? shareWhatsApp : whatsapp\}/.test(panel), "actions act, tabs preview");
+  const shell = readFileSync("src/apps/shell/AppShell.tsx", "utf8");
+  assert.ok(/\{!user && <li[^>]*>100 free credits for new accounts/.test(shell) && /RelatedApps ids=\{related\} monograms/.test(shell) && /line-clamp-2/.test(shell), "no offer for signed-in people; monograms; two-line names");
+  assert.ok(/!media\.iconUrl|initialsOnly/.test(readFileSync("src/components/store/AppIcon.tsx", "utf8")));
 });
 
 (async () => {

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } fro
 import { Link, useParams } from "react-router-dom";
 import { ChevronLeft, ChevronRight, Loader2, Lock, MessageSquareText } from "lucide-react";
 import { PageSeo } from "@/components/seo/PageSeo";
+import { NoteBody } from "@/apps/pitchdeck/NoteBody";
 import { ScaledSlide, ensureThemeFonts } from "@/apps/pitchdeck/SlideCard";
 import { logPitchEvent, openPitch, type OpenResult } from "@/apps/pitchdeck/shareApi";
 import { toDeckSlide, toTheme } from "@/apps/pitchdeck/shareSnapshot";
@@ -223,7 +224,7 @@ export default function PitchView() {
         {notes && (
           <div className="mt-3 rounded-xl border border-white/15 bg-white/5 p-4 text-sm leading-relaxed">
             <p className="mb-1 text-xs font-bold uppercase tracking-wide text-white/60">Speaker notes · slide {slide.n}</p>
-            <p>{notesText || "No notes for this slide."}</p>
+            {notesText ? <NoteBody text={notesText} /> : <p>No notes for this slide.</p>}
           </div>
         )}
       </div>

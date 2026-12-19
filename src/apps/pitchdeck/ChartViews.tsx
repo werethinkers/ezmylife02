@@ -12,10 +12,18 @@ export const CHART_H = 420;
 const short = (s: string, n: number) => (s.length <= n ? s : `${s.slice(0, n - 1).replace(/\s+\S*$/, "") || s.slice(0, n - 1)}…`);
 const compact = (n: number) => (n >= 10000 ? `${Math.round(n / 100) / 10}k` : n >= 1000 ? n.toLocaleString("en-US") : String(n));
 
+/** The fill of each market ring, outermost first (also the legend's swatches). */
+export const marketFills = (t: ResolvedTheme, n: number) => (n === 3 ? [mix(t.accent, t.bg, 0.78), mix(t.accent, t.bg, 0.45), t.accent] : [mix(t.accent, t.bg, 0.7), t.accent]);
+
+/** The colour that matches each legend row of a chart. */
+export function legendColors(c: DeckChart, t: ResolvedTheme): string[] {
+  return c.kind === "market" ? marketFills(t, c.rings.length) : c.kind === "funds" ? c.slices.map((_, i) => t.chart[i % t.chart.length]) : [];
+}
+
 function Market({ c, t }: { c: MarketChart; t: ResolvedTheme }) {
   const n = c.rings.length;
   const radii = n === 3 ? [200, 135, 78] : [200, 125];
-  const fills = n === 3 ? [mix(t.accent, t.bg, 0.78), mix(t.accent, t.bg, 0.45), t.accent] : [mix(t.accent, t.bg, 0.7), t.accent];
+  const fills = marketFills(t, n);
   return (
     <g>
       {c.rings.map((r, i) => {
@@ -30,14 +38,10 @@ function Market({ c, t }: { c: MarketChart; t: ResolvedTheme }) {
             <text x={260} y={labelY} textAnchor="middle" fontSize={20} fontWeight={700} letterSpacing={2} fill={ink} opacity={0.85}>
               {r.label}
             </text>
-            <text x={260} y={labelY + 32} textAnchor="middle" fontSize={innermost ? 26 : 32} fontWeight={800} fill={ink} fontFamily={t.headingFont}>
-              {short(r.value, 14)}
+            <text x={260} y={labelY + 34} textAnchor="middle" fontSize={r.value.length > 12 ? (innermost ? 20 : 26) : innermost ? 26 : 32} fontWeight={800} fill={ink} fontFamily={t.headingFont}>
+              {short(r.value, 18)}
             </text>
-            {r.note && (!innermost || r.note.length <= 14) && (
-              <text x={260} y={labelY + 56} textAnchor="middle" fontSize={15} fill={ink} opacity={0.85}>
-                {short(r.note, innermost ? 14 : 30)}
-              </text>
-            )}
+            {/* What each ring counts is written out in full in the legend beside the chart, not squeezed in here. */}
           </g>
         );
       })}
@@ -126,41 +130,40 @@ function Unit({ c, t }: { c: UnitChart; t: ResolvedTheme }) {
 }
 
 function Funds({ c, t }: { c: FundsChart; t: ResolvedTheme }) {
-  const r = 110;
+  const r = 128;
+  const w = 74;
   const C = 2 * Math.PI * r;
   const total = c.slices.reduce((a, s) => a + s.pct, 0) || 100;
   let offset = 0;
+  let angle = 0;
   return (
     <g>
-      <g transform="translate(150 210) rotate(-90)">
-        <circle r={r} fill="none" stroke={t.surface} strokeWidth={58} />
+      <g transform="translate(260 210) rotate(-90)">
+        <circle r={r} fill="none" stroke={t.surface} strokeWidth={w} />
         {c.slices.map((s, i) => {
           const len = (s.pct / total) * C;
-          const el = <circle key={s.label} r={r} fill="none" stroke={t.chart[i % t.chart.length]} strokeWidth={58} strokeDasharray={`${Math.max(len - 2, 0)} ${C - Math.max(len - 2, 0)}`} strokeDashoffset={-offset} />;
+          const el = <circle key={s.label} r={r} fill="none" stroke={t.chart[i % t.chart.length]} strokeWidth={w} strokeDasharray={`${Math.max(len - 2, 0)} ${C - Math.max(len - 2, 0)}`} strokeDashoffset={-offset} />;
           offset += len;
           return el;
         })}
       </g>
-      <text x={150} y={206} textAnchor="middle" fontSize={c.total && c.total.length > 9 ? 22 : 28} fontWeight={800} fill={t.text} fontFamily={t.headingFont}>
-        {c.total ?? "100%"}
-      </text>
-      <text x={150} y={232} textAnchor="middle" fontSize={15} fill={t.muted}>
-        {c.total ? "to raise" : "of funds"}
-      </text>
       {c.slices.map((s, i) => {
-        const y = 78 + i * 62;
+        const sweep = (s.pct / total) * 2 * Math.PI;
+        const mid = angle + sweep / 2 - Math.PI / 2;
+        angle += sweep;
+        if (s.pct < 7) return null;
         return (
-          <g key={s.label}>
-            <rect x={300} y={y} width={20} height={20} rx={5} fill={t.chart[i % t.chart.length]} />
-            <text x={330} y={y + 16} fontSize={18} fontWeight={700} fill={t.text}>
-              {short(s.label, 17)}
-            </text>
-            <text x={330} y={y + 40} fontSize={15} fill={t.muted}>
-              {Math.round(s.pct)}%{s.amount ? ` · ${s.amount}` : ""}
-            </text>
-          </g>
+          <text key={`p-${s.label}`} x={260 + r * Math.cos(mid)} y={210 + r * Math.sin(mid) + 8} textAnchor="middle" fontSize={22} fontWeight={800} fill={onColor(t.chart[i % t.chart.length])}>
+            {Math.round(s.pct)}%
+          </text>
         );
       })}
+      <text x={260} y={208} textAnchor="middle" fontSize={c.total && c.total.length > 9 ? 24 : 30} fontWeight={800} fill={t.text} fontFamily={t.headingFont}>
+        {c.total ?? "100%"}
+      </text>
+      <text x={260} y={234} textAnchor="middle" fontSize={16} fill={t.muted}>
+        {c.total ? "to raise" : "of funds"}
+      </text>
     </g>
   );
 }

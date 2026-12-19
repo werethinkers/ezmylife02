@@ -45,6 +45,8 @@ interface Loose {
   outputLabel?: string;
   /** Upload-and-analyse apps: the file or text they read, which counts as a detail to fill in. */
   upload?: { label: string; required?: boolean };
+  /** An app whose form runs as numbered steps (names, "(needed)" on the required ones). */
+  formSteps?: string[];
   multiple?: boolean;
   promptLabel?: string;
   styles?: string[];
@@ -92,14 +94,18 @@ export function appDetail(app: { name: string; description?: string; category: s
     const cap = fields.length <= 12 ? fields.length : 10;
     const shown = fields.slice(0, cap).map((f) => f.label + (f.required ? " (needed)" : ""));
     const more = fields.length > cap ? [`and ${fields.length - cap} more`] : [];
+    // A form that runs as steps says so, with the steps' own names: the count of its fields would not match what is on screen.
+    const steps = d.formSteps?.length ? d.formSteps : null;
     sections.push({
       heading: "What you fill in",
       paragraphs: [
-        `${name} asks for ${fields.length} ${fields.length === 1 ? "detail" : "details"}.${
-          required.length ? ` ${required.length === fields.length ? (fields.length === 1 ? "It is" : "All are") : required.length === 1 ? `Only ${required[0]} is` : `${list(required)} are`} required.` : ""
-        }`,
+        steps
+          ? `${name} takes you through ${steps.length} steps. ${required.length === 1 ? `Only ${required[0]} is` : `${list(required)} are`} required; the rest are optional.`
+          : `${name} asks for ${fields.length} ${fields.length === 1 ? "detail" : "details"}.${
+              required.length ? ` ${required.length === fields.length ? (fields.length === 1 ? "It is" : "All are") : required.length === 1 ? `Only ${required[0]} is` : `${list(required)} are`} required.` : ""
+            }`,
       ],
-      items: [...shown, ...more],
+      items: steps ? steps.map((x, i) => `Step ${i + 1}: ${x}`) : [...shown, ...more],
     });
     faqs.push([`What do I need to use ${name}?`, `${name} asks for ${list(fields.slice(0, 4).map((f) => f.label.toLowerCase()))}${fields.length > 4 ? " and a few more details" : ""}. You do not need an account to look around; sign in when you are ready to use it.`]);
   }

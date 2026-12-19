@@ -202,7 +202,7 @@ const ToolViewer = () => {
   const handleKeyDown = useCallback((e: KeyboardEvent) => {
     if (e.key === "Escape" && isFullscreen) {
       // Escape first closes whatever is open on top (the Save / Use in… menu, a dialog); only a bare Escape leaves full screen.
-      if (e.defaultPrevented || document.querySelector("[role='menu'], [role='listbox'], [role='alertdialog'], [role='dialog'][data-state='open']")) return;
+      if (e.defaultPrevented || document.querySelector("[role='menu'], [role='listbox'], [role='alertdialog'], [role='dialog'][data-state='open'], [aria-label='Tik, your guide']")) return;
       setIsFullscreen(false);
     }
   }, [isFullscreen]);

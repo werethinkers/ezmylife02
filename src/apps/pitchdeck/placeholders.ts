@@ -1,3 +1,5 @@
+import { cleanDeckText } from "../../../supabase/functions/_shared/pitchDeck";
+
 /*
  * "[bracketed placeholders]" left in a finished deck (a missing email, website, figure…) and how to fill them for free.
  * Pure text work: no AI, so no credits. Everything the deck shows (Text, Slides, PDF, PowerPoint, WhatsApp) is made from the
@@ -27,7 +29,9 @@ const isBlank = (inner: string) => /^\s*[xX]?\s*$/.test(inner);
 /** Splits text into pieces that may be edited (even index) and pieces left alone: code and images (odd index). */
 const SKIP = /(```[\s\S]*?```|`[^`\n]*`|!\[[^\]\n]*\]\([^)\n]*\))/g;
 
-export function findPlaceholders(md: string): Placeholder[] {
+export function findPlaceholders(rawMd: string): Placeholder[] {
+  // "[placeholder: x]" is just "[x]": the label never carries the word.
+  const md = cleanDeckText(rawMd);
   const found = new Map<string, Placeholder>();
   let slide = "";
   let section = "";
@@ -68,7 +72,8 @@ export function cleanValue(v: string): string {
 }
 
 /** The deck with each filled blank replaced everywhere it appears. Blanks left empty stay as they were. */
-export function fillPlaceholders(md: string, values: Record<string, string>): string {
+export function fillPlaceholders(rawMd: string, values: Record<string, string>): string {
+  const md = cleanDeckText(rawMd);
   const byKey = new Map<string, string>();
   for (const [k, v] of Object.entries(values)) {
     const c = cleanValue(v);

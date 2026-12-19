@@ -408,7 +408,14 @@ export const flagshipCareers: Record<string, AppDef> = {
         "scale",
         "result"
       ]
-    }
+    },
+    "formSteps": [
+      "Your LinkedIn profile (needed)",
+      "What you want from LinkedIn: your goal (needed) and a target role",
+      "Add real numbers",
+      "Compare with target job posts",
+      "Open first as"
+    ]
   },
   "salary-negotiation-coach": {
     "engine": "coach",

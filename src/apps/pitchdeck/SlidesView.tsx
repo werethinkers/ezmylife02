@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, Download, Loader2, Maximize2, MessageSquareText } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { NoteBody } from "./NoteBody";
 import { ScaledSlide } from "./SlideCard";
 import { readability, type DeckSlide } from "./deck";
 import { THEMES, type DeckStyle, type ResolvedTheme } from "./themes";
@@ -193,11 +194,12 @@ export function SlidesView({
       {notesOpen && (
         <div id="deck-notes" className="rounded-xl border-2 border-ink/20 bg-card p-3 text-sm leading-relaxed text-foreground">
           <p className="mb-1 text-xs font-bold uppercase tracking-wide text-muted-foreground">Say this · slide {slide.n}</p>
-          <p>{slide.notes || "No speaker notes were written for this slide."}</p>
+          {slide.notes ? <NoteBody text={slide.notes} /> : <p>No speaker notes were written for this slide.</p>}
           {slide.visual && (
-            <p className="mt-2 text-xs text-muted-foreground">
-              <b>Visual idea:</b> {slide.visual}
-            </p>
+            <div className="mt-2 text-xs text-muted-foreground">
+              <b>Visual idea:</b>
+              <NoteBody text={slide.visual} />
+            </div>
           )}
         </div>
       )}

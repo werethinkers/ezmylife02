@@ -324,7 +324,7 @@ export const flagshipBusiness: Record<string, AppDef> = {
       "audience": "Seed / Series A VCs"
     },
     "youGet": [
-      "12 slides: title, problem, solution, product, market, traction, business model, competition, go-to-market, team, financials, the ask and contact",
+      "12 investor-ready slides (Title through The Ask)",
       "Exact words for each slide, short enough to read in 3 seconds",
       "Speaker notes for each slide",
       "Charts drawn from your own numbers (market size, growth, unit economics, use of funds)",

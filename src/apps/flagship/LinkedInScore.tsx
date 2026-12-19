@@ -1,4 +1,4 @@
-import { useId, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { ChevronDown, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -34,8 +34,8 @@ function Bars({ parts, before }: { parts: Part[]; before?: Part[] }) {
                 {d !== 0 && <span className="ml-1 text-xs">({d > 0 ? `+${d}` : d})</span>}
               </span>
             </div>
-            <div className="mt-1 h-2.5 overflow-hidden rounded-full border-2 border-ink bg-sand" aria-hidden>
-              <div className={cn("h-full", fillFor(p.value / p.max))} style={{ width: `${Math.round((p.value / p.max) * 100)}%` }} />
+            <div className="mt-1 h-2.5 overflow-hidden rounded-full border-2 border-ink bg-zinc-200 dark:border-zinc-600 dark:bg-zinc-800" aria-hidden>
+              <div className={cn("h-full", p.value / p.max >= 0.8 ? "bg-[#C6EA5F]" : p.value / p.max >= 0.6 ? "bg-[#FBD524]" : "bg-[#FF8A5B]")} style={{ width: `${Math.round((p.value / p.max) * 100)}%` }} />
             </div>
           </li>
         );
@@ -71,11 +71,25 @@ export function LinkedInScore({ text, originalText, jobPosts, facts = "" }: { te
   const [checking, setChecking] = useState(false);
   const [pasted, setPasted] = useState("");
   const [after, setAfter] = useState<Checked | null>(null);
+  // After a check the comparison comes into view (it sits below the paste box) and is outlined for a moment.
+  const resultRef = useRef<HTMLDivElement>(null);
+  const [flash, setFlash] = useState(false);
+  useEffect(() => {
+    if (!after) return;
+    const calm = typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    resultRef.current?.scrollIntoView({ behavior: calm ? "auto" : "smooth", block: "center" });
+    setFlash(true);
+    const t = window.setTimeout(() => setFlash(false), 2000);
+    return () => window.clearTimeout(t);
+  }, [after]);
   // The numbers the server wrote into the report (./finalize.ts): "now" and "after these changes".
   const shown = useMemo(() => readShownScores(text), [text]);
   if (total === undefined) return null;
 
-  const before = original ? { total: original.total, parts: toParts(original) } : shown.before ?? { total, parts };
+  // The baseline is the original profile's score as the report states it, never re-scored here: scoring it again with job
+  // posts added in step 4 changes its headline and skills points, and the "before" would drift away from the score card.
+  // Only without those numbers (an older report) is it scored now.
+  const before = shown.before ?? (original ? { total: original.total, parts: toParts(original) } : { total, parts });
   const checked = (label: string, s: ProfileScore): Checked => ({ label, total: s.total, parts: toParts(s), wins: s.wins });
   // A pasted, updated profile is the person's own: scored as written.
   const checkPasted = () => {
@@ -159,10 +173,10 @@ export function LinkedInScore({ text, originalText, jobPosts, facts = "" }: { te
           </div>
 
           {after && (
-            <div aria-live="polite" className="space-y-3">
+            <div ref={resultRef} aria-live="polite" tabIndex={-1} className={cn("scroll-mt-24 space-y-3 rounded-2xl p-1 outline-none transition-shadow duration-500", flash && "shadow-[0_0_0_4px_#F472D0]")}>
               <div className={cn("rounded-xl border-2 border-ink px-4 py-3 text-ink", delta > 0 ? "bg-lime" : delta < 0 ? "bg-coral" : "bg-sand")}>
                 <p className="text-xs font-bold uppercase tracking-wide">
-                  {original ? "Original profile" : "Before"} → {after.label}
+                  {shown.before || original ? "Original profile" : "Before"} → {after.label}
                 </p>
                 <p className="mt-0.5 font-display text-3xl font-bold tabular-nums">
                   {before.total} → {after.total}{" "}
@@ -176,6 +190,9 @@ export function LinkedInScore({ text, originalText, jobPosts, facts = "" }: { te
                 </p>
               </div>
               <Bars parts={after.parts} before={before.parts.length === after.parts.length ? before.parts : undefined} />
+              {jobPosts.some((p) => p.trim()) && !after.fromReport && (
+                <p className="text-xs text-muted-foreground">The job posts you added count in the draft's keyword score. The original stays as the report scored it.</p>
+              )}
               {after.fromReport && <p className="text-xs text-muted-foreground">As scored when the report was made: uploaded files aren't kept, so the same text can't be checked again here.</p>}
               {after.wins.length > 0 && (
                 <div>

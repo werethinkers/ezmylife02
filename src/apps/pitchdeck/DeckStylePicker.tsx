@@ -68,7 +68,7 @@ export function DeckStylePicker({
         Pick a look. It styles your slides, the PDF and the PowerPoint file. You can change it after your deck is made.
       </p>
 
-      <div role="radiogroup" aria-label="Deck theme" className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-5">
+      <div role="radiogroup" aria-label="Deck theme" className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
         {THEMES.map((t) => {
           const on = t.id === style.themeId;
           const accent = style.primary && isHex(style.primary) && on ? style.primary : t.accent;
@@ -76,7 +76,7 @@ export function DeckStylePicker({
             <label
               key={t.id}
               className={cn(
-                "group relative flex cursor-pointer flex-col gap-1.5 rounded-xl border-2 bg-white p-2 text-left transition focus-within:ring-2 focus-within:ring-[#F472D0] dark:bg-[#16161A]",
+                "group relative flex min-w-0 cursor-pointer flex-col gap-1.5 rounded-xl border-2 bg-white p-2.5 text-left transition focus-within:ring-2 focus-within:ring-[#F472D0] dark:bg-[#16161A]",
                 on ? "border-[#111111] shadow-[3px_3px_0_#111111] dark:border-white dark:shadow-[3px_3px_0_rgba(255,255,255,0.25)]" : "border-black/10 hover:border-black/40 dark:border-white/15 dark:hover:border-white/50",
               )}
             >
@@ -94,8 +94,8 @@ export function DeckStylePicker({
                   ))}
                 </span>
               </span>
-              <span className="text-[13px] font-bold leading-tight text-[#111111] dark:text-white">{t.name}</span>
-              <span className="text-[11px] leading-snug text-black/55 dark:text-white/55">{t.suits}</span>
+              <span className="break-words text-[13px] font-bold leading-tight text-[#111111] dark:text-white">{t.name}</span>
+              <span className="break-words text-[11px] leading-snug text-black/55 dark:text-white/55">{t.suits}</span>
               {on && <span className="absolute right-2 top-2 rounded-full bg-[#111111] px-1.5 py-0.5 text-[10px] font-bold text-white dark:bg-white dark:text-[#111111]">Selected</span>}
             </label>
           );
@@ -105,16 +105,17 @@ export function DeckStylePicker({
         {base.name}: headings in <b>{base.headingName}</b>, body in <b>{base.bodyName}</b>.
       </p>
 
-      <div className="mt-4 grid gap-4 sm:grid-cols-2">
-        <div>
+      {/* One column, each block wrapping on its own: a long label, the hex box and two buttons never share a row that is too narrow for them. */}
+      <div className="mt-4 space-y-5">
+        <div className="min-w-0">
           <p className="text-sm font-semibold text-[#111111] dark:text-white">
             Startup logo <span className="font-normal text-black/50 dark:text-white/50">(optional)</span>
           </p>
-          <div className="mt-1.5 flex items-center gap-3">
+          <div className="mt-1.5 flex flex-wrap items-center gap-3">
             <span className="flex h-14 w-20 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-black/10 bg-white dark:border-white/15 dark:bg-[#0D0D0F]">
               {style.logo ? <img src={style.logo} alt="Your logo" className="max-h-full max-w-full object-contain" /> : <ImagePlus className="h-5 w-5 text-black/35 dark:text-white/35" aria-hidden />}
             </span>
-            <div className="flex flex-wrap gap-2">
+            <div className="flex min-w-0 flex-wrap gap-2">
               <input
                 ref={fileRef}
                 type="file"
@@ -149,11 +150,11 @@ export function DeckStylePicker({
           <p className="mt-1 text-[11px] text-black/50 dark:text-white/50">PNG, JPG or SVG. It stays in this browser; nothing is uploaded.</p>
         </div>
 
-        <div>
+        <div className="min-w-0">
           <label htmlFor={`${gid}-hex`} className="text-sm font-semibold text-[#111111] dark:text-white">
             Primary brand colour <span className="font-normal text-black/50 dark:text-white/50">(optional)</span>
           </label>
-          <div className="mt-1.5 flex items-center gap-2">
+          <div className="mt-1.5 flex flex-wrap items-center gap-2">
             <input
               type="color"
               aria-label="Pick your brand colour"
@@ -183,7 +184,7 @@ export function DeckStylePicker({
             />
             {style.primary && (
               <Button type="button" size="sm" variant="ghost" className="min-h-[40px] gap-1.5" onClick={() => setPrimary(undefined)}>
-                <RotateCcw className="h-3.5 w-3.5" aria-hidden /> Theme colour
+                <RotateCcw className="h-3.5 w-3.5" aria-hidden /> Reset
               </Button>
             )}
           </div>

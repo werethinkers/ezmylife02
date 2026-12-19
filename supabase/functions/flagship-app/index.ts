@@ -17,7 +17,7 @@ import { APP_SPECS, COMMON_RULES } from "../_shared/appSpecs.ts";
 import { FOLLOWUP_ID, IMAGE_ID, LITE, SECTION_ID, type FlagshipSpec } from "../_shared/appSpecs/flagship-base.ts";
 import { TAX_APP, taxFinal, taxSectionRefusal, taxSectionRejection } from "./tax.ts";
 import { LINKEDIN_APP, dateFacts, linkedinFinal, linkedinSources } from "./linkedin.ts";
-import { PITCH_DECK_APP, PITCH_SLIDES, pitchDeckProblems } from "../_shared/pitchDeck.ts";
+import { PITCH_DECK_APP, PITCH_SLIDES, cleanDeckText, pitchDeckProblems } from "../_shared/pitchDeck.ts";
 
 const SERVICE_ROLE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
 const MAX_FIELD = 6000;
@@ -316,6 +316,8 @@ Deno.serve(
                   // Keep the first deck rather than fail the whole request over the retry.
                 }
               }
+              // Never ship a literal "Key message:" label or "[placeholder: …]" in the deck.
+              finalOut = cleanDeckText(finalOut);
             }
             if (li) {
               const done = await linkedinFinal(finalOut, li, { model: spec.model, images: imgs });

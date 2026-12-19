@@ -12,7 +12,10 @@ function execCommandCopy(text: string): boolean {
   textarea.style.height = "1px";
   textarea.style.opacity = "0";
   textarea.style.pointerEvents = "none";
-  document.body.appendChild(textarea);
+  // Inside an open dialog the textarea must live in the dialog: its focus trap hands focus straight back to the
+  // dialog, which would stop the textarea from being selected and make the copy fail.
+  const host = document.querySelector<HTMLElement>("[role='dialog'][data-state='open'], [role='alertdialog'][data-state='open']") ?? document.body;
+  host.appendChild(textarea);
 
   const selection = document.getSelection();
   const selectedRange = selection && selection.rangeCount > 0 ? selection.getRangeAt(0) : null;
@@ -27,7 +30,7 @@ function execCommandCopy(text: string): boolean {
   } catch {
     ok = false;
   } finally {
-    document.body.removeChild(textarea);
+    textarea.remove();
     if (selectedRange && selection) {
       selection.removeAllRanges();
       selection.addRange(selectedRange);

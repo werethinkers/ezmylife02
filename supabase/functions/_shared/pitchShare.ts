@@ -12,6 +12,8 @@
 //    foreign image address into a viewer's page.
 //  - View events never break a page: they answer { ok: false } instead of an error.
 
+import { cleanLine } from "./pitchDeck.ts";
+
 // ── Snapshot shape (what a viewer is shown) ──────────────────────────────────────────────────────
 export interface ShareTheme {
   id: string;
@@ -66,6 +68,7 @@ export const MAX_SNAPSHOT_CHARS = 600_000;
 
 // eslint-disable-next-line no-control-regex
 const str = (v: unknown, max: number): string => (typeof v === "string" ? v.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, "").slice(0, max) : "");
+const cleanDeckTextSafe = (s: string) => s.replace(/\[[ \t]*placeholder[ \t]*[:\-–—][ \t]*([^\]\n]+?)[ \t]*\]/gi, "[$1]");
 const num = (v: unknown, lo: number, hi: number): number => {
   const n = typeof v === "number" && Number.isFinite(v) ? v : 0;
   return Math.max(lo, Math.min(hi, n));
@@ -145,12 +148,13 @@ export function sanitizeSnapshot(raw: unknown, includeNotes: boolean): PitchSnap
     const head = arr(obj(o.table).head, 8).map((c) => str(c, 80));
     const rows = arr(obj(o.table).rows, 12).map((row) => arr(row, 8).map((c) => str(c, 80)));
     const chart = o.chart ? sanitizeChart(o.chart) : undefined;
-    const notes = includeNotes ? str(o.notes, 3000) : "";
+    const notes = includeNotes ? cleanDeckTextSafe(str(o.notes, 3000)) : "";
     slides.push({
       n,
       kicker: str(o.kicker, 60),
-      headline: str(o.headline, 300),
-      bullets: arr(o.bullets, 8).map((b) => str(b, 300)).filter(Boolean),
+      // links saved before the "Key message:" / "[placeholder: …]" clean-up are repaired on the way out too
+      headline: cleanLine(str(o.headline, 300)),
+      bullets: arr(o.bullets, 8).map((b) => cleanLine(str(b, 300))).filter(Boolean),
       ...(head.length >= 2 && rows.length ? { table: { head, rows } } : {}),
       ...(chart ? { chart } : {}),
       ...(notes ? { notes } : {}),

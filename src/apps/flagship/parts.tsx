@@ -195,7 +195,7 @@ interface Msg {
 }
 
 /** Questions about the finished result, 2 credits each. */
-function FollowUp({ toolId, result }: { toolId: string; result: string }) {
+function FollowUp({ toolId, result, placeholder = "e.g. Explain the second table in simple words" }: { toolId: string; result: string; placeholder?: string }) {
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [q, setQ] = useState("");
   const [busy, setBusy] = useState(false);
@@ -238,7 +238,7 @@ function FollowUp({ toolId, result }: { toolId: string; result: string }) {
           void ask();
         }}
       >
-        <Textarea rows={1} value={q} onChange={(e) => setQ(e.target.value)} placeholder="e.g. Explain the second table in simple words" className="min-h-10 resize-none" aria-label="Your question" />
+        <Textarea rows={1} value={q} onChange={(e) => setQ(e.target.value)} placeholder={placeholder} className="min-h-10 resize-none" aria-label="Your question" />
         <Button type="submit" size="icon" className="h-10 w-10 shrink-0" disabled={busy || !q.trim()} aria-label="Ask">
           {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
         </Button>
@@ -461,7 +461,7 @@ export function ResultView({
         flowing={toolId === LINKEDIN_APP}
       />
       {toolId === LINKEDIN_APP && <LinkedInChecklist text={text} resultId={resultId} />}
-      <FollowUp toolId={toolId} result={text} />
+      <FollowUp toolId={toolId} result={text} placeholder={toolId === LINKEDIN_APP ? "e.g. Make headline #2 punchier for Series B fintech roles" : undefined} />
       {def.pictures && <Pictures toolId={toolId} label={def.pictures.label} ideas={def.pictures.ideas} />}
     </div>
   );

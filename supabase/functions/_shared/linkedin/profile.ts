@@ -392,6 +392,7 @@ export function draftSkills(md: string): { verified: string[]; suggested: string
   const body = (p: string) => p.replace(/^###[^\n]*\n?/, "");
   const verified = parts.filter(isVerified).map(body);
   // No "Verified" heading: whatever is not under a suggested heading is theirs.
-  const own = verified.length ? verified : parts.filter((p) => !isSuggested(p)).map((p) => (/^###\s/.test(p) ? body(p) : p));
+  const isPin = (p: string) => /^###\s+\**\s*top\s*\d*\s*skills/i.test(p);
+  const own = verified.length ? verified : parts.filter((p) => !isSuggested(p) && !isPin(p)).map((p) => (/^###\s/.test(p) ? body(p) : p));
   return { verified: skillNames(own.join("\n")), suggested: skillNames(parts.filter(isSuggested).map(body).join("\n")) };
 }

@@ -70,6 +70,13 @@ const clip = (s: string, n: number) => {
 
 const strip = (s: string) => s.replace(/\*\*/g, "").trim();
 
+/** The full wording of a chart as legend rows (shown beside the graphic, where it can wrap instead of being cut off). */
+export function legendOf(c: DeckChart): { title: string; detail: string }[] {
+  if (c.kind === "market") return c.rings.map((r) => ({ title: `${r.label}: ${r.value}`, detail: r.note }));
+  if (c.kind === "funds") return c.slices.map((s) => ({ title: s.label, detail: `${Math.round(s.pct)}%${s.amount ? ` · ${s.amount}` : ""}` }));
+  return [];
+}
+
 // ── Market: TAM / SAM / SOM ───────────────────────────────────────────────────────────────────
 const RING_LINE = /^(TAM|SAM|SOM)\b[^:–—-]{0,40}[:–—-]\s*(.+)$/i;
 const PHRASE = /(₹?\s*\d[\d,]*(?:\.\d+)?\s*(?:crore|cr|lakh|lac|million|billion|thousand|k)?)\s+([A-Za-z][A-Za-z-]*(?:\s+[A-Za-z-]+){0,2}?)(?=\s+(?:in|across|of|who|from|and|with|at|per|by)\b|[;,.()]|$)/gi;
@@ -77,7 +84,7 @@ const PHRASE = /(₹?\s*\d[\d,]*(?:\.\d+)?\s*(?:crore|cr|lakh|lac|million|billio
 function splitValue(text: string): { value: string; note: string } {
   const t = strip(text);
   const m = t.match(/^(₹?\s*\d[\d,]*(?:\.\d+)?\s*(?:crore|cr|lakh|lac|million|billion|thousand|k|%)?)\s*(.*)$/i);
-  if (m) return { value: m[1].trim(), note: clip(m[2].replace(/^[\s,;:–—-]+/, ""), 38) };
+  if (m) return { value: m[1].trim(), note: clip(m[2].replace(/^[\s,;:–—-]+/, ""), 90) };
   return { value: clip(t, 24), note: "" };
 }
 
@@ -105,7 +112,7 @@ export function marketChart(lines: string[], marketInput: string): { chart: Mark
   const phrases: { n: number; value: string; note: string }[] = [];
   for (const m of marketInput.matchAll(PHRASE)) {
     const n = amountOf(m[1]);
-    if (n !== null && n >= 1000) phrases.push({ n, value: m[1].trim(), note: clip(m[2], 30) });
+    if (n !== null && n >= 1000) phrases.push({ n, value: m[1].trim(), note: clip(m[2], 60) });
   }
   const top = phrases.sort((a, b) => b.n - a.n).slice(0, 3);
   if (top.length < 2) return { chart: null, used: [] };
@@ -224,7 +231,7 @@ export function fundsChart(lines: string[], askInput: string): { chart: FundsCha
       const m = piece.match(/^\s*(.+?)\s*[:\-–—]?\s*(\d{1,3}(?:\.\d+)?)\s*%/) ?? piece.match(/(\d{1,3}(?:\.\d+)?)\s*%\s*[:\-–—]?\s*(.+)$/);
       if (!m) continue;
       const swapped = /^\d/.test(m[1]);
-      const label = clip(swapped ? m[2] : m[1], 26);
+      const label = clip(swapped ? m[2] : m[1], 44);
       const pct = parseFloat(swapped ? m[1] : m[2]);
       if (label && pct > 0) slices.push({ label: cap(label), pct });
     }

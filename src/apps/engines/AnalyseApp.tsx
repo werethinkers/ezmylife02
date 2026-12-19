@@ -19,7 +19,7 @@ import { FieldGrid, ResultView, YouGet, card, emptyValues, inputsOf, missingFiel
 import { OutputChoice } from "../output/OutputChoice";
 import { FORMAT_TEXT, useOutputChoice } from "../output/choice";
 import { FieldInput } from "../shell/Fields";
-import { BeforeYouStart, ExampleCard, FormatCards, PillRadios, Step, WhatYouGet } from "../flagship/LinkedInIntake";
+import { BeforeYouStart, ExampleCard, FormatCards, PillRadios, ResultSummary, Step, WhatYouGet } from "../flagship/LinkedInIntake";
 import { FIRST_OPEN, formatStep, goalStep, numbersStep, openForExample, openMissing, postsStep, profileStep, readiness, type StepKey } from "../flagship/intakeSteps";
 import { useResults } from "../flagship/useResults";
 import { LINKEDIN_APP, linkedinPdfSubtitle, linkedinTitle } from "../flagship/linkedin";
@@ -32,7 +32,7 @@ import { JobPostMatch } from "../flagship/JobPostMatch";
 import { keywordMatch } from "../flagship/keywordMatch";
 import { partsFromText, scoreProfile } from "../flagship/profileScore";
 import { profileDetail } from "../flagship/linkedinSections";
-import { finalizeDeterministic } from "../../../supabase/functions/_shared/linkedin/finalize.ts";
+import { finalizeDeterministic, readShownScores } from "../../../supabase/functions/_shared/linkedin/finalize.ts";
 
 interface Item {
   name: string;
@@ -125,6 +125,8 @@ export default function AnalyseApp({ toolId, def }: { toolId: string; def: Analy
   const [open, setOpen] = useState<Record<StepKey, boolean>>(FIRST_OPEN);
   // A submit found a required step missing: those steps open and show what is needed.
   const [flagged, setFlagged] = useState(false);
+  // With a finished report open, the form folds into a summary bar (the report comes first); this brings it back.
+  const [editInputs, setEditInputs] = useState(false);
   const [outputChoice] = useOutputChoice(toolId);
 
   const addFiles = async (files: FileList | null) => {
@@ -371,6 +373,7 @@ export default function AnalyseApp({ toolId, def }: { toolId: string; def: Analy
     setResultParam(null);
     setOpen(FIRST_OPEN);
     setFlagged(false);
+    setEditInputs(false);
   };
 
   /** "Fill in an example": the goal, target and real numbers, and an example profile in the paste box; opens the steps they go in. */
@@ -386,6 +389,7 @@ export default function AnalyseApp({ toolId, def }: { toolId: string; def: Analy
       const d = (e as CustomEvent<{ toolId?: string; step?: StepKey }>).detail;
       if (d?.toolId !== toolId || !d.step) return;
       const step = d.step;
+      setEditInputs(true);
       setOpen((o) => ({ ...o, [step]: true }));
       requestAnimationFrame(() => document.getElementById(`${toolId}-${step}`)?.scrollIntoView({ block: "start", behavior: "smooth" }));
     };
@@ -399,6 +403,7 @@ export default function AnalyseApp({ toolId, def }: { toolId: string; def: Analy
     if (!LI) return;
     const on = (e: Event) => {
       if ((e as CustomEvent<{ toolId?: string }>).detail?.toolId !== toolId) return;
+      setEditInputs(true);
       fillRef.current();
       document.getElementById(`${toolId}-form`)?.scrollIntoView({ block: "start", behavior: "smooth" });
     };
@@ -556,6 +561,9 @@ export default function AnalyseApp({ toolId, def }: { toolId: string; def: Analy
   );
   const history = (
     <HistoryList
+      limit={LI ? 3 : undefined}
+      // Several runs for one person look alike: the target role and the exact time tell them apart.
+      detail={LI ? (h) => ((h.inputs as Record<string, unknown> | undefined)?.target as string | undefined)?.trim() || undefined : undefined}
       items={r.history}
       activeId={r.activeId}
       onOpen={(h) => openSaved(h)}
@@ -578,6 +586,20 @@ export default function AnalyseApp({ toolId, def }: { toolId: string; def: Analy
     s5: formatStep(FORMAT_TEXT[outputChoice].label),
   };
   const ready = readiness(hasProfile, hasGoal);
+  // A finished report is on screen: the form folds away (the report is what they came for), unless they ask for it.
+  const showResult = LI && !!r.output && busy !== "final";
+  useEffect(() => setEditInputs(false), [r.activeId]);
+  const shownScores = useMemo(() => (LI && r.output ? readShownScores(r.output) : null), [LI, r.output]);
+  const scoreNow = shownScores?.before ? { now: shownScores.before.total, after: shownScores.after?.total } : undefined;
+  const summaryTitle = r.history.find((h) => h.id === r.activeId)?.title ?? appName;
+  const summaryLine = [
+    goal.trim(),
+    typeof values.target === "string" ? values.target.trim() : "",
+    info.s3.done ? `${info.s3.chip.replace(" added", "")} numbers` : "",
+    info.s4.done ? `${info.s4.chip.replace(" added", "")} job post${jobPosts.filter((p) => p.trim()).length === 1 ? "" : "s"}` : "",
+  ]
+    .filter(Boolean)
+    .join(" · ");
   const submitLinkedIn = () => {
     if (!ready.ready) {
       // Show what is missing right here: those steps open, the rows turn coral, the first one scrolls into view.
@@ -594,7 +616,8 @@ export default function AnalyseApp({ toolId, def }: { toolId: string; def: Analy
     <AppShell toolId={toolId} intro={def.intro} steps={def.steps} related={def.related} syncState={r.store.syncState} wide makeoverHero={LI}>
       {LI ? (
         <>
-          <div className="flex flex-wrap items-start gap-8">
+          {showResult && <ResultSummary title={summaryTitle} line={summaryLine || "Made from the inputs you gave"} open={editInputs} onToggle={() => setEditInputs((e) => !e)} controls={`${toolId}-inputs`} />}
+          <div id={`${toolId}-inputs`} hidden={showResult && !editInputs} className={showResult && !editInputs ? "hidden" : cn("flex flex-wrap items-start gap-8", showResult && "mt-4")}>
             <div className="min-w-0 flex-[999_1_560px] space-y-4">
               {handoff && <HandoffBanner fromName={handoff.fromName} stillNeeded={handoff.stillNeeded} onDismiss={() => setHandoff(null)} />}
               <form
@@ -605,7 +628,7 @@ export default function AnalyseApp({ toolId, def }: { toolId: string; def: Analy
                   submitLinkedIn();
                 }}
               >
-                <ExampleCard onFill={fillExample} disabled={!!busy} />
+                {!showResult && <ExampleCard onFill={fillExample} disabled={!!busy} />}
 
                 <Step id={`${toolId}-s1`} n={1} title="Your LinkedIn profile" info={info.s1} open={open.s1} onToggle={toggle("s1")}>
                   <p className="mb-4 text-[17px] text-black/75 dark:text-[#D4D4DC]">
@@ -667,7 +690,7 @@ export default function AnalyseApp({ toolId, def }: { toolId: string; def: Analy
             </div>
 
             <aside className="flex min-w-0 flex-[1_1_360px] flex-col gap-4 lg:sticky lg:top-24 lg:self-start">
-              <WhatYouGet items={def.youGet} working={busy === "final"} />
+              <WhatYouGet items={def.youGet} working={busy === "final"} score={scoreNow} />
               <BeforeYouStart
                 hasProfile={hasProfile}
                 hasGoal={hasGoal}
@@ -687,6 +710,8 @@ export default function AnalyseApp({ toolId, def }: { toolId: string; def: Analy
           <div id={`${toolId}-output`} className="mt-8 min-w-0 scroll-mt-24">
             {busy !== "final" && r.output ? resultEl : null}
           </div>
+          {/* Folded form: the other results sit below the report instead of above it. */}
+          {showResult && !editInputs && <div className="mt-6">{history}</div>}
         </>
       ) : (
       <div className="grid gap-5 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">

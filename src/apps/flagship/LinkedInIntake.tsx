@@ -18,6 +18,9 @@ export { FOCUS, SURFACE };
 const INK = "text-[#111111] dark:text-[#F4F4F7]";
 const MUTED = "text-black/70 dark:text-[#C9C9D2]";
 
+/** This page's own wording for a format's line ("Ready to print, send or sign" suits a form to sign, not a profile). */
+const FORMAT_LINE: Partial<Record<string, string>> = { pdf: "Ready to print, save, or share" };
+
 const CHIP: Record<ChipKind, string> = {
   required: "bg-[#FCE7F6] text-[#831843] dark:bg-[#4A1F3F] dark:text-[#FFB8E8]",
   done: "bg-[#DCFCE7] text-[#14532D] dark:bg-[#11382F] dark:text-[#2DD4A7]",
@@ -158,7 +161,7 @@ export function FormatCards({ toolId }: { toolId: string }) {
               <span aria-hidden className={cn("mt-1 h-5 w-5 shrink-0 rounded-full border-2", on ? "border-[#111111] bg-[#111111]" : "border-black/40 bg-transparent dark:border-[#8E8E99]")} />
               <span className="min-w-0">
                 <span className="block text-[17px] font-bold leading-tight">{FORMAT_TEXT[f].label}</span>
-                <span className={cn("block text-[15px] leading-snug", on ? "text-[#2B2B2F]" : MUTED)}>{FORMAT_TEXT[f].line}</span>
+                <span className={cn("block text-[15px] leading-snug", on ? "text-[#2B2B2F]" : MUTED)}>{FORMAT_LINE[f] ?? FORMAT_TEXT[f].line}</span>
               </span>
             </button>
           );
@@ -170,7 +173,7 @@ export function FormatCards({ toolId }: { toolId: string }) {
 }
 
 /** "What you get": a score preview and what the report holds; while the report is being made, the live progress card. */
-export function WhatYouGet({ items, working }: { items: string[]; working: boolean }) {
+export function WhatYouGet({ items, working, score }: { items: string[]; working: boolean; score?: { now: number; after?: number } }) {
   if (working) return <YouGet items={items} working />;
   return (
     <section className={cn(SURFACE, "p-6")} aria-label="What you get">
@@ -182,9 +185,15 @@ export function WhatYouGet({ items, working }: { items: string[]; working: boole
           aria-hidden
           className={cn("flex h-[72px] w-[72px] shrink-0 items-center justify-center rounded-full border-[7px] border-black/10 border-r-[#F472D0] border-t-[#F472D0] font-display text-[18px] font-bold dark:border-[#2A2A31] dark:border-r-[#F472D0] dark:border-t-[#F472D0]", INK)}
         >
-          /100
+          {score ? <span className="text-center leading-none">{score.after ?? score.now}<span className="block text-[11px] font-semibold opacity-70">/ 100</span></span> : "/100"}
         </div>
-        <p className={cn("text-[16px] leading-snug", MUTED)}>Your profile score, with sub-scores, shows up here.</p>
+        <p className={cn("text-[16px] leading-snug", MUTED)}>
+          {score
+            ? score.after !== undefined && score.after !== score.now
+              ? `Your profile score: ${score.now} now → ${score.after} after these changes.`
+              : `Your profile score: ${score.now} / 100.`
+            : "Your profile score, with sub-scores, shows up here."}
+        </p>
       </div>
       <ul className="space-y-3 text-[16px] leading-snug">
         {items.map((t) => (
@@ -282,6 +291,33 @@ export function BeforeYouStart({
       <Link to="/credits" className={cn("inline-flex min-h-12 items-center text-[16px] font-bold text-[#B21F85] hover:underline dark:text-[#F472D0]", FOCUS)}>
         See prices →
       </Link>
+    </section>
+  );
+}
+
+/** With a finished report open, the form folds into this bar so the report comes first; "Edit inputs" brings the form back. */
+export function ResultSummary({ title, line, open, onToggle, controls }: { title: string; line: string; open: boolean; onToggle: () => void; controls: string }) {
+  return (
+    <section aria-label="What this report was made from" className={cn(SURFACE, "flex flex-wrap items-center justify-between gap-x-5 gap-y-3 px-5 py-4")}>
+      <div className="min-w-0 flex-1 basis-72">
+        <p className={cn("truncate font-display text-[19px] font-semibold", INK)} title={title}>
+          {title}
+        </p>
+        <p className={cn("text-[15px] leading-snug [overflow-wrap:anywhere]", MUTED)}>{line}</p>
+      </div>
+      <button
+        type="button"
+        onClick={onToggle}
+        aria-expanded={open}
+        aria-controls={controls}
+        className={cn(
+          "inline-flex min-h-12 items-center gap-2 rounded-full border-2 border-black/25 bg-transparent px-5 text-[16px] font-bold text-[#111111] transition-colors hover:border-[#F472D0] dark:border-[#4A4A54] dark:text-[#F4F4F7] dark:hover:border-[#F472D0]",
+          FOCUS,
+        )}
+      >
+        {open ? "Hide inputs" : "Edit inputs"}
+        <ChevronDown className={cn("h-5 w-5 transition-transform", open && "rotate-180")} aria-hidden />
+      </button>
     </section>
   );
 }

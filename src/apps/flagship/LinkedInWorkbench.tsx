@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 import { copyTextToClipboard } from "../lib/clipboard";
 import { LIMITS, charCount, draftSkills, matchRoles, parseOriginalProfile, parseRewritten, placeholders } from "./linkedinSections";
 import { normalise } from "./keywordMatch";
-import { section } from "./linkedin";
+import { items as listItems, section } from "./linkedin";
 import { readSkillLines, verifySkills } from "../../../supabase/functions/_shared/linkedin/finalize.ts";
 
 /*
@@ -38,8 +38,12 @@ function CopyButton({ text, what }: { text: string; what: string }) {
           : "bg-white text-[#111111] hover:bg-black/[0.06] dark:bg-zinc-900 dark:text-zinc-100 dark:hover:bg-zinc-800",
       )}
       onClick={async () => {
-        if (await copyTextToClipboard(text)) setDone(true);
-        else toast.error("Copy failed. Select the text and copy it yourself.");
+        if (await copyTextToClipboard(text)) {
+          setDone(true);
+          // A gap such as [add number] pasted into LinkedIn would go live as it is.
+          const gaps = placeholders(text);
+          if (gaps > 0) toast.warning(`Copied. Replace the ${gaps === 1 ? "[add …] gap" : `${gaps} [add …] gaps`} before pasting into LinkedIn.`, { duration: 6000 });
+        } else toast.error("Copy failed. Select the text and copy it yourself.");
       }}
       aria-label={done ? `${what} copied` : `Copy ${what}`}
     >
@@ -89,6 +93,38 @@ function Rewrite({ text, limit, what, unverified = [] }: { text: string; limit?:
         <CopyButton text={text} what={what} />
       </div>
     </div>
+  );
+}
+
+/** A list of ideas (Featured section ideas, the first 10 posts): one card each, with its own Copy. Long lists show the
+ *  first few and open on request. */
+function IdeaList({ title, intro, items, what, show = 4 }: { title: string; intro: string; items: string[]; what: string; show?: number }) {
+  const [all, setAll] = useState(false);
+  const id = useId();
+  const shown = all ? items : items.slice(0, show);
+  return (
+    <section aria-labelledby={`${id}-t`} className="min-w-0 border-t-2 border-ink/10 pt-4">
+      <h4 id={`${id}-t`} className="text-[15px] font-bold">
+        {title} <span className="text-xs font-medium text-muted-foreground">({items.length})</span>
+      </h4>
+      <p className="mt-0.5 text-xs text-muted-foreground">{intro}</p>
+      <ol className="mt-3 space-y-2">
+        {shown.map((t, i) => (
+          <li key={`${i}-${t.slice(0, 24)}`} className="flex items-start gap-3 rounded-lg border-2 border-ink bg-white p-3 text-zinc-900">
+            <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#C6EA5F] text-xs font-bold text-[#111111]" aria-hidden>
+              {i + 1}
+            </span>
+            <p className="min-w-0 flex-1 whitespace-pre-wrap text-sm leading-relaxed [overflow-wrap:anywhere]">{t}</p>
+            <CopyButton text={t} what={`${what} ${i + 1}`} />
+          </li>
+        ))}
+      </ol>
+      {items.length > show && (
+        <button type="button" onClick={() => setAll((a) => !a)} aria-expanded={all} className="mt-2 min-h-11 text-sm font-semibold underline underline-offset-4">
+          {all ? "Show fewer" : `Show all ${items.length}`}
+        </button>
+      )}
+    </section>
   );
 }
 
@@ -156,6 +192,8 @@ export function LinkedInWorkbench({ text, sourceText, verifySource }: { text: st
       return terms.filter((t) => p.includes(` ${t.n} `) && !orig.includes(` ${t.n} `)).map((t) => t.name);
     };
   }, [skills.suggested, sourceText]);
+  const featured = useMemo(() => listItems(section(text, "Featured section ideas")), [text]);
+  const posts = useMemo(() => listItems(section(text, "First 10 posts")), [text]);
   if (!after.headlines.length && !after.about && !after.roles.length) return null;
   // Uploaded files are not kept, so a reopened result may have no original to compare with.
   const missing = before ? "Not included in original profile" : "Your original isn't saved with this result (uploaded files aren't stored). Add your profile again to compare.";
@@ -201,6 +239,8 @@ export function LinkedInWorkbench({ text, sourceText, verifySource }: { text: st
             )}
           </Compare>
         )}
+        {featured.length > 0 && <IdeaList title="Featured section ideas" intro="Things worth pinning to your Featured section. Fill any [add link] before you use one." items={featured} what="featured idea" />}
+        {posts.length > 0 && <IdeaList title="First 10 posts to write" intro="Post ideas drawn from your experience. Copy one as your starting point." items={posts} what="post idea" show={3} />}
       </div>
     </div>
   );

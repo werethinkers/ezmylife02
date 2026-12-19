@@ -5,6 +5,7 @@ import { useToolsCatalog } from "@/hooks/useToolsCatalog";
 import { AppIcon } from "@/components/store/AppIcon";
 import { CreditCostBadge } from "@/components/tools/CreditCostBadge";
 import { useToolPricing } from "@/hooks/useToolPricing";
+import { useAuth } from "@/contexts/AuthContext";
 import { badgeInitials } from "../flagship/intakeSteps";
 import { GUIDE_DOCK_EVENT, GUIDE_DOCK_ID } from "@/components/guide/dock";
 import { cn } from "@/lib/utils";
@@ -52,6 +53,7 @@ export function AppShell({
   const name = preview?.name ?? tool?.name ?? "App";
   const category = preview?.category ?? tool?.category;
   const { creditCost } = useToolPricing(toolId);
+  const { user } = useAuth();
 
   if (makeoverHero) {
     return (
@@ -70,7 +72,8 @@ export function AppShell({
                 </li>
               )}
               <li className="rounded-full bg-[#DCFCE7] px-4 py-1.5 font-semibold text-[#14532D] dark:bg-[#11382F] dark:text-[#2DD4A7]">Credits only when it works</li>
-              <li className="rounded-full bg-black/[0.06] px-4 py-1.5 font-medium text-[#3F3F46] dark:bg-[#1F1F25] dark:text-[#D4D4DC]">100 free credits for new accounts</li>
+              {/* An offer for new accounts: someone already signed in has had it. */}
+              {!user && <li className="rounded-full bg-black/[0.06] px-4 py-1.5 font-medium text-[#3F3F46] dark:bg-[#1F1F25] dark:text-[#D4D4DC]">100 free credits for new accounts</li>}
             </ul>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -80,7 +83,7 @@ export function AppShell({
           </div>
         </header>
         <div>{children}</div>
-        {related && related.length > 0 && <RelatedApps ids={related} />}
+        {related && related.length > 0 && <RelatedApps ids={related} monograms />}
       </div>
     );
   }
@@ -146,7 +149,7 @@ function SyncChip({ state }: { state: "local" | "syncing" | "synced" | "error" }
   );
 }
 
-export function RelatedApps({ ids, title = "Works well with" }: { ids: string[]; title?: string }) {
+export function RelatedApps({ ids, title = "Works well with", monograms }: { ids: string[]; title?: string; monograms?: boolean }) {
   const { data: catalog = [] } = useToolsCatalog();
   const apps = ids.map((id) => catalog.find((t) => t.id === id && t.is_live)).filter(Boolean) as typeof catalog;
   if (!apps.length) return null;
@@ -160,9 +163,10 @@ export function RelatedApps({ ids, title = "Works well with" }: { ids: string[];
             to={`/tool/${t.id}`}
             className="block-card block-lift group flex items-center gap-3 p-3"
           >
-            <AppIcon toolId={t.id} category={t.category} name={t.name} size="sm" className="h-10 w-10" />
+            <AppIcon toolId={t.id} category={t.category} name={t.name} size="sm" className="h-10 w-10" initialsOnly={monograms} />
             <div className="min-w-0">
-              <p className="truncate text-[15px] font-bold">{t.name}</p>
+              {/* Two lines, never cut with "…" in the middle of a name ("Job Hunt Command C…"). */}
+              <p className="line-clamp-2 text-[15px] font-bold leading-tight">{t.name}</p>
               <p className="line-clamp-1 text-xs text-muted-foreground">{t.description}</p>
             </div>
           </Link>

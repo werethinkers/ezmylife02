@@ -49,7 +49,7 @@ function clientDef(a) {
     case "interview":
       return { ...base, minAnswers: a.min ?? 6, maxAnswers: a.max ?? 20, voice: a.voice ?? true, cta: a.cta ?? "Make my book" };
     case "analyse":
-      return { ...base, upload: a.upload, cta: a.cta ?? "Make my report", ...(a.optionalBlock ? { optionalBlock: a.optionalBlock } : {}) };
+      return { ...base, upload: a.upload, cta: a.cta ?? "Make my report", ...(a.optionalBlock ? { optionalBlock: a.optionalBlock } : {}), ...(a.formSteps ? { formSteps: a.formSteps } : {}) };
     case "studio":
       return { ...base, variants: a.variants.map(({ key, label, hint }) => ({ key, label, hint })), photo: a.photo };
     case "plan":

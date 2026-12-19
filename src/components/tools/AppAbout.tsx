@@ -142,9 +142,10 @@ const pillBtn = cn("min-h-12 rounded-full border border-black/25 bg-transparent 
 
 /** The page's "About" and "Questions" as accordions: the same sections and answers the build writes for search engines. */
 function AboutAccordion({ toolId, name, sections, faqs }: { toolId: string; name: string; sections: { heading: string; paragraphs?: string[]; items?: string[] }[]; faqs: [string, string][] }) {
-  const [open, setOpen] = useState<Record<string, boolean>>({ "s-0": true });
-  const [faq, setFaq] = useState(0);
-  const ids = sections.map((_, i) => `s-${i}`);
+  // One state for every row of both lists (the About panels and the questions), so "Expand all" and "Collapse all" reach
+  // all of them. (The "More apps" box below is its own section and is not part of either button.)
+  const [open, setOpen] = useState<Record<string, boolean>>({ "s-0": true, "f-0": true });
+  const ids = [...sections.map((_, i) => `s-${i}`), ...faqs.map((_, i) => `f-${i}`)];
   const toggle = (id: string) => setOpen((o) => ({ ...o, [id]: !o[id] }));
   return (
     <section aria-label={`About ${name}`} className="mx-auto w-full max-w-7xl px-4 py-12">
@@ -190,7 +191,7 @@ function AboutAccordion({ toolId, name, sections, faqs }: { toolId: string; name
       <h2 className="mb-5 mt-14 font-display text-[28px] font-bold leading-tight text-[#111111] dark:text-[#F4F4F7] sm:text-[32px]">Questions about {name}</h2>
       <div className={cn(SURFACE, "overflow-hidden")}>
         {faqs.map(([q, a], i) => (
-          <Row key={q} id={`${toolId}-faq-${i}`} title={q} open={faq === i} onToggle={() => setFaq(faq === i ? -1 : i)} first={i === 0}>
+          <Row key={q} id={`${toolId}-faq-${i}`} title={q} open={!!open[`f-${i}`]} onToggle={() => toggle(`f-${i}`)} first={i === 0}>
             <p className="max-w-[760px]">{a}</p>
           </Row>
         ))}

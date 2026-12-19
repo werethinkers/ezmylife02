@@ -27,6 +27,7 @@ export const LINKEDIN_APP = "linkedin-profile-makeover";
  *  definition in the tests). Their facts count as the person's own, like the profile. */
 export const IMPACT_LABELS = ["What did you build or own?", "How many users / customers / team members?", "What measurable result did you get?"];
 export const VERIFIED_HEADING = "Verified Skills (from your profile — ready to add to LinkedIn)";
+export const PIN_HEADING = "Top 3 skills to pin";
 export const SUGGESTED_HEADING = "Learn, or add only if true";
 
 export interface MakeoverSources {
@@ -73,6 +74,44 @@ export function durationOf(text: string, today: string): { label: string; months
   return { label: [y && plural(y, "year"), mo && plural(mo, "month")].filter(Boolean).join(" "), months };
 }
 
+/** The month numbers (year × 12 + month) a role's dates cover, both ends included; null when it has no date range. */
+function spanOf(text: string, today: string): [number, number] | null {
+  const m = text.match(RANGE);
+  if (!m) return null;
+  const [ty, tm] = today.split("-").map(Number);
+  const sy = Number(m[2]);
+  const sm = monthIndex(m[1]);
+  const ongoing = !!m[3];
+  const ey = ongoing ? ty : Number(m[5]);
+  const em = ongoing ? tm - 1 : monthIndex(m[4]);
+  // Only years given: the whole of the first year to the start of the last, as the "about N years" label counts it.
+  if (sm < 0 || em < 0) return [sy * 12, Math.max(sy, ey) * 12 - 1 + (ey > sy ? 0 : 1)];
+  return [sy * 12 + sm, Math.max(sy * 12 + sm, ey * 12 + em)];
+}
+
+/** All the time spent in the listed roles, overlapping roles counted once: "7 years 5 months". Null without dated roles. */
+export function totalExperience(profileText: string, today: string): { label: string; months: number } | null {
+  const roles = parseOriginalProfile(profileText)?.roles ?? [];
+  const spans = roles
+    .map((r) => spanOf(`${r.heading}\n${r.text.split("\n").slice(0, 3).join("\n")}`, today))
+    .filter((x): x is [number, number] => !!x)
+    .sort((a, b) => a[0] - b[0]);
+  if (!spans.length) return null;
+  let months = 0;
+  let [from, to] = spans[0];
+  for (const [a, b] of spans.slice(1)) {
+    if (a <= to + 1) to = Math.max(to, b);
+    else {
+      months += to - from + 1;
+      [from, to] = [a, b];
+    }
+  }
+  months += to - from + 1;
+  const y = Math.floor(months / 12);
+  const mo = months % 12;
+  return { months, label: [y && plural(y, "year"), mo && plural(mo, "month")].filter(Boolean).join(" ") || "under a month" };
+}
+
 /** One line per dated role: "Software Engineer at Acme (Mar 2024 – Present): 2 years 10 months as of 2026-12-17". */
 export function roleDurations(profileText: string, today: string): string[] {
   const roles = parseOriginalProfile(profileText)?.roles ?? [];
@@ -87,9 +126,11 @@ export function roleDurations(profileText: string, today: string): string[] {
 /** The date facts added to both model passes. */
 export function dateFacts(profileText: string, today: string): string {
   const roles = roleDurations(profileText, today);
+  const total = totalExperience(profileText, today);
   return [
     `Today's date: ${today}. Work out every duration from the role's dates and this date; never write one that contradicts them (a role that started in March 2024 is not "over the past year").`,
     roles.length ? `Role durations, worked out by the app from the dates in the profile (use these):\n${roles.map((r) => `- ${r}`).join("\n")}` : "",
+    total ? `Total work experience across all the listed roles, overlaps counted once: ${total.label} as of ${today}. A figure such as "N years of experience" in the About must agree with this (never "5 years" above roles that add up to more), unless it names a narrower period the profile itself states, such as "5 years in payments".` : "",
   ]
     .filter(Boolean)
     .join("\n");
@@ -120,9 +161,11 @@ export function readSkillLines(md: string): { verified: SkillLine[]; suggested: 
   const text = section(md.replace(/\r\n?/g, "\n"), "Skills");
   const parts = text.split(/^(?=###\s)/m);
   const isSuggested = (p: string) => /^###\s+\**\s*(missing|suggest|learn)/i.test(p);
+  // "Top 3 skills to pin" repeats skills already listed above it, with a reason each: it is not another list of skills.
+  const isPin = (p: string) => /^###\s+\**\s*top\s*\d*\s*skills/i.test(p);
   const body = (p: string) => p.replace(/^###[^\n]*\n?/, "");
   return {
-    verified: skillLines(parts.filter((p) => !isSuggested(p)).map((p) => (/^###\s/.test(p) ? body(p) : p)).join("\n")),
+    verified: skillLines(parts.filter((p) => !isSuggested(p) && !isPin(p)).map((p) => (/^###\s/.test(p) ? body(p) : p)).join("\n")),
     suggested: skillLines(parts.filter(isSuggested).map(body).join("\n")),
   };
 }
@@ -166,24 +209,43 @@ export function orderSkills(skills: string[], ctx: { target?: string; jobPosts: 
     seen.add(k);
     unique.push(name);
   }
-  const relevance = (name: string) =>
-    (ctx.target && hasSkill(ctx.target, name) ? 6 : 0) +
-    3 * ctx.jobPosts.filter((p) => hasSkill(p, name)).length +
-    (ctx.headline && hasSkill(ctx.headline, name) ? 2 : 0) +
-    (ctx.about && hasSkill(ctx.about, name) ? 1 : 0) +
-    (ctx.experience && hasSkill(ctx.experience, name) ? 1 : 0);
+  // Only what the person is aiming for reorders the list (the target role, the job posts); where those say nothing, the
+  // order the rewrite gave stays, since that was chosen for the role as a whole.
+  const relevance = (name: string) => (ctx.target && hasSkill(ctx.target, name) ? 6 : 0) + 3 * ctx.jobPosts.filter((p) => hasSkill(p, name)).length;
   return unique
     .map((name, i) => ({ name, i, r: relevance(name) }))
     .sort((a, b) => b.r - a.r || a.i - b.i)
     .map((x) => x.name);
 }
 
+export interface SkillPin {
+  name: string;
+  reason: string;
+}
+
+/** The first three skills with one honest line each on why they lead: what in the person's own material names them. */
+export function skillPins(ordered: string[], ctx: { target?: string; jobPosts: string[]; headline?: string; about?: string; experience?: string }): SkillPin[] {
+  const posts = ctx.jobPosts.filter((p) => p.trim());
+  return ordered.slice(0, 3).map((name) => {
+    const n = posts.filter((p) => hasSkill(p, name)).length;
+    const why = [
+      ctx.target && hasSkill(ctx.target, name) ? "named in your target role" : "",
+      n > 0 ? `asked for in ${n} of ${plural(posts.length, "job post")}` : "",
+      ctx.headline && hasSkill(ctx.headline, name) ? "in your headline" : "",
+      ctx.about && hasSkill(ctx.about, name) ? "in your About" : "",
+      ctx.experience && hasSkill(ctx.experience, name) ? "used in your experience" : "",
+    ].filter(Boolean);
+    return { name, reason: why.length ? why.slice(0, 2).join(" and ") : "one of your listed skills" };
+  });
+}
+
 /** The rebuilt Skills section: the verified ones, then the ones to learn or add only if true. */
-export function renderSkills(verified: string[], suggested: SkillLine[]): string {
+export function renderSkills(verified: string[], suggested: SkillLine[], pins: SkillPin[] = []): string {
   return [
     `### ${VERIFIED_HEADING}`,
     verified.length ? verified.map((s) => `- ${s}`).join("\n") : "- None found in the profile text you shared yet.",
     "",
+    ...(pins.length ? [`### ${PIN_HEADING}`, ...pins.map((p, i) => `${i + 1}. **${p.name}** — ${p.reason}`), ""] : []),
     `### ${SUGGESTED_HEADING}`,
     suggested.length ? suggested.map((s) => `- ${s.name}${s.note ? ` — ${s.note}` : ""}`).join("\n") : "- Nothing to add for now.",
     "",
@@ -334,7 +396,7 @@ export function factCheckMessages(md: string, src: MakeoverSources, images: stri
     [
       "Fix the draft, then return it:",
       '1. Delete every claim, metric, number, tool, technology, duty, deliverable or outcome the SOURCE does not directly state. Delete only those words: keep the rest of the rewrite, and never put their original wording back in place of a rewritten line. Do not replace a deleted claim with something else. Example: if the source only says "Wrote unit tests", keep that bullet about writing unit tests and remove additions such as "integration test suites", "fixing critical bugs in old code" or "zero-regression deployments". [add number] and [add detail] gaps may stay; where THEIR OWN ANSWERS give that number, use it instead of the gap.',
-      "Keep five different headline options of 120 to 210 characters each, none a copy of their current headline (their headline with \"and\" turned into \"&\" is a copy). Never shorten a rewritten headline back to their original. Keep every experience bullet as rewritten (verb, structure and [add number] / [add result] gaps), the oldest role included: delete only the words the source does not support.",
+      "Keep five different headline options in their five different angles (the third one short, under 120 characters; the others 120 to 210), none a copy of their current headline (their headline with \"and\" turned into \"&\" is a copy). Never shorten a rewritten headline back to their original. Keep every experience bullet as rewritten (verb, structure and [add number] / [add result] gaps), the oldest role included: delete only the words the source does not support.",
       "2. Make every duration match the role's dates and today's date (use the role durations above). Remove or fix any that contradict them.",
       "3. Fix spelling and grammar mistakes (for example \"Authore\" → \"Authored\").",
       "4. Keep everything the source supports: same meaning, voice, headings, list format, the same roles in the same order (one ### per role), and five headline options of at most 220 characters each. Keep the About section within 2,600 characters.",
@@ -849,15 +911,16 @@ export function finalizeDeterministic(mdIn: string, src: MakeoverSources, factCh
     out = bestHeadlineFirst(out, src);
   }
   // The most relevant skills first (the target role, then the job posts, then what the rewrite itself uses), repeats merged.
-  const ordered = orderSkills(verified, {
+  const skillCtx = {
     target: src.target,
     jobPosts: src.jobPosts,
     headline: items(section(out, "Headlines")).join("\n"),
     about: section(out, "About section"),
     experience: section(out, "Experience rewrites"),
-  });
+  };
+  const ordered = orderSkills(verified, skillCtx);
   verified.splice(0, verified.length, ...ordered);
-  if (section(out, "Skills").trim() || lines.verified.length || lines.suggested.length) out = replaceSection(out, "Skills", renderSkills(verified, suggested));
+  if (section(out, "Skills").trim() || lines.verified.length || lines.suggested.length) out = replaceSection(out, "Skills", renderSkills(verified, suggested, skillPins(verified, skillCtx)));
   out = fixSkillCounts(out, verified.length);
   const { before, after } = scoresFor(out, src);
   out = injectScore(out, before, after);

@@ -38,6 +38,23 @@ export interface PitchQA {
   a: string;
 }
 
+/**
+ * Repairs what the model sometimes leaks into a deck, in the deck's Markdown:
+ *  - a literal "Key message:" label in front of a slide's first line (it is the message itself that belongs on the slide);
+ *  - "[placeholder: founder email]" → "[founder email]" (a blank is just its label in brackets).
+ * Safe to run on any deck, any number of times, including decks saved before this existed.
+ */
+export function cleanDeckText(md: string): string {
+  return md
+    .replace(/^([ \t]*(?:[-*•][ \t]+)?)(?:\*\*|__)?key[ \t]+message(?:\*\*|__)?[ \t]*(?:\*\*|__)?[ \t]*[:\-–—][ \t]*(?:\*\*|__)?[ \t]*/gim, "$1")
+    .replace(/\[[ \t]*placeholder[ \t]*[:\-–—][ \t]*([^\]\n]+?)[ \t]*\]/gi, "[$1]");
+}
+
+/** The same two repairs for one short piece of text (a headline, a bullet, a label). */
+export function cleanLine(s: string): string {
+  return cleanDeckText(s).replace(/^[ \t]*key[ \t]+message[ \t]*[:\-–—][ \t]*/i, "").trim();
+}
+
 const SLIDE_HEADING = /^[ \t]*#{2,4}[ \t]*(?:\*\*)?[ \t]*Slide[ \t]+(\d{1,2})[ \t]*[:.\-–—)][ \t]*(.+?)[ \t]*(?:\*\*)?[ \t]*$/gim;
 
 const clean = (s: string) =>
@@ -61,7 +78,7 @@ export function clipWords(text: string, max: number): string {
 
 /** The deck's `### Slide n: Name` blocks, in the order they appear. */
 export function parsePitchSlides(md: string): PitchSlide[] {
-  const text = md.replace(/\r\n?/g, "\n");
+  const text = cleanDeckText(md.replace(/\r\n?/g, "\n"));
   const marks = [...text.matchAll(SLIDE_HEADING)];
   return marks.map((m, i) => {
     const end = i + 1 < marks.length ? (marks[i + 1].index ?? text.length) : text.length;
@@ -84,6 +101,19 @@ export interface SlideParts {
   notes: string;
 }
 
+const isRow = (l: string) => /^\s*\|.*\|\s*$/.test(l);
+
+/** Joins a note's lines: sentences run together; a Markdown table keeps one row per line. */
+function joinNote(lines: string[]): string {
+  let out = "";
+  for (const l of lines) {
+    const row = isRow(l);
+    out += out ? (row || /\n$/.test(out) || isRow(out.slice(out.lastIndexOf("\n") + 1)) ? "\n" : " ") : "";
+    out += row ? l.trim() : l;
+  }
+  return out;
+}
+
 /** Splits one slide into what is on it, its table, its visual note and its speaker notes. */
 export function slideParts(slide: PitchSlide): SlideParts {
   const MARK = /^\W*(on the slide|visual|say this|speaker notes?)\b\W*(.*)$/i;
@@ -101,9 +131,11 @@ export function slideParts(slide: PitchSlide): SlideParts {
       if (rest) (state === "on" ? on : state === "visual" ? visual : notes).push(rest);
       continue;
     }
-    if (state === "on" && /^\s*\|.*\|\s*$/.test(raw)) {
-      const rawCells = raw.trim().replace(/^\||\|$/g, "").split("|").map((c) => c.trim());
-      if (!rawCells.every((c) => /^:?-{2,}:?$/.test(c))) tableRows.push(rawCells.map((c) => clean(c)));
+    if (isRow(raw)) {
+      if (state === "on") {
+        const rawCells = raw.trim().replace(/^\||\|$/g, "").split("|").map((c) => c.trim());
+        if (!rawCells.every((c) => /^:?-{2,}:?$/.test(c))) tableRows.push(rawCells.map((c) => clean(c)));
+      } else (state === "visual" ? visual : notes).push(raw);
       continue;
     }
     const c = clean(raw);
@@ -113,9 +145,40 @@ export function slideParts(slide: PitchSlide): SlideParts {
   return {
     lines: on,
     table: tableRows.length >= 2 ? { head: tableRows[0], rows: tableRows.slice(1) } : undefined,
-    visual: visual.join(" "),
-    notes: notes.join(" "),
+    visual: joinNote(visual),
+    notes: joinNote(notes),
   };
+}
+
+export type NoteBlock = { t: "p"; text: string } | { t: "table"; head: string[]; rows: string[][] };
+
+/** Splits a speaker note or visual idea into paragraphs and tables, so a Markdown table can be drawn as a table. */
+export function parseNoteBlocks(text: string): NoteBlock[] {
+  const blocks: NoteBlock[] = [];
+  let rows: string[][] = [];
+  const flush = () => {
+    if (rows.length >= 2) blocks.push({ t: "table", head: rows[0], rows: rows.slice(1) });
+    else if (rows.length === 1) blocks.push({ t: "p", text: rows[0].join(" · ") });
+    rows = [];
+  };
+  for (const line of text.split("\n")) {
+    if (isRow(line)) {
+      const cells = line.trim().replace(/^\||\|$/g, "").split("|").map((c) => c.trim());
+      if (!cells.every((c) => /^:?-{2,}:?$/.test(c))) rows.push(cells.map((c) => c.replace(/\*\*/g, "")));
+    } else {
+      flush();
+      if (line.trim()) blocks.push({ t: "p", text: line.trim() });
+    }
+  }
+  flush();
+  return blocks;
+}
+
+/** A speaker note as plain text (a table becomes one line per row, cells joined with " · "), for places that cannot draw a table. */
+export function notesToPlain(text: string): string {
+  return parseNoteBlocks(text)
+    .map((b) => (b.t === "p" ? b.text : [b.head, ...b.rows].map((r) => r.join(" · ")).join("\n")))
+    .join("\n");
 }
 
 /** The lines written under "On the slide" (what is actually printed on the slide), cleaned of bullets and bold. */
