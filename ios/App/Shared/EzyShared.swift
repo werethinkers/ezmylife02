@@ -263,7 +263,7 @@ extension EzyShared {
         let all = EzyCard.catalog
         let inSeason = all.filter { $0.isInSeason && !$0.months.isEmpty }
         let always   = all.filter { $0.months.isEmpty }
-        return Array((inSeason + always).prefix(10))
+        return inSeason + always
     }
 }
 
@@ -375,12 +375,15 @@ enum EzyError: LocalizedError {
     case notConnected
     case server(String)
     case network
+    /// The wallet can't pay for this run (HTTP 402). Nothing was charged.
+    case noCredits(String)
 
     var errorDescription: String? {
         switch self {
-        case .notConnected: return "Open the EZYOURLIFE app and connect the keyboard first."
+        case .notConnected: return "Signed out. Open the EZYOURLIFE app › Keyboard and voice › Connect."
         case .server(let message): return message
-        case .network: return "No internet connection."
+        case .network: return "No connection. Check your internet, and that Allow Full Access is on for EZYOURLIFE."
+        case .noCredits(let message): return message + " Add credits in the EZYOURLIFE app. Nothing was charged."
         }
     }
 }
@@ -408,6 +411,13 @@ enum EzyAPI {
         let json = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] ?? [:]
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
         if status == 401 { throw EzyError.notConnected }
+        if status == 402 || (json["error"] as? String) == "insufficient_credits" {
+            throw EzyError.noCredits((json["message"] as? String) ?? "Not enough credits.")
+        }
+        // A proxy or gateway page (HTML) is never an answer: say so instead of showing raw markup.
+        if json.isEmpty, status >= 400 || data.first == UInt8(ascii: "<") {
+            throw EzyError.server("The server didn’t answer properly (\(status)). Try again in a moment.")
+        }
         if status >= 400 || (json["ok"] as? Bool) == false {
             throw EzyError.server((json["message"] as? String) ?? "Something went wrong (\(status)).")
         }
@@ -467,6 +477,15 @@ enum EzyAPI {
         let slug = json["slug"] as? String ?? ""
         if let bal = json["balance"] as? Int { EzyShared.balance = bal }
         return (link, slug)
+    }
+
+    /// The live price of a card or website design, in credits (GET /v1/cards, free). Nil when unknown.
+    static func cardPrice(_ productId: String) async -> Int? {
+        let q = productId.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? productId
+        guard let json = try? await request("/cards?q=\(q)", auth: false),
+              let rows = json["cards"] as? [[String: Any]],
+              let row = rows.first(where: { ($0["id"] as? String) == productId }) else { return nil }
+        return row["price_credits"] as? Int
     }
 
     /// The wallet balance, saved for the keyboard's balance pill.

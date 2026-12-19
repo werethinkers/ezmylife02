@@ -25,6 +25,10 @@ on:
         description: "Make an outside-tester group with a join link if there is none"
         type: boolean
         default: false
+      internal_only:
+        description: "Internal testers only: skip outside-tester groups, join links and Beta App Review"
+        type: boolean
+        default: true
 jobs:
   testflight:
     runs-on: macos-15
@@ -153,14 +157,17 @@ jobs:
             -authenticationKeyIssuerID "$ASC_ISSUER_ID"
           echo "Uploaded version ${{ inputs.version }} build ${{ github.run_number }}. It shows in App Store Connect → TestFlight after Apple finishes processing (usually 10 to 30 minutes)."
 
-      - name: Give the build to every tester group
+      - name: Wait for processing and give the build to tester groups
         env:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
           PUBLIC_LINK: ${{ inputs.public_link && '1' || '0' }}
+          INTERNAL_ONLY: ${{ inputs.internal_only && '1' || '0' }}
         run: |
           # Without this only the account owner (and internal groups set to get every build) see new builds.
-          ruby ios/testflight-share.rb "$RUNNER_TEMP/keys/AuthKey_$ASC_KEY_ID.p8" newest
+          # A fresh upload waits for its own build number, not whichever build Apple lists as newest.
+          build="${{ inputs.share_only && 'newest' || github.run_number }}"
+          ruby ios/testflight-share.rb "$RUNNER_TEMP/keys/AuthKey_$ASC_KEY_ID.p8" "$build"
 
       - name: Show why the export failed
         if: failure()
