@@ -1,4 +1,5 @@
 import UIKit
+import UniformTypeIdentifiers
 import ImageIO
 import CoreImage
 import Vision
@@ -22,7 +23,7 @@ import AudioToolbox
  * straight into another app's box (images are copied for the person to paste).
  * Shared code: ios/App/Shared/EzyShared.swift. Guide: docs/ios-keyboard.md.
  */
-final class KeyboardViewController: UIInputViewController {
+final class KeyboardViewController: UIInputViewController, UIDocumentPickerDelegate {
 
     // MARK: Layout state
 
@@ -69,9 +70,11 @@ final class KeyboardViewController: UIInputViewController {
     private var searchFailed = false
     /// The draft preview in Rephrase, updated in place while typing instead of rebuilding the panel.
     private weak var draftLabel: UILabel?
-    private var replacing = false
+    private var rewriteID: UUID?
+    private var rewriteTask: Task<Void, Never>?
+    private var rewriteDraft: Draft?
     /// What Replace swapped out, so Undo can put it back.
-    private var undo: (inserted: String, original: String)?
+    private var undo: (expected: Draft, inserted: String, original: String)?
     private enum RephraseState {
         case picking
         case busy(style: String)
@@ -79,7 +82,6 @@ final class KeyboardViewController: UIInputViewController {
         case failed(String)
     }
     private var rephraseState: RephraseState = .picking
-    private var rephraseSource = ""
     /// `option` matches one of the "rephrase" app's "style" choices exactly (src/apps/defs/content-ai.tsx)
     /// — the server picks its instructions from that string, not from anything sent in free text.
     private static let rephraseStyles: [(name: String, symbol: String, option: String)] = [
@@ -116,6 +118,7 @@ final class KeyboardViewController: UIInputViewController {
         var fromProfile: Set<String>
         var edited: Set<String> = []
         var commandText: String
+        var startedWithSlash = false
         /// "text" (typed into the chat) or "pdf" (a PDF copied for pasting). Only for apps that answer in words.
         var format: String = "text"
         var offersPDF: Bool { !["device", "image", "images", "coach"].contains(app.mode ?? "") && coach == nil }
@@ -163,6 +166,14 @@ final class KeyboardViewController: UIInputViewController {
     private var pickingKey: String?
     /// Photos ticked so far when a box takes several photos.
     private var pickedAssets: [PHAsset] = []
+    private var photoLimit: Int {
+        switch card?.app.id {
+        case "ocr": return 3
+        case "auto-text-extractor": return 4
+        case "advance-text-extractor": return 6
+        default: return 10
+        }
+    }
     private var pickingMany: Bool {
         guard let key = pickingKey else { return false }
         return card?.fields.first(where: { $0.key == key })?.type == "images"
@@ -180,6 +191,8 @@ final class KeyboardViewController: UIInputViewController {
         var charged: Int?
         /// A PDF saved for Files (keyboard: App Group, moved to the Files folder when the app next opens).
         var pdfFile: URL?
+        var files: ExportFiles?
+        var exportMessage: String?
     }
     private var outcome: Outcome? {
         didSet { outcomeContext = outcome == nil ? nil : textDocumentProxy.documentContextBeforeInput ?? "" }
@@ -207,7 +220,7 @@ final class KeyboardViewController: UIInputViewController {
     private var functionPressedColor: UIColor { dark ? UIColor(red: 0.25, green: 0.25, blue: 0.28, alpha: 1) : .white }
     private var keyTextColor: UIColor { dark ? .white : .black }
     private var chipColor: UIColor { dark ? UIColor(red: 0.17, green: 0.17, blue: 0.19, alpha: 1) : .white }
-    private let brand = UIColor(red: 1.0, green: 0.42, blue: 0.29, alpha: 1) // Ezyourlife coral
+    private let brand = EzyLook.primary
 
     // MARK: Life cycle
 
@@ -315,6 +328,11 @@ final class KeyboardViewController: UIInputViewController {
 
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
+        if presentedViewController == nil && exporting == nil {
+            planTask?.cancel()
+            resetRewrite()
+            lastText = nil
+        }
         deleteTimer?.invalidate()
     }
 
@@ -328,6 +346,9 @@ final class KeyboardViewController: UIInputViewController {
 
     override func textDidChange(_ textInput: UITextInput?) {
         super.textDidChange(textInput)
+        if let document = rewriteDraft?.document ?? undo?.expected.document,
+           document != textDocumentProxy.documentIdentifier { resetRewrite(); stripSignature = "" }
+        if let saved = lastText, saved.document != textDocumentProxy.documentIdentifier { lastText = nil }
         // The result was pasted (or the person carried on typing): back to the keys.
         if outcome != nil, (textDocumentProxy.documentContextBeforeInput ?? "") != outcomeContext { outcome = nil }
         if card != nil && editingKey == nil { cardFollowsText() }
@@ -468,8 +489,8 @@ final class KeyboardViewController: UIInputViewController {
         let caption = EzyLook.label(label, EzyLook.body(11, .bold), dark ? UIColor(white: 0.8, alpha: 1) : EzyLook.muted)
         caption.lineBreakMode = .byTruncatingTail
 
-        let doneBtn = blockButton("Done", fill: EzyLook.sun, text: EzyLook.ink, size: 13, shadow: 0) { [weak self] in self?.finishInstantEditing() }
-        let clearBtn = blockButton("Clear", fill: .white, text: EzyLook.ink, size: 13, shadow: 0) { [weak self] in
+        let doneBtn = blockButton("Done", fill: EzyLook.selected, text: EzyLook.ink, size: 13, shadow: 0) { [weak self] in self?.finishInstantEditing() }
+        let clearBtn = blockButton("Clear", fill: EzyLook.surface, text: EzyLook.ink, size: 13, shadow: 0) { [weak self] in
             guard let self else { return }
             switch field {
             case "sender":    self.instantCard?.sender    = ""
@@ -487,7 +508,7 @@ final class KeyboardViewController: UIInputViewController {
         top.alignment = .center
 
         let box = UIView()
-        EzyLook.block(box, radius: 14, shadow: 3, fill: .white, border: 2)
+        EzyLook.block(box, radius: 14, shadow: 3, fill: EzyLook.surface)
         box.layer.borderColor = themeColor.cgColor
         let shownValue = currentValue.isEmpty ? (hint) : currentValue
         let big = EzyLook.label(shownValue + "▏", EzyLook.body(17, .semibold), currentValue.isEmpty ? EzyLook.muted : EzyLook.ink)
@@ -980,8 +1001,9 @@ final class KeyboardViewController: UIInputViewController {
         parts.append(hasFullAccess ? "fa" : "")
         parts.append(EzyShared.isConnected ? "on" : "")
         parts.append(command ?? "∅")
-        parts.append("\(hubOpen)\(hubDismissed)\(pickerTab.rawValue)\(searchFailed)\(replacing)\(undo != nil)")
+        parts.append("\(hubOpen)\(hubDismissed)\(pickerTab.rawValue)\(searchFailed)\(rewriteID != nil)\(undo != nil)")
         parts.append(rephraseDraft().isEmpty ? "" : "draft")
+        parts.append(lastText == nil ? "" : "save")
         parts.append(appResults.map { $0.id }.joined(separator: ","))
         parts.append(suggestion?.text ?? "")
         if let card { parts.append(card.app.id + "|" + String(card.values.count)) }
@@ -1026,6 +1048,20 @@ final class KeyboardViewController: UIInputViewController {
         }
         guard EzyShared.isConnected else {
             addChip("Open the EZYOURLIFE app › Keyboard and voice › Connect", style: .note)
+            return
+        }
+
+        if let result = lastText, result.document == textDocumentProxy.documentIdentifier,
+           card == nil, outcome == nil, instantCard == nil, !hubOpen,
+           EzyMatch.command(in: contextBefore) == nil || hubDismissed {
+            addChip("Save to Files", style: .primary, icon: "folder") { [weak self] in
+                self?.exportText(result.text, name: result.name)
+            }
+            addChip("Copy", style: .plain) { UIPasteboard.general.string = result.text }
+            addChip("Done", style: .plain) { [weak self] in
+                self?.lastText = nil
+                self?.refreshStrip(force: true)
+            }
             return
         }
 
@@ -1075,23 +1111,25 @@ final class KeyboardViewController: UIInputViewController {
 
     // MARK: The hub (Apps, Rephrase, Designs) above the keys
 
-    private static let hubHeight: CGFloat = 168
+    private static let hubHeight: CGFloat = 204
 
     private func openHub(_ tab: PickerTab) {
         hubOpen = true
         hubDismissed = false
         pickerTab = tab
-        rephraseState = .picking
-        replacing = false
+        planTask?.cancel()
+        plannedText = ""
+        resetRewrite()
         refreshStrip(force: true)
     }
 
     private func closeHub() {
         hubOpen = false
         hubDismissed = true
-        rephraseState = .picking
-        replacing = false
-        undo = nil
+        planTask?.cancel()
+        plannedText = ""
+        pickerTab = .apps
+        resetRewrite()
         refreshStrip(force: true)
     }
 
@@ -1113,8 +1151,8 @@ final class KeyboardViewController: UIInputViewController {
     private func sparkButton(_ action: @escaping () -> Void) -> ChipButton {
         let b = ChipButton(type: .system)
         b.setImage(UIImage(systemName: "sparkle", withConfiguration: UIImage.SymbolConfiguration(pointSize: 14, weight: .bold)), for: .normal)
-        b.tintColor = EzyLook.pink
-        b.backgroundColor = EzyLook.ink
+        b.tintColor = EzyLook.tint
+        b.backgroundColor = EzyLook.raised
         b.layer.cornerRadius = 9
         b.accessibilityLabel = "Ezyourlife"
         b.widthAnchor.constraint(equalToConstant: 30).isActive = true
@@ -1131,15 +1169,15 @@ final class KeyboardViewController: UIInputViewController {
         tabs.spacing = 2
         tabs.isLayoutMarginsRelativeArrangement = true
         tabs.layoutMargins = UIEdgeInsets(top: 2, left: 2, bottom: 2, right: 2)
-        tabs.backgroundColor = dark ? UIColor(white: 0.2, alpha: 1) : EzyLook.sand
+        tabs.backgroundColor = EzyLook.raised
         tabs.layer.cornerRadius = 10
         for tab in PickerTab.allCases {
             let on = tab == pickerTab
             let b = ChipButton(type: .system)
             b.setTitle(tab.rawValue, for: .normal)
             b.titleLabel?.font = .systemFont(ofSize: 13, weight: on ? .bold : .medium)
-            b.setTitleColor(on ? EzyLook.ink : (dark ? .white : EzyLook.muted), for: .normal)
-            b.backgroundColor = on ? .white : .clear
+            b.setTitleColor(on ? .white : EzyLook.muted, for: .normal)
+            b.backgroundColor = on ? EzyLook.primary : .clear
             b.layer.cornerRadius = 8
             b.contentEdgeInsets = UIEdgeInsets(top: 5, left: 10, bottom: 5, right: 10)
             b.accessibilityTraits = on ? [.button, .selected] : .button
@@ -1151,7 +1189,6 @@ final class KeyboardViewController: UIInputViewController {
             tabs.addArrangedSubview(b)
         }
         stripStack.addArrangedSubview(tabs)
-        if let pill = balancePill() { stripStack.addArrangedSubview(pill) }
         addChip("✕", style: .plain) { [weak self] in self?.closeHub() }
     }
 
@@ -1192,12 +1229,14 @@ final class KeyboardViewController: UIInputViewController {
         b.setTitle(title, for: .normal)
         b.titleLabel?.font = EzyLook.body(13, .semibold)
         b.setTitleColor(primary ? .white : EzyLook.ink, for: .normal)
-        b.backgroundColor = primary ? EzyLook.ink : .white
+        b.backgroundColor = primary ? EzyLook.primary : EzyLook.raised
         b.layer.cornerRadius = 10
         b.layer.borderWidth = 0.5
-        b.layer.borderColor = UIColor.black.withAlphaComponent(0.12).cgColor
+        b.layer.borderColor = EzyLook.border.cgColor
         b.contentEdgeInsets = UIEdgeInsets(top: 6, left: 12, bottom: 6, right: 12)
-        b.heightAnchor.constraint(equalToConstant: 34).isActive = true
+        b.titleLabel?.adjustsFontSizeToFitWidth = true
+        b.titleLabel?.minimumScaleFactor = 0.85
+        b.heightAnchor.constraint(equalToConstant: 40).isActive = true
         b.handler = action
         b.addTarget(b, action: #selector(ChipButton.tapped), for: .touchUpInside)
         return b
@@ -1218,7 +1257,7 @@ final class KeyboardViewController: UIInputViewController {
             row.leadingAnchor.constraint(equalTo: scroll.contentLayoutGuide.leadingAnchor),
             row.trailingAnchor.constraint(equalTo: scroll.contentLayoutGuide.trailingAnchor),
             row.heightAnchor.constraint(equalTo: scroll.frameLayoutGuide.heightAnchor),
-            scroll.heightAnchor.constraint(equalToConstant: 34),
+            scroll.heightAnchor.constraint(equalToConstant: 40),
         ])
         return scroll
     }
@@ -1226,14 +1265,14 @@ final class KeyboardViewController: UIInputViewController {
     /// A white tappable row: icon, name, one line of detail and the price.
     private func itemRow(symbol: String, color: UIColor, name: String, detail: String, price: String, best: Bool = false, _ action: @escaping () -> Void) -> ChipButton {
         let row = ChipButton(type: .custom)
-        row.backgroundColor = .white
+        row.backgroundColor = EzyLook.surface
         row.layer.cornerRadius = 12
         row.layer.borderWidth = best ? 1.5 : 0.5
-        row.layer.borderColor = (best ? EzyLook.pink : UIColor.black.withAlphaComponent(0.12)).cgColor
+        row.layer.borderColor = (best ? EzyLook.tint : EzyLook.border).cgColor
         let icon = UIImageView(image: UIImage(systemName: symbol, withConfiguration: UIImage.SymbolConfiguration(pointSize: 15, weight: .semibold)))
         icon.tintColor = EzyLook.ink
         icon.contentMode = .center
-        icon.backgroundColor = color.withAlphaComponent(0.35)
+        icon.backgroundColor = color.withAlphaComponent(0.75)
         icon.layer.cornerRadius = 8
         icon.clipsToBounds = true
         icon.widthAnchor.constraint(equalToConstant: 30).isActive = true
@@ -1257,6 +1296,7 @@ final class KeyboardViewController: UIInputViewController {
             line.centerYAnchor.constraint(equalTo: row.centerYAnchor),
             row.heightAnchor.constraint(equalToConstant: 44),
         ])
+        row.accessibilityLabel = [name, detail, price].filter { !$0.isEmpty }.joined(separator: ", ")
         row.handler = action
         row.addTarget(row, action: #selector(ChipButton.tapped), for: .touchUpInside)
         return row
@@ -1269,6 +1309,8 @@ final class KeyboardViewController: UIInputViewController {
         let words = text.split(separator: " ", omittingEmptySubsequences: true)
         let first = words.first.map(String.init) ?? ""
         let details = words.dropFirst().joined(separator: " ")
+        let query = first.lowercased() == "pm" ? "promptmaster" : first
+        if lastQuery != query { searchFailed = false }
         // Several words arriving at once means dictation (or a paste): open the card by itself when it's ready.
         let jumped = words.count - lastWordCount >= 2
         lastWordCount = words.count
@@ -1294,7 +1336,7 @@ final class KeyboardViewController: UIInputViewController {
                 list.addArrangedSubview(note("Apps you run show up here."))
             }
             if command == nil, !rephraseDraft().isEmpty {
-                list.addArrangedSubview(itemRow(symbol: "wand.and.stars", color: EzyLook.sun, name: "Draft detected in composer",
+                list.addArrangedSubview(itemRow(symbol: "wand.and.stars", color: EzyLook.selected, name: "Draft detected in composer",
                                                 detail: "Tap Rephrase above to refine tone instantly.", price: "") { [weak self] in self?.openHub(.rephrase) })
             }
             return
@@ -1309,7 +1351,7 @@ final class KeyboardViewController: UIInputViewController {
             items += (suggestion.plan.alternatives ?? []).map { PickItem.app($0, nil) }
         }
         let shown = Set(items.compactMap { item -> String? in if case .app(let a, _) = item { return a.id } else { return nil } })
-        items += EzyMatch.rank(appResults, for: first).prefix(8).filter { !shown.contains($0.id) }.map { PickItem.app($0, nil) }
+        items += EzyMatch.rank(lastQuery == query ? appResults : [], for: query).prefix(8).filter { !shown.contains($0.id) }.map { PickItem.app($0, nil) }
         items += shortcutHits.filter { !exact.contains($0) }.map { PickItem.shortcut($0) }
 
         if items.isEmpty {
@@ -1330,8 +1372,8 @@ final class KeyboardViewController: UIInputViewController {
                 self?.pickAction(item, details: details, command: text)
             })
         }
-        if !searchFailed { self.search(first) }
-        if words.count >= 2 && !shortcutHits.contains(where: { $0.key.lowercased() == text.lowercased() }) {
+        if !searchFailed { self.search(query) }
+        if words.count >= 2 && !["promptmaster", "prompt", "pm"].contains(first.lowercased()) && !shortcutHits.contains(where: { $0.key.lowercased() == text.lowercased() }) {
             planSoon(text, open: jumped)
         }
     }
@@ -1342,7 +1384,7 @@ final class KeyboardViewController: UIInputViewController {
         list.addArrangedSubview(caption("CARDS & WEBSITES"))
         for design in EzyShared.instantCards {
             list.addArrangedSubview(itemRow(symbol: design.category == "website" ? "globe" : "rectangle.on.rectangle",
-                                            color: design.themes.first?.color ?? EzyLook.pink,
+                                            color: design.themes.first?.color ?? EzyLook.tint,
                                             name: "\(design.glyph) \(design.name)",
                                             detail: "\(design.themes.count) theme\(design.themes.count == 1 ? "" : "s")", price: "›") { [weak self] in
                 self?.openInstantCard(design)
@@ -1350,151 +1392,240 @@ final class KeyboardViewController: UIInputViewController {
         }
     }
 
-    // MARK: Rephrase (Raycast-style: pick a style, see the result, Insert or Replace)
+    // MARK: Rephrase
 
-    /// The message being written: the selection if there is one, else what is before the cursor
-    /// (without any "/command"). Only what iOS hands a keyboard — never the conversation.
+    /// The preview is the exact scope of a rewrite. iOS sometimes provides only
+    /// part of a draft. Never move the caret to try to discover other text.
+    private struct Draft: Equatable {
+        let document: UUID
+        let before: String?
+        let selection: String?
+        let after: String?
+
+        var original: String {
+            if let selection, !selection.isEmpty { return selection }
+            let left = before ?? ""
+            return String(left.dropLast(EzyMatch.command(in: left)?.length ?? 0))
+        }
+        var source: String { original.trimmingCharacters(in: .whitespacesAndNewlines) }
+        var selected: Bool { !(selection ?? "").isEmpty }
+
+        func replacement(_ answer: String) -> (remove: Int, insert: String, restore: String) {
+            let raw = original
+            let prefix = String(raw.prefix { $0.isWhitespace })
+            let suffix = String(raw.dropFirst(prefix.count + source.count))
+            // The selection is replaced atomically by insertText. For a draft,
+            // remove only the verified suffix and any trailing slash command.
+            let restore = selected ? raw : String((before ?? "").dropFirst(prefix.count))
+            let insert = (selected ? prefix : "") + answer + suffix
+            return (selected ? 0 : restore.count, insert, restore)
+        }
+    }
+
+    private func currentDraft() -> Draft {
+        let proxy = textDocumentProxy
+        return Draft(document: proxy.documentIdentifier, before: proxy.documentContextBeforeInput,
+                     selection: proxy.selectedText, after: proxy.documentContextAfterInput)
+    }
+
     private func rephraseDraft() -> String {
-        if let selected = textDocumentProxy.selectedText, !selected.isEmpty { return selected }
+        if let text = textDocumentProxy.selectedText, !text.isEmpty {
+            return text.trimmingCharacters(in: .whitespacesAndNewlines)
+        }
         let before = textDocumentProxy.documentContextBeforeInput ?? ""
-        let commandLength = EzyMatch.command(in: before)?.length ?? 0
-        return String(before.dropLast(commandLength)).trimmingCharacters(in: .whitespacesAndNewlines)
+        let length = EzyMatch.command(in: before)?.length ?? 0
+        return String(before.dropLast(length)).trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private func resetRewrite() {
+        rewriteTask?.cancel()
+        rewriteTask = nil
+        rewriteID = nil
+        rewriteDraft = nil
+        rephraseState = .picking
+        undo = nil
+    }
+
+    private func refreshRewrite() {
+        refreshStrip(force: true)
+        guard !UIAccessibility.isReduceMotionEnabled, !panel.isHidden else { return }
+        // Animate just the content on a state change. Never snapshot the keyboard per key.
+        for body in panel.subviews {
+            body.alpha = 0
+            body.transform = CGAffineTransform(translationX: 0, y: 6)
+            UIView.animate(withDuration: 0.21, delay: 0, usingSpringWithDamping: 0.89,
+                           initialSpringVelocity: 0, options: [.allowUserInteraction, .beginFromCurrentState],
+                           animations: { body.alpha = 1; body.transform = .identity })
+        }
+    }
+
+    private func actionRow(_ buttons: [ChipButton]) -> UIStackView {
+        let row = UIStackView(arrangedSubviews: buttons)
+        row.spacing = 6
+        row.distribution = .fillEqually
+        return row
     }
 
     private func renderRephrase(into list: UIStackView) {
-        if let undo {
-            list.addArrangedSubview(pill("Message replaced · Undo") { [weak self] in
-                guard let self else { return }
-                // Only if the new text is still what sits before the cursor.
-                if (self.textDocumentProxy.documentContextBeforeInput ?? "").hasSuffix(undo.inserted) {
-                    for _ in 0..<undo.inserted.count { self.textDocumentProxy.deleteBackward() }
-                    self.textDocumentProxy.insertText(undo.original)
-                }
-                self.undo = nil
-                self.refreshStrip(force: true)
-            })
+        if undo != nil {
+            list.addArrangedSubview(pill("Replaced · Undo") { [weak self] in self?.undoRewrite() })
         }
         switch rephraseState {
         case .picking:
             let draft = rephraseDraft()
             guard !draft.isEmpty else {
-                list.addArrangedSubview(note("Type your message in the app first, then pick a style here."))
+                list.addArrangedSubview(note("Type a draft or select text in the message box, then choose a style."))
                 return
             }
-            list.addArrangedSubview(caption("CURRENT MESSAGE"))
+            let selected = !(textDocumentProxy.selectedText ?? "").isEmpty
+            list.addArrangedSubview(caption(selected ? "SELECTED TEXT · 2 CREDITS" : "TEXT BEFORE CURSOR · 2 CREDITS"))
             let preview = note(draft)
-            preview.numberOfLines = 2
-            preview.lineBreakMode = .byTruncatingHead
+            preview.numberOfLines = 0
+            preview.lineBreakMode = .byWordWrapping
             draftLabel = preview
             list.addArrangedSubview(preview)
-            list.addArrangedSubview(caption("CHOOSE A STYLE · 2 CREDITS"))
             let buttons = Self.rephraseStyles.map { style in
                 pill(style.name) { [weak self] in
                     guard let self else { return }
-                    let source = self.rephraseDraft() // as it reads now, not when the panel was drawn
-                    if !source.isEmpty { self.runRephrase(style: style, source: source) }
+                    self.runRephrase(style: style, draft: self.currentDraft())
                 }
             }
-            list.addArrangedSubview(strip(of: Array(buttons.prefix(2))))
-            list.addArrangedSubview(strip(of: Array(buttons.dropFirst(2))))
+            list.addArrangedSubview(actionRow(Array(buttons.prefix(2))))
+            list.addArrangedSubview(actionRow(Array(buttons[2...3])))
+            list.addArrangedSubview(buttons[4])
         case .busy(let style):
             let spinner = UIActivityIndicatorView(style: .medium)
+            spinner.color = EzyLook.tint
             spinner.startAnimating()
             list.addArrangedSubview(spinner)
-            let label = note("\(style)… your message stays as it is.")
+            let label = note("\(style)… Your draft stays in place.")
             label.textAlignment = .center
             list.addArrangedSubview(label)
+            list.addArrangedSubview(pill("Cancel") { [weak self] in
+                self?.resetRewrite()
+                self?.refreshRewrite()
+            })
         case .failed(let message):
             list.addArrangedSubview(note(message))
-            list.addArrangedSubview(pill("Try again", primary: true) { [weak self] in self?.openHub(.rephrase) })
+            list.addArrangedSubview(pill("Choose a style", primary: true) { [weak self] in self?.openHub(.rephrase) })
         case .result(let style, let text):
             renderRephraseResult(into: list, style: style, text: text)
         }
     }
 
-    private func runRephrase(style: (name: String, symbol: String, option: String), source: String) {
-        rephraseSource = source
-        replacing = false
+    private func runRephrase(style: (name: String, symbol: String, option: String), draft: Draft) {
+        guard hasFullAccess, EzyShared.isConnected, rewriteID == nil, !draft.source.isEmpty else { return }
+        guard draft.source.utf16.count <= 6000 else {
+            rephraseState = .failed("Select a shorter passage so the full selection can be rewritten.")
+            refreshRewrite()
+            return
+        }
+        let id = UUID()
+        rewriteID = id
+        rewriteDraft = draft
         undo = nil
         rephraseState = .busy(style: style.name)
-        refreshStrip(force: true)
-        Task { [weak self] in
+        refreshRewrite()
+        let source = draft.source
+        rewriteTask = Task { [weak self] in
             let next: RephraseState
             do {
-                let plan = EzyPlan(app: EzyApp(id: "rephrase", name: "Rephrase", credits: 2, runnable: true, url: nil, mode: nil, description: nil, category: nil),
-                                    inputs: ["text": source, "style": style.option], prompt: nil, missing: nil, ready: true, message: nil, fields: nil, fromProfile: nil, alternatives: nil)
+                let app = EzyApp(id: "rephrase", name: "Rephrase", credits: 2, runnable: true, url: nil, mode: "form", description: nil, category: nil)
+                let plan = EzyPlan(app: app, inputs: ["text": source, "style": style.option], ready: true)
                 let result = try await EzyAPI.run(plan)
                 next = .result(style: style.name, text: result.text)
             } catch {
                 next = .failed(error.localizedDescription)
             }
-            await MainActor.run {
-                guard let self, case .busy = self.rephraseState else { return } // closed or moved on
-                self.rephraseState = next
+            guard let self, !Task.isCancelled, self.rewriteID == id else { return }
+            guard self.textDocumentProxy.documentIdentifier == draft.document,
+                  self.pickerTab == .rephrase, self.hasFullAccess, EzyShared.isConnected else {
+                self.resetRewrite()
                 self.refreshStrip(force: true)
+                return
+            }
+            self.rewriteID = nil
+            self.rewriteTask = nil
+            self.rephraseState = next
+            self.refreshRewrite()
+            if case .result = next {
+                UIAccessibility.post(notification: .announcement, argument: "Rewrite ready. Review before replacing.")
             }
         }
     }
 
     private func renderRephraseResult(into list: UIStackView, style: String, text: String) {
-        func finish() {
-            rephraseState = .picking
-            replacing = false
-        }
-        if replacing {
-            list.addArrangedSubview(note("Replace your draft with this? Undo brings the original back."))
-            list.addArrangedSubview(strip(of: [
-                pill("Cancel") { [weak self] in self?.replacing = false; self?.refreshStrip(force: true) },
-                pill("Confirm replace", primary: true) { [weak self] in
-                    self?.replaceDraft(with: text)
-                },
-            ]))
-        } else {
-            list.addArrangedSubview(strip(of: [
-                pill("Insert", primary: true) { [weak self] in
-                    finish()
-                    self?.replaceCommand(with: text)
-                },
-                pill("Replace…") { [weak self] in self?.replacing = true; self?.refreshStrip(force: true) },
-                pill("Copy") { UIPasteboard.general.string = text },
-                pill("Regenerate") { [weak self] in
-                    guard let self, let option = Self.rephraseStyles.first(where: { $0.name == style }) else { return }
-                    self.runRephrase(style: option, source: self.rephraseSource)
-                },
-                pill("Another style") { [weak self] in finish(); self?.refreshStrip(force: true) },
-            ]))
-        }
-        list.addArrangedSubview(caption(style.uppercased()))
-        let body = EzyLook.label(text, EzyLook.body(14), dark ? .white : EzyLook.ink, lines: 0)
-        list.addArrangedSubview(body)
+        list.addArrangedSubview(EzyLook.label(style, EzyLook.body(13, .semibold), EzyLook.tint))
+        let answer = EzyLook.label(text, EzyLook.body(16), EzyLook.ink, lines: 0)
+        let box = UIStackView(arrangedSubviews: [answer])
+        box.isLayoutMarginsRelativeArrangement = true
+        box.layoutMargins = UIEdgeInsets(top: 9, left: 12, bottom: 9, right: 12)
+        EzyLook.block(box)
+        list.addArrangedSubview(box)
+        list.addArrangedSubview(actionRow([
+            pill("Replace", primary: true) { [weak self] in self?.replaceDraft(with: text) },
+            pill("Insert") { [weak self] in
+                guard let self, let draft = self.rewriteDraft else { return }
+                guard draft.document == self.textDocumentProxy.documentIdentifier,
+                      (self.textDocumentProxy.selectedText ?? "").isEmpty else {
+                    self.notice = "Place the cursor where you want to insert."
+                    self.refreshStrip(force: true)
+                    return
+                }
+                self.resetRewrite()
+                self.textDocumentProxy.insertText(text)
+                self.afterTyping()
+            },
+            pill("Copy") {
+                UIPasteboard.general.string = text
+                Self.tapHaptic()
+                UIAccessibility.post(notification: .announcement, argument: "Copied")
+            },
+        ]))
+        list.addArrangedSubview(actionRow([
+            pill("Save to Files") { [weak self] in self?.exportText(text, name: "Rephrase") },
+            pill("Regenerate · 2 credits") { [weak self] in
+                guard let self, let draft = self.rewriteDraft, let option = Self.rephraseStyles.first(where: { $0.name == style }) else { return }
+                guard draft == self.currentDraft() else { return self.rephraseMoved() }
+                self.runRephrase(style: option, draft: draft)
+            },
+        ]))
+        list.addArrangedSubview(pill("Another style") { [weak self] in self?.openHub(.rephrase) })
     }
 
-    /// Replaces only the text that was sent for rewriting; if it has changed since, nothing is deleted.
     private func replaceDraft(with text: String) {
-        replacing = false
-        if let selected = textDocumentProxy.selectedText, !selected.isEmpty {
-            guard selected == rephraseSource else { return rephraseMoved() }
-            textDocumentProxy.insertText(text) // replaces the selection
-        } else {
-            let before = textDocumentProxy.documentContextBeforeInput ?? ""
-            let commandLength = EzyMatch.command(in: before)?.length ?? 0
-            let message = String(before.dropLast(commandLength))
-            var trailing = 0
-            for character in message.reversed() {
-                guard character.isWhitespace else { break }
-                trailing += 1
-            }
-            guard String(message.dropLast(trailing)).hasSuffix(rephraseSource) else { return rephraseMoved() }
-            for _ in 0..<(rephraseSource.count + trailing + commandLength) { textDocumentProxy.deleteBackward() }
-            textDocumentProxy.insertText(text)
+        guard let draft = rewriteDraft, draft == currentDraft(), !draft.source.isEmpty, !text.isEmpty else {
+            return rephraseMoved()
         }
-        undo = (text, rephraseSource)
-        rephraseState = .picking
-        refreshStrip(force: true)
+        let edit = draft.replacement(text)
+        resetRewrite()
+        for _ in 0..<edit.remove { textDocumentProxy.deleteBackward() }
+        textDocumentProxy.insertText(edit.insert)
+        let updated = currentDraft()
+        if updated.document == draft.document, !updated.selected,
+           updated.before?.hasSuffix(edit.insert) == true, updated.after == draft.after {
+            undo = (updated, edit.insert, edit.restore)
+        }
+        Self.tapHaptic()
+        updateAutoShift()
+        buildKeys()
+        refreshRewrite()
+    }
+
+    private func undoRewrite() {
+        guard let edit = undo else { return }
+        undo = nil
+        guard edit.expected == currentDraft(), edit.expected.before?.hasSuffix(edit.inserted) == true else {
+            return rephraseMoved()
+        }
+        for _ in 0..<edit.inserted.count { textDocumentProxy.deleteBackward() }
+        textDocumentProxy.insertText(edit.original)
+        afterTyping()
     }
 
     private func rephraseMoved() {
-        rephraseState = .failed("Your message changed since it was rewritten, so nothing was replaced.")
+        // Keep the answer available for Copy or Save, even when the field changed.
+        notice = "Draft changed. Nothing replaced. Tap to go back."
         refreshStrip(force: true)
     }
 
@@ -1503,6 +1634,7 @@ final class KeyboardViewController: UIInputViewController {
     private func search(_ word: String) {
         guard word.count >= 2, word != lastQuery else { return }
         lastQuery = word
+        appResults = []
         searching = true
         searchTask?.cancel()
         searchTask = Task { [weak self] in
@@ -1510,7 +1642,7 @@ final class KeyboardViewController: UIInputViewController {
             if Task.isCancelled { return }
             let found = try? await EzyAPI.searchApps(word)
             await MainActor.run {
-                guard let self, self.lastQuery == word else { return }
+                guard let self, !Task.isCancelled, self.lastQuery == word else { return }
                 self.searching = false
                 self.searchFailed = found == nil
                 self.appResults = found ?? []
@@ -1529,7 +1661,7 @@ final class KeyboardViewController: UIInputViewController {
             if Task.isCancelled { return }
             guard let plan = try? await EzyAPI.plan(text), plan.app != nil else { return }
             await MainActor.run {
-                guard let self, self.card == nil,
+                guard let self, !Task.isCancelled, self.card == nil, self.busy == nil, self.pickerTab == .apps, !self.hubDismissed,
                       EzyMatch.command(in: self.textDocumentProxy.documentContextBeforeInput)?.text == text else { return }
                 self.suggestion = (text, plan)
                 if open { self.openCard(plan, text: text) } else { self.refreshStrip() }
@@ -1539,15 +1671,28 @@ final class KeyboardViewController: UIInputViewController {
 
     /// An app chip was tapped: open its card with what is already known.
     private func prepare(app: EzyApp, text: String) {
+        planTask?.cancel()
+        let document = textDocumentProxy.documentIdentifier
         busy = "Getting \(app.name) ready…"
         refreshStrip()
-        let command = EzyMatch.command(in: textDocumentProxy.documentContextBeforeInput)?.text ?? text
+        let command = EzyMatch.command(in: textDocumentProxy.documentContextBeforeInput)?.text
         Task { [weak self] in
             do {
                 let plan = try await EzyAPI.plan(text, appId: app.id)
                 await MainActor.run {
                     self?.busy = nil
-                    self?.openCard(plan, text: command)
+                    guard let self else { return }
+                    guard document == self.textDocumentProxy.documentIdentifier,
+                          EzyMatch.command(in: self.textDocumentProxy.documentContextBeforeInput)?.text == command else {
+                        self.refreshStrip(force: true)
+                        return
+                    }
+                    guard plan.app?.id == app.id else {
+                        self.notice = plan.message ?? "Couldn’t open this app. Tap to go back."
+                        self.refreshStrip(force: true)
+                        return
+                    }
+                    self.openCard(plan, text: command ?? "")
                 }
             } catch {
                 await MainActor.run {
@@ -1564,13 +1709,17 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     private func openCard(_ plan: EzyPlan, text: String) {
-        guard let app = plan.app else { return }
+        guard let app = plan.app else {
+            notice = plan.message ?? "This app is unavailable."
+            refreshStrip(force: true)
+            return
+        }
         var fields = plan.fields ?? []
         var values = plan.inputs ?? [:]
         if fields.isEmpty {
             // Apps without boxes take one request.
             fields = [EzyField(key: Self.promptKey, label: "What to make", type: "text", required: true, placeholder: nil, options: nil)]
-            values[Self.promptKey] = plan.prompt ?? text
+            values[Self.promptKey] = plan.prompt ?? ""
         }
         for field in fields where (values[field.key] ?? "").isEmpty {
             if let d = field.defaultValue, !d.isEmpty { values[field.key] = d }
@@ -1582,6 +1731,7 @@ final class KeyboardViewController: UIInputViewController {
         pickingKey = nil
         pickedAssets = []
         card = Card(plan: plan, app: app, fields: fields, values: values, fromProfile: Set(plan.fromProfile ?? []), commandText: text)
+        card?.startedWithSlash = EzyMatch.command(in: textDocumentProxy.documentContextBeforeInput) != nil
         let fallback = card?.isWizard == true ? "pdf" : "text" // read before writing to `card`
         card?.format = EzyShared.store.string(forKey: "format.\(app.id)") ?? fallback
         page = .letters
@@ -1595,6 +1745,7 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     private func closeCard() {
+        notice = nil
         card = nil
         editingKey = nil
         pickingKey = nil
@@ -1617,6 +1768,8 @@ final class KeyboardViewController: UIInputViewController {
     private func cardFollowsText() {
         guard let current = card else { return }
         guard let command = EzyMatch.command(in: textDocumentProxy.documentContextBeforeInput) else {
+            // Recents can open a form without a slash in the host field.
+            if current.commandText.isEmpty && !current.startedWithSlash { return }
             // The message was sent or the command deleted.
             card = nil
             pickingKey = nil
@@ -1633,7 +1786,7 @@ final class KeyboardViewController: UIInputViewController {
             if Task.isCancelled { return }
             guard let plan = try? await EzyAPI.plan(command.text, appId: appId) else { return }
             await MainActor.run {
-                guard let self, var card = self.card, card.app.id == appId else { return }
+                guard let self, !Task.isCancelled, var card = self.card, card.app.id == appId, card.commandText == command.text else { return }
                 for (key, value) in plan.inputs ?? [:] where !card.edited.contains(key) && !value.isEmpty {
                     if card.values[key] != value {
                         card.values[key] = value
@@ -1650,14 +1803,21 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     private func generate() {
-        guard let current = card else { return }
+        guard let current = card, busy == nil else { return }
+        notice = nil
         let empty: (EzyField) -> Bool = { ($0.required ?? false) && (current.values[$0.key] ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
         if let missing = current.fields.first(where: empty) {
+            if missing.type == "image" || missing.type == "images" { choosePhoto(for: missing.key); return }
+            if missing.type == "pdf" { takeCopiedPDF(for: missing.key); return }
             if current.isWizard, let i = current.sectionNames.firstIndex(of: missing.section ?? "Details") { card?.step = i }
             editingKey = missing.key
             afterTyping()
             return
         }
+        let target = currentDraft()
+        lastText = nil
+        hubOpen = false
+        pickerTab = .apps
         var plan = current.plan
         if current.fields.first?.key == Self.promptKey {
             plan.prompt = current.values[Self.promptKey]
@@ -1670,7 +1830,7 @@ final class KeyboardViewController: UIInputViewController {
         busy = current.app.id == "tool-1" && current.isWizard ? "Building GST Invoice PDF…" : "Making your \(current.app.name)…"
         afterTyping()
         if current.app.mode == "device" {
-            runOnDevice(current.app, values: current.values)
+            runOnDevice(current.app, values: current.values, target: target)
             return
         }
         if current.app.mode == "coach" {
@@ -1680,7 +1840,16 @@ final class KeyboardViewController: UIInputViewController {
         Task { [weak self] in
             do {
                 let result = try await EzyAPI.run(plan)
-                if result.imageURL != nil { await EzyClipboard.copy(result) }
+                var photos: [Data] = []
+                if let link = result.imageURL {
+                    for source in result.images ?? [link] {
+                        guard let bytes = await EzyClipboard.imageBytes(source),
+                              CGImageSourceCreateWithData(bytes as CFData, nil) != nil else {
+                            throw EzyError.server("Image unavailable. Check your connection.")
+                        }
+                        photos.append(bytes)
+                    }
+                }
                 let wantsPDF = current.format == "pdf" && current.offersPDF && result.imageURL == nil && !result.text.isEmpty
                 var pdf: Data?
                 if wantsPDF {
@@ -1691,22 +1860,25 @@ final class KeyboardViewController: UIInputViewController {
                 await MainActor.run {
                     guard let self else { return }
                     self.busy = nil
+                    guard target.document == self.textDocumentProxy.documentIdentifier else {
+                        self.refreshStrip(force: true)
+                        return
+                    }
                     if let pdf {
                         EzyClipboard.copyPDF(pdf, name: current.app.name)
-                        self.replaceCommand(with: "")
+                        self.deliver("", named: current.app.name, to: target)
                         self.showOutcome(current.app, data: [pdf], type: "com.adobe.pdf", charged: result.charged)
-                    } else if result.imageURL != nil {
-                        self.replaceCommand(with: EzyChat.forChat(result.text))
-                        let count = result.images?.count ?? 1
-                        self.outcome = Outcome(app: current.app, headline: count > 1 ? "\(count) pictures ready" : "Your picture is ready", preview: Self.pastedPreview(), count: count, charged: result.charged)
-                        self.notice = nil
-                    } else {
-                        self.replaceCommand(with: EzyChat.forChat(result.text))
-                        if let many = result.images, many.count > 1 {
-                            self.notice = "✓ \(many.count) images copied · hold the message box › Paste"
-                        } else {
-                            self.notice = result.imageURL != nil ? Self.pasteImage : "✓ \(current.app.name) is in. Tap to close."
+                    } else if !photos.isEmpty {
+                        let items: [[String: Any]] = photos.compactMap { data in
+                            guard let source = CGImageSourceCreateWithData(data as CFData, nil),
+                                  let type = CGImageSourceGetType(source) else { return nil }
+                            return [type as String: data]
                         }
+                        UIPasteboard.general.setItems(items)
+                        self.deliver(EzyChat.forChat(result.text), named: current.app.name, to: target)
+                        self.showOutcome(current.app, data: photos, type: "public.image", charged: result.charged)
+                    } else {
+                        self.deliver(EzyChat.forChat(result.text), named: current.app.name, to: target)
                     }
                     self.refreshStrip()
                 }
@@ -1714,7 +1886,7 @@ final class KeyboardViewController: UIInputViewController {
                 await MainActor.run {
                     self?.busy = nil
                     // Nothing typed is lost: the form comes back as it was.
-                    if current.isWizard, self?.card == nil { self?.card = current }
+                    if self?.card == nil { self?.card = current }
                     if case EzyError.network = error {
                         self?.notice = "No internet · check Full Access in Settings › EZYOURLIFE"
                     } else {
@@ -1727,7 +1899,7 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     /// Photo tools: the work happens on the phone, the server only charges the run.
-    private func runOnDevice(_ app: EzyApp, values: [String: String]) {
+    private func runOnDevice(_ app: EzyApp, values: [String: String], target: Draft) {
         Task { [weak self] in
             do {
                 let output = try await EzyPhoto.run(app.id, values: values)
@@ -1735,19 +1907,22 @@ final class KeyboardViewController: UIInputViewController {
                 await MainActor.run {
                     guard let self else { return }
                     self.busy = nil
+                    guard target.document == self.textDocumentProxy.documentIdentifier else {
+                        self.refreshStrip(force: true)
+                        return
+                    }
                     switch output {
                     case let .image(data, type):
                         if type == "com.adobe.pdf" { EzyClipboard.copyPDF(data, name: app.name) }
                         else { UIPasteboard.general.setData(data, forPasteboardType: type) }
-                        self.replaceCommand(with: "")
+                        self.deliver("", named: app.name, to: target)
                         self.showOutcome(app, data: [data], type: type, charged: app.credits)
                     case let .images(list, type):
                         UIPasteboard.general.setItems(list.map { [type: $0] })
-                        self.replaceCommand(with: "")
+                        self.deliver("", named: app.name, to: target)
                         self.showOutcome(app, data: list, type: type, charged: app.credits)
                     case let .text(text):
-                        self.replaceCommand(with: text)
-                        self.notice = "✓ \(app.name) is in. Tap to close."
+                        self.deliver(text, named: app.name, to: target)
                     }
                     self.refreshStrip()
                 }
@@ -1791,14 +1966,32 @@ final class KeyboardViewController: UIInputViewController {
         let wasShowingCard = cardShown
         cardShown = showCard
         cardView.isUserInteractionEnabled = showCard // a fading card must not eat the next key taps
-        view.backgroundColor = showCard ? EzyLook.cream : nil
+        view.backgroundColor = EzyLook.canvas
         if showCard { setPanel(0) } else { setPanel(panelHeight?.constant ?? 0) }
         let showingOutcome = outcome != nil
         if showCard {
-            let renderContent = { if showingOutcome { self.renderOutcome() } else { self.renderCard() } }
+            let renderContent = {
+                if showingOutcome { self.renderOutcome() } else { self.renderCard() }
+                // The regular status strip is hidden while a form occupies the keyboard.
+                if let message = self.notice, !showingOutcome {
+                    let banner = self.pill(message + "  ×") { [weak self] in
+                        self?.notice = nil
+                        self?.refreshStrip(force: true)
+                    }
+                    banner.accessibilityHint = "Dismiss and return to the form"
+                    banner.titleLabel?.numberOfLines = 2
+                    banner.translatesAutoresizingMaskIntoConstraints = false
+                    self.cardView.addSubview(banner)
+                    NSLayoutConstraint.activate([
+                        banner.topAnchor.constraint(equalTo: self.cardView.topAnchor),
+                        banner.leadingAnchor.constraint(equalTo: self.cardView.leadingAnchor),
+                        banner.trailingAnchor.constraint(equalTo: self.cardView.trailingAnchor),
+                    ])
+                }
+            }
             // The result (or the return to the card) just arrived while the card was already on screen:
             // crossfade it in, instead of the AI's answer just popping into place.
-            if wasShowingCard && showingOutcome != wasShowingOutcome {
+            if !UIAccessibility.isReduceMotionEnabled && wasShowingCard && showingOutcome != wasShowingOutcome {
                 UIView.transition(with: cardView, duration: 0.2, options: [.transitionCrossDissolve, .allowUserInteraction], animations: renderContent)
             } else {
                 renderContent()
@@ -1806,6 +1999,13 @@ final class KeyboardViewController: UIInputViewController {
         }
         wasShowingOutcome = showingOutcome
 
+        if UIAccessibility.isReduceMotionEnabled {
+            cardView.isHidden = !showCard
+            keysStack.isHidden = showCard
+            strip.isHidden = showCard
+            if !showCard { cardView.subviews.forEach { $0.removeFromSuperview() } }
+            return
+        }
         guard wasShowingCard != showCard, let container = view else {
             cardView.isHidden = !showCard
             keysStack.isHidden = showCard
@@ -1853,7 +2053,7 @@ final class KeyboardViewController: UIInputViewController {
         if height == 0 { panel.subviews.forEach { $0.removeFromSuperview() } }
         let oldHeight = panelHeight?.constant ?? 0
         let newContainerHeight: CGFloat = showsCard ? 400 : 270 + (height > 0 ? height + 2 : 0)
-        guard oldHeight != height, let container = view else {
+        guard !UIAccessibility.isReduceMotionEnabled, oldHeight != height, let container = view else {
             panelHeight?.constant = height
             panel.isHidden = height == 0
             heightConstraint?.constant = newContainerHeight
@@ -1914,8 +2114,13 @@ final class KeyboardViewController: UIInputViewController {
             list.addArrangedSubview(fieldRow(field, card: card))
         }
 
-        let price = card.app.priceLabel.isEmpty ? "" : " · \(card.app.priceLabel)"
-        let go = blockButton("Make it\(price)", fill: EzyLook.primary, text: .white, size: 17) { [weak self] in self?.generate() }
+        let displayPrice: String
+        if card.app.id == "productvision-360", card.values["angles"] == "All six", let perAngle = card.app.credits {
+            displayPrice = "up to \(6 * perAngle) credits"
+        } else { displayPrice = card.app.priceLabel }
+        let price = displayPrice.isEmpty ? "" : " · \(displayPrice)"
+        let verb = card.app.id == "promptmaster-ai" ? "Improve prompt" : "Generate"
+        let go = blockButton("\(verb)\(price)", fill: EzyLook.primary, text: .white, size: 17) { [weak self] in self?.generate() }
         let note = EzyLook.label("No result, no charge.", EzyLook.body(12), EzyLook.muted)
         note.textAlignment = .center
 
@@ -1976,7 +2181,8 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     private static func parseNumber(_ s: String?) -> Double {
-        Double((s ?? "").filter { "0123456789.".contains($0) }) ?? 0
+        let number = Double((s ?? "").filter { "0123456789.".contains($0) }) ?? 0
+        return number.isFinite ? number : 0
     }
 
     /// Every "item:<id>:…" box in a section, grouped back into one item per id, in first-seen order.
@@ -2061,7 +2267,7 @@ final class KeyboardViewController: UIInputViewController {
             segment.titleLabel?.font = EzyLook.body(11, current ? .bold : .medium)
             segment.titleLabel?.adjustsFontSizeToFitWidth = true
             segment.setTitleColor(current ? .white : EzyLook.ink, for: .normal)
-            segment.backgroundColor = current ? EzyLook.ink : (i < card.step ? EzyLook.teal : .white)
+            segment.backgroundColor = current ? EzyLook.primary : (i < card.step ? EzyLook.selected : EzyLook.surface)
             segment.layer.cornerRadius = 6
             segment.accessibilityTraits = current ? [.button, .selected] : .button
             segment.isUserInteractionEnabled = i <= card.sectionNames.count // PDF is reached by making it
@@ -2089,13 +2295,26 @@ final class KeyboardViewController: UIInputViewController {
             head1.axis = .horizontal
             head1.distribution = .equalSpacing
             views.append(head1)
-            for f in group.fields { views.append(fieldRow(f, card: card)) }
+            var pair: [UIView] = []
+            for f in group.fields {
+                let box = fieldRow(f, card: card)
+                if f.key.hasSuffix(":name") { views.append(box); continue }
+                pair.append(box)
+                if pair.count == 2 {
+                    let fields = UIStackView(arrangedSubviews: pair)
+                    fields.distribution = .fillEqually
+                    fields.spacing = 8
+                    views.append(fields)
+                    pair.removeAll()
+                }
+            }
+            views.append(contentsOf: pair)
             if line.qty > 0 && line.rate > 0 {
                 let totals = "Subtotal \(Self.rupees(line.taxable)) · GST \(Self.rupees(line.taxAmt)) · Total \(Self.rupees(line.total))"
                 views.append(EzyLook.label(totals, EzyLook.body(12, .semibold), EzyLook.muted))
             }
         }
-        let add = blockButton("+ Add item", fill: .white, text: EzyLook.ink, size: 14, shadow: 2) { [weak self] in
+        let add = blockButton("+ Add item", fill: EzyLook.surface, text: EzyLook.ink, size: 14, shadow: 2) { [weak self] in
             self?.addInvoiceItem(section: field.section ?? "Items")
         }
         add.heightAnchor.constraint(equalToConstant: 40).isActive = true
@@ -2141,8 +2360,8 @@ final class KeyboardViewController: UIInputViewController {
             for g in groups {
                 let l = line(for: g.id, card: card)
                 guard l.qty > 0, l.rate > 0 else { continue }
-                let qtyText = l.qty.truncatingRemainder(dividingBy: 1) == 0 ? String(Int(l.qty)) : String(format: "%.2f", l.qty)
-                views.append(EzyLook.label("\(l.name) — \(qtyText) × \(Self.rupees(l.rate)) · \(Int(l.taxPct))% GST · \(Self.rupees(l.total))", EzyLook.body(14), EzyLook.ink, lines: 2))
+                let qtyText = String(format: l.qty.truncatingRemainder(dividingBy: 1) == 0 ? "%.0f" : "%.2f", l.qty)
+                views.append(EzyLook.label("\(l.name) — \(qtyText) × \(Self.rupees(l.rate)) · \(String(format: "%g", l.taxPct))% GST · \(Self.rupees(l.total))", EzyLook.body(14), EzyLook.ink, lines: 2))
             }
             let t = wizardTotals(card)
             let gstType = card.values["GST type"] ?? ""
@@ -2160,8 +2379,7 @@ final class KeyboardViewController: UIInputViewController {
     private func renderWizardCard(_ card: Card) {
         let names = card.sectionNames
         let onReview = card.step >= names.count
-        let title = onReview ? "Review" : names[card.step]
-        let header = cardHeader("\(card.app.name) · \(title)") { [weak self] in
+        let header = cardHeader(card.app.name) { [weak self] in
             guard let self else { return }
             if card.step > 0 { self.goToStep(card.step - 1) } else { self.closeCard() }
         }
@@ -2180,8 +2398,15 @@ final class KeyboardViewController: UIInputViewController {
             for v in wizardReviewView(card) { list.addArrangedSubview(v) }
         } else {
             let section = names[card.step]
+            // /command expands the server's "items" descriptor into item:i1:name etc.
+            // Render the group once, including Add/Remove and calculated totals.
+            var grouped = false
             for f in card.fields(inSection: section) {
-                if f.type == "items" { for v in wizardItemsSection(f, card: card) { list.addArrangedSubview(v) } }
+                if f.type == "items" || f.key.hasPrefix("item:") {
+                    if grouped { continue }
+                    grouped = true
+                    for v in wizardItemsSection(f, card: card) { list.addArrangedSubview(v) }
+                }
                 else { list.addArrangedSubview(fieldRow(f, card: card)) }
             }
         }
@@ -2191,7 +2416,7 @@ final class KeyboardViewController: UIInputViewController {
         let invoice = card.app.id == "tool-1"
         let nextName = card.step + 1 < names.count ? names[card.step + 1] : "Review"
         let nextTitle = !invoice ? "Continue" : (nextName == "Client" ? "Next: Customer Details" : (nextName == "Review" ? "Review Invoice" : "Next: \(nextName)"))
-        let go = blockButton(last ? (invoice ? "Generate Invoice PDF\(price)" : "Make it\(price)") : nextTitle, fill: last ? EzyLook.primary : EzyLook.sun, text: last ? .white : EzyLook.ink, size: 17) { [weak self] in
+        let go = blockButton(last ? (invoice ? "Generate Invoice PDF\(price)" : "Make it\(price)") : nextTitle, fill: EzyLook.primary, text: .white, size: 17) { [weak self] in
             guard let self else { return }
             if last { self.generate() } else { self.goToStep(card.step + 1) }
         }
@@ -2210,7 +2435,7 @@ final class KeyboardViewController: UIInputViewController {
             dots.topAnchor.constraint(equalTo: header.bottomAnchor, constant: 2),
             dots.leadingAnchor.constraint(equalTo: cardView.leadingAnchor, constant: 6),
             dots.trailingAnchor.constraint(equalTo: cardView.trailingAnchor, constant: -6),
-            dots.heightAnchor.constraint(equalToConstant: 22),
+            dots.heightAnchor.constraint(equalToConstant: 36),
 
             scroll.topAnchor.constraint(equalTo: dots.bottomAnchor, constant: 8),
             scroll.leadingAnchor.constraint(equalTo: cardView.leadingAnchor, constant: 2),
@@ -2328,7 +2553,7 @@ final class KeyboardViewController: UIInputViewController {
         pasted.backgroundColor = chipColor
         pasted.layer.cornerRadius = 8
         if pickingMany {
-            pasted.setTitle(pickedAssets.isEmpty ? "Tick up to 10 photos" : "✓ Use \(pickedAssets.count) photo\(pickedAssets.count == 1 ? "" : "s")", for: .normal)
+            pasted.setTitle(pickedAssets.isEmpty ? "Tick up to \(photoLimit) photos" : "✓ Use \(pickedAssets.count) photo\(pickedAssets.count == 1 ? "" : "s")", for: .normal)
             pasted.backgroundColor = pickedAssets.isEmpty ? chipColor : brand
             pasted.setTitleColor(pickedAssets.isEmpty ? keyTextColor : .white, for: .normal)
             pasted.handler = { [weak self] in
@@ -2403,7 +2628,7 @@ final class KeyboardViewController: UIInputViewController {
                 guard let self else { return }
                 if self.pickingMany {
                     if let i = self.pickedAssets.firstIndex(of: asset) { self.pickedAssets.remove(at: i) }
-                    else if self.pickedAssets.count < 10 { self.pickedAssets.append(asset) }
+                    else if self.pickedAssets.count < self.photoLimit { self.pickedAssets.append(asset) }
                     self.renderCard()
                 } else {
                     self.pickAsset(asset, for: key)
@@ -2718,7 +2943,7 @@ final class KeyboardViewController: UIInputViewController {
 
         let title = NSMutableAttributedString(string: field.label, attributes: [.font: EzyLook.body(14, .semibold), .foregroundColor: EzyLook.ink])
         if card.fromProfile.contains(field.key) {
-            title.append(NSAttributedString(string: " · from your profile", attributes: [.font: EzyLook.body(13), .foregroundColor: EzyLook.primary]))
+            title.append(NSAttributedString(string: " · from your profile", attributes: [.font: EzyLook.body(13), .foregroundColor: EzyLook.tint]))
         }
         let shown: String
         var hintColor = EzyLook.muted
@@ -2737,15 +2962,15 @@ final class KeyboardViewController: UIInputViewController {
             if filled { shown = value; hintColor = EzyLook.ink }
             else { shown = required ? "Tap to add" : (field.placeholder.map { "Optional, e.g. \($0)" } ?? "Optional") }
         }
-        if !filled && required { hintColor = EzyLook.primary }
+        if !filled && required { hintColor = EzyLook.tint }
         let detail = EzyLook.label(shown, EzyLook.body(14, filled ? .regular : .semibold), hintColor, lines: 2)
         let titleLabel = UILabel()
         titleLabel.attributedText = title
-        titleLabel.numberOfLines = 1
+        titleLabel.numberOfLines = 0
 
-        // Status: a teal tick when filled, coral when it still needs something, sand when optional.
+        // Pair status colour with a symbol, a prompt or an explicit Optional label.
         let dot = UIView()
-        EzyLook.block(dot, radius: 11, fill: filled ? EzyLook.teal : (required ? EzyLook.coral : EzyLook.sand))
+        EzyLook.block(dot, radius: 11, fill: filled ? EzyLook.success : (required ? EzyLook.coral : EzyLook.raised))
         dot.widthAnchor.constraint(equalToConstant: 22).isActive = true
         dot.heightAnchor.constraint(equalToConstant: 22).isActive = true
         if filled {
@@ -2760,20 +2985,39 @@ final class KeyboardViewController: UIInputViewController {
         let texts = UIStackView(arrangedSubviews: [titleLabel, detail])
         texts.axis = .vertical
         texts.spacing = 1
+        if !filled && !required { dot.isHidden = true }
         let line = UIStackView(arrangedSubviews: [dot, texts])
+        if field.type == "image", filled, value.hasPrefix("data:image/"), let comma = value.firstIndex(of: ","),
+           let data = Data(base64Encoded: String(value[value.index(after: comma)...])),
+           let source = CGImageSourceCreateWithData(data as CFData, nil) {
+            let opts: [CFString: Any] = [kCGImageSourceCreateThumbnailFromImageAlways: true,
+                                         kCGImageSourceCreateThumbnailWithTransform: true, kCGImageSourceThumbnailMaxPixelSize: 224]
+            if let cg = CGImageSourceCreateThumbnailAtIndex(source, 0, opts as CFDictionary) {
+                let photo = UIImageView(image: UIImage(cgImage: cg))
+                photo.layer.cornerRadius = 10
+                photo.clipsToBounds = true
+                photo.contentMode = .scaleAspectFit
+                photo.widthAnchor.constraint(equalToConstant: 84).isActive = true
+                photo.heightAnchor.constraint(equalToConstant: 76).isActive = true
+                dot.isHidden = true
+                line.insertArrangedSubview(photo, at: 0)
+            }
+        }
         line.axis = .horizontal
         line.spacing = 10
         line.alignment = .center
         line.isUserInteractionEnabled = false
 
         let row = ChipButton(type: .custom)
-        EzyLook.block(row, radius: 14, fill: .white)
+        row.accessibilityLabel = field.label
+        row.accessibilityValue = shown
+        EzyLook.block(row, radius: 14, fill: EzyLook.surface)
         line.translatesAutoresizingMaskIntoConstraints = false
         row.addSubview(line)
         var rows: [UIView] = [line]
         // Choices show as chips right in the row (sizes, payment terms…).
         if let options = field.options, !options.isEmpty, options.count <= 12 {
-            let chips = chipRow(options.map { option in
+            let chips = choiceGrid(options.map { option in
                 (option, value == option, { [weak self] in
                     self?.card?.values[field.key] = option
                     self?.card?.edited.insert(field.key)
@@ -2794,9 +3038,8 @@ final class KeyboardViewController: UIInputViewController {
             let chips = rows[1]
             NSLayoutConstraint.activate([
                 chips.topAnchor.constraint(equalTo: line.bottomAnchor, constant: 6),
-                chips.leadingAnchor.constraint(equalTo: row.leadingAnchor, constant: 42),
-                chips.trailingAnchor.constraint(equalTo: row.trailingAnchor, constant: -6),
-                chips.heightAnchor.constraint(equalToConstant: 40),
+                chips.leadingAnchor.constraint(equalTo: row.leadingAnchor, constant: 10),
+                chips.trailingAnchor.constraint(equalTo: row.trailingAnchor, constant: -10),
                 chips.bottomAnchor.constraint(equalTo: row.bottomAnchor, constant: -6),
             ])
         } else {
@@ -2830,7 +3073,7 @@ final class KeyboardViewController: UIInputViewController {
     private func addHeader(_ title: String) {
         let badge = EzyLook.label("EZ", EzyLook.display(11), EzyLook.ink)
         badge.textAlignment = .center
-        EzyLook.block(badge, radius: 14, fill: EzyLook.sun)
+        EzyLook.block(badge, radius: 14, fill: EzyLook.selected)
         badge.clipsToBounds = true
         badge.widthAnchor.constraint(equalToConstant: 28).isActive = true
         badge.heightAnchor.constraint(equalToConstant: 28).isActive = true
@@ -2848,7 +3091,7 @@ final class KeyboardViewController: UIInputViewController {
         pill.text = b == 1 ? "1 credit" : "\(b) credits"
         pill.font = EzyLook.body(12, .bold)
         pill.textColor = EzyLook.ink
-        EzyLook.block(pill, radius: 13, fill: EzyLook.sand)
+        EzyLook.block(pill, radius: 13, fill: EzyLook.raised)
         pill.clipsToBounds = true
         pill.heightAnchor.constraint(equalToConstant: 26).isActive = true
         return pill
@@ -2860,8 +3103,20 @@ final class KeyboardViewController: UIInputViewController {
             replaceCommand(with: s.value)
         case let .app(app, plan):
             if let plan { openCard(plan, text: command); return }
-            if app.runnable == false { replaceCommand(with: app.link) }
-            else { prepare(app: app, text: details.isEmpty ? app.name : details) }
+            if app.runnable == false {
+                UIPasteboard.general.string = app.link
+                notice = "Website only · Link copied. Tap to go back."
+                refreshStrip(force: true)
+            }
+            else if app.id == "promptmaster-ai" {
+                // PromptMaster can be opened without a planning round trip, including
+                // against a deployment whose /command still omits this tool.
+                let field = EzyField(key: "prompt", label: "Your words", type: "textarea", required: true)
+                let nameOnly = ["promptmaster ai", "prompt master", "prompt master ai"].contains(command.lowercased())
+                let words = nameOnly ? "" : details
+                let form = EzyPlan(app: app, inputs: ["prompt": words], ready: !words.isEmpty, fields: [field])
+                openCard(form, text: command)
+            } else { prepare(app: app, text: details.isEmpty ? app.name : details) }
         }
     }
 
@@ -2869,7 +3124,7 @@ final class KeyboardViewController: UIInputViewController {
         switch item {
         case let .shortcut(s):
             let preview = s.value.replacingOccurrences(of: "\n", with: " ")
-            return ("/\(s.key)", String(preview.prefix(60)), "Shortcut", "text.quote", EzyLook.sand)
+            return ("/\(s.key)", String(preview.prefix(60)), "Shortcut", "text.quote", EzyLook.raised)
         case let .app(app, _):
             let web = app.runnable == false
             let symbol: String
@@ -2880,7 +3135,7 @@ final class KeyboardViewController: UIInputViewController {
             case "image", "images": symbol = "paintbrush"
             default: symbol = "sparkles"
             }
-            let detail = web ? "Opens on ezyourlife.com" : (app.description ?? "")
+            let detail = web ? "Website only · Tap to copy link" : (app.description ?? "")
             return (app.name, detail, web ? "Website" : app.priceLabel, symbol, EzyLook.swatch(app.category ?? app.id))
         }
     }
@@ -2913,7 +3168,7 @@ final class KeyboardViewController: UIInputViewController {
         let closeBtn = ChipButton(type: .system)
         closeBtn.setImage(UIImage(systemName: "list.bullet", withConfiguration: UIImage.SymbolConfiguration(pointSize: 13, weight: .bold)), for: .normal)
         closeBtn.tintColor = EzyLook.ink
-        EzyLook.block(closeBtn, radius: 8, fill: .white)
+        EzyLook.block(closeBtn, radius: 8, fill: EzyLook.surface)
         closeBtn.accessibilityLabel = "Back to all fields"
         closeBtn.handler = { [weak self] in self?.finishEditing() }
         closeBtn.addTarget(closeBtn, action: #selector(ChipButton.tapped), for: .touchUpInside)
@@ -2923,10 +3178,10 @@ final class KeyboardViewController: UIInputViewController {
         caption.lineBreakMode = .byTruncatingTail
         let step = EzyLook.label("\(index + 1) of \(list.count)", EzyLook.body(12, .bold), ink)
         step.setContentHuggingPriority(.required, for: .horizontal)
-        let back = blockButton("Back", fill: .white, text: EzyLook.ink, size: 13, shadow: 0) { [weak self] in self?.moveEditing(by: -1) }
+        let back = blockButton("Back", fill: EzyLook.surface, text: EzyLook.ink, size: 13, shadow: 0) { [weak self] in self?.moveEditing(by: -1) }
         back.alpha = index == 0 ? 0.4 : 1
         let last = index == list.count - 1
-        let next = blockButton(last ? "Done" : "Next", fill: EzyLook.sun, text: EzyLook.ink, size: 13, shadow: 0) { [weak self] in self?.moveEditing(by: 1) }
+        let next = blockButton(last ? "Done" : "Next", fill: EzyLook.selected, text: EzyLook.ink, size: 13, shadow: 0) { [weak self] in self?.moveEditing(by: 1) }
         for b in [back, next] { b.widthAnchor.constraint(equalToConstant: 58).isActive = true }
         let top = UIStackView(arrangedSubviews: [closeBtn, caption, step, back, next])
         top.axis = .horizontal
@@ -2940,7 +3195,7 @@ final class KeyboardViewController: UIInputViewController {
         for (i, f) in list.prefix(10).enumerated() {
             let bar = ChipButton(type: .custom)
             let has = !(card.values[f.key] ?? "").isEmpty
-            EzyLook.block(bar, radius: 3, fill: i == index ? EzyLook.ink : (has ? EzyLook.teal : .white), border: 1.5)
+            EzyLook.block(bar, radius: 3, fill: i == index ? EzyLook.tint : (has ? EzyLook.success : EzyLook.raised))
             // Jump straight to any field by tapping its bar, instead of stepping through every one.
             bar.handler = { [weak self] in self?.editingKey = f.key; self?.page = f.type == "number" || f.type == "money" ? .numbers : .letters; self?.afterTyping() }
             bar.addTarget(bar, action: #selector(ChipButton.tapped), for: .touchUpInside)
@@ -2998,12 +3253,108 @@ final class KeyboardViewController: UIInputViewController {
         setPanel(chipItems.isEmpty ? 112 : 158)
     }
 
+    // MARK: Files
+
+    /// Keep the actual generated bytes, not a later (possibly unrelated) clipboard
+    /// item. Release the temporary directory when the result and picker both close.
+    private final class ExportFiles {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        private(set) var urls: [URL] = []
+
+        init(_ items: [Data], name: String, type: String) throws {
+            let fm = FileManager.default
+            let clean = name.components(separatedBy: CharacterSet.alphanumerics.union(.whitespaces).inverted)
+                .joined().trimmingCharacters(in: .whitespaces)
+            let stem = clean.isEmpty ? "Ezyourlife" : String(clean.prefix(32))
+            try fm.createDirectory(at: folder, withIntermediateDirectories: true)
+            do {
+                for (index, data) in items.enumerated() {
+                    let ext: String
+                    if type == "com.adobe.pdf" { ext = "pdf" }
+                    else if type == "public.utf8-plain-text" { ext = "txt" }
+                    else {
+                        guard let source = CGImageSourceCreateWithData(data as CFData, nil),
+                              let imageType = CGImageSourceGetType(source),
+                              let suffix = UTType(imageType as String)?.preferredFilenameExtension else {
+                            throw EzyError.server("Unsupported image format.")
+                        }
+                        ext = suffix
+                    }
+                    let number = items.count > 1 ? "-\(index + 1)" : ""
+                    let file = folder.appendingPathComponent(stem + number).appendingPathExtension(ext)
+                    try data.write(to: file, options: [.atomic, .completeFileProtection])
+                    urls.append(file)
+                }
+            } catch {
+                try? fm.removeItem(at: folder)
+                throw error
+            }
+        }
+
+        deinit { try? FileManager.default.removeItem(at: folder) }
+    }
+
+    private var exporting: ExportFiles?
+    private var lastText: (document: UUID, text: String, name: String)?
+
+    private func exportText(_ text: String, name: String) {
+        let files = try? ExportFiles([Data(text.utf8)], name: name, type: "public.utf8-plain-text")
+        export(files)
+    }
+
+    private func export(_ files: ExportFiles?) {
+        guard let files, !files.urls.isEmpty else {
+            notice = "Couldn’t prepare this file. Check storage."
+            refreshStrip(force: true)
+            return
+        }
+        guard presentedViewController == nil, view.window != nil else { return }
+        exporting = files
+        let picker = UIDocumentPickerViewController(forExporting: files.urls, asCopy: true)
+        picker.delegate = self
+        present(picker, animated: true)
+        if picker.presentingViewController == nil {
+            exporting = nil
+            exportStatus("Files unavailable here. Try sharing instead.")
+        }
+    }
+
+    func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
+        exporting = nil
+        if !urls.isEmpty { exportStatus("Saved to Files") }
+    }
+
+    func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) {
+        exporting = nil
+    }
+
+    private func exportStatus(_ message: String) {
+        if outcome != nil { outcome?.exportMessage = message }
+        else { notice = message }
+        UIAccessibility.post(notification: .announcement, argument: message)
+        refreshStrip(force: true)
+    }
+
+    /// Never insert a late result at a new cursor. Keep a text result available
+    /// for explicit Copy or Save instead. Selection replacement belongs to Rephrase.
+    private func deliver(_ text: String, named name: String, to draft: Draft) {
+        let now = currentDraft()
+        guard now.document == draft.document else { return }
+        if !text.isEmpty { lastText = (draft.document, text, name) }
+        guard now == draft, !now.selected else {
+            hubDismissed = true
+            notice = "Draft changed. Tap for result options."
+            return
+        }
+        replaceCommand(with: text)
+    }
+
     /// What a run made: a preview, how to paste it, and what it cost.
     private func renderOutcome() {
         cardView.subviews.forEach { $0.removeFromSuperview() }
         guard let outcome else { return }
         let tick = UIView()
-        EzyLook.block(tick, radius: 14, fill: EzyLook.teal)
+        EzyLook.block(tick, radius: 14, fill: EzyLook.success)
         let mark = UIImageView(image: UIImage(systemName: "checkmark", withConfiguration: UIImage.SymbolConfiguration(pointSize: 13, weight: .black)))
         mark.tintColor = EzyLook.ink
         mark.translatesAutoresizingMaskIntoConstraints = false
@@ -3030,14 +3381,19 @@ final class KeyboardViewController: UIInputViewController {
         frame.addSubview(picture)
 
         let name = EzyLook.label(outcome.count > 1 ? "\(outcome.app.name) · \(outcome.count) pictures" : outcome.app.name, EzyLook.body(15, .bold), EzyLook.ink, lines: 2)
-        let how = EzyLook.label(outcome.pdfFile != nil ? "Saved in Files, in the EZYOURLIFE folder. Tap Send PDF and pick WhatsApp: it goes in as an attachment." : outcome.count > 1 ? "All copied. In the chat, hold the message box and tap Paste: every one goes in, in order." : "Copied. In the chat, hold the message box and tap Paste.", EzyLook.body(13), EzyLook.muted, lines: 4)
+        let instruction: String
+        if let message = outcome.exportMessage { instruction = message }
+        else if outcome.pdfFile != nil { instruction = "Save a copy now, or open Ezyourlife to finish the automatic export." }
+        else if outcome.files == nil { instruction = "Copied. File export unavailable. Check storage." }
+        else { instruction = "Copied. Hold the message box and tap Paste, or save a copy." }
+        let how = EzyLook.label(instruction, EzyLook.body(13), EzyLook.muted, lines: 5)
         var side: [UIView] = [name, how]
         if let b = EzyShared.balance {
             let pill = PadLabel()
             pill.text = outcome.charged.map { "\($0) used · \(b) left" } ?? "\(b) credits left"
             pill.font = EzyLook.body(12, .bold)
             pill.textColor = EzyLook.ink
-            EzyLook.block(pill, radius: 12, fill: EzyLook.sand)
+            EzyLook.block(pill, radius: 12, fill: EzyLook.raised)
             pill.clipsToBounds = true
             pill.heightAnchor.constraint(equalToConstant: 24).isActive = true
             let wrap = UIStackView(arrangedSubviews: [pill, UIView()])
@@ -3053,7 +3409,7 @@ final class KeyboardViewController: UIInputViewController {
         body.alignment = .center
 
         let pdfFile = outcome.pdfFile
-        let done = blockButton(pdfFile == nil ? "Back to typing" : "Send PDF", fill: EzyLook.primary, text: .white, size: 16) { [weak self] in
+        let secondary = blockButton(pdfFile == nil ? "Done" : "Share PDF", fill: EzyLook.raised, text: .white, size: 15) { [weak self] in
             guard let self else { return }
             if let pdfFile {
                 self.sharePDF(pdfFile)
@@ -3063,6 +3419,13 @@ final class KeyboardViewController: UIInputViewController {
             }
         }
 
+        let save = blockButton("Save to Files", fill: EzyLook.primary, text: .white, size: 15) { [weak self] in
+            self?.export(outcome.files)
+        }
+        save.isEnabled = outcome.files != nil
+        let done = UIStackView(arrangedSubviews: [save, secondary])
+        done.spacing = 8
+        done.distribution = .fillEqually
         for v in [top, body, done] as [UIView] {
             v.translatesAutoresizingMaskIntoConstraints = false
             cardView.addSubview(v)
@@ -3097,6 +3460,8 @@ final class KeyboardViewController: UIInputViewController {
     /// (A pasted PDF doesn't work in WhatsApp, and a keyboard can't attach files itself.)
     private func sharePDF(_ file: URL) {
         let sheet = UIActivityViewController(activityItems: [file], applicationActivities: nil)
+        sheet.popoverPresentationController?.sourceView = view
+        sheet.popoverPresentationController?.sourceRect = CGRect(x: view.bounds.midX, y: view.bounds.maxY, width: 1, height: 1)
         present(sheet, animated: true)
     }
 
@@ -3114,7 +3479,8 @@ final class KeyboardViewController: UIInputViewController {
         }
         let headline = pdf ? "Your PDF is ready" : (data.count > 1 ? "\(data.count) pictures ready" : "Your picture is ready")
         let saved = pdf ? data.first.flatMap { EzyClipboard.saveToFiles($0, name: app.name) } : nil
-        outcome = Outcome(app: app, headline: headline, preview: preview, count: data.count, charged: charged, pdfFile: saved)
+        let files = try? ExportFiles(data, name: app.name, type: type)
+        outcome = Outcome(app: app, headline: headline, preview: preview, count: data.count, charged: charged, pdfFile: saved, files: files)
         notice = nil
     }
 
@@ -3139,13 +3505,61 @@ final class KeyboardViewController: UIInputViewController {
         b.setTitle(title, for: .normal)
         b.titleLabel?.font = EzyLook.body(13, .semibold)
         b.setTitleColor(EzyLook.ink, for: .normal)
-        EzyLook.block(b, radius: 17, fill: on ? EzyLook.sun : .white)
+        EzyLook.block(b, radius: 17, fill: on ? EzyLook.selected : EzyLook.raised)
+        if on { b.layer.borderColor = EzyLook.tint.cgColor; b.layer.borderWidth = 1.5 }
         b.contentEdgeInsets = UIEdgeInsets(top: 6, left: 12, bottom: 6, right: 12)
         b.heightAnchor.constraint(equalToConstant: 34).isActive = true
         b.accessibilityTraits = on ? [.button, .selected] : .button
         b.handler = action
         b.addTarget(b, action: #selector(ChipButton.tapped), for: .touchUpInside)
         return b
+    }
+
+    // Size each line from the real labels. Short options share a line. Long
+    // translations get their own multiline button, never a cut-off last pill.
+    private func choiceGrid(_ items: [(String, Bool, () -> Void)]) -> UIStackView {
+        let grid = UIStackView()
+        grid.axis = .vertical
+        grid.spacing = 6
+        let width = max(220, view.bounds.width - 56)
+        var line = UIStackView()
+        var used: CGFloat = 0
+        for (title, selected, action) in items {
+            let button = ChipButton(type: .system)
+            let font = EzyLook.body(13, .semibold)
+            let label = selected ? "✓ " + title : title
+            button.setTitle(label, for: .normal)
+            button.setTitleColor(selected ? EzyLook.ink : EzyLook.muted, for: .normal)
+            button.titleLabel?.font = font
+            button.titleLabel?.numberOfLines = 0
+            button.titleLabel?.lineBreakMode = .byWordWrapping
+            button.titleLabel?.textAlignment = .center
+            button.accessibilityLabel = title
+            button.accessibilityTraits = selected ? [.button, .selected] : .button
+            button.contentEdgeInsets = UIEdgeInsets(top: 5, left: 8, bottom: 5, right: 8)
+            EzyLook.block(button, radius: 10, fill: selected ? EzyLook.selected : EzyLook.raised)
+            if selected { button.layer.borderColor = EzyLook.tint.cgColor; button.layer.borderWidth = 1.5 }
+            let size = (label as NSString).boundingRect(with: CGSize(width: width - 20, height: .greatestFiniteMagnitude),
+                                                       options: [.usesLineFragmentOrigin, .usesFontLeading],
+                                                       attributes: [.font: font], context: nil)
+            let needed = min(width, ceil(size.width) + 20)
+            if used == 0 || used + 6 + needed > width {
+                line = UIStackView()
+                line.spacing = 6
+                line.distribution = .fillProportionally
+                grid.addArrangedSubview(line)
+                used = 0
+            }
+            button.heightAnchor.constraint(greaterThanOrEqualToConstant: max(44, ceil(size.height) + 14)).isActive = true
+            let minWidth = button.widthAnchor.constraint(greaterThanOrEqualToConstant: needed)
+            minWidth.priority = .defaultHigh
+            minWidth.isActive = true
+            button.handler = action
+            button.addTarget(button, action: #selector(ChipButton.tapped), for: .touchUpInside)
+            line.addArrangedSubview(button)
+            used += (used > 0 ? 6 : 0) + needed
+        }
+        return grid
     }
 
     private func chipRow(_ items: [(String, Bool, () -> Void)]) -> UIScrollView {
@@ -3175,7 +3589,7 @@ final class KeyboardViewController: UIInputViewController {
         arrow.handler = back
         arrow.addTarget(arrow, action: #selector(ChipButton.tapped), for: .touchUpInside)
         arrow.widthAnchor.constraint(equalToConstant: 40).isActive = true
-        let name = EzyLook.label(title, EzyLook.display(15), EzyLook.ink)
+        let name = EzyLook.label(title, EzyLook.display(16), EzyLook.ink)
         name.lineBreakMode = .byTruncatingTail
         var views: [UIView] = [arrow, name]
         if let pill = balancePill() {
@@ -3192,10 +3606,10 @@ final class KeyboardViewController: UIInputViewController {
 
     private func progressRow(done: Int, of total: Int) -> UIView {
         let track = UIView()
-        EzyLook.block(track, radius: 6, fill: .white)
+        EzyLook.block(track, radius: 6, fill: EzyLook.surface)
         track.clipsToBounds = true
         let fill = UIView()
-        fill.backgroundColor = EzyLook.teal
+        fill.backgroundColor = EzyLook.primary
         fill.translatesAutoresizingMaskIntoConstraints = false
         track.addSubview(fill)
         let share = total == 0 ? 0 : CGFloat(done) / CGFloat(total)
@@ -3205,7 +3619,7 @@ final class KeyboardViewController: UIInputViewController {
             fill.leadingAnchor.constraint(equalTo: track.leadingAnchor),
             fill.widthAnchor.constraint(equalTo: track.widthAnchor, multiplier: max(share, 0.001)),
         ])
-        let trackHeight = track.heightAnchor.constraint(equalToConstant: 12)
+        let trackHeight = track.heightAnchor.constraint(equalToConstant: 6)
         trackHeight.priority = UILayoutPriority(999)
         trackHeight.isActive = true
         let label = EzyLook.label("\(done) of \(total) ready", EzyLook.body(13, .semibold), EzyLook.ink)
@@ -3239,8 +3653,8 @@ final class KeyboardViewController: UIInputViewController {
         badge.textAlignment = .center
         badge.backgroundColor = themeColor
         badge.layer.cornerRadius = 15
-        badge.layer.borderWidth = 2
-        badge.layer.borderColor = EzyLook.ink.cgColor
+        badge.layer.borderWidth = 0.75
+        badge.layer.borderColor = EzyLook.border.cgColor
         badge.clipsToBounds = true
         badge.widthAnchor.constraint(equalToConstant: 30).isActive = true
         badge.heightAnchor.constraint(equalToConstant: 30).isActive = true
@@ -3256,10 +3670,12 @@ final class KeyboardViewController: UIInputViewController {
         for theme in ic.card.themes {
             let dot = ChipButton(type: .custom)
             dot.backgroundColor = theme.color
-            dot.layer.cornerRadius = 11
+            dot.layer.cornerRadius = 16
             dot.clipsToBounds = true
-            dot.widthAnchor.constraint(equalToConstant: 22).isActive = true
-            dot.heightAnchor.constraint(equalToConstant: 22).isActive = true
+            dot.widthAnchor.constraint(equalToConstant: 32).isActive = true
+            dot.heightAnchor.constraint(equalToConstant: 32).isActive = true
+            dot.accessibilityLabel = theme.label
+            dot.accessibilityTraits = theme.id == ic.theme ? [.button, .selected] : .button
             if theme.id == ic.theme {
                 dot.layer.borderWidth = 2.5
                 dot.layer.borderColor = EzyLook.ink.cgColor
@@ -3333,13 +3749,13 @@ final class KeyboardViewController: UIInputViewController {
             chip.backgroundColor = brand
             chip.setTitleColor(.white, for: .normal)
         case .shortcut, .app, .plain:
-            chip.backgroundColor = chipColor
-            chip.setTitleColor(keyTextColor, for: .normal)
+            chip.backgroundColor = EzyLook.raised
+            chip.setTitleColor(EzyLook.ink, for: .normal)
             chip.layer.borderWidth = style == .app ? 1 : 0.5
             chip.layer.borderColor = (style == .app ? brand : (dark ? UIColor.white.withAlphaComponent(0.12) : UIColor.black.withAlphaComponent(0.08))).cgColor
         case .note:
             chip.backgroundColor = .clear
-            chip.setTitleColor(dark ? UIColor(white: 0.8, alpha: 1) : UIColor(white: 0.25, alpha: 1), for: .normal)
+            chip.setTitleColor(EzyLook.muted, for: .normal)
             chip.titleLabel?.font = .systemFont(ofSize: 13)
         }
         chip.widthAnchor.constraint(lessThanOrEqualToConstant: 280).isActive = true
@@ -3352,33 +3768,28 @@ final class KeyboardViewController: UIInputViewController {
 
 // MARK: - Small views
 
-/// The Ezyourlife look (docs/design.md): cream, ink borders, flat offset shadows, sunny accents.
+/// The deployed design tokens live in src/index.css under .ez-modern.
 enum EzyLook {
     static func hex(_ v: UInt32) -> UIColor {
         UIColor(red: CGFloat((v >> 16) & 0xff) / 255, green: CGFloat((v >> 8) & 0xff) / 255, blue: CGFloat(v & 0xff) / 255, alpha: 1)
     }
-    static let cream = hex(0xfff8eb), ink = hex(0x121212), sand = hex(0xf4ebdc), sun = hex(0xffc800)
-    static let teal = hex(0x22c3a6), coral = hex(0xff8157), sky = hex(0x8fb4ff), pink = hex(0xff8fe9)
-    static let lime = hex(0xbef434), muted = hex(0x4a4a4a), primary = hex(0xac156b)
-
-    /// Titles: a heavy rounded face, close to the site's display font without bundling fonts in the keyboard.
-    static func display(_ size: CGFloat) -> UIFont {
-        let base = UIFont.systemFont(ofSize: size, weight: .heavy)
-        guard let d = base.fontDescriptor.withDesign(.rounded) else { return base }
-        return UIFont(descriptor: d, size: size)
-    }
+    static let canvas = hex(0x0a0a0c), surface = hex(0x121216), raised = hex(0x1a1a20)
+    static let ink = hex(0xf4f4f7), muted = hex(0xa3a3ae), border = hex(0x303038)
+    static let primary = hex(0x7c3aed), tint = hex(0xa78bfa), selected = hex(0x33215a)
+    static let success = hex(0x17664e), coral = hex(0xff947e)
+    static func display(_ size: CGFloat) -> UIFont { .systemFont(ofSize: size, weight: .bold) }
     static func body(_ size: CGFloat, _ weight: UIFont.Weight = .regular) -> UIFont { .systemFont(ofSize: size, weight: weight) }
 
-    static func block(_ v: UIView, radius: CGFloat = 14, shadow: CGFloat = 0, fill: UIColor = .white, border: CGFloat = 2) {
+    static func block(_ v: UIView, radius: CGFloat = 14, shadow: CGFloat = 0, fill: UIColor = EzyLook.surface, border: CGFloat = 0.75) {
         v.backgroundColor = fill
         v.layer.cornerRadius = radius
         v.layer.borderWidth = border
-        v.layer.borderColor = ink.cgColor
+        v.layer.borderColor = EzyLook.border.cgColor
         if shadow > 0 {
-            v.layer.shadowColor = ink.cgColor
-            v.layer.shadowOpacity = 1
-            v.layer.shadowRadius = 0
-            v.layer.shadowOffset = CGSize(width: shadow, height: shadow)
+            v.layer.shadowColor = UIColor.black.cgColor
+            v.layer.shadowOpacity = 0.20
+            v.layer.shadowRadius = 5
+            v.layer.shadowOffset = CGSize(width: 0, height: shadow / 2)
         }
     }
 
@@ -3393,7 +3804,7 @@ enum EzyLook {
 
     /// A steady colour per category (the same every time, unlike hashValue).
     static func swatch(_ key: String) -> UIColor {
-        let list = [teal, sun, sky, pink, lime, coral]
+        let list = [primary, hex(0x6638c7), hex(0x8b5cf6), hex(0x7643d6)]
         let n = key.unicodeScalars.reduce(0) { ($0 &* 31 &+ Int($1.value)) & 0xffff }
         return list[n % list.count]
     }

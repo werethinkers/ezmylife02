@@ -134,7 +134,8 @@ Deno.serve(
       const refining = body.action === "refine" && typeof body.previous === "string" && !!body.instruction;
       const model = spec.model ?? FLASH_DEFAULT;
       // Same app, same instructions, same inputs as someone else's earlier run: reuse that answer.
-      const key = refining ? null : await cacheKey(toolId, model, system, userPrompt);
+      // Drafts are private and Regenerate should always request a fresh rewrite.
+      const key = refining || toolId === "rephrase" ? null : await cacheKey(toolId, model, system, userPrompt);
       const userId = ctx.caller.userId;
       if (key) {
         const hit = await cachedAnswer(key, userId);
@@ -152,6 +153,9 @@ Deno.serve(
         maxTokens: spec.maxTokens ?? 8192,
         json: spec.kind === "json",
       });
+      if (toolId === "rephrase" && !text.trim()) {
+        return json({ error: "empty_rewrite", message: "No rewrite returned. Try another style." }, 502);
+      }
       const output = spec.kind === "json" ? parseJson(text) : text;
       if (key) await saveAnswer(key, toolId, output, userId);
       return json({ ok: true, output });
