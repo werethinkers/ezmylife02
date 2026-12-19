@@ -1060,7 +1060,11 @@ final class KeyboardViewController: UIInputViewController, UIDocumentPickerDeleg
         parts.append(editingKey ?? "")
         parts.append(editingValue)
         parts.append((EzyShared.lastResult?.isFresh ?? false) ? "last" : "")
-        if let ic = instantCard { parts.append(ic.card.id + "|" + ic.theme + "|" + ic.sender + "|" + ic.recipient + "|" + ic.message + "|" + (ic.editingField ?? "") + "|" + (ic.generatedLink ?? "") + "|" + (ic.submitting ? "1" : "0") + "|" + String(ic.price ?? -1) + "|" + (ic.error ?? "") + (ic.copied ? "c" : "")) }
+        if let ic = instantCard {
+            let fields: [String] = [ic.card.id, ic.theme, ic.sender, ic.recipient, ic.message, ic.editingField ?? "",
+                                    ic.generatedLink ?? "", ic.submitting ? "1" : "0", String(ic.price ?? -1), ic.error ?? "", ic.copied ? "c" : ""]
+            parts.append(fields.joined(separator: "|"))
+        }
         let signature = parts.joined(separator: "¦")
         draftLabel?.text = rephraseDraft() // cheap: keeps the preview current without a redraw
         if !force && signature == stripSignature { return }
