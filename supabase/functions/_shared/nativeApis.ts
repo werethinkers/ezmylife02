@@ -167,15 +167,32 @@ Object.assign(NATIVE_APPS, {
   ], build: () => ({}) },
   // Meet Nudge's business-card scanner: a copied card photo becomes a contact.
   "meet-nudge": { fn: "scan-business-card", charge: "meet-nudge", credits: 2, mode: "form", intro: "Reads a business card photo into a contact: name, company, phone, email, address.", fields: [{ key: "photo", label: "Business card", type: "image", required: true, help: "Pick the card photo" }], build: (i: Record<string, string>) => ({ images: [i.photo] }) },
-  "tool-1": aiDoc("tool-1", "A GST tax invoice with every sum worked out, ready to send.", [
-    { key: "Business", label: "Business name", type: "text", profile: "businessName" },
-    { key: "Business GSTIN", label: "Your GSTIN", type: "text", profile: "gstin" },
-    { key: "Business address", label: "Your address", type: "text", profile: "address" },
-    { key: "Customer", label: "Customer", type: "text", required: true, placeholder: "Rahul Traders" },
-    { key: "Customer GSTIN", label: "Customer GSTIN", type: "text" },
-    { key: "Items", label: "Items (qty, rate, GST %)", type: "rows", required: true, placeholder: "2 x Steel chair @ 1500, GST 18%" },
-    { key: "Invoice number", label: "Invoice number", type: "text" },
-  ], "tool-1-ai"),
+  // Invoice Generator: a deterministic, multi-step app (not an LLM doc) — every sum is worked out in
+  // code so a generated invoice can never show a placeholder or a wrong total. See invoice-generate/index.ts.
+  // "Items" itself is never sent: the keyboard expands it into one group of "item:<id>:<key>" boxes per
+  // line item (POST /v1/command fills these from the person's words; "+ Add item" adds another group).
+  "tool-1": {
+    fn: "invoice-generate", charge: "tool-1-ai", credits: 2, mode: "form",
+    intro: "A GST tax invoice with every sum worked out — seller, customer and items filled in from what you typed, ready to send.",
+    fields: [
+      { key: "Business", label: "Your business name", type: "text", required: true, profile: "businessName", section: "Details" },
+      { key: "Business GSTIN", label: "Your GSTIN", type: "text", profile: "gstin", section: "Details" },
+      { key: "Business address", label: "Your address", type: "text", profile: "address", section: "Details" },
+      { key: "Invoice number", label: "Invoice number", type: "text", required: true, section: "Details" },
+      { key: "Invoice date", label: "Invoice date", type: "date", section: "Details" },
+      { key: "Due date", label: "Due date", type: "date", section: "Details" },
+      { key: "Customer", label: "Customer name", type: "text", required: true, placeholder: "Rahul Traders", section: "Client" },
+      { key: "Customer GSTIN", label: "Customer GSTIN", type: "text", section: "Client" },
+      { key: "Customer address", label: "Customer address", type: "text", section: "Client" },
+      // Not required here: validated as "at least one real item" inside invoice-generate itself.
+      { key: "Items", label: "Items", type: "items", section: "Items" },
+      { key: "GST type", label: "GST type", type: "select", options: ["Same state (CGST+SGST)", "Different state (IGST)"], default: "Same state (CGST+SGST)", section: "Items" },
+      { key: "Payment terms", label: "Payment terms", type: "text", placeholder: "Due within 15 days", section: "Items" },
+      { key: "Bank details", label: "Bank details", type: "text", section: "Items" },
+      { key: "Notes", label: "Notes", type: "text", section: "Items" },
+    ],
+    build: (inputs) => ({ inputs }),
+  },
   "tool-2": aiDoc("tool-2", "Your expenses sorted into categories with totals and where to save.", [
     { key: "Expenses", label: "Expenses", type: "textarea", required: true, placeholder: "Rent 15000, groceries 6200, petrol 3000…" },
     { key: "Period", label: "Period", type: "text", placeholder: "November 2026" },
