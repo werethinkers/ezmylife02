@@ -18,6 +18,8 @@ export const MODERN_PATHS: RegExp[] = [
   /^\/explore\/?$/,
   /^\/promo\/.+$/,
   /^\/make\/.+$/,
+  /^\/connections\/?$/,
+  /^\/connect\/callback\/?$/,
 ];
 
 /** Older pages drawn inside the modern look by <LegacyShell> (src/components/modern/LegacyShell.tsx). */
