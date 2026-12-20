@@ -18,6 +18,9 @@ $stdout.sync = true
 KEY_PATH = ARGV[0] or abort("usage: testflight-share.rb <key.p8> [build number]")
 BUILD_NUMBER = ARGV[1].to_s.strip.sub(/\Anewest\z/, "")
 BUNDLE_ID = ENV.fetch("BUNDLE_ID", "com.ezyourlife.app")
+# INTERNAL_ONLY=1: only App Store Connect team (internal) groups get the build. Outside-tester groups, join links and
+# Beta App Review are skipped, so nothing reaches anyone outside the team.
+INTERNAL_ONLY = ENV["INTERNAL_ONLY"] == "1"
 WHATS_NEW = ENV.fetch("WHATS_NEW", "New EZYOURLIFE keyboard build. Type / in any app to try the apps and shortcuts.")
 
 def token
@@ -76,7 +79,9 @@ _, groups = api("GET", "/v1/betaGroups?filter[app]=#{app_id}&limit=200")
 list = groups["data"] || []
 
 # PUBLIC_LINK=1: make sure an outside-tester group with a join link exists (anyone with the link can join).
-if ENV["PUBLIC_LINK"] == "1" && list.none? { |g| !g.dig("attributes", "isInternalGroup") && g.dig("attributes", "publicLinkEnabled") }
+if ENV["PUBLIC_LINK"] == "1" && INTERNAL_ONLY
+  puts "Internal only: no join link is made."
+elsif ENV["PUBLIC_LINK"] == "1" && list.none? { |g| !g.dig("attributes", "isInternalGroup") && g.dig("attributes", "publicLinkEnabled") }
   code, made = api("POST", "/v1/betaGroups", {
     data: { type: "betaGroups",
             attributes: { name: "EZYOURLIFE testers", publicLinkEnabled: true, publicLinkLimitEnabled: true, publicLinkLimit: 1000, feedbackEnabled: true },
@@ -106,6 +111,10 @@ list.each do |g|
     email = t.dig("attributes", "email").to_s
     masked = email.sub(/\A(.).*(.@)/, '\\1***\\2')
     puts "    tester #{masked}: #{t.dig("attributes", "state") || "?"} (#{t.dig("attributes", "inviteType") || "?"})"
+  end
+  if !internal && INTERNAL_ONLY
+    puts "  #{name} (external): skipped, internal-only run"
+    next
   end
   if internal && g.dig("attributes", "hasAccessToAllBuilds")
     puts "  #{name} (internal): already gets every build"

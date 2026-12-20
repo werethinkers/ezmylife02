@@ -7,7 +7,9 @@ import { chat, image, parseJson, ModelError, type ChatMessage, type Part } from 
 import { APP_SPECS, COMMON_RULES } from "../_shared/appSpecs.ts";
 import { cacheKey, cachedAnswer, saveAnswer } from "../_shared/answerCache.ts";
 
-const FLASH_DEFAULT = "google/gemini-2.5-flash-lite";
+// Google retired gemini-2.5-flash-lite for this project's keys (404 "no longer available"); 3.5 Flash-Lite is the
+// cheapest model they now serve, the same one /v1/command already uses (LITE in _shared/appSpecs/base.ts).
+const FLASH_DEFAULT = "google/gemini-3.5-flash-lite";
 const ASPECT_RATIOS = new Set(["1:1", "16:9", "9:16", "4:3", "3:4", "3:2", "2:3", "21:9"]);
 // Tool-specific wording for a safety_block (see _shared/llm.ts): the shared `image()` helper only
 // knows it was refused, not what the tool was trying to make, so each image tool that wants its
@@ -134,7 +136,8 @@ Deno.serve(
       const refining = body.action === "refine" && typeof body.previous === "string" && !!body.instruction;
       const model = spec.model ?? FLASH_DEFAULT;
       // Same app, same instructions, same inputs as someone else's earlier run: reuse that answer.
-      const key = refining ? null : await cacheKey(toolId, model, system, userPrompt);
+      // Drafts are private and Regenerate should always request a fresh rewrite.
+      const key = refining || toolId === "rephrase" ? null : await cacheKey(toolId, model, system, userPrompt);
       const userId = ctx.caller.userId;
       if (key) {
         const hit = await cachedAnswer(key, userId);
@@ -152,6 +155,9 @@ Deno.serve(
         maxTokens: spec.maxTokens ?? 8192,
         json: spec.kind === "json",
       });
+      if (toolId === "rephrase" && !text.trim()) {
+        return json({ error: "empty_rewrite", message: "No rewrite returned. Try another style." }, 502);
+      }
       const output = spec.kind === "json" ? parseJson(text) : text;
       if (key) await saveAnswer(key, toolId, output, userId);
       return json({ ok: true, output });
