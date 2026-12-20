@@ -72,6 +72,26 @@ Both ship inside the iOS app (docs/ios-app.md), so they need a new App Store bui
   shows one box at a time with Back and Next; a picture or PDF result shows a preview, how to paste and credits
   left. Design canvas: https://claude.ai/artifact/T7hXVoiCvRyNLtHtRtqfET.
 
+- **Panel redesign (Dec 2026, PR #176).** Black and violet like the website's `.ez-modern` screens (`EzyLook`).
+  - **Apps:** `/pr` shows ranked results with a symbol, one-line purpose and price; your own exact shortcut is
+    always first. A bare `/` shows recent apps. Tapping only opens the app (never runs it) and always opens the
+    app tapped. Website-only tools open a small card with **Copy link** and **Back to results**; the message is
+    left alone.
+  - **Rephrase:** shows exactly what will be rewritten (your selection, or the text before the cursor), and a
+    style tap is the only thing that runs it. The answer scrolls in its own box with **Replace**, **Insert** and
+    **Copy** always in reach, then **Save to Files** and **Regenerate · N credits** (N is what the last rewrite
+    cost). Replace checks the field still matches; **Undo replace** shows only while the text is untouched.
+    Errors say which problem it is: no connection, signed out, not enough credits, or a server problem.
+  - **Forms:** keep their scroll position while you type or choose, and return to the box you just edited.
+    Invoice items show Name, then Qty | Unit, Rate | GST, HSN/SAC | Discount, with the item's total
+    (2 × ₹450 at 5% = ₹945). ProductVision 360 shows angles in equal rows and the real total for All six.
+  - **Designs:** grouped into festivals in season, celebrations and websites. A design opens a form with theme
+    swatches in their real colours, sender, recipient and message, and **Publish link · N credits** (live price).
+    Publishing is separate from **Insert link** / **Copy link**; edits after publishing need a new publish. Back
+    keeps your edits.
+  - **Files:** if an app won't show the Files sheet from a keyboard, the share sheet is tried, and text is
+    copied as a last resort.
+
 ## How it fits together
 
 | Path | What it is |
@@ -106,6 +126,11 @@ existing `POST /v1/apps/{id}/run` at the website's prices, only after a tap or S
    Add the demo account. In App Privacy nothing new is collected beyond what is already declared.
 
 ## Testing on TestFlight
+
+The workflow's **internal_only** option (on by default) gives the build only to App Store Connect team groups:
+outside-tester groups, join links and Beta App Review are skipped. Untick it only when outside testers should get
+the build. A fresh upload now waits for its own build number before sharing.
+
 
 1. Install, sign in, open Menu → `/keyboard` (or https://ezyourlife.com/keyboard in the app) → **Connect**.
 2. Settings → Apps → EZYOURLIFE → Keyboards → turn on EZYOURLIFE and Allow Full Access.

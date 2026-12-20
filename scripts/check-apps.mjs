@@ -145,8 +145,8 @@ const orphanSpecs = Object.keys(d.APP_SPECS).filter((id) => !catalogue.has(id) &
 if (orphanSpecs.length) notes.push(`Server instructions without a catalogue row: ${orphanSpecs.join(", ")}`);
 const sharedScreens = d.catalogue.filter((t) => launchIds.has(t.id) === false && !(t.id in d.APPS) && d.nativeIds.has(t.id)).length;
 
-// AI access goes through supabase/functions/_shared/ai.ts (aiFetch) or _shared/llm.ts (chat/image),
-// so every app gets the Lovable key plus the backup Gemini keys. No function may call the gateway itself.
+// AI access goes through supabase/functions/_shared/ai.ts (aiFetch) or _shared/llm.ts (chat/image), which run
+// on the project's own Gemini keys only. No function may call the Lovable AI gateway.
 {
   const fs = await import("node:fs");
   const path = await import("node:path");
