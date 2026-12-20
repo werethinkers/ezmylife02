@@ -3,6 +3,7 @@ import type { CatalogTool } from "@/hooks/useToolsCatalog";
 import { usePricingMap } from "@/hooks/usePricingMap";
 import { resolveToolMedia } from "@/lib/toolMedia";
 import { giveGetFor } from "@/data/goals";
+import { storeImagesFor } from "@/data/storeImages";
 import { useQuickLook } from "@/components/store/QuickLook";
 import { cn } from "@/lib/utils";
 import { ShowcaseCard } from "./ShowcaseCard";
@@ -19,9 +20,25 @@ export function ToolMedia({ tool, className }: { tool: CatalogTool; className?: 
   const info = giveGetFor(tool.category, { toolTypes: tool.tool_types, id: tool.id });
   const [failed, setFailed] = useState(false);
   const picture = media.previewImageUrl && !failed;
+  const shots = storeImagesFor(tool.id)?.screenshots.slice(0, 3) ?? [];
   return (
     <div className={cn("relative h-full w-full overflow-hidden bg-[#0b0912]", className)}>
-      {picture ? (
+      {picture && shots.length > 0 ? (
+        // The item's own store screenshots, side by side.
+        <div className="absolute inset-0 flex gap-1.5 p-1.5">
+          {shots.map((s, i) => (
+            <img
+              key={s}
+              src={s}
+              alt={i === 0 ? `${tool.name}: what the app looks like` : ""}
+              loading="lazy"
+              decoding="async"
+              onError={() => setFailed(true)}
+              className="h-full min-w-0 flex-1 rounded-lg object-cover object-top"
+            />
+          ))}
+        </div>
+      ) : picture ? (
         <img
           src={media.previewImageUrl!}
           alt={`${tool.name}: what the app looks like`}
@@ -51,6 +68,7 @@ export function ToolCard({ tool, rank, chip, size, className }: { tool: CatalogT
   return (
     <ShowcaseCard
       media={<ToolMedia tool={tool} />}
+      icon={storeImagesFor(tool.id)?.icon ?? tool.icon_url ?? null}
       title={tool.name}
       price={creditsLabel(costOf(tool.id))}
       chip={chip ?? tool.category}

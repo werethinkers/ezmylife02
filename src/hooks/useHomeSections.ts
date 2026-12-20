@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { storeImagesFor } from "@/data/storeImages";
 import { useToolsCatalog, type CatalogTool } from "@/hooks/useToolsCatalog";
 
 export interface HomeTool {
@@ -39,7 +40,7 @@ function toHomeTool(t: CatalogTool): HomeTool {
     description: t.description,
     category: t.category,
     isLive: t.is_live,
-    iconUrl: t.icon_url ?? null,
+    iconUrl: storeImagesFor(t.id)?.icon ?? t.icon_url ?? null,
   };
 }
 

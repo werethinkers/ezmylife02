@@ -375,7 +375,7 @@ const ToolViewer = () => {
                 <ArrowLeft className="h-4 w-4" />
                 <span className="hidden sm:inline">Back</span>
               </Button>
-              <AppIcon toolId={toolId ?? ""} category={toolCategory} name={toolTitle} size="sm" className="hidden h-10 w-10 sm:block" />
+              <AppIcon toolId={toolId ?? ""} category={toolCategory} name={toolTitle} size="sm" className="h-9 w-9 sm:h-10 sm:w-10" />
               <div className="min-w-0">
                 {appHasH1 ? (
                   <p className="truncate font-bold leading-tight">{toolTitle}</p>

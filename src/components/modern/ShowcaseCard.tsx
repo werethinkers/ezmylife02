@@ -1,7 +1,21 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { cn } from "@/lib/utils";
 import { FOCUS_RING } from "./styles";
+
+/** The item's icon: a rounded square (about 22% corner, like the Play Store), or its first letter if there is none or it fails to load. */
+function CardIcon({ src, name }: { src?: string | null; name: string }) {
+  const [failed, setFailed] = useState(false);
+  const box = "h-10 w-10 shrink-0 rounded-[9px] ring-1 ring-white/15 shadow-soft-sm sm:h-12 sm:w-12 sm:rounded-[11px]";
+  if (src && !failed) {
+    return <img src={src} alt="" loading="lazy" decoding="async" onError={() => setFailed(true)} className={cn(box, "bg-white/5 object-cover")} />;
+  }
+  return (
+    <span aria-hidden className={cn(box, "flex items-center justify-center bg-gradient-to-br from-violet-500/40 to-fuchsia-500/20 font-display text-lg font-bold text-white")}>
+      {name.trim()[0]?.toUpperCase() ?? "•"}
+    </span>
+  );
+}
 
 /**
  * The modern catalogue card: the picture on top, and under it a plain bar with the group and price,
@@ -16,6 +30,7 @@ import { FOCUS_RING } from "./styles";
  */
 export function ShowcaseCard({
   media,
+  icon,
   title,
   price,
   chip,
@@ -29,6 +44,8 @@ export function ShowcaseCard({
   className,
 }: {
   media: ReactNode;
+  /** The item's own app icon (rounded square, Play Store style), shown left of the name. */
+  icon?: string | null;
   title: string;
   price?: ReactNode;
   chip?: string;
@@ -70,7 +87,9 @@ export function ShowcaseCard({
         )}
       </div>
       <div className="relative flex shrink-0 items-center justify-between gap-3 border-t border-white/[0.06] px-4 py-3 text-white">
-        <div className="min-w-0">
+        <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
+          <CardIcon src={icon} name={title} />
+          <div className="min-w-0">
           <span className="block truncate text-[10px] font-semibold uppercase tracking-[0.08em] text-violet-300/90">
             {[chip, price].filter(Boolean).map((x, i) => (
               <span key={i}>
@@ -80,6 +99,7 @@ export function ShowcaseCard({
             ))}
           </span>
           <h3 className={cn("mt-0.5 truncate font-display font-semibold leading-snug tracking-[-0.01em]", size === "lg" ? "text-base" : "text-sm")}>{title}</h3>
+          </div>
         </div>
         {split ? (
           <Link to={actionTo!} className={cn(actionClass, "relative z-30 hover:bg-ember hover:text-zinc-950", FOCUS_RING)}>

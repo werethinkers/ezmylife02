@@ -29,7 +29,7 @@ const TAG_MIN_APPS = 3;
 
 // Below md: a single-row snap-scroll strip so cards peek in from the right; at md+ this is the same grid the page used before.
 const CAROUSEL = "flex overflow-x-auto snap-x snap-mandatory gap-3.5 pb-3 scroll-px-4 -mx-4 px-4 no-scrollbar md:grid md:gap-4 md:pb-0 md:mx-0 md:px-0 md:grid-cols-2 lg:grid-cols-4";
-const CAROUSEL_CARD = "min-w-[82%] shrink-0 snap-start sm:min-w-[65%] md:min-w-0 h-[230px] min-h-0 md:h-[260px]";
+const CAROUSEL_CARD = "w-[82%] shrink-0 snap-start sm:w-[65%] md:w-auto md:min-w-0 h-[230px] min-h-0 md:h-[260px]";
 // Single-line horizontal scroll strip for filter/category chips on mobile; wraps normally at md+.
 const FILTER_STRIP = "flex flex-nowrap overflow-x-auto no-scrollbar gap-2 -mx-4 px-4 md:mx-0 md:px-0 md:flex-wrap";
 /** GOALS already ends with "More apps" and GOALS_WITH_MORE adds it again; keep the first so it shows once. */

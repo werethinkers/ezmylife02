@@ -41,7 +41,7 @@ const DASH = ["Clicks", "Buyers", "Refund requests", "Your commission"];
 
 // Below md: a single-row snap-scroll strip so cards peek in from the right; at md+ this is the same grid the page used before.
 const APPS_CAROUSEL = "flex overflow-x-auto snap-x snap-mandatory gap-3.5 pb-3 -mx-4 px-4 scroll-px-4 no-scrollbar md:grid md:gap-5 md:pb-0 md:mx-0 md:px-0 md:grid-cols-2 lg:grid-cols-4";
-const APPS_CARD = "min-w-[82%] shrink-0 snap-start sm:min-w-[65%] md:min-w-0 h-[230px] min-h-0 md:h-[260px]";
+const APPS_CARD = "w-[82%] shrink-0 snap-start sm:w-[65%] md:w-auto md:min-w-0 h-[230px] min-h-0 md:h-[260px]";
 // Shared by "How it works" and "What you get": both are icon + title + paragraph cards in a 4-up grid.
 const TEXT_CARD_CAROUSEL = "flex overflow-x-auto snap-x snap-mandatory items-stretch gap-3.5 pb-3 -mx-4 px-4 scroll-px-4 no-scrollbar md:grid md:gap-4 md:pb-0 md:mx-0 md:px-0 md:grid-cols-2 lg:grid-cols-4";
 // A width (not just a min-width) so the card's text wraps instead of stretching the card to fit it unwrapped.

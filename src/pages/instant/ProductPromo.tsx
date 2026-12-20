@@ -23,6 +23,8 @@ import { MetricsStrip } from "@/components/modern/MetricsStrip";
 import { AboutCard } from "@/components/modern/AboutCard";
 import { BTN_PRIMARY, CARD, CONTAINER, FOCUS_RING } from "@/components/modern/styles";
 import { cn } from "@/lib/utils";
+import { storeImagesFor } from "@/data/storeImages";
+import { StoreScreenshots } from "@/components/store/StoreScreenshots";
 import { EDITORIAL_PROMOS, EditorialPromo } from "./EditorialPromo";
 
 // Below md: a single-row snap-scroll strip so cards peek in from the right; at md+ this is a plain grid.
@@ -128,8 +130,13 @@ export default function ProductPromo({ productIdOverride, pathOverride }: { prod
           <div className={device === "laptop" ? "grid gap-8 p-6 md:p-10" : "grid items-center gap-10 p-6 md:grid-cols-[1.1fr_1fr] md:p-10"}>
             <div className="min-w-0">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="inline-flex items-center whitespace-nowrap rounded-full bg-ember px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-zinc-950">
-                  {isSite ? "Website" : "Card & invite"}
+                <span className="inline-flex items-center gap-3">
+                  {storeImagesFor(product.id)?.icon && (
+                    <img src={storeImagesFor(product.id)!.icon} alt="" className="h-14 w-14 shrink-0 rounded-[13px] shadow-soft-sm ring-1 ring-black/10 md:h-16 md:w-16 md:rounded-[15px]" />
+                  )}
+                  <span className="inline-flex items-center whitespace-nowrap rounded-full bg-ember px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-zinc-950">
+                    {isSite ? "Website" : "Card & invite"}
+                  </span>
                 </span>
                 <div className="flex items-center gap-2">
                   <span className="text-xs font-semibold opacity-60">By EZYOURLIFE</span>
@@ -187,6 +194,7 @@ export default function ProductPromo({ productIdOverride, pathOverride }: { prod
       </section>
 
       <main className={cn(CONTAINER, "grid max-w-5xl gap-14 py-10 pb-28 [&>section]:min-w-0")}>
+        <StoreScreenshots id={product.id} name={product.name} />
         <section aria-labelledby="about-h">
           <AboutCard
             title={`About this ${isSite ? "website" : "card & invite"}`}

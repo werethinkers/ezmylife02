@@ -408,9 +408,9 @@ const Home = () => {
 
   const topCarousel =
     "flex overflow-x-auto snap-x snap-mandatory gap-3.5 pb-3 -mx-4 px-4 scroll-px-4 no-scrollbar md:grid md:gap-4 md:pb-0 md:mx-0 md:px-0 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5";
-  const topCardClass = "min-w-[78%] shrink-0 snap-start sm:min-w-[60%] md:min-w-0 h-[250px] min-h-0 md:h-[280px]";
+  const topCardClass = "w-[78%] shrink-0 snap-start sm:w-[60%] md:w-auto md:min-w-0 h-[250px] min-h-0 md:h-[280px]";
   const moreCarousel = "flex overflow-x-auto snap-x snap-mandatory gap-3.5 pb-3 scroll-px-4 -mx-4 px-4 no-scrollbar md:grid md:gap-4 md:pb-0 md:mx-0 md:px-0 md:grid-cols-2 lg:grid-cols-4";
-  const moreCardClass = "min-w-[78%] shrink-0 snap-start sm:min-w-[60%] md:min-w-0 h-[240px] min-h-0 md:h-[260px]";
+  const moreCardClass = "w-[78%] shrink-0 snap-start sm:w-[60%] md:w-auto md:min-w-0 h-[240px] min-h-0 md:h-[260px]";
 
   const stats = [
     { value: countLabel, label: "Business apps" },

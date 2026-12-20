@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { useToolsCatalog } from "@/hooks/useToolsCatalog";
 import { categoriesOf, inCategory } from "@/data/goals";
+import { storeImagesFor } from "@/data/storeImages";
 import { ToolLandscapeCard } from "./ToolLandscapeCard";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -108,7 +109,7 @@ export const ExploreMoreTools = ({ onPreview }: ExploreMoreToolsProps) => {
               description={t.description}
               category={t.category}
               isLive={t.is_live}
-              iconUrl={t.icon_url ?? null}
+              iconUrl={storeImagesFor(t.id)?.icon ?? t.icon_url ?? null}
               onPreview={
                 onPreview
                   ? () =>

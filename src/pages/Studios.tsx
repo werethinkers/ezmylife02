@@ -9,6 +9,7 @@ import { STUDIO_TABS } from "@/data/studios";
 import { POPULAR_STUDIO_IDS } from "@/data/studioPicks";
 import { cn } from "@/lib/utils";
 import { ModernPage } from "@/components/modern/ModernPage";
+import { storeImagesFor } from "@/data/storeImages";
 import { ToolCard } from "@/components/modern/ToolCard";
 import { ShowcaseCard } from "@/components/modern/ShowcaseCard";
 import { SitesContact } from "@/components/modern/SitesContact";
@@ -27,12 +28,22 @@ const STEPS = [
 
 /** The Sites group: apps for roads, solar plants and construction. Not in the catalogue yet, so it is listed here. */
 const SITES = [
-  { name: "Site Watch", get: "Problems spotted, tasks sent and proof of work", to: "/studios/site-watch", Icon: ScanEye, gradient: "from-emerald-700 to-green-800" },
+  { id: "site-watch", name: "Site Watch", get: "Problems spotted, tasks sent and proof of work", to: "/studios/site-watch", Icon: ScanEye, gradient: "from-emerald-700 to-green-800" },
   { name: "Site Attendance", get: "Who was on site, when, with proof", Icon: HardHat, gradient: "from-blue-600 to-indigo-700" },
   { name: "Material Tracker", get: "Stock counts from photos", Icon: Package, gradient: "from-amber-600 to-orange-700" },
 ];
 
-function SiteMedia({ Icon, get, gradient }: { Icon: typeof ScanEye; get: string; gradient: string }) {
+function SiteMedia({ id, Icon, get, gradient }: { id?: string; Icon: typeof ScanEye; get: string; gradient: string }) {
+  const shots = (id && storeImagesFor(id)?.screenshots.slice(0, 3)) || [];
+  if (shots.length) {
+    return (
+      <div className="flex h-full w-full gap-1.5 bg-[#0b0912] p-1.5">
+        {shots.map((src) => (
+          <img key={src} src={src} alt="" loading="lazy" className="h-full min-w-0 flex-1 rounded-lg object-cover object-top" />
+        ))}
+      </div>
+    );
+  }
   return (
     <div className={cn("flex h-full w-full flex-col bg-gradient-to-br p-4 pt-12 text-white", gradient)}>
       <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/20">
@@ -58,7 +69,8 @@ function SitesSection() {
         {SITES.map((s) => (
           <ShowcaseCard
             key={s.name}
-            media={<SiteMedia Icon={s.Icon} get={s.get} gradient={s.gradient} />}
+            media={<SiteMedia id={"id" in s ? s.id : undefined} Icon={s.Icon} get={s.get} gradient={s.gradient} />}
+            icon={"id" in s ? storeImagesFor(s.id)?.icon ?? null : null}
             title={s.name}
             chip={s.to ? "Live" : "Coming soon"}
             action={s.to ? "Open" : "Soon"}
@@ -266,7 +278,8 @@ const Studios = () => {
                     {siteResults.map((s) => (
                       <ShowcaseCard
                         key={s.name}
-                        media={<SiteMedia Icon={s.Icon} get={s.get} gradient={s.gradient} />}
+                        media={<SiteMedia id={"id" in s ? s.id : undefined} Icon={s.Icon} get={s.get} gradient={s.gradient} />}
+            icon={"id" in s ? storeImagesFor(s.id)?.icon ?? null : null}
                         title={s.name}
                         chip={s.to ? "Live" : "Coming soon"}
                         action={s.to ? "Open" : "Soon"}

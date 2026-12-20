@@ -18,6 +18,7 @@ import { appIntroOf, appKindOf, appStepsOf } from "@/data/appKind";
 import { STUDIO_IDS } from "@/data/studios";
 import { OUTPUT_FORMAT } from "@/data/outputFormat";
 import { formatSummary } from "@/apps/output/choice";
+import { storeImagesFor } from "@/data/storeImages";
 import { AppIcon } from "./AppIcon";
 import { ShareButton } from "@/components/modern/ShareButton";
 import { MetricsStrip } from "@/components/modern/MetricsStrip";
@@ -98,9 +99,9 @@ function QuickLookBody({ toolId, onClose, mobile }: { toolId: string; onClose: (
   });
 
   const slides: Slide[] = useMemo(() => {
-    const urls = [media.previewImageUrl, ...shots.map((s) => s.url)].filter(Boolean) as string[];
+    const urls = [...(storeImagesFor(toolId)?.screenshots ?? []), media.previewImageUrl, ...shots.map((s) => s.url)].filter(Boolean) as string[];
     return Array.from(new Set(urls)).slice(0, 6).map((url) => ({ url }));
-  }, [media.previewImageUrl, shots]);
+  }, [toolId, media.previewImageUrl, shots]);
 
   const personas = PERSONAS.filter((p) => p.toolIds.includes(toolId));
   const Title = mobile ? DrawerTitle : SheetTitle;

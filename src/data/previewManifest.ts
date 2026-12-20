@@ -3,6 +3,8 @@
 // Older pictures in the yellow look stay in that folder but are not listed, so they no longer show.
 // An id listed here shows that picture first; any other app keeps the preview saved for it in the catalogue.
 // Add a file to public/app-previews and one line here to give an app its picture.
+import { storeImagesFor } from "@/data/storeImages";
+
 export const APP_PREVIEW_IDS: ReadonlySet<string> = new Set([
   "90-day-marketing-plan",
   "a-plus-content-builder",
@@ -471,7 +473,8 @@ export const DESIGN_PREVIEW_IDS: ReadonlySet<string> = new Set([
 ]);
 
 export const appPreviewUrl = (id: string): string | null => (APP_PREVIEW_IDS.has(id) ? `/app-previews/${id}.jpg` : null);
-export const designPreviewUrl = (id: string): string | null => (DESIGN_PREVIEW_IDS.has(id) ? `/design-previews/${id}.jpg` : null);
+export const designPreviewUrl = (id: string): string | null =>
+  storeImagesFor(id)?.screenshots[0] ?? (DESIGN_PREVIEW_IDS.has(id) ? `/design-previews/${id}.jpg` : null);
 
 /** Apps that have an original preview first, then the rest, each keeping its order. */
 export const picturesFirst = <T extends { id: string }>(list: T[]): T[] =>

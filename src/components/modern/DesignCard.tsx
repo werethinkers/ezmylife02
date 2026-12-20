@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { cn } from "@/lib/utils";
 import type { DesignLite } from "./designLite";
+import { storeImagesFor } from "@/data/storeImages";
 import { ShowcaseCard } from "./ShowcaseCard";
 import { KIND_GRADIENT, creditsLabel } from "./styles";
 
@@ -50,6 +51,7 @@ export function DesignCard({ d, rank, chip, size = "lg", className }: { d: Desig
   return (
     <ShowcaseCard
       media={<DesignMedia d={d} />}
+      icon={storeImagesFor(d.id)?.icon ?? null}
       title={d.name}
       price={d.credits ? `${creditsLabel(d.credits)}, paid once` : "Free"}
       chip={chip ?? (d.seasonal ? `${d.categoryName} · ${d.seasonal}` : d.categoryName)}

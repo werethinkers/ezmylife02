@@ -20,6 +20,7 @@ import { useIsMobile } from "@/hooks/use-mobile";
 import { useToolPricing } from "@/hooks/useToolPricing";
 import { useToolsCatalog, type CatalogTool } from "@/hooks/useToolsCatalog";
 import { useFavorites, useToggleFavorite } from "@/hooks/useFavorites";
+import { storeImagesFor } from "@/data/storeImages";
 import { resolveToolMedia } from "@/lib/toolMedia";
 import { CREDIT_PACKS } from "@/data/creditPacks";
 import LoginPromptDialog from "@/components/auth/LoginPromptDialog";
@@ -240,7 +241,10 @@ export default function PromoPage() {
   ];
   const used = new Set(ordered.filter(Boolean).map((s) => s!.url));
   const leftovers = gallery.filter((g) => !used.has(g.url));
-  const slides = ordered.map((s) => s ?? leftovers.shift() ?? null).filter(Boolean).slice(0, 4) as GalleryImage[];
+  const storeSlides: GalleryImage[] = (storeImagesFor(toolId ?? "")?.screenshots ?? []).map((url, i) => ({ url, caption: `Screen ${i + 1}` }));
+  const slides = storeSlides.length
+    ? storeSlides
+    : (ordered.map((s) => s ?? leftovers.shift() ?? null).filter(Boolean).slice(0, 4) as GalleryImage[]);
 
   const related = catalog
     .filter((t) => t.is_live && inCategory(t, category) && t.id !== toolId)
@@ -589,7 +593,7 @@ function PreviewGrid({ slides, altBase }: { slides: GalleryImage[]; altBase: str
               <SafePreviewImage
                 src={s.url}
                 alt={s.caption ? `${altBase} — ${s.caption}` : `${altBase} — sample ${i + 1}`}
-                className="absolute inset-0 h-full w-full cursor-zoom-in object-cover transition group-hover:scale-[1.03]"
+                className={cn("absolute inset-0 h-full w-full cursor-zoom-in transition group-hover:scale-[1.03]", s.url.startsWith("/store-images/") ? "object-contain" : "object-cover")}
               />
             </div>
             {s.caption && (
@@ -674,7 +678,7 @@ function HeroCarousel({ slides, altBase }: { slides: GalleryImage[]; altBase: st
                 alt={currentAlt}
                 onClick={() => setZoomed(true)}
                 onError={() => markBroken(current.url)}
-                className="absolute inset-0 h-full w-full cursor-zoom-in object-cover"
+                className={cn("absolute inset-0 h-full w-full cursor-zoom-in", current.url.startsWith("/store-images/") ? "object-contain" : "object-cover")}
                 initial={{ opacity: 0, x: 30 }}
                 animate={{ opacity: 1, x: 0 }}
                 exit={{ opacity: 0, x: -30 }}
