@@ -51,6 +51,12 @@ Calm paper page, hairline borders, soft shadows, one orange accent, and a dark m
 - **Emphasis:** gradient text (orange → amber → rose) is allowed in this look, for one phrase in a hero heading.
 - **Same words rules:** everything under "Words" below still applies: sentence case, real numbers only, true prices.
 
+## 21st.dev pieces (December 2026)
+
+The home page's problem router (the "Tell us the problem" section) is built from 21st.dev
+components adapted to our tokens. The list, with links, is in
+`docs/21st-components.md`; the files are in `src/components/ui/fx/`.
+
 ## Words
 
 Plain words a shop owner understands at first look.
