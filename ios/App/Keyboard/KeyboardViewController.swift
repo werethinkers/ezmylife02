@@ -119,10 +119,14 @@ final class KeyboardViewController: UIInputViewController, UIDocumentPickerDeleg
         /// A failed publish, shown inside the form.
         var error: String? = nil
         var copied = false
+        /// The chosen photo, already shrunk and ready to send ("data:image/jpeg;base64,…"). Optional on every design.
+        var photo: String? = nil
     }
     private var instantCard: InstantCardState?
     /// Designs left with Back keep their edits until the keyboard closes.
     private var instantDrafts: [String: InstantCardState] = [:]
+    /// True while the recent-photos grid is showing in place of the design's form.
+    private var pickingInstantPhoto = false
 
     // MARK: Details card state
 
@@ -332,6 +336,7 @@ final class KeyboardViewController: UIInputViewController, UIDocumentPickerDeleg
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
         EzyShared.reload() // the app or Siri may have saved something new
+        resumePendingPhotoPick()
         updateAutoShift()
         buildKeys(force: true)
         refreshStrip(force: true)
@@ -393,6 +398,7 @@ final class KeyboardViewController: UIInputViewController, UIDocumentPickerDeleg
         state.editingField = nil
         state.submitting = false
         instantCard = state
+        pickingInstantPhoto = false
         refreshStrip(force: true)
         fadeInPanel()
         guard state.price == nil else { return }
@@ -414,6 +420,7 @@ final class KeyboardViewController: UIInputViewController, UIDocumentPickerDeleg
             instantDrafts[ic.card.id] = ic
         }
         instantCard = nil
+        pickingInstantPhoto = false
         if close { closeHub() } else { openHub(.designs) }
     }
 
@@ -485,15 +492,22 @@ final class KeyboardViewController: UIInputViewController, UIDocumentPickerDeleg
         if !ic.sender.isEmpty { content["sender"] = ic.sender }
         if !ic.recipient.isEmpty { content["recipient"] = ic.recipient }
         if !ic.message.isEmpty { content["message"] = ic.message }
+        // Each card family reads its photo from a different field (see src/instant/renderers): a
+        // celebration takes its cover from the first item in "memories", a festival and a website
+        // site both take it from "cover".
+        if let photo = ic.photo {
+            if ic.card.category == "celebration" { content["memories"] = [["photo": photo]] }
+            else { content["cover"] = photo }
+        }
         if ic.card.category != "website" { content["music"] = true }
-        let snapshot = (ic.theme, ic.sender, ic.recipient, ic.message)
+        let snapshot = (ic.theme, ic.sender, ic.recipient, ic.message, ic.photo)
         Task { [weak self] in
             do {
                 let result = try await EzyAPI.publishCard(productId: productId, variantId: snapshot.0, content: content)
                 guard let self, self.instantCard?.card.id == productId else { return }
                 self.instantCard?.submitting = false
                 // Only a link for exactly what is on screen counts.
-                if let now = self.instantCard, (now.theme, now.sender, now.recipient, now.message) == snapshot {
+                if let now = self.instantCard, (now.theme, now.sender, now.recipient, now.message, now.photo) == snapshot {
                     self.instantCard?.generatedLink = result.link
                     self.instantCard?.copied = false
                     UIAccessibility.post(notification: .announcement, argument: "Published. Insert or copy the link.")
@@ -1138,7 +1152,9 @@ final class KeyboardViewController: UIInputViewController, UIDocumentPickerDeleg
         // Instant card customisation form.
         if let ic = instantCard {
             renderInstantCardStrip(ic)
-            if ic.editingField != nil { renderInstantEditor() } else { renderInstantForm(ic) }
+            if pickingInstantPhoto { renderInstantPhotoPicker() }
+            else if ic.editingField != nil { renderInstantEditor() }
+            else { renderInstantForm(ic) }
             return
         }
 
@@ -3017,6 +3033,174 @@ final class KeyboardViewController: UIInputViewController, UIDocumentPickerDeleg
         }
     }
 
+    // MARK: Photo for a design (one photo, kept small for a card or site that people open on the web)
+
+    /// Opens the recent-photos grid in place of the design's form, or falls back to a copied photo
+    /// when Photos access hasn't been granted (asked for in the EZYOURLIFE app, same as other tools).
+    private func choosePhotoForInstantCard() {
+        guard Self.photoAccess else {
+            takeCopiedPhotoForInstantCard()
+            if instantCard?.photo == nil {
+                instantCard?.error = "Tip: open the EZYOURLIFE app once and allow Photos, then pick one right here."
+                refreshStrip(force: true)
+            }
+            return
+        }
+        pickingInstantPhoto = true
+        refreshStrip(force: true)
+    }
+
+    private func closeInstantPhotoPicker() {
+        pickingInstantPhoto = false
+        refreshStrip(force: true)
+    }
+
+    /// Sends the person to the EZYOURLIFE app to pick a photo from Google Photos there (a keyboard
+    /// can't host Google's sign-in and picker the way the website does), then resumes this design
+    /// with that photo once they switch back — see EzyShared.pendingPhotoPick / .pickedPhoto and
+    /// resumePendingPhotoPick(). Needs Full Access, like the app-switch used for other tools.
+    private func openGooglePhotosForInstantCard() {
+        guard let ic = instantCard, let url = URL(string: "ezyourlife://pick-photo?draft=\(ic.card.id)") else { return }
+        EzyShared.pickedPhoto = nil
+        EzyShared.pendingPhotoPick = EzyPendingPhotoPick(
+            cardId: ic.card.id, theme: ic.theme, sender: ic.sender, recipient: ic.recipient, message: ic.message, at: Date()
+        )
+        pickingInstantPhoto = false
+        extensionContext?.open(url, completionHandler: nil)
+    }
+
+    /// Called from viewWillAppear: brings a design's draft back exactly as it was left, with the
+    /// Google Photos photo added, after a round trip to the app started by openGooglePhotosForInstantCard
+    /// — even if this keyboard process was itself reclaimed while the person was away in the app.
+    private func resumePendingPhotoPick() {
+        guard let pending = EzyShared.pendingPhotoPick else { return }
+        guard Date().timeIntervalSince(pending.at) < 600 else { // they likely gave up or moved on
+            EzyShared.pendingPhotoPick = nil
+            EzyShared.pickedPhoto = nil
+            return
+        }
+        guard let picked = EzyShared.pickedPhoto, picked.cardId == pending.cardId else { return } // still over there, or picked for something else
+        defer {
+            EzyShared.pendingPhotoPick = nil
+            EzyShared.pickedPhoto = nil
+        }
+        if instantCard?.card.id == pending.cardId {
+            instantCard?.photo = picked.photo
+            instantCard?.generatedLink = nil
+            instantCard?.error = nil
+        } else if let found = EzyCard.catalog.first(where: { $0.id == pending.cardId }) {
+            if card != nil { closeCard() }
+            var state = InstantCardState(card: found, theme: pending.theme, sender: pending.sender, recipient: pending.recipient, message: pending.message)
+            state.photo = picked.photo
+            instantCard = state
+            pickingInstantPhoto = false
+        }
+    }
+
+    private func takeCopiedPhotoForInstantCard() {
+        let board = UIPasteboard.general
+        let types = ["public.jpeg", "public.png", "public.heic", "public.heif", "public.image"]
+        let raw = types.lazy.compactMap { board.data(forPasteboardType: $0) }.first
+        useInstantPhoto(raw)
+    }
+
+    /// Shrinks the photo to a size that suits a card or website (not full detail) and stores it ready to publish.
+    private func useInstantPhoto(_ raw: Data?) {
+        guard let raw, let link = Self.instantCardPhotoLink(raw) else {
+            instantCard?.error = "No photo copied. In Photos, tap Share › Copy, then come back and tap Photo again."
+            refreshStrip(force: true)
+            return
+        }
+        instantCard?.photo = link
+        instantCard?.generatedLink = nil
+        instantCard?.error = nil
+        refreshStrip(force: true)
+    }
+
+    private func pickInstantAsset(_ asset: PHAsset) {
+        busy = "Getting your photo…"
+        afterTyping()
+        let options = PHImageRequestOptions()
+        options.isNetworkAccessAllowed = true
+        options.deliveryMode = .highQualityFormat
+        PHImageManager.default().requestImageDataAndOrientation(for: asset, options: options) { [weak self] data, _, _, _ in
+            DispatchQueue.main.async {
+                guard let self else { return }
+                self.busy = nil
+                self.pickingInstantPhoto = false
+                self.useInstantPhoto(data)
+            }
+        }
+    }
+
+    /// The same recent-photos grid as a device app's photo box, kept to one photo, writing into
+    /// the open design instead of a form field.
+    private func renderInstantPhotoPicker() {
+        let list = hubBody()
+        let back = pill("‹ Back") { [weak self] in self?.closeInstantPhotoPicker() }
+        let pasted = pill("📋 Use copied photo") { [weak self] in
+            self?.pickingInstantPhoto = false
+            self?.takeCopiedPhotoForInstantCard()
+        }
+        list.addArrangedSubview(actionRow([back, pasted]))
+        if hasFullAccess {
+            let google = pill("🖼️ From Google Photos") { [weak self] in self?.openGooglePhotosForInstantCard() }
+            list.addArrangedSubview(actionRow([google]))
+            list.addArrangedSubview(note("Switches to the EZYOURLIFE app to pick, then come back here — your design stays just as you left it."))
+        }
+
+        let options = PHFetchOptions()
+        options.sortDescriptors = [NSSortDescriptor(key: "creationDate", ascending: false)]
+        options.fetchLimit = 60
+        options.predicate = NSPredicate(format: "mediaType == %d", PHAssetMediaType.image.rawValue)
+        let assets = PHAsset.fetchAssets(with: options)
+        if assets.count == 0 {
+            list.addArrangedSubview(note("No photos to show. Use a copied photo instead."))
+            return
+        }
+
+        let grid = UIStackView()
+        grid.axis = .vertical
+        grid.spacing = 3
+        let perRow = 4
+        let side: CGFloat = 200
+        let thumbOptions = PHImageRequestOptions()
+        thumbOptions.deliveryMode = .opportunistic
+        thumbOptions.resizeMode = .fast
+        thumbOptions.isNetworkAccessAllowed = true
+        var row: UIStackView?
+        for i in 0..<assets.count {
+            if i % perRow == 0 {
+                let r = UIStackView()
+                r.axis = .horizontal
+                r.spacing = 3
+                r.distribution = .fillEqually
+                grid.addArrangedSubview(r)
+                row = r
+            }
+            let asset = assets.object(at: i)
+            let cell = ChipButton(type: .custom)
+            cell.imageView?.contentMode = .scaleAspectFill
+            cell.contentHorizontalAlignment = .fill
+            cell.contentVerticalAlignment = .fill
+            cell.clipsToBounds = true
+            cell.layer.cornerRadius = 4
+            cell.backgroundColor = EzyLook.raised
+            cell.heightAnchor.constraint(equalTo: cell.widthAnchor).isActive = true
+            PHImageManager.default().requestImage(for: asset, targetSize: CGSize(width: side, height: side), contentMode: .aspectFill, options: thumbOptions) { [weak cell] image, _ in
+                guard let image else { return }
+                DispatchQueue.main.async { cell?.setImage(image, for: .normal) }
+            }
+            cell.handler = { [weak self] in self?.pickInstantAsset(asset) }
+            cell.addTarget(cell, action: #selector(ChipButton.tapped), for: .touchUpInside)
+            row?.addArrangedSubview(cell)
+        }
+        if let row, assets.count % perRow != 0 {
+            for _ in 0..<(perRow - assets.count % perRow) { row.addArrangedSubview(UIView()) }
+        }
+        list.addArrangedSubview(grid)
+    }
+
     private static func pastedPreview() -> UIImage? {
         let board = UIPasteboard.general
         guard let data = ["public.png", "public.jpeg", "public.image"].lazy.compactMap({ board.data(forPasteboardType: $0) }).first,
@@ -3029,7 +3213,7 @@ final class KeyboardViewController: UIInputViewController, UIDocumentPickerDeleg
         return CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary).map { UIImage(cgImage: $0) }
     }
 
-    private static func smallJPEGLink(_ raw: Data, maxSide: Int) -> String? {
+    private static func smallJPEGLink(_ raw: Data, maxSide: Int, quality: CGFloat = 0.85) -> String? {
         guard let source = CGImageSourceCreateWithData(raw as CFData, nil) else { return nil }
         let options: [CFString: Any] = [
             kCGImageSourceCreateThumbnailFromImageAlways: true,
@@ -3037,8 +3221,19 @@ final class KeyboardViewController: UIInputViewController, UIDocumentPickerDeleg
             kCGImageSourceThumbnailMaxPixelSize: maxSide,
         ]
         guard let cg = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary),
-              let data = UIImage(cgImage: cg).jpegData(compressionQuality: 0.85) else { return nil }
+              let data = UIImage(cgImage: cg).jpegData(compressionQuality: quality) else { return nil }
         return "data:image/jpeg;base64," + data.base64EncodedString()
+    }
+
+    /// A card/site's whole saved page is capped server-side at 400,000 bytes (text fields plus this
+    /// photo), so this shrinks progressively until the data URI safely fits, rather than risking a
+    /// publish that is rejected only after the person has already chosen and waited for a photo.
+    private static func instantCardPhotoLink(_ raw: Data) -> String? {
+        let budget = 300_000 // leaves headroom under the 400,000-byte column limit for the rest of the content
+        for (side, quality) in [(900, 0.7), (700, 0.65), (520, 0.6), (360, 0.55)] as [(Int, CGFloat)] {
+            if let link = smallJPEGLink(raw, maxSide: side, quality: quality), link.utf8.count <= budget { return link }
+        }
+        return nil
     }
 
     // MARK: Coaching sessions in the keyboard
@@ -4116,6 +4311,21 @@ final class KeyboardViewController: UIInputViewController, UIDocumentPickerDeleg
                 self?.editInstantField(field)
             }
             list.addArrangedSubview(row)
+        }
+        let photoDetail = ic.photo == nil ? "Optional · tap to add" : "Added · tap to change"
+        let photoRow = itemRow(symbol: "photo", color: EzyLook.raised, name: "Photo",
+                          detail: photoDetail, price: ic.submitting ? "" : "›") { [weak self] in
+            guard self?.instantCard?.submitting == false else { return }
+            self?.choosePhotoForInstantCard()
+        }
+        list.addArrangedSubview(photoRow)
+        if ic.photo != nil, !ic.submitting {
+            let remove = pill("Remove photo") { [weak self] in
+                self?.instantCard?.photo = nil
+                self?.instantCard?.generatedLink = nil
+                self?.refreshStrip(force: true)
+            }
+            list.addArrangedSubview(remove)
         }
         if let error = ic.error {
             let e = note(error)

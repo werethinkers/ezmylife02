@@ -17,6 +17,7 @@ export const featureRoutes: FeatureRoute[] = [
   { path: "/studios/furniture-sheets", page: lazy(() => import("./pages/FurnitureSheets")) },
   { path: "/influencer", page: lazy(() => import("./pages/influencers/InfluencerPortal")) },
   { path: "/keyboard", page: lazy(() => import("./pages/KeyboardSetup")) },
+  { path: "/keyboard/pick-photo", page: lazy(() => import("./pages/KeyboardPickPhoto")), signedIn: true },
   { path: "/developers/keys", page: lazy(() => import("./pages/developer/ApiKeys")), signedIn: true },
   { path: "/developer", page: lazy(() => import("./pages/developer/DeveloperHome")), signedIn: true },
   { path: "/developer/apps/:appId", page: lazy(() => import("./pages/developer/DeveloperAppEditor")), signedIn: true },

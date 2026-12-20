@@ -12,5 +12,6 @@ Disallow: /bulk/
 Disallow: /credits/history
 Disallow: /credits/success
 Disallow: /create/done/
+Disallow: /keyboard/pick-photo
 
 Sitemap: https://ezyourlife.com/sitemap.xml

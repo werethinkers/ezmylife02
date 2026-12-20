@@ -12,6 +12,8 @@ interface EzyKeyboardPlugin {
   connect(options: { key: string }): Promise<{ connected: boolean; shortcuts: number }>;
   disconnect(): Promise<{ connected: boolean }>;
   openSettings(): Promise<void>;
+  /** Hands a Google-Photos pick (see /keyboard/pick-photo) back to the keyboard, for the design it left to pick it. */
+  savePickedPhoto(options: { draft: string; photo: string }): Promise<void>;
 }
 
 const EzyKeyboard = registerPlugin<EzyKeyboardPlugin>("EzyKeyboard");
@@ -30,3 +32,6 @@ export async function keyboardStatus(): Promise<{ available: boolean; connected:
 export const connectKeyboard = (key: string) => EzyKeyboard.connect({ key });
 export const disconnectKeyboard = () => EzyKeyboard.disconnect();
 export const openAppSettings = () => EzyKeyboard.openSettings();
+
+/** Only works inside the iOS app; called from /keyboard/pick-photo once a Google Photos photo is ready. */
+export const savePickedPhotoForKeyboard = (draft: string, photo: string) => EzyKeyboard.savePickedPhoto({ draft, photo });
