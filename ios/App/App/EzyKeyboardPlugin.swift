@@ -15,6 +15,7 @@ public class EzyKeyboardPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "connect", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "disconnect", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "openSettings", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "savePickedPhoto", returnType: CAPPluginReturnPromise),
     ]
 
     /// Whether the keyboard is connected to the person's account. (iOS gives apps no way to see
@@ -50,6 +51,19 @@ public class EzyKeyboardPlugin: CAPPlugin, CAPBridgedPlugin {
     @objc func disconnect(_ call: CAPPluginCall) {
         EzyShared.disconnect()
         call.resolve(["connected": false])
+    }
+
+    /// /keyboard/pick-photo calls this once the person has chosen a photo from Google Photos there
+    /// (opened by the keyboard's "From Google Photos" button — ios/App/Keyboard/KeyboardViewController.swift,
+    /// EzyKeyboardPhotoPick.handle in SceneDelegate.swift). Dropped in the shared App Group so the keyboard
+    /// can pick it up for the design it was left open on, the next time it's shown.
+    @objc func savePickedPhoto(_ call: CAPPluginCall) {
+        guard let draft = call.getString("draft"), let photo = call.getString("photo"), photo.hasPrefix("data:image/") else {
+            call.reject("Missing draft or photo")
+            return
+        }
+        EzyShared.pickedPhoto = EzyPickedPhoto(cardId: draft, photo: photo, at: Date())
+        call.resolve()
     }
 
     /// Opens this app's page in Settings, where Keyboards and "Allow Full Access" are switched on.

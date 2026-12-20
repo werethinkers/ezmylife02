@@ -42,6 +42,23 @@ enum EzyShared {
         static let shortcutsAt = "ezy.shortcutsAt"
         static let lastResult = "ezy.lastResult"
         static let recentApps = "ezy.recentApps"
+        static let pendingPhotoPick = "ezy.pendingPhotoPick"
+        static let pickedPhoto = "ezy.pickedPhoto"
+    }
+
+    /// Left for the app (openGooglePhotosForInstantCard, in the keyboard) right before switching to it
+    /// to pick a Google Photos photo for a design, so the design's draft can be rebuilt exactly as it
+    /// was if the keyboard extension itself gets reclaimed while the person is away in the app.
+    static var pendingPhotoPick: EzyPendingPhotoPick? {
+        get { store.data(forKey: Key.pendingPhotoPick).flatMap { try? JSONDecoder().decode(EzyPendingPhotoPick.self, from: $0) } }
+        set { store.set(try? JSONEncoder().encode(newValue), forKey: Key.pendingPhotoPick) }
+    }
+
+    /// Left by the app (the /keyboard/pick-photo page, via EzyKeyboardPlugin.savePickedPhoto) once the
+    /// person has chosen a photo from Google Photos there. The keyboard consumes this and clears it.
+    static var pickedPhoto: EzyPickedPhoto? {
+        get { store.data(forKey: Key.pickedPhoto).flatMap { try? JSONDecoder().decode(EzyPickedPhoto.self, from: $0) } }
+        set { store.set(try? JSONEncoder().encode(newValue), forKey: Key.pickedPhoto) }
     }
 
     static var apiKey: String? {
@@ -202,6 +219,26 @@ struct EzyResult: Codable {
     var charged: Int? = nil
 
     var isFresh: Bool { Date().timeIntervalSince(at) < 15 * 60 }
+}
+
+/// The design draft the keyboard was editing when the person left for the app to pick a Google
+/// Photos photo (see EzyShared.pendingPhotoPick). EzyCard itself isn't Codable, so only the few
+/// fields needed to look the card back up and restore the form are kept.
+struct EzyPendingPhotoPick: Codable {
+    var cardId: String
+    var theme: String
+    var sender: String
+    var recipient: String
+    var message: String
+    var at: Date
+}
+
+/// A photo the person picked in the app (from Google Photos), waiting for the keyboard to collect it.
+struct EzyPickedPhoto: Codable {
+    var cardId: String
+    /// Already a "data:image/jpeg;base64,…" string, shrunk to fit a page (see keyboard-photo in api/index.ts).
+    var photo: String
+    var at: Date
 }
 
 // MARK: - Pre-made cards and business websites

@@ -95,6 +95,15 @@ Both ship inside the iOS app (docs/ios-app.md), so they need a new App Store bui
     shrinking further if needed, so it always fits the page's 400,000-byte storage limit alongside the text.
     It publishes into the field each family actually renders: a celebration's first memory photo, or a festival's
     or website's cover photo (`src/instant/renderers`). Nothing is uploaded until **Publish link** is tapped.
+  - **Photo from Google Photos (Dec 2026):** a keyboard extension can't host Google's sign-in and picker window
+    itself, so **🖼️ From Google Photos** (shown only with Full Access) hands off to the app instead of opening
+    it in place. The keyboard saves the design's draft (`EzyShared.pendingPhotoPick`) and opens
+    `ezyourlife://pick-photo?draft=<id>` (`EzyKeyboardPhotoPick` in `SceneDelegate.swift`), which loads
+    `/keyboard/pick-photo` — a bare page hosting the same `GooglePhotosButton` as the rest of the site. The
+    chosen photo is shrunk client-side to the same budget as the device-photo path, then handed back through
+    `EzyKeyboardPlugin.savePickedPhoto` into `EzyShared.pickedPhoto`. The keyboard collects it in `viewWillAppear`
+    (`resumePendingPhotoPick`) and rebuilds the draft from the saved snapshot if the extension itself was
+    reclaimed while the person was away — so the design resumes exactly as left, photo included.
   - **Files:** if an app won't show the Files sheet from a keyboard, the share sheet is tried, and text is
     copied as a last resort.
 

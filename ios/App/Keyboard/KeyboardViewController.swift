@@ -336,6 +336,7 @@ final class KeyboardViewController: UIInputViewController, UIDocumentPickerDeleg
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
         EzyShared.reload() // the app or Siri may have saved something new
+        resumePendingPhotoPick()
         updateAutoShift()
         buildKeys(force: true)
         refreshStrip(force: true)
@@ -3054,6 +3055,48 @@ final class KeyboardViewController: UIInputViewController, UIDocumentPickerDeleg
         refreshStrip(force: true)
     }
 
+    /// Sends the person to the EZYOURLIFE app to pick a photo from Google Photos there (a keyboard
+    /// can't host Google's sign-in and picker the way the website does), then resumes this design
+    /// with that photo once they switch back — see EzyShared.pendingPhotoPick / .pickedPhoto and
+    /// resumePendingPhotoPick(). Needs Full Access, like the app-switch used for other tools.
+    private func openGooglePhotosForInstantCard() {
+        guard let ic = instantCard, let url = URL(string: "ezyourlife://pick-photo?draft=\(ic.card.id)") else { return }
+        EzyShared.pickedPhoto = nil
+        EzyShared.pendingPhotoPick = EzyPendingPhotoPick(
+            cardId: ic.card.id, theme: ic.theme, sender: ic.sender, recipient: ic.recipient, message: ic.message, at: Date()
+        )
+        pickingInstantPhoto = false
+        extensionContext?.open(url, completionHandler: nil)
+    }
+
+    /// Called from viewWillAppear: brings a design's draft back exactly as it was left, with the
+    /// Google Photos photo added, after a round trip to the app started by openGooglePhotosForInstantCard
+    /// — even if this keyboard process was itself reclaimed while the person was away in the app.
+    private func resumePendingPhotoPick() {
+        guard let pending = EzyShared.pendingPhotoPick else { return }
+        guard Date().timeIntervalSince(pending.at) < 600 else { // they likely gave up or moved on
+            EzyShared.pendingPhotoPick = nil
+            EzyShared.pickedPhoto = nil
+            return
+        }
+        guard let picked = EzyShared.pickedPhoto, picked.cardId == pending.cardId else { return } // still over there, or picked for something else
+        defer {
+            EzyShared.pendingPhotoPick = nil
+            EzyShared.pickedPhoto = nil
+        }
+        if instantCard?.card.id == pending.cardId {
+            instantCard?.photo = picked.photo
+            instantCard?.generatedLink = nil
+            instantCard?.error = nil
+        } else if let found = EzyCard.catalog.first(where: { $0.id == pending.cardId }) {
+            if card != nil { closeCard() }
+            var state = InstantCardState(card: found, theme: pending.theme, sender: pending.sender, recipient: pending.recipient, message: pending.message)
+            state.photo = picked.photo
+            instantCard = state
+            pickingInstantPhoto = false
+        }
+    }
+
     private func takeCopiedPhotoForInstantCard() {
         let board = UIPasteboard.general
         let types = ["public.jpeg", "public.png", "public.heic", "public.heif", "public.image"]
@@ -3100,6 +3143,11 @@ final class KeyboardViewController: UIInputViewController, UIDocumentPickerDeleg
             self?.takeCopiedPhotoForInstantCard()
         }
         list.addArrangedSubview(actionRow([back, pasted]))
+        if hasFullAccess {
+            let google = pill("🖼️ From Google Photos") { [weak self] in self?.openGooglePhotosForInstantCard() }
+            list.addArrangedSubview(actionRow([google]))
+            list.addArrangedSubview(note("Switches to the EZYOURLIFE app to pick, then come back here — your design stays just as you left it."))
+        }
 
         let options = PHFetchOptions()
         options.sortDescriptors = [NSSortDescriptor(key: "creationDate", ascending: false)]
