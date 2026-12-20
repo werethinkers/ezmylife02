@@ -263,7 +263,7 @@ extension EzyShared {
         let all = EzyCard.catalog
         let inSeason = all.filter { $0.isInSeason && !$0.months.isEmpty }
         let always   = all.filter { $0.months.isEmpty }
-        return Array((inSeason + always).prefix(10))
+        return inSeason + always
     }
 }
 
@@ -375,12 +375,15 @@ enum EzyError: LocalizedError {
     case notConnected
     case server(String)
     case network
+    /// The wallet can't pay for this run (HTTP 402). Nothing was charged.
+    case noCredits(String)
 
     var errorDescription: String? {
         switch self {
-        case .notConnected: return "Open the EZYOURLIFE app and connect the keyboard first."
+        case .notConnected: return "Signed out. Open the EZYOURLIFE app › Keyboard and voice › Connect."
         case .server(let message): return message
-        case .network: return "No internet connection."
+        case .network: return "No connection. Check your internet, and that Allow Full Access is on for EZYOURLIFE."
+        case .noCredits(let message): return message + " Add credits in the EZYOURLIFE app. Nothing was charged."
         }
     }
 }
@@ -408,6 +411,13 @@ enum EzyAPI {
         let json = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] ?? [:]
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
         if status == 401 { throw EzyError.notConnected }
+        if status == 402 || (json["error"] as? String) == "insufficient_credits" {
+            throw EzyError.noCredits((json["message"] as? String) ?? "Not enough credits.")
+        }
+        // A proxy or gateway page (HTML) is never an answer: say so instead of showing raw markup.
+        if json.isEmpty, status >= 400 || data.first == UInt8(ascii: "<") {
+            throw EzyError.server("The server didn’t answer properly (\(status)). Try again in a moment.")
+        }
         if status >= 400 || (json["ok"] as? Bool) == false {
             throw EzyError.server((json["message"] as? String) ?? "Something went wrong (\(status)).")
         }
@@ -447,7 +457,10 @@ enum EzyAPI {
         var body: [String: Any] = ["text": text]
         if let appId { body["app_id"] = appId }
         let json = try await request("/command", method: "POST", body: body)
-        return decode(EzyPlan.self, json) ?? EzyPlan(app: nil, message: "No app matched.", fields: nil, fromProfile: nil)
+        guard let plan = decode(EzyPlan.self, json) else {
+            throw EzyError.server("Could not read this app’s form. Try again.")
+        }
+        return plan
     }
 
     /// Charges a photo tool that ran on the phone, at its website price.
@@ -466,6 +479,18 @@ enum EzyAPI {
         return (link, slug)
     }
 
+    /// The live price of a card or website design, in credits (GET /v1/cards, free). Nil when unknown.
+    /// The search matches names, not ids, so look the design up by its name first, then in the full list.
+    static func cardPrice(_ productId: String, name: String) async -> Int? {
+        let q = name.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? name
+        for path in ["/cards?q=\(q)", "/cards"] {
+            guard let json = try? await request(path, auth: false),
+                  let rows = json["cards"] as? [[String: Any]] else { continue }
+            if let row = rows.first(where: { ($0["id"] as? String) == productId }) { return row["price_credits"] as? Int }
+        }
+        return nil
+    }
+
     /// The wallet balance, saved for the keyboard's balance pill.
     @discardableResult
     static func refreshBalance() async -> Int? {
@@ -480,12 +505,26 @@ enum EzyAPI {
         var body: [String: Any] = [:]
         if let inputs = plan.inputs, !inputs.isEmpty { body["inputs"] = inputs }
         if let prompt = plan.prompt, !prompt.isEmpty { body["prompt"] = prompt }
+        // Older API deployments expect a top-level prompt, even though the schema
+        // exposes a field called "prompt". Prefer the user's edited field.
+        if app.id == "promptmaster-ai", let prompt = plan.inputs?["prompt"] {
+            body["prompt"] = prompt
+        }
         let id = app.id.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? app.id
         let json = try await request("/apps/\(id)/run", method: "POST", body: body)
         EzyShared.remember(app)
         if let b = json["balance"] as? Int { EzyShared.balance = b }
         let spent = json["credits_charged"] as? Int
         var image: String? = json["image"] as? String
+        // Both tools return text, even when that text consists only of a URL.
+        // A missing answer must never become a link to the app in the user's draft.
+        if app.id == "rephrase" || app.id == "promptmaster-ai" {
+            let output = json["output"] ?? json["text"]
+            let answer = app.id == "promptmaster-ai" ? EzyText.prompts(output) : (output as? String ?? "")
+            let trimmed = answer.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !trimmed.isEmpty else { throw EzyError.server("No text returned. Try again.") }
+            return EzyResult(title: app.name, text: trimmed, imageURL: nil, at: Date(), charged: spent)
+        }
         var text = EzyText.flatten(json["output"])
         if image == nil, let s = json["output"] as? String, s.hasPrefix("data:image") || (s.hasPrefix("http") && !s.contains(" ")) {
             image = s
@@ -525,6 +564,30 @@ enum EzyAPI {
 // MARK: - Turning app output into plain text
 
 enum EzyText {
+    /// Magic Write returns a JSON string containing titled variations. Some
+    /// providers wrap the list in an object or in a Markdown code fence.
+    static func prompts(_ value: Any?) -> String {
+        var object = value
+        if let raw = value as? String {
+            var text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+            if text.hasPrefix("```") {
+                text = text.components(separatedBy: .newlines).filter { !$0.hasPrefix("```") }.joined(separator: "\n")
+            }
+            guard text.first == "[" || text.first == "{" else { return text }
+            object = try? JSONSerialization.jsonObject(with: Data(text.utf8))
+        }
+        if let dict = object as? [String: Any] {
+            object = dict.values.compactMap { $0 as? [[String: Any]] }.first ?? [dict]
+        }
+        guard let entries = object as? [[String: Any]] else { return "" }
+        return entries.compactMap { row -> String? in
+            guard let prompt = (row["prompt"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines),
+                  !prompt.isEmpty else { return nil }
+            guard let title = row["title"] as? String, !title.isEmpty else { return prompt }
+            return title + "\n" + prompt
+        }.joined(separator: "\n\n")
+    }
+
     /// Apps answer with text, or with JSON documents (title, sections, rows). The keyboard types plain text.
     static func flatten(_ value: Any?) -> String {
         var lines: [String] = []
@@ -647,8 +710,9 @@ enum EzyClipboard {
     static func saveToFiles(_ data: Data, name: String) -> URL? {
         let clean = name.components(separatedBy: CharacterSet(charactersIn: "/\\:?*\"<>|")).joined()
         let stamp = DateFormatter()
-        stamp.dateFormat = "yyyy-MM-dd HHmm"
-        let file = (clean.isEmpty ? "EZYOURLIFE" : clean) + " " + stamp.string(from: Date()) + ".pdf"
+        stamp.dateFormat = "yyyy-MM-dd HHmmss"
+        let stem = clean.isEmpty ? "EZYOURLIFE" : String(clean.prefix(48))
+        let file = "\(stem) \(stamp.string(from: Date()))-\(UUID().uuidString.prefix(8)).pdf"
         let fm = FileManager.default
         let inApp = Bundle.main.bundleURL.pathExtension == "app"
         let base: URL?
@@ -672,8 +736,10 @@ enum EzyClipboard {
               let docs = fm.urls(for: .documentDirectory, in: .userDomainMask).first,
               let files = try? fm.contentsOfDirectory(at: group, includingPropertiesForKeys: nil) else { return }
         for file in files where file.pathExtension.lowercased() == "pdf" {
-            let target = docs.appendingPathComponent(file.lastPathComponent)
-            if fm.fileExists(atPath: target.path) { try? fm.removeItem(at: file); continue }
+            var target = docs.appendingPathComponent(file.lastPathComponent)
+            if fm.fileExists(atPath: target.path) {
+                target = docs.appendingPathComponent("EZYOURLIFE-\(UUID().uuidString).pdf")
+            }
             try? fm.moveItem(at: file, to: target)
         }
     }
@@ -696,12 +762,17 @@ enum EzyClipboard {
     }
 
     static func loadImage(_ link: String) async -> UIImage? {
+        guard let bytes = await imageBytes(link) else { return nil }
+        return UIImage(data: bytes)
+    }
+
+    static func imageBytes(_ link: String) async -> Data? {
         if link.hasPrefix("data:"), let comma = link.firstIndex(of: ",") {
             let b64 = String(link[link.index(after: comma)...])
-            return Data(base64Encoded: b64).flatMap(UIImage.init(data:))
+            return Data(base64Encoded: b64)
         }
         guard let url = URL(string: link), let pair = try? await URLSession.shared.data(from: url) else { return nil }
-        return UIImage(data: pair.0)
+        return pair.0
     }
 }
 #endif
