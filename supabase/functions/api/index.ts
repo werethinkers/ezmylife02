@@ -568,11 +568,16 @@ async function publishCard(who: Who, body: Record<string, unknown>): Promise<Res
 
   const variantId = str(body.variant_id, 100)?.trim() ?? productId;
 
+  // A photo comes in as a "data:image/…;base64,…" string, much longer than any text field. The
+  // whole saved page is capped at 400,000 bytes (ip_pages' pg_column_size check), so give an image
+  // key enough room for a well-shrunk photo while leaving the rest of that budget to the other fields.
+  const IMAGE_KEYS = new Set(["photo", "cover", "logo"]);
   const rawContent = typeof body.content === "object" && body.content ? body.content as Record<string, unknown> : {};
   const content: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(rawContent)) {
     const key = String(k).slice(0, 60);
-    if (typeof v === "string") content[key] = v.slice(0, 10_000);
+    const isImage = IMAGE_KEYS.has(key);
+    if (typeof v === "string") content[key] = isImage && v.startsWith("data:image/") ? v.slice(0, 350_000) : v.slice(0, 10_000);
     else if (typeof v === "number" || typeof v === "boolean") content[key] = v;
     else if (Array.isArray(v)) content[key] = (v as unknown[]).slice(0, 50).map((item) => (typeof item === "string" ? item.slice(0, 2000) : item));
   }
