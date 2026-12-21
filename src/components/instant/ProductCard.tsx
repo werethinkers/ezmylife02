@@ -11,8 +11,8 @@ import { GiveGetStrip } from "@/components/store/GiveGetStrip";
 
 /**
  * One ready-made design (a website or a card) in the Setapp style: glyph and name, what it is,
- * the price paid once and one clear action, with a phone picture of the real design peeking
- * up from the bottom edge. A design with no picture yet shows its own colours there instead.
+ * the price paid once and one clear action, with a 16:9 thumbnail of the real design on top.
+ * A design with no picture yet shows its own colours in a phone shape instead.
  */
 export function ProductCard({ l, className }: { l: Listed; className?: string }) {
   const p = l.product;
@@ -31,12 +31,15 @@ export function ProductCard({ l, className }: { l: Listed; className?: string })
       style={{ background: `color-mix(in srgb, ${colour} 38%, hsl(var(--card)))` }}
     >
       <Link to={`/make/${p.id}`} tabIndex={-1} aria-hidden className="block">
+        {shot ? (
+          // The 16:9 thumbnail of the design: the website in a browser with its phone view, or the card face.
+          <div className="aspect-video overflow-hidden border-b-2 border-ink bg-[#0D0D12]">
+            <img src={shot} alt="" loading="lazy" className="h-full w-full object-cover transition-transform duration-300 ease-out group-hover:scale-[1.03]" />
+          </div>
+        ) : (
         <div className="flex aspect-[4/3] items-end justify-center overflow-hidden border-b-2 border-ink px-5 pt-4" style={{ background: `color-mix(in srgb, ${colour} 62%, hsl(var(--card)))` }}>
           <div className="relative aspect-[420/520] w-[52%] overflow-hidden rounded-t-3xl border-2 border-b-0 border-ink bg-card shadow-block-sm transition-transform duration-300 ease-out group-hover:-translate-y-2.5 group-hover:-rotate-1">
-            {shot ? (
-              <img src={shot} alt="" loading="lazy" className="h-full w-full object-cover object-top" />
-            ) : (
-              // No picture yet: draw the top of the page from the design's own sample, colours and fonts.
+            {/* No picture yet: draw the top of the page from the design's own sample, colours and fonts. */}
               <div className="flex h-full flex-col text-left" style={{ background: t.c.bg, color: t.c.tx, fontFamily: t.f.b }}>
                 <div className="flex items-center gap-1.5 px-2.5 py-2" style={{ borderBottom: `1px solid ${t.c.line}` }}>
                   <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-[4px] text-[8px] font-bold" style={{ background: t.c.tx, color: t.c.bg }}>{sampleTitle[0]}</span>
@@ -50,9 +53,9 @@ export function ProductCard({ l, className }: { l: Listed; className?: string })
                   <span className="rounded-md px-1.5 py-1.5 text-center text-[8px] font-bold" style={{ background: "#25D366", color: "#0b2e17" }}>WhatsApp us</span>
                 </div>
               </div>
-            )}
           </div>
         </div>
+        )}
       </Link>
       <Link to={`/make/${p.id}`} className="flex flex-1 flex-col gap-2.5 px-4 pt-3.5 outline-none" aria-label={`${p.name}: see the design`}>
         <div className="flex items-center gap-2">

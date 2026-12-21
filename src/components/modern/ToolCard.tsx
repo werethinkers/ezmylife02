@@ -4,23 +4,25 @@ import { usePricingMap } from "@/hooks/usePricingMap";
 import { resolveToolMedia } from "@/lib/toolMedia";
 import { giveGetFor } from "@/data/goals";
 import { storeImagesFor } from "@/data/storeImages";
+import { appPreviewUrl } from "@/data/previewManifest";
 import { useQuickLook } from "@/components/store/QuickLook";
 import { cn } from "@/lib/utils";
 import { ShowcaseCard } from "./ShowcaseCard";
 import { creditsLabel, toolGradient } from "./styles";
 
 /**
- * What fills an app card. With a picture: the whole 16:9 picture sits at the top of the card, never
- * cropped, so its headline and both phones stay readable; the card's own dark fade carries the name
- * below it. Without one (or if it fails to load): the app's name set large on the dark card, with a
- * line on what it does, in the same layout the pictures use.
+ * What fills an app card. With a 16:9 thumbnail (public/app-previews/<id>.webp): that one picture,
+ * showing the app's own screen or result large and readable. Without one: the item's store screenshots
+ * side by side, or another preview picture. Without any (or if it fails to load): the app's name set
+ * large on the dark card, with a line on what it does.
  */
 export function ToolMedia({ tool, className }: { tool: CatalogTool; className?: string }) {
   const media = useMemo(() => resolveToolMedia(tool.id, tool.category, tool), [tool]);
   const info = giveGetFor(tool.category, { toolTypes: tool.tool_types, id: tool.id });
   const [failed, setFailed] = useState(false);
   const picture = media.previewImageUrl && !failed;
-  const shots = storeImagesFor(tool.id)?.screenshots.slice(0, 3) ?? [];
+  const thumb = appPreviewUrl(tool.id);
+  const shots = thumb ? [] : (storeImagesFor(tool.id)?.screenshots.slice(0, 3) ?? []);
   return (
     <div className={cn("relative h-full w-full overflow-hidden bg-[#0b0912]", className)}>
       {picture && shots.length > 0 ? (

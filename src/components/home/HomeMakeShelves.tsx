@@ -4,7 +4,7 @@ import { ProductCard } from "@/components/instant/ProductCard";
 import { Shelf } from "@/components/store/Shelf";
 import { Button } from "@/components/ui/button";
 import { WEBSITE_CATEGORIES } from "@/components/brand/nav";
-import { designPreviewUrl } from "@/data/previewManifest";
+import { designPhoneUrl } from "@/data/previewManifest";
 import { OrbitCarousel, RailGallery, type DesignPick } from "./Showcases";
 
 /** Home page shelves for ready-made websites and festival cards (loads the design catalogue lazily). */
@@ -16,7 +16,7 @@ export default function HomeMakeShelves() {
   const festival = allFestival.slice(0, 8);
   // The rail and the ring need a phone picture of each design; without enough of them the plain shelves show instead.
   const picks = (items: typeof list, n: number): DesignPick[] =>
-    items.filter((l) => designPreviewUrl(l.product.id)).slice(0, n).map((l) => ({ id: l.product.id, name: l.product.name, img: designPreviewUrl(l.product.id)!, to: `/make/${l.product.id}` }));
+    items.filter((l) => designPhoneUrl(l.product.id)).slice(0, n).map((l) => ({ id: l.product.id, name: l.product.name, img: designPhoneUrl(l.product.id)!, to: `/make/${l.product.id}` }));
   const railSites = picks(allSites, 5);
   const ringCards = picks(allFestival, 5);
   const siteLine = `Websites, QR menus and visiting cards with WhatsApp built in. Pay once${Number.isFinite(Math.min(...allSites.map((l) => l.credits).filter((n) => n > 0))) ? `, from ${Math.min(...allSites.map((l) => l.credits).filter((n) => n > 0)).toLocaleString("en-IN")} credits` : ""}, online for a year.`;
