@@ -14,6 +14,18 @@ import {
 } from "@/components/ui/alert-dialog";
 import { useToolsCatalog } from "@/hooks/useToolsCatalog";
 import { useModernTheme } from "@/components/modern/theme";
+import { useRefreshWallet } from "@/hooks/useWallet";
+import { GUIDE_DOCK_EVENT, GUIDE_DOCK_ID } from "@/components/guide/dock";
+import { tidyMarkdown } from "../output/tidyMarkdown";
+import { PITCH_DECK_APP, cleanDeckText } from "../../../supabase/functions/_shared/pitchDeck";
+import { DeckStylePicker } from "../pitchdeck/DeckStylePicker";
+import { PlaceholderFill } from "../pitchdeck/PlaceholderFill";
+import { HandoffBanner } from "../shell/HandoffBanner";
+import { takeHandoff } from "../lib/handoff";
+import { prefillFrom } from "../lib/handoffPrefill";
+import { ensureThemeFonts } from "../pitchdeck/SlideCard";
+import { resolveTheme, type DeckStyle } from "../pitchdeck/themes";
+import { useDeckStyle } from "../pitchdeck/useDeckStyle";
 import { AppIcon } from "@/components/store/AppIcon";
 import { CreditCostBadge } from "@/components/tools/CreditCostBadge";
 import { cn } from "@/lib/utils";
@@ -46,6 +58,7 @@ export default function PlanApp({ toolId, def }: { toolId: string; def: PlanDef 
   const appName = catalog.find((t) => t.id === toolId)?.name ?? "Result";
   const appCategory = catalog.find((t) => t.id === toolId)?.category;
   const { dark } = useModernTheme();
+  const refreshWallet = useRefreshWallet();
   const r = useResults(toolId);
   const draft = r.draft as { values?: FormValues; page?: number } | undefined;
   const [values, setValues] = useState<FormValues>(() => ({ ...emptyValues(def.fields), ...draft?.values }));
@@ -54,6 +67,15 @@ export default function PlanApp({ toolId, def }: { toolId: string; def: PlanDef 
   const [formError, setFormError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [confirmRegenerate, setConfirmRegenerate] = useState(false);
+  const [confirmReset, setConfirmReset] = useState(false);
+  // Another app's result sent here ("Use in…"): fills this form (see ../lib/handoffPrefill.ts) and says so.
+  const [handoff, setHandoff] = useState<{ fromName: string; stillNeeded?: string } | null>(null);
+  // Pitch Deck Builder only: the chosen theme, logo and brand colour (remembered on this device).
+  const isDeck = toolId === PITCH_DECK_APP;
+  const [deckStyle, setDeckStyle] = useDeckStyle();
+  const changeDeckStyle = (next: DeckStyle) => {
+    if (!setDeckStyle(next)) toast.info("This browser could not remember your logo, so it applies to this visit only.");
+  };
   // The 3 auto-generated logo concepts per result, keyed by result id. Kept in memory only (not
   // saved to the device/account, unlike the draft and history above) — each is a full image, and
   // bundling several of those into the same saved blob as the draft/history risks a storage-quota
@@ -73,6 +95,28 @@ export default function PlanApp({ toolId, def }: { toolId: string; def: PlanDef 
   const last = page === def.pages.length - 1;
   const titleFor = () => (Object.values(values).find((v) => typeof v === "string" && v.trim()) as string | undefined) ?? appName;
   const showPreview = busy === "final" || !r.output;
+  const str = (k: string) => (typeof values[k] === "string" ? (values[k] as string) : "");
+  const deckCtx = isDeck
+    ? { ref: r.activeId ?? undefined, inputs: Object.fromEntries(["startup", "oneLiner", "problem", "solution", "audience", "market", "traction", "model", "competition", "team", "ask"].map((k) => [k, str(k)])), style: deckStyle, onStyleChange: changeDeckStyle }
+    : undefined;
+  const deckLook = isDeck ? resolveTheme(deckStyle) : null;
+  useEffect(() => {
+    if (deckLook) void ensureThemeFonts(deckLook);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [deckStyle.themeId]);
+
+  // Anything typed or picked that differs from a blank form: "Start again" asks before throwing it away.
+  const blank = emptyValues(def.fields);
+  const isDirty = def.fields.some((f) => JSON.stringify(values[f.key] ?? "") !== JSON.stringify(blank[f.key] ?? ""));
+  const startAgain = () => {
+    setValues(emptyValues(def.fields));
+    setPage(0);
+    setFormError(null);
+    setFieldErrors({});
+    touchedRef.current = false;
+    r.reset();
+    r.clearDraft();
+  };
 
   // "Give me 10 more names" only makes sense when the customer actually asked for name ideas
   // (left the name field as "need a name" or blank) — a tool declares that by its field's own hint.
@@ -87,6 +131,27 @@ export default function PlanApp({ toolId, def }: { toolId: string; def: PlanDef 
     if (typeof draft.page === "number") setPage(draft.page);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [draft]);
+
+  useEffect(() => {
+    const h = takeHandoff(toolId);
+    if (!h) return;
+    const p = prefillFrom(h, toolId, def.fields);
+    if (!Object.keys(p.values).length) return;
+    touchedRef.current = true; // a draft arriving later from the account must not overwrite what was just loaded
+    setValues((v) => ({ ...v, ...p.values }));
+    setPage(0);
+    setHandoff({ fromName: h.fromName, stillNeeded: p.stillNeeded });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [toolId]);
+
+  // Gives the guide (Tik) its place in this page's header, so it sits in the layout instead of floating over the
+  // result, the Revise button or the footer links. (Same hand-off AppShell does for the other app screens.)
+  useEffect(() => {
+    window.dispatchEvent(new Event(GUIDE_DOCK_EVENT));
+    return () => {
+      window.setTimeout(() => window.dispatchEvent(new Event(GUIDE_DOCK_EVENT)), 0);
+    };
+  }, []);
 
   // Autosaves Step 1 / Step 2 inputs (debounced) so leaving by accident — the header "← Back",
   // closing the tab, a crash — and reopening this app restores them, same as a saved result.
@@ -164,12 +229,17 @@ export default function PlanApp({ toolId, def }: { toolId: string; def: PlanDef 
     // (where it's already visible beside the form) instead of looking like nothing happened.
     if (!instruction) requestAnimationFrame(() => document.getElementById(`${toolId}-output`)?.scrollIntoView({ behavior: "smooth", block: "start" }));
     try {
-      const { output } = await runFlagship<string>(toolId, "final", {
+      const { output: rawOutput } = await runFlagship<string>(toolId, "final", {
         inputs: inputsOf(def.fields, values),
         // One id per submission, so a retried or duplicated request never gets charged twice server-side.
         request_id: r.newId(),
         ...(instruction ? { previous: r.output, instruction } : {}),
       });
+      // The server has charged by the time it answers: update the header's credit balance now, before the result is
+      // saved and long before the PDF is drawn, instead of leaving the old number up until something else refetches it.
+      refreshWallet();
+      const tidied = tidyMarkdown(rawOutput); // puts back spaces the model dropped next to bold text ("likeIFFCO")
+      const output = isDeck ? cleanDeckText(tidied) : tidied;
       r.save(titleFor(), output, values, instruction ? undefined : r.newId());
       if (!instruction) r.clearDraft();
     } catch (e) {
@@ -187,7 +257,8 @@ export default function PlanApp({ toolId, def }: { toolId: string; def: PlanDef 
 
   return (
     <div className={cn("ez-modern", dark && "dark")}>
-      <div className="relative overflow-hidden bg-[#FAF7F2] dark:bg-[#0D0D0F]">
+      {/* overflow-x-clip, not overflow-hidden: hidden makes this a scroll container, which stops the sticky "What you get" panel from sticking. */}
+      <div className="relative overflow-x-clip bg-[#FAF7F2] dark:bg-[#0D0D0F]">
         <AmbientGlow />
 
         <div className="relative mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
@@ -205,6 +276,7 @@ export default function PlanApp({ toolId, def }: { toolId: string; def: PlanDef 
             <div className="flex flex-wrap items-center gap-2 sm:justify-end">
               <CreditCostBadge toolId={toolId} className="!border-[1.5px] !border-[#111111] !bg-[#FACC15] dark:!border-white/70" />
               <SyncChip state={r.store.syncState} />
+              <span id={GUIDE_DOCK_ID} className="inline-flex" />
             </div>
           </header>
 
@@ -256,6 +328,7 @@ export default function PlanApp({ toolId, def }: { toolId: string; def: PlanDef 
           {/* Workspace */}
           <div className={cn("mt-6 grid gap-6", showPreview ? "grid-cols-1 lg:grid-cols-12 items-stretch" : "grid-cols-1 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]")}>
             <div className={cn("space-y-4", showPreview && "lg:col-span-7")}>
+              {handoff && <HandoffBanner fromName={handoff.fromName} stillNeeded={handoff.stillNeeded} onDismiss={() => setHandoff(null)} />}
               <form
                 ref={formRef}
                 className="rounded-2xl border-[1.5px] border-[#111111] bg-white p-6 shadow-[4px_4px_0_#111111] dark:border-white/20 dark:bg-[#16161A] dark:shadow-[4px_4px_0_rgba(255,255,255,0.12)]"
@@ -322,11 +395,17 @@ export default function PlanApp({ toolId, def }: { toolId: string; def: PlanDef 
                     onClick={() => {
                       touchedRef.current = true;
                       setValues({ ...values, ...def.sample });
+                      // The example fills every required field, so any "This is needed." marks and the red banner
+                      // left by an earlier Next / Make click are stale now.
+                      setFieldErrors({});
+                      setFormError(null);
                     }}
                   >
                     <Wand2 className="h-3.5 w-3.5" /> Fill in an example
                   </Button>
                 )}
+
+                {last && isDeck && <DeckStylePicker className="mt-5" style={deckStyle} onChange={changeDeckStyle} startup={str("startup")} oneLiner={str("oneLiner")} />}
 
                 {last && <OutputChoice toolId={toolId} className="mt-5" />}
 
@@ -337,15 +416,7 @@ export default function PlanApp({ toolId, def }: { toolId: string; def: PlanDef 
                       variant="ghost"
                       size="sm"
                       className="gap-1.5 text-[#111111] hover:bg-black/5 dark:text-white dark:hover:bg-white/10"
-                      onClick={() => {
-                        setValues(emptyValues(def.fields));
-                        setPage(0);
-                        setFormError(null);
-                        setFieldErrors({});
-                        touchedRef.current = false;
-                        r.reset();
-                        r.clearDraft();
-                      }}
+                      onClick={() => (isDirty ? setConfirmReset(true) : startAgain())}
                       disabled={!!busy}
                     >
                       <RotateCcw className="h-3.5 w-3.5" /> Start again
@@ -383,16 +454,32 @@ export default function PlanApp({ toolId, def }: { toolId: string; def: PlanDef 
                 items={r.history}
                 activeId={r.activeId}
                 onOpen={(h) => {
-                  r.open(h);
+                  // A deck saved earlier may carry a "Key message:" label or "[placeholder: …]": repair it as it opens.
+                  r.open(isDeck ? { ...h, output: cleanDeckText(h.output) } : h);
                   if (h.inputs) setValues({ ...emptyValues(def.fields), ...h.inputs });
                 }}
                 onDelete={r.remove}
               />
             </div>
-            <div id={`${toolId}-output`} className={cn("min-w-0 scroll-mt-24", showPreview && "lg:col-span-5")}>
+            <div id={`${toolId}-output`} className={cn("min-w-0 scroll-mt-24", showPreview && "lg:sticky lg:top-24 lg:col-span-5 lg:self-start")}>
               {showPreview ? (
-                <WhatYouGet items={def.youGet} working={busy === "final"} />
+                <WhatYouGet
+                  items={def.youGet}
+                  working={busy === "final"}
+                  sampleStyle={
+                    deckLook
+                      ? {
+                          colors: [deckLook.accent, deckLook.accent2, deckLook.bg, deckLook.text],
+                          heading: { name: deckLook.headingName, css: deckLook.headingFont },
+                          body: { name: deckLook.bodyName, css: deckLook.bodyFont },
+                          caption: `Sample output preview — ${deckLook.name} theme${deckLook.customAccent ? " with your brand colour" : ""}`,
+                        }
+                      : undefined
+                  }
+                />
               ) : (
+                <>
+                {isDeck && <PlaceholderFill className="mb-4" text={r.output} onApply={(next) => r.edit(next)} />}
                 <ResultView
                   toolId={toolId}
                   def={def}
@@ -407,11 +494,13 @@ export default function PlanApp({ toolId, def }: { toolId: string; def: PlanDef 
                   logoState={r.activeId ? logos[r.activeId] : undefined}
                   onLogoStateChange={(id, state) => setLogos((m) => ({ ...m, [id]: state }))}
                   category={typeof values.category === "string" ? values.category : undefined}
+                  deck={deckCtx}
                   onSectionPatched={(next) => {
                     r.setOutput(next);
                     r.save(titleFor(), next, values);
                   }}
                 />
+                </>
               )}
             </div>
           </div>
@@ -420,12 +509,34 @@ export default function PlanApp({ toolId, def }: { toolId: string; def: PlanDef 
         </div>
       </div>
 
+      <AlertDialog open={confirmReset} onOpenChange={setConfirmReset}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Clear all entered details and start over?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Everything you typed in the form will be removed. Results already made stay saved under Recent below.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Keep my details</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                setConfirmReset(false);
+                startAgain();
+              }}
+            >
+              Clear and start over
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
       <AlertDialog open={confirmRegenerate} onOpenChange={setConfirmRegenerate}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Make a new version?</AlertDialogTitle>
             <AlertDialogDescription>
-              This makes a brand new result and costs {def.credits} credits, the same as the first run. Your current result stays saved in History below.
+              This makes a brand new result and costs {def.credits} credits, the same as the first run. Your current result stays saved under Recent below.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

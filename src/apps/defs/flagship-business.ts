@@ -233,16 +233,15 @@ export const flagshipBusiness: Record<string, AppDef> = {
         "label": "Startup name",
         "type": "text",
         "required": true,
-        "placeholder": "e.g. KhetiMitra",
-        "half": true
+        "placeholder": "e.g. KhetiMitra"
       },
       {
         "key": "oneLiner",
         "label": "One line: what you do",
-        "type": "text",
+        "type": "textarea",
         "required": true,
         "placeholder": "e.g. Soil testing at the farm gate in 10 minutes",
-        "half": true
+        "rows": 2
       },
       {
         "key": "problem",
@@ -294,8 +293,7 @@ export const flagshipBusiness: Record<string, AppDef> = {
         "key": "ask",
         "label": "The ask",
         "type": "text",
-        "placeholder": "e.g. ₹2 crore seed for 18 months",
-        "half": true
+        "placeholder": "e.g. ₹2 crore seed for 18 months"
       },
       {
         "key": "audience",
@@ -326,10 +324,13 @@ export const flagshipBusiness: Record<string, AppDef> = {
       "audience": "Seed / Series A VCs"
     },
     "youGet": [
-      "12 slides: title, problem, solution, product, market, traction, business model, competition, go-to-market, team, financials, the ask",
+      "12 investor-ready slides (Title through The Ask)",
       "Exact words for each slide, short enough to read in 3 seconds",
       "Speaker notes for each slide",
-      "Chart and visual suggestion for each slide",
+      "Charts drawn from your own numbers (market size, growth, unit economics, use of funds)",
+      "5 investor-ready themes, your logo and brand colour on every slide",
+      "A 16:9 slide view with speaker notes and a 3-second read check",
+      "A PowerPoint (.pptx) you can edit, with speaker notes inside (opens in Google Slides too)",
       "The 10 questions investors will ask, with answers"
     ],
     "fileName": "pitch-deck-builder",

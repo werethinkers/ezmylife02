@@ -3,7 +3,8 @@
  * the person, the PDF's line under the title, and a short WhatsApp summary instead of the whole report.
  */
 import { parseScore, scoreBand } from "../output/score";
-import { items, looksLikeName, section, subsection } from "../../../supabase/functions/_shared/linkedin/text.ts";
+import { clipAtWord, items, looksLikeName, section, subsection } from "../../../supabase/functions/_shared/linkedin/text.ts";
+import { bestHeadline } from "../../../supabase/functions/_shared/linkedin/score.ts";
 
 // Shared with the server (supabase/functions/_shared/linkedin): one implementation for both.
 export { items, looksLikeName, section, subsection };
@@ -44,18 +45,22 @@ export function profileHeadline(profileText?: string): string | undefined {
   return lines.length > 1 && looksLikeName(lines[0]) && lines[1].length <= 160 ? lines[1] : undefined;
 }
 
-const clip = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1).trimEnd()}…` : s);
+/** Longest a quick win may be in the WhatsApp message before it is shortened (at a sentence or word end). */
+export const WHATSAPP_WIN_CHARS = 140;
 
 /**
  * A short WhatsApp message: score, the best headline, the top 3 quick wins and one line on what else is
  * in the full report. No tables, so it reads well on a phone. Null when the result has no score yet.
+ * The "best" headline is the option the checker scores highest, not simply the first. With the original profile,
+ * the job posts and the person's own answers it is checked against what they really said, as in the report.
+ * A quick win that is too long ends at a sentence or a whole word: never in the middle of one.
  */
-export function linkedinWhatsApp(md: string): string | null {
+export function linkedinWhatsApp(md: string, ctx: { originalText?: string; jobPosts?: string[]; facts?: string } = {}): string | null {
   const text = md.replace(/\r\n?/g, "\n");
   const score = parseScore(LINKEDIN_APP, text);
   if (!score) return null;
   const name = profileName(text);
-  const headline = items(section(text, "Headlines"))[0];
+  const headline = bestHeadline(text, ctx.jobPosts ?? [], ctx.originalText, ctx.facts ?? "") ?? items(section(text, "Headlines"))[0];
   const wins = items(section(text, "Quick wins")).slice(0, 3);
   const parts = score.parts.map((p) => `${p.label.replace(/\/.*$/, "")} ${p.value}/${p.max}`).join(" · ");
   return [
@@ -64,8 +69,8 @@ export function linkedinWhatsApp(md: string): string | null {
     `*Profile Score: ${score.total} / 100* (${scoreBand(score.total)})`,
     ...(score.after !== undefined && score.after !== score.total ? [`After these changes: *${score.after} / 100*`] : []),
     ...(parts ? [parts] : []),
-    ...(headline ? ["", "*Best new headline*", clip(headline, 220)] : []),
-    ...(wins.length ? ["", "*Top 3 quick wins*", ...wins.map((w, i) => `${i + 1}. ${clip(w, 160)}`)] : []),
+    ...(headline ? ["", "*Best new headline*", clipAtWord(headline, 220)] : []),
+    ...(wins.length ? ["", "*Top 3 quick wins*", ...wins.map((w, i) => `${i + 1}. ${clipAtWord(w, WHATSAPP_WIN_CHARS)}`)] : []),
     "",
     "The full makeover (About, experience rewrites, 15 skills and 10 post ideas) is in the PDF.",
     "Made with ezyourlife.com",

@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Loader2, Paperclip, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -8,14 +8,43 @@ import { cn } from "@/lib/utils";
  * fixed dark one: the theme's own text colours (near-white in dark mode) made them unreadable there.
  */
 
-/** The dashed "Add files" box. `hint` says what it takes, e.g. "PDF or text, photos · read in your browser". */
-export function AddFilesButton({ onClick, hint, label = "Add files", className }: { onClick: () => void; hint?: ReactNode; label?: string; className?: string }) {
+/** The dashed "Add files" box. `hint` says what it takes, e.g. "PDF or text, photos · read in your browser".
+ *  With `onDropFiles`, files can also be dragged onto it. */
+export function AddFilesButton({
+  onClick,
+  hint,
+  label = "Add files",
+  className,
+  onDropFiles,
+}: {
+  onClick: () => void;
+  hint?: ReactNode;
+  label?: string;
+  className?: string;
+  onDropFiles?: (files: FileList) => void;
+}) {
+  const [over, setOver] = useState(false);
   return (
     <button
       type="button"
       onClick={onClick}
+      {...(onDropFiles
+        ? {
+            onDragOver: (e: React.DragEvent) => {
+              e.preventDefault();
+              setOver(true);
+            },
+            onDragLeave: () => setOver(false),
+            onDrop: (e: React.DragEvent) => {
+              e.preventDefault();
+              setOver(false);
+              if (e.dataTransfer.files?.length) onDropFiles(e.dataTransfer.files);
+            },
+          }
+        : {})}
       className={cn(
         "flex w-full flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-ink/60 bg-sand px-4 py-6 text-sm font-semibold text-zinc-900 transition-colors hover:border-ink hover:bg-sun focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2",
+        over && "border-ink bg-sun",
         className,
       )}
     >

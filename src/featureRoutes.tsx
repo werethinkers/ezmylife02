@@ -33,6 +33,7 @@ export const featureRoutes: FeatureRoute[] = [
   { path: "/business/print/:billId", page: lazy(() => import("./pages/business/BusinessPrint")) },
   { path: "/b/:slug", page: lazy(() => import("./pages/business/PublicSite")) },
   { path: "/card/:code", page: lazy(() => import("./pages/card/CardLanding")) },
+  { path: "/pitch/:shareId", page: lazy(() => import("./pages/PitchView")) },
   { path: "/terms", page: lazy(() => import("./pages/Terms")) },
   { path: "/privacy", page: lazy(() => import("./pages/Privacy")) },
   { path: "/admin/components", page: lazy(() => import("./pages/admin/ComponentGallery")), signedIn: true },

@@ -5,13 +5,13 @@ import { ModernHeader } from "./ModernHeader";
 import { ModernFooter } from "./ModernFooter";
 import { useModernTheme } from "./theme";
 
-const PAGE_BG = { light: "#0A0A0C", dark: "#0A0A0C" } as const;
+const PAGE_BG = { light: "#F7F6F2", dark: "#0F1115" } as const;
 
 /**
  * A page in the modern look: header, content and footer inside the `.ez-modern` scope (tokens and
  * fonts in src/index.css), light or dark as the visitor chose. While it is on screen it also tints
  * the browser bar and the page behind the scroll edge to match, and puts them back when it leaves.
- * A new modern page also needs its path in MODERN_PATHS (./modernPaths.ts) so the phone tab bar matches.
+ * A new modern page also needs its path in MODERN_PATHS (./theme.ts) so the phone tab bar matches.
  * `chrome={false}` drops the header and footer (a focused page like sign in/up draws its own).
  */
 export function ModernPage({
@@ -19,14 +19,11 @@ export function ModernPage({
   children,
   className,
   chrome = true,
-  main = false,
 }: {
   section?: SectionId | null;
   children: ReactNode;
   className?: string;
   chrome?: boolean;
-  /** Wrap the page body in <main id="main-content">. Leave off when the page draws its own <main>. */
-  main?: boolean;
 }) {
   const { dark } = useModernTheme();
 
@@ -48,13 +45,7 @@ export function ModernPage({
   return (
     <div className={cn("ez-modern min-h-screen antialiased transition-colors duration-200", dark && "dark", className)}>
       {chrome && <ModernHeader section={section} />}
-      {main ? (
-        <main id="main-content" className="flex-1">
-          {children}
-        </main>
-      ) : (
-        children
-      )}
+      {children}
       {chrome && <ModernFooter />}
     </div>
   );

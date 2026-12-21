@@ -16,7 +16,8 @@ import { chat, image, ModelError, type ChatMessage, type Part } from "../_shared
 import { APP_SPECS, COMMON_RULES } from "../_shared/appSpecs.ts";
 import { FOLLOWUP_ID, IMAGE_ID, LITE, SECTION_ID, type FlagshipSpec } from "../_shared/appSpecs/flagship-base.ts";
 import { TAX_APP, taxFinal, taxSectionRefusal, taxSectionRejection } from "./tax.ts";
-import { LINKEDIN_APP, dateFacts, linkedinFinal, linkedinSources } from "./linkedin.ts";
+import { LINKEDIN_APP, ZERO_SCORE_ERROR, dateFacts, jobPostKeywordFacts, linkedinFinal, linkedinInputRejection, linkedinSources } from "./linkedin.ts";
+import { PITCH_DECK_APP, PITCH_SLIDES, cleanDeckText, pitchDeckProblems } from "../_shared/pitchDeck.ts";
 
 const SERVICE_ROLE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
 const MAX_FIELD = 6000;
@@ -237,9 +238,14 @@ Deno.serve(
             // LinkedIn Profile Makeover: today's date and the role durations worked out from the profile go into the
             // prompt; after the model answers, the result is fact-checked, its skills verified and its score computed.
             const li = toolId === LINKEDIN_APP ? linkedinSources(body.linkedin, context, body.inputs) : null;
+            // Not a profile (a 2-character paste, a recipe): refused before the model runs. A 4xx is never charged.
+            const notProfile = li && linkedinInputRejection(li, { hasMedia: imgs.length > 0 || !!audio, revision: typeof body.previous === "string" && !!body.instruction });
+            if (notProfile) return json({ error: notProfile, code: "not_a_profile", charged: 0 }, 422);
             const text = [
               inputs ? `What the customer told us:\n${inputs}` : "",
               li ? dateFacts(li.profileText, li.today) : "",
+              // Which job-post keywords their own profile shows (for the headline and About) and which it doesn't.
+              li ? jobPostKeywordFacts(li) : "",
               history.length ? `Interview with the customer (their own words; keep their voice and details):\n${transcript(history)}` : "",
               context ? `Their documents:\n${context}` : "",
               imgs.length ? `${imgs.length} photo(s) or scanned page(s) are attached. Read them carefully.` : "",
@@ -292,7 +298,39 @@ Deno.serve(
             if (toolId === "brand-identity-studio") {
               finalOut = clampSectionWords(finalOut, /^#{1,6}\s*brand story\b.*$/im, 100);
             }
-            if (li) finalOut = await linkedinFinal(finalOut, li, { model: spec.model, images: imgs });
+            // The Pitch Deck Builder promises 12 named slides (Go-to-Market is Slide 9) and 10 investor questions. If the
+            // model dropped or renamed one, ask once for the full deck again, naming exactly what is wrong; keep the
+            // retry only if it is better than the first answer. Nothing is charged for either call unless this returns 2xx.
+            if (toolId === PITCH_DECK_APP) {
+              const problems = pitchDeckProblems(finalOut);
+              if (problems.length) {
+                try {
+                  const retry = await chat(
+                    [
+                      ...messages,
+                      { role: "assistant", content: finalOut.slice(0, 40_000) },
+                      {
+                        role: "user",
+                        content: `The deck does not match the promised format: ${problems.join("; ")}. Rewrite the WHOLE deck in the same format with exactly these 12 slides, each headed '### Slide n: Name' — ${PITCH_SLIDES.map((n, i) => `${i + 1} ${n}`).join(", ")} — put the 'Contact:' line inside Slide 12, and give exactly 10 investor questions numbered Q1 to Q10. Keep every figure consistent between the Traction, Business Model and Financials slides.`,
+                      },
+                    ],
+                    { model: spec.model, maxTokens: spec.maxTokens },
+                  );
+                  if (retry?.trim() && pitchDeckProblems(retry).length < problems.length) finalOut = retry;
+                } catch {
+                  // Keep the first deck rather than fail the whole request over the retry.
+                }
+              }
+              // Never ship a literal "Key message:" label or "[placeholder: …]" in the deck.
+              finalOut = cleanDeckText(finalOut);
+            }
+            if (li) {
+              const done = await linkedinFinal(finalOut, li, { model: spec.model, images: imgs });
+              // A draft that scores 0 / 100 is not a result: answer with an error so billed() charges nothing.
+              if (done.afterTotal === 0) return json({ error: ZERO_SCORE_ERROR, code: "zero_score", charged: 0 }, 422);
+              // The skills also come back as real arrays (never comma-joined text), so each one stays whole.
+              return json({ ok: true, output: done.md, verifiedSkills: done.verifiedSkills, suggestedSkills: done.suggestedSkills });
+            }
             return json({ ok: true, output: finalOut });
           }
 

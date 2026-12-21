@@ -16,13 +16,13 @@ export async function runFlagship<T = string>(
   toolId: string,
   action: FlagshipAction,
   body: Record<string, unknown> = {},
-): Promise<{ output: T; ticket?: string; done?: boolean }> {
+): Promise<{ output: T; ticket?: string; done?: boolean; verifiedSkills?: string[]; suggestedSkills?: string[] }> {
   try {
-    const res = await callFunction<{ ok: boolean; output?: T; ticket?: string; done?: boolean }>("flagship-app", { tool_id: toolId, action, ...body });
+    const res = await callFunction<{ ok: boolean; output?: T; ticket?: string; done?: boolean; verifiedSkills?: string[]; suggestedSkills?: string[] }>("flagship-app", { tool_id: toolId, action, ...body });
     const out = res?.output as T | undefined;
     if (!res?.done && (out === undefined || out === null || out === "")) throw new Error("No result came back. Please try again.");
     if (PAID.has(action)) emitCreditPrompt({ kind: "charged" });
-    return { output: out as T, ticket: res.ticket, done: res.done };
+    return { output: out as T, ticket: res.ticket, done: res.done, verifiedSkills: res.verifiedSkills, suggestedSkills: res.suggestedSkills };
   } catch (e) {
     if (await handleCreditError(e)) throw new NeedsCredits();
     throw e;

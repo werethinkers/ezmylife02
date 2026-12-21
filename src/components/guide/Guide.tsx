@@ -30,7 +30,7 @@ const FN = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1`;
 const HEADERS = { "Content-Type": "application/json", Authorization: `Bearer ${import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY}` };
 const OFF_KEY = "ez.guide.off";
 const SEEN_KEY = "ez.guide.seen";
-const HIDE_PREFIXES = ["/auth", "/admin", "/bulk/", "/p/", "/create", "/my-pages", "/developer/preview/"];
+const HIDE_PREFIXES = ["/auth", "/admin", "/bulk/", "/p/", "/pitch/", "/create", "/my-pages", "/developer/preview/"];
 
 const TIPS: [string, string][] = [
   ["/credits", "Year-end sale: every pack gives 30% more credits until 31 December. Same price."],
@@ -90,6 +90,18 @@ export function Guide() {
   const endRef = useRef<HTMLDivElement>(null);
 
   const hidden = HIDE_PREFIXES.some((p) => pathname.startsWith(p));
+
+  // Escape closes the panel (unless a menu or dialog is open on top, which takes the key first).
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || e.defaultPrevented) return;
+      if (document.querySelector("[role='menu'], [role='listbox'], [role='alertdialog'], [role='dialog'][data-state='open']")) return;
+      setOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open]);
 
   // App pages give Tik a place in their header (AppShell's #guide-dock): there it sits in the page's own layout,
   // so it never covers results, text or buttons the way a floating corner button can. Elsewhere it floats.
@@ -387,6 +399,14 @@ export function Guide() {
                   <span className={cn("absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-all", off ? "left-0.5" : "left-[18px]")} />
                 </button>
               </label>
+              <button
+                type="button"
+                onClick={() => setOpen(false)}
+                aria-label="Close Tik"
+                className="-mr-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-muted-foreground transition hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8B5CF6]"
+              >
+                <X className="h-[18px] w-[18px]" aria-hidden />
+              </button>
             </div>
 
             {/* Tabs */}

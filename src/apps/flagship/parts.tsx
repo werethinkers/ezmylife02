@@ -18,10 +18,12 @@ import { LogoConcepts, type LogoState } from "../output/logoConcepts";
 import { SectionRegen } from "../output/sectionRegen";
 import { ScoreCard } from "../output/ScoreCard";
 import { LINKEDIN_APP, linkedinWhatsApp } from "./linkedin";
+import type { DeckContext } from "../pitchdeck/deck";
+import { PITCH_DECK_APP, pitchDeckWhatsApp } from "../../../supabase/functions/_shared/pitchDeck";
 import { LinkedInChecklist, LinkedInWorkbench } from "./LinkedInWorkbench";
 import { LinkedInScore } from "./LinkedInScore";
 import { JobPostMatch } from "./JobPostMatch";
-import { partsFromDraft, partsText } from "./profileScore";
+import { draftAfterParts, partsText } from "./profileScore";
 import { draftSkills } from "./linkedinSections";
 import { markdownToBlocks } from "../output/markdown";
 import { extractPalette, roledSwatches } from "../output/palette";
@@ -193,7 +195,7 @@ interface Msg {
 }
 
 /** Questions about the finished result, 2 credits each. */
-function FollowUp({ toolId, result }: { toolId: string; result: string }) {
+function FollowUp({ toolId, result, placeholder = "e.g. Explain the second table in simple words" }: { toolId: string; result: string; placeholder?: string }) {
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [q, setQ] = useState("");
   const [busy, setBusy] = useState(false);
@@ -236,7 +238,7 @@ function FollowUp({ toolId, result }: { toolId: string; result: string }) {
           void ask();
         }}
       >
-        <Textarea rows={1} value={q} onChange={(e) => setQ(e.target.value)} placeholder="e.g. Explain the second table in simple words" className="min-h-10 resize-none" aria-label="Your question" />
+        <Textarea rows={1} value={q} onChange={(e) => setQ(e.target.value)} placeholder={placeholder} className="min-h-10 resize-none" aria-label="Your question" />
         <Button type="submit" size="icon" className="h-10 w-10 shrink-0" disabled={busy || !q.trim()} aria-label="Ask">
           {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
         </Button>
@@ -340,7 +342,9 @@ export function ResultView({
   sourceText,
   scoreSource,
   jobPosts,
+  scoredPosts,
   onJobPostsChange,
+  deck,
 }: {
   toolId: string;
   def: FlagshipDef;
@@ -375,27 +379,38 @@ export function ResultView({
   scoreSource?: string;
   /** LinkedIn Profile Makeover: the target job posts (up to 3), compared with the rewritten draft. */
   jobPosts?: string[];
+  /** LinkedIn Profile Makeover: the job posts the report's score was worked out with, so "Check again" on the draft
+   *  scores with exactly those and gives the report's own number (undefined: not known, use jobPosts). */
+  scoredPosts?: string[];
   onJobPostsChange?: (posts: string[]) => void;
+  /** Pitch Deck Builder: the Step 2 answers and chosen deck style, for the Slides tab, slide PDF and .pptx. */
+  deck?: DeckContext;
 }) {
   const isBrandKit = toolId === "brand-identity-studio";
   const brand = isBrandKit ? brandContextFrom(text, logoState) : undefined;
   // The tax planner's WhatsApp message is a short summary read from the report's calculated sections;
   // the LinkedIn makeover's is its score, best headline and top quick wins (the full report is far too long for a chat).
   const [waSummary, setWaSummary] = useState<string | undefined>();
+  // The impact answers count as the person's own facts, as on the server.
+  const impactAnswers = ["built", "scale", "result"].map((k) => handoffInput?.values?.[k] ?? "").filter(Boolean);
+  const factsKey = impactAnswers.join("\n");
+  const postsKey = (jobPosts ?? []).join("\u0001");
   useEffect(() => {
-    if (toolId === LINKEDIN_APP) return setWaSummary(linkedinWhatsApp(text) ?? undefined);
+    if (toolId === LINKEDIN_APP) return setWaSummary(linkedinWhatsApp(text, { originalText: scoreSource, jobPosts: jobPosts ?? [], facts: factsKey }) ?? undefined);
+    // The pitch deck's is a digest (one-liner, key numbers, one line per slide, top investor questions), not the first 3,500 characters.
+    if (toolId === PITCH_DECK_APP) return setWaSummary(pitchDeckWhatsApp(text) ?? undefined);
     if (toolId !== "income-tax-regime-planner") return setWaSummary(undefined);
     let live = true;
     void import("../../../supabase/functions/_shared/taxEngine").then((m) => live && setWaSummary(m.taxWhatsAppSummary(text) ?? undefined));
     return () => {
       live = false;
     };
-  }, [toolId, text]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [toolId, text, scoreSource, postsKey, factsKey]);
   const selectedLogo = logoState?.slots[logoState.selected];
   // The rewritten draft as profile text, for the job-post keyword match (Suggested Additions are not counted).
-  // The impact answers count as the person's own facts, as on the server.
-  const impactAnswers = ["built", "scale", "result"].map((k) => handoffInput?.values?.[k] ?? "").filter(Boolean);
-  const draftText = useMemo(() => (toolId === LINKEDIN_APP ? partsText(partsFromDraft(text)) : ""), [toolId, text]);
+  // The person's existing skills stay on LinkedIn, so they count here as they do in the score (see draftAfterParts).
+  const draftText = useMemo(() => (toolId === LINKEDIN_APP ? partsText(draftAfterParts(text, scoreSource ?? sourceText)) : ""), [toolId, text, scoreSource, sourceText]);
   // Honest: a draft keyword counts only if the original has it too, and never one of its suggested skills.
   const draftMatchOptions = useMemo(
     () => (toolId === LINKEDIN_APP ? { alsoIn: (scoreSource ?? sourceText)?.trim() ? scoreSource ?? sourceText : undefined, exclude: draftSkills(text).suggested } : undefined),
@@ -405,9 +420,12 @@ export function ResultView({
 
   return (
     <div className="space-y-4">
-      {toolId === LINKEDIN_APP ? <LinkedInScore text={text} originalText={scoreSource} jobPosts={jobPosts ?? []} facts={impactAnswers.join("\n")} /> : <ScoreCard toolId={toolId} text={text} />}
+      {toolId === LINKEDIN_APP ? <LinkedInScore text={text} originalText={scoreSource} jobPosts={jobPosts ?? []} scoredPosts={scoredPosts} facts={impactAnswers.join("\n")} /> : <ScoreCard toolId={toolId} text={text} />}
       {toolId === LINKEDIN_APP && onJobPostsChange && (
         <JobPostMatch
+          resultOnly
+          // The boxes for the posts live in step 4 of the form: this only shows the match, and takes the person there.
+          onEditPosts={() => window.dispatchEvent(new CustomEvent("ez:open-step", { detail: { toolId, step: "s4" } }))}
           className="bg-card"
           posts={jobPosts ?? []}
           onChange={onJobPostsChange}
@@ -443,9 +461,12 @@ export function ResultView({
         whatsappText={waSummary}
         pdfSubtitle={pdfSubtitle}
         handoffInput={handoffInput}
+        deck={deck}
+        plainHeader={toolId === LINKEDIN_APP}
+        flowing={toolId === LINKEDIN_APP}
       />
-      {toolId === LINKEDIN_APP && <LinkedInChecklist text={text} resultId={resultId} />}
-      <FollowUp toolId={toolId} result={text} />
+      {toolId === LINKEDIN_APP && <LinkedInChecklist text={text} resultId={resultId} sourceText={sourceText} />}
+      <FollowUp toolId={toolId} result={text} placeholder={toolId === LINKEDIN_APP ? "e.g. Make headline #2 punchier for Series B fintech roles" : undefined} />
       {def.pictures && <Pictures toolId={toolId} label={def.pictures.label} ideas={def.pictures.ideas} />}
     </div>
   );

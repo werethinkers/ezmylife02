@@ -17,6 +17,9 @@ import type { CoachDef } from "../flagship/types";
 import { runFlagship } from "../flagship/api";
 import { FieldGrid, ResultView, VoiceButton, YouGet, card, emptyValues, inputsOf, missingFields } from "../flagship/parts";
 import { OutputChoice } from "../output/OutputChoice";
+import { HandoffBanner } from "../shell/HandoffBanner";
+import { takeHandoff } from "../lib/handoff";
+import { prefillFrom } from "../lib/handoffPrefill";
 import { useResults } from "../flagship/useResults";
 
 interface Msg {
@@ -44,6 +47,8 @@ export default function CoachApp({ toolId, def }: { toolId: string; def: CoachDe
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState<"start" | "turn" | "wrap" | null>(null);
   const [aloud, setAloud] = useState(false);
+  // Another app's result sent here ("Use in…"): fills the set-up form, and says so.
+  const [handoff, setHandoff] = useState<{ fromName: string; stillNeeded?: string } | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
   const turns = messages.filter((m) => m.role === "user").length;
   const full = turns >= def.turns;
@@ -53,6 +58,21 @@ export default function CoachApp({ toolId, def }: { toolId: string; def: CoachDe
     endRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
   }, [messages.length, busy]);
   useEffect(() => () => (canSpeak ? window.speechSynthesis.cancel() : undefined), [canSpeak]);
+
+  useEffect(() => {
+    const h = takeHandoff(toolId);
+    if (!h) return;
+    const p = prefillFrom(h, toolId, def.fields);
+    if (!Object.keys(p.values).length) return;
+    // A paid session already running is never replaced.
+    if (session.data.ticket || (session.data.messages ?? []).length) {
+      toast.info(`Finish or restart your current session to load your details from ${h.fromName}.`);
+      return;
+    }
+    session.update((d) => ({ ...d, values: { ...emptyValues(def.fields), ...(d.values ?? {}), ...p.values }, messages: [], ticket: undefined }));
+    setHandoff({ fromName: h.fromName, stillNeeded: p.stillNeeded });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [toolId]);
 
   const say = (text: string) => {
     if (!aloud || !canSpeak) return;
@@ -124,6 +144,8 @@ export default function CoachApp({ toolId, def }: { toolId: string; def: CoachDe
       <div className="grid gap-5 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
         <div className="space-y-4">
           {!ticket && !messages.length ? (
+            <>
+            {handoff && <HandoffBanner className="mb-3" fromName={handoff.fromName} stillNeeded={handoff.stillNeeded} onDismiss={() => setHandoff(null)} />}
             <form
               className={card}
               onSubmit={(e) => {
@@ -142,6 +164,7 @@ export default function CoachApp({ toolId, def }: { toolId: string; def: CoachDe
                 One session is up to {def.turns} replies{def.voice ? ", typed or spoken" : ""}, then a written summary you keep. Charged once, when the session starts.
               </p>
             </form>
+            </>
           ) : (
             <div className={cn(card, "flex flex-col p-0 sm:p-0")}>
               <div className="flex items-center justify-between gap-2 border-b-2 border-ink px-4 py-2.5">

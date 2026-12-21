@@ -153,3 +153,77 @@ export function withoutInstructions(text: string): string {
     .map((line) => (INSTRUCTION.some((re) => re.test(line)) ? (line.match(/[^.!?]+[.!?]*/g) ?? []).filter((x) => !INSTRUCTION.some((re) => re.test(x))).join("").trim() : line))
     .join("\n");
 }
+
+/**
+ * Splits a list on commas, semicolons, bullets and pipes, but never inside brackets:
+ * "Data Analytics Tools (e.g., Tableau), SQL" → ["Data Analytics Tools (e.g., Tableau)", "SQL"].
+ * A bracket that is never closed ends at the end of the text, so a stray "(" can't swallow the rest of a list.
+ */
+export function splitOutsideParens(text: string, separators = ",;|•·\n"): string[] {
+  const out: string[] = [];
+  let depth = 0;
+  let cur = "";
+  for (const ch of text) {
+    if (ch === "(" || ch === "[") depth++;
+    else if ((ch === ")" || ch === "]") && depth > 0) depth--;
+    if (depth === 0 && separators.includes(ch)) {
+      out.push(cur);
+      cur = "";
+    } else cur += ch;
+  }
+  out.push(cur);
+  return out.map((x) => x.trim()).filter(Boolean);
+}
+
+/** A skill name tidied: "Tools (e.g, Tableau)" → "Tools (e.g., Tableau)"; spaces collapsed. */
+export function tidySkillName(name: string): string {
+  return name
+    .replace(/\b(e\.g|i\.e)\s*,/gi, (_m, a: string) => `${a.toLowerCase()}.,`)
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/**
+ * Text cut to at most `max` characters at a sentence end or a word boundary, never inside a word:
+ * "Add a number to your headline so recruiters can see the result" → "Add a number to your headline so…".
+ * Text that already fits is returned as it is.
+ */
+export function clipAtWord(text: string, max: number): string {
+  const s = text.replace(/\s+/g, " ").trim();
+  if (s.length <= max) return s;
+  const head = s.slice(0, max);
+  // The last whole sentence that fits, when it keeps at least half of the room.
+  const end = Math.max(head.lastIndexOf(". "), head.lastIndexOf("! "), head.lastIndexOf("? "));
+  if (end >= max * 0.5) return head.slice(0, end + 1);
+  // Otherwise whole words only: if the cut falls inside a word, that word goes too.
+  const cut = /\s/.test(s[max] ?? "") ? head : head.replace(/\s*\S*$/, "");
+  const words = cut
+    .replace(/[\s,;:–—-]+$/, "")
+    .split(" ")
+    .filter(Boolean);
+  // No dangling joining word ("…your headline and").
+  while (words.length > 1 && /^(?:and|or|but|to|the|a|an|of|for|with|in|on|at|by|so|that|your|my|any|as|is|are)$/i.test(words[words.length - 1])) words.pop();
+  const out = words.join(" ").replace(/[,;:–—-]+$/, "");
+  return /[.!?]$/.test(out) ? out : `${out}…`;
+}
+
+const wordSet = (s: string) =>
+  new Set(
+    s
+      .toLowerCase()
+      .replace(/&/g, " and ")
+      .replace(/[^\p{L}\p{N}+#]+/gu, " ")
+      .split(" ")
+      .filter((w) => w && w !== "and" && w !== "at" && w !== "the"),
+  );
+
+/** A "rewrite" that is only the original with a swapped symbol or a word or two ("and" → "&"): at least 80% of the
+ *  words of the two texts are the same. */
+export function isNearCopy(a: string, b: string): boolean {
+  const x = wordSet(a);
+  const y = wordSet(b);
+  if (!x.size || !y.size) return false;
+  let both = 0;
+  for (const w of x) if (y.has(w)) both++;
+  return both / (x.size + y.size - both) >= 0.8;
+}

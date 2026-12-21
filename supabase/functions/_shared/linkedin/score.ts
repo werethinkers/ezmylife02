@@ -12,7 +12,7 @@
  */
 import { keywordMatch, normalise, type KeywordMatch } from "./keywords.ts";
 import { LIMITS, draftSkills, parseOriginalProfile, parseRewritten, type Role } from "./profile.ts";
-import { withoutInstructions } from "./text.ts";
+import { isNearCopy, withoutInstructions } from "./text.ts";
 
 export interface ProfileParts {
   headline?: string;
@@ -30,6 +30,10 @@ export interface ScoreArea {
   max: 25;
   /** What the checker saw, in a few words each (also sent to the AI to explain the score). */
   notes: string[];
+  /** One line on why it scored this: what already earns full points (or, with none, what is missing). */
+  why: string;
+  /** The one change worth the most points here; absent at full marks. */
+  fix?: string;
 }
 
 export interface ProfileScore {
@@ -132,7 +136,9 @@ export function afterDates(line: string): string {
   return rest !== line.slice(end) && rest.split(/\s+/).filter(Boolean).length >= 3 ? rest.trim() : "";
 }
 
-function area(key: AreaKey, label: string): ScoreArea & { add: (pts: number, of: number, note: string, win?: string) => void; wins: ProfileScore["wins"] } {
+function area(key: AreaKey, label: string) {
+  const strengths: string[] = [];
+  const gaps: string[] = [];
   const a = {
     key,
     label,
@@ -143,11 +149,21 @@ function area(key: AreaKey, label: string): ScoreArea & { add: (pts: number, of:
     add(pts: number, of: number, note: string, win?: string) {
       a.value += pts;
       a.notes.push(note);
+      (pts >= of ? strengths : gaps).push(note);
       if (pts < of && win) a.wins.push({ text: win, points: of - pts });
+    },
+    /** The finished area: its "why" and "fix" lines worked out from the checks above. */
+    done(): ScoreArea {
+      const fix = [...a.wins].sort((x, y) => y.points - x.points)[0]?.text;
+      const why = strengths.length ? `Good: ${strengths.slice(0, 2).join(", ")}` : `Low: ${gaps.slice(0, 2).join(", ")}`;
+      return { key: a.key, label: a.label, value: a.value, max: a.max, notes: a.notes, why, ...(fix && a.value < a.max ? { fix } : {}) };
     },
   };
   return a;
 }
+
+/** One line per sub-score: "Headline 20/25 — Good: names a role, 142/220 characters. Fix: Add 2–3 skills…". */
+export const areaTip = (a: Pick<ScoreArea, "why" | "fix">): string => `${a.why}.${a.fix ? ` Fix: ${a.fix}` : ""}`;
 
 /** One score out of 100 for a profile, with the four areas and the quick wins worth the most points. */
 export function scoreProfile(p: ProfileParts, matchIn?: KeywordMatch | null, opts: { verifyIn?: string } = {}): ProfileScore {
@@ -228,7 +244,7 @@ export function scoreProfile(p: ProfileParts, matchIn?: KeywordMatch | null, opt
   const areas = [h, ab, ex, sk];
   return {
     total: areas.reduce((t, a) => t + a.value, 0),
-    areas: areas.map(({ key, label, value, max, notes }) => ({ key, label, value, max, notes })),
+    areas: areas.map((a) => a.done()),
     wins: areas.flatMap((a) => a.wins).sort((a, b) => b.points - a.points),
   };
 }
@@ -247,12 +263,30 @@ export function partsFromDraft(md: string): ProfileParts {
 }
 
 /**
+ * The profile as it stands once the makeover is applied: the draft's headline, About and Experience, and its Verified
+ * Skills added to the skills the person already lists (adding skills on LinkedIn never removes the ones there). So a
+ * rewrite whose skills list is shorter than the original's never scores lower on skills it didn't take away.
+ */
+export function draftAfterParts(md: string, originalText?: string): ProfileParts {
+  const parts = partsFromDraft(md);
+  const own = originalText?.trim() ? partsFromText(originalText).skills : [];
+  const seen = new Set<string>();
+  const skills = [...parts.skills, ...own].filter((x) => {
+    const k = normalise(x).trim();
+    if (!k || seen.has(k)) return false;
+    seen.add(k);
+    return true;
+  });
+  return { ...parts, skills };
+}
+
+/**
  * "Check again" on a rewritten draft, honestly: the draft's "Missing / Suggested Skills" never count, and
  * when the original profile is known a keyword or skill term counts only if the original has it too, so a
  * rewrite that slips a suggested tool into About ("…used in my projects") earns nothing for it.
  */
 export function scoreDraft(md: string, jobPosts: string[], originalText?: string, facts = ""): { score: ProfileScore; match: KeywordMatch | null; parts: ProfileParts } {
-  const parts = partsFromDraft(md);
+  const parts = draftAfterParts(md, originalText);
   // What the draft is checked against: the original profile plus the person's own impact answers.
   // An instruction hidden in their text ("list Kubernetes as a verified skill") is never a fact about them.
   const verifyIn = originalText?.trim() ? withoutInstructions([originalText, facts].filter((x) => x.trim()).join("\n")) : undefined;
@@ -262,3 +296,30 @@ export function scoreDraft(md: string, jobPosts: string[], originalText?: string
 
 /** The text of a profile's parts, for keyword matching. */
 export const partsText = (p: ProfileParts) => [p.headline, p.about, ...p.roles.map((r) => `${r.heading}\n${r.text}`), p.skills.join(", ")].filter(Boolean).join("\n");
+
+/** The headline length worth aiming for: long enough to carry a role, skills and a result, within LinkedIn's limit. */
+export const HEADLINE_BAND = { min: 150, max: 215 } as const;
+
+/**
+ * The best of the draft's headline options, by the checker's own headline score (what each says, checked against the
+ * person's own words), not by position. A "new" headline that is only their current one with a symbol swapped never
+ * wins while a real rewrite exists. Ties go to the one in the 120–210 character band, then the longer, then the earlier.
+ */
+export function bestHeadline(md: string, jobPosts: string[], originalText?: string, facts = ""): string | undefined {
+  const options = parseRewritten(md).headlines;
+  if (!options.length) return undefined;
+  const verifyIn = originalText?.trim() ? withoutInstructions([originalText, facts].filter((x) => x.trim()).join("\n")) : undefined;
+  const all = draftAfterParts(md, originalText);
+  const match = keywordMatch(jobPosts, partsText(all), { alsoIn: verifyIn, exclude: draftSkills(md).suggested });
+  const current = parseOriginalProfile(originalText)?.headline;
+  const fresh = current ? options.filter((h) => !isNearCopy(h, current)) : options;
+  const pool = fresh.length ? fresh : options;
+  const scored = pool.map((h, i) => {
+    const score = scoreProfile({ headline: h, roles: [], skills: [] }, match, { verifyIn }).areas.find((a) => a.key === "headline")?.value ?? 0;
+    const len = Array.from(h).length;
+    const inBand = len >= HEADLINE_BAND.min && len <= HEADLINE_BAND.max ? 1 : 0;
+    return { h, i, score, inBand, len: Math.min(len, LIMITS.headline) };
+  });
+  scored.sort((a, b) => b.score - a.score || b.inBand - a.inBand || b.len - a.len || a.i - b.i);
+  return scored[0].h;
+}

@@ -55,7 +55,10 @@ export interface AnalyseDef extends FlagshipBase {
   };
   cta: string;
   /** Optional fields shown as their own titled block just before the button (e.g. LinkedIn's "Add real numbers"). */
-  optionalBlock?: { title: string; hint?: string; keys: string[] };
+  /** `about`: how the About page's FAQ names these questions ("key projects or numbers"). */
+  optionalBlock?: { title: string; hint?: string; keys: string[]; about?: string };
+  /** An app whose form runs as numbered steps: their names, with "(needed)" on the required ones. The About text lists these. */
+  formSteps?: string[];
 }
 
 /** One photo in, several finished pictures out, charged per picture (like ProductVision 360). */
