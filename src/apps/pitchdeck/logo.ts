@@ -34,3 +34,32 @@ export async function processLogo(file: File): Promise<string> {
     URL.revokeObjectURL(url);
   }
 }
+
+/**
+ * A PNG logo small enough for a shared deck link, which keeps logos only up to `maxChars` characters
+ * (MAX_LOGO_CHARS in supabase/functions/_shared/pitchShare.ts). A photo logo made into a 480 px PNG is
+ * often bigger, and was then dropped from the share, so it is redrawn smaller until it fits.
+ * Returns undefined when it cannot be made small enough.
+ */
+export async function logoForShare(dataUrl: string, maxChars: number): Promise<string | undefined> {
+  if (dataUrl.length <= maxChars) return dataUrl;
+  const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+    const el = new Image();
+    el.onload = () => resolve(el);
+    el.onerror = () => reject(new Error("logo"));
+    el.src = dataUrl;
+  }).catch(() => null);
+  if (!img) return undefined;
+  for (const side of [400, 320, 240, 180, 128]) {
+    const k = Math.min(1, side / Math.max(img.naturalWidth || side, img.naturalHeight || side));
+    const c = document.createElement("canvas");
+    c.width = Math.max(1, Math.round((img.naturalWidth || side) * k));
+    c.height = Math.max(1, Math.round((img.naturalHeight || side) * k));
+    const ctx = c.getContext("2d");
+    if (!ctx) return undefined;
+    ctx.drawImage(img, 0, 0, c.width, c.height);
+    const out = c.toDataURL("image/png");
+    if (out.length <= maxChars) return out;
+  }
+  return undefined;
+}

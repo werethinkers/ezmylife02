@@ -80,4 +80,6 @@ export interface RenderProps {
   mode: "live" | "preview";
   slug?: string;
   pageUrl: string;
+  /** When the live page was first published (ISO); "this year" on a card means that year, not the viewer's. */
+  publishedAt?: string;
 }

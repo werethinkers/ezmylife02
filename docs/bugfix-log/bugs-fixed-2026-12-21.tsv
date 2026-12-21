@@ -1,0 +1,64 @@
+2026-12-21	NDA (tool-62, tool-73, tool-85, tool-86)	T1 High: Disclosing party got the receiver's address. Fields with the same label are now sent separately.
+2026-12-21	Grade Calculator and other alias URLs	T2 High: Alias URLs (e.g. /tool/cgpa-calculator) ran paid apps free. They now redirect to the real app and are charged.
+2026-12-21	Websites & Cards – My pages / Builder	W1 High: Editing an offline page charged the full price again. Now 'Put back online' for free.
+2026-12-21	Websites & Cards – Builder	W2 High: Publishing after sign-in always went to /credits. Now waits for the wallet to load.
+2026-12-21	Websites & Cards – Builder	W3 High: A new page reused a live page's id. Draft page ids are now checked before use.
+2026-12-21	Age Calculator	T3: Negative days (31 Jan to 1 Mar). Age now counted correctly; '1 months' plural fixed.
+2026-12-21	EMI, Loan Prepayment, SIP, FD, RD Calculators	T4: Blank interest rate was treated as 0%. Now asks for the rate.
+2026-12-21	Browser apps (JPG to PDF, calculators)	T5: Charged even when the file was rejected. No charge for rejected files or cleared boxes.
+2026-12-21	AI image studios (Catalogue Photo, Headshot, Comic Maker etc.)	T6: Images skipped the free-credit image limit. Now billed as images.
+2026-12-21	Older apps (tool-1/2/3/4/30, Grade, Assignment, Bibliography)	T7: One price id used for two charges. Per-use price no longer copied from the AI step.
+2026-12-21	Coach apps (Mock Interview Coach etc.)	T8: Summary failed after 6 hours. Summary now allowed for 7 days.
+2026-12-21	Image Creator, Create 3D Images	T9: 4:5 ratio ignored but charged. Server now accepts 4:5.
+2026-12-21	Rich Editor	T10: PDF button never worked. Print window fixed.
+2026-12-21	Profit Calculator	T11: GST not subtracted from net profit. Now subtracted and shown.
+2026-12-21	Profit Calculator	T12: Suggested price missed the target margin. Formula fixed.
+2026-12-21	Tax Estimator	T13: Outdated GST/TDS rates. Updated to current slabs and rates.
+2026-12-21	Websites & Cards – Builder	W4: Deleted draft blocked publishing; other user saw the draft. Fixed.
+2026-12-21	Websites & Cards – Builder	W5: Large drafts lost photos when publishing after sign-in. Fixed.
+2026-12-21	Websites & Cards – My pages	W6: Expired pages showed Live. Now 'Expired' with a Renew button.
+2026-12-21	Get Well Soon and other editorial promo pages	W7: 'Start making' did nothing. Opens the builder now.
+2026-12-21	Restaurant Menu	W8: New dishes had no category or veg type. Defaults now saved.
+2026-12-21	RSVP / enquiry / phone fields	W9: '+91 98765 43210' was cut and rejected. Now accepted.
+2026-12-21	Festival cards – share links	W10: Recipient name and language lost. Query string now kept.
+2026-12-21	Websites & Cards – Leads export	W11: CSV formula injection. Formulas neutralised.
+2026-12-21	Websites – publishing	W12: Slugs like 'development' not reserved. Now reserved.
+2026-12-21	Event invitations	W13: Countdown used the viewer's time zone. Now IST.
+2026-12-21	Inactive products	W14: Reachable and failed at publish. Now redirected.
+2026-12-21	Salary Calculator	T14: PF without ₹15,000 ceiling; loss-of-pay included bonus. Fixed.
+2026-12-21	EMI / Percentage Calculator	T15: '1e7' read as 17. Fixed.
+2026-12-21	CAGR Calculator	T16: Part-year label wrong; tiny tenures accepted. Fixed.
+2026-12-21	FD Calculator	T17: Negative years accepted. Now rejected.
+2026-12-21	Browser apps	T18: 30-minute paid window was per tab, not per user. Now per user.
+2026-12-21	Coach apps	T19: Turn limit trusted the client. Server now counts turns.
+2026-12-21	Calculators, trackers	T20: CSV garbled ₹ and allowed formulas. Fixed.
+2026-12-21	Trackers	T21: PDF failure never reported. Now shows an error.
+2026-12-21	Trackers	T22: CSV import skipped required fields. Such rows are now skipped.
+2026-12-21	Split PDF	T23: Misleading error with empty pages. Now asks for pages.
+2026-12-21	Age Calculator	T24: About section described it as a study plan. Wording fixed.
+2026-12-21	Pitch Deck Builder	P1: Old 'This is needed' errors stayed after opening a saved deck. Cleared.
+2026-12-21	Pitch Deck Builder – shared link	P2: Photo logos dropped from shared decks. Logo shrunk to fit.
+2026-12-21	Pitch Deck Builder – shared link	P3: 'Slide 12 of 11' counter. Fixed.
+2026-12-21	Pitch Deck Builder – shared link	P4: Unit-economics chart cut to 4 parts. Now up to 6.
+2026-12-21	Pitch Deck Builder	P5: Traction chart used the wrong month count. Fixed.
+2026-12-21	Pitch Deck Builder	P6: Use-of-funds amount taken from a year. Fixed.
+2026-12-21	Furniture Studio	S1: No upload size cap. Cap added (~11 MB).
+2026-12-21	Bhed Prabhed	S2: Wrong fallback price (2 instead of 25). Fixed.
+2026-12-21	Business websites	W15: Hours past midnight showed Closed. Fixed.
+2026-12-21	Graduation card	W16: Used the viewer's current year. Now the publish year.
+2026-12-21	Birthday card	W17: 'By the numbers' a year short after the birthday. Fixed.
+2026-12-21	Event invitations – RSVP	W18: WhatsApp RSVP sent blank fields. Now filled in.
+2026-12-21	Celebration cards – Leads	W19: Reply used the recipient's name as sender. Fixed.
+2026-12-21	Websites & Cards – Builder	W20: Max lengths not enforced. Now checked.
+2026-12-21	Festival cards – bulk send	W21: Personal previews collided. Unique paths now.
+2026-12-21	Websites & Cards – Gallery	W22: Slow upload brought back removed photos. Fixed.
+2026-12-21	Websites & Cards – Publish done	W23: Spun forever on error. Error states added.
+2026-12-21	Published pages	W24: Network error said the page was taken down. Fixed.
+2026-12-21	Card QR page	W25: Any error shown as an invalid card; no retry. Fixed.
+2026-12-21	Published pages	W26: Page views could be inflated. Capped at 30/min per page.
+2026-12-21	Digital visiting card	W27: vCard broke on commas/semicolons. Escaped now.
+2026-12-21	Festival cards – shop QR	W28: 'Clear the example text' dropped the shop offer. Kept now.
+2026-12-21	Websites & Cards – Leads	W29: Lead status change had no error handling. Fixed.
+2026-12-21	Cards – prefilled names	W30: Hyphenated names changed (Mary-Jane). Fixed.
+2026-12-21	Share pages	W31: Robots tag trusted a client-sent product id. Fixed.
+2026-12-21	AI apps store (/ai-apps)	L1: Type filter didn't filter 'Most useful to start'. Fixed.

@@ -32,9 +32,11 @@ export const SalaryCalculator = () => {
   const [autoCalculatePF, setAutoCalculatePF] = useState(true);
   const [autoCalculateESI, setAutoCalculateESI] = useState(true);
 
+  // Employee PF: 12% of basic up to the ₹15,000 statutory wage ceiling (₹1,800 a month at most).
+  // Cleared basic clears the PF too, so an old figure isn't left deducted.
   useEffect(() => {
-    if (autoCalculatePF && basicSalary > 0) {
-      setPf(Math.round(basicSalary * 0.12));
+    if (autoCalculatePF) {
+      setPf(basicSalary > 0 ? Math.round(Math.min(basicSalary, 15000) * 0.12) : 0);
     }
   }, [basicSalary, autoCalculatePF]);
 
@@ -64,7 +66,8 @@ export const SalaryCalculator = () => {
 
   const calculateLOPDeduction = () => {
     if (lop <= 0 || totalWorkingDays <= 0) return 0;
-    const perDaySalary = calculateGrossEarnings() / totalWorkingDays;
+    // Per-day pay is the fixed monthly pay: bonus and overtime are not earned per day, so they don't count.
+    const perDaySalary = (basicSalary + hra + specialAllowance + otherAllowances) / totalWorkingDays;
     return Math.round(perDaySalary * lop);
   };
 

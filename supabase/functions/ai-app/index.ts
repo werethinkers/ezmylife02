@@ -8,7 +8,8 @@ import { APP_SPECS, COMMON_RULES } from "../_shared/appSpecs.ts";
 import { cacheKey, cachedAnswer, saveAnswer } from "../_shared/answerCache.ts";
 
 const FLASH_DEFAULT = "google/gemini-2.5-flash-lite";
-const ASPECT_RATIOS = new Set(["1:1", "16:9", "9:16", "4:3", "3:4", "3:2", "2:3", "21:9"]);
+// Every ratio the Gemini image API takes (4:5 is offered by Image Creator and 3D Images).
+const ASPECT_RATIOS = new Set(["1:1", "16:9", "9:16", "4:3", "3:4", "3:2", "2:3", "4:5", "5:4", "21:9"]);
 // Tool-specific wording for a safety_block (see _shared/llm.ts): the shared `image()` helper only
 // knows it was refused, not what the tool was trying to make, so each image tool that wants its
 // own phrasing adds a line here instead of every caller guessing at one generic message.

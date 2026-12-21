@@ -14,6 +14,19 @@ const corsHeaders = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
 
+/*
+ * Price of one browser use when an app has no pricing row yet. An app whose AI step is charged under
+ * its own id (spec.chargeId, e.g. "tool-1-ai") must not lend that price to the per-use charge: the page
+ * shows the use price, and whichever charge created the row first used to set it for both.
+ * Use prices above 1 are listed here (keep in step with src/apps/prices).
+ */
+const USE_PRICES: Record<string, number> = { "bhed-prabhed": 25 };
+function usePrice(toolId: string): number {
+  if (USE_PRICES[toolId]) return USE_PRICES[toolId];
+  const spec = APP_SPECS[toolId];
+  return spec && (!spec.chargeId || spec.chargeId === toolId) ? spec.credits : 1;
+}
+
 serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
   try {
@@ -39,7 +52,7 @@ serve(async (req) => {
       const { data: priced } = await supabase.from("tool_pricing").select("tool_id").eq("tool_id", tool_id).maybeSingle();
       if (!priced) {
         const { data: app } = await supabase.from("tools_catalog").select("id").eq("id", tool_id).maybeSingle();
-        if (app) await ensurePrice(tool_id, APP_SPECS[tool_id]?.credits ?? 1); // same price the app's AI step uses
+        if (app) await ensurePrice(tool_id, usePrice(tool_id));
       }
       const { data, error } = await supabase.rpc("start_tool_run", { _uid: uid, _tool_id: tool_id });
       if (error) throw new Error(error.message);

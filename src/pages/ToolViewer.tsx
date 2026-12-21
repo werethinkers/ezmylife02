@@ -8,7 +8,7 @@ import { useModernTheme } from "@/components/modern/theme";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { ArrowLeft, Loader2, AlertCircle, Maximize2, Minimize2 } from "lucide-react";
-import { NativeToolRenderer, hasNativeImplementation } from "@/components/tools/NativeToolRenderer";
+import { NativeToolRenderer, hasNativeImplementation, TOOL_ALIASES } from "@/components/tools/NativeToolRenderer";
 import { ToolDemoPreview } from "@/components/tools/ToolDemoPreview";
 import { APPS, hasEngineApp } from "@/apps/registry";
 import { BulkButton } from "@/apps/bulk/BulkButton";
@@ -476,4 +476,12 @@ const ToolViewer = () => {
   );
 };
 
-export default ToolViewer;
+/** Alias ids (see TOOL_ALIASES) go to the real app's page, so they are charged and named like it. */
+const ToolViewerPage = () => {
+  const { toolId } = useParams<{ toolId: string }>();
+  const target = toolId ? TOOL_ALIASES[toolId] : undefined;
+  if (target) return <Navigate to={`/tool/${target}${window.location.search}${window.location.hash}`} replace />;
+  return <ToolViewer />;
+};
+
+export default ToolViewerPage;

@@ -68,6 +68,19 @@ export default function PublishedPage() {
   }, [page, product, theme, slug]);
 
   if (q.isLoading) return <div className="min-h-screen grid place-items-center"><div className="h-10 w-10 rounded-full border-4 border-muted border-t-primary animate-spin" aria-label="Loading" /></div>;
+  // A failed request is not a missing page: say so and offer to try again.
+  if (q.isError && !page) {
+    return (
+      <div className="min-h-screen grid place-items-center px-6 text-center bg-background">
+        <div className="grid gap-4 max-w-sm">
+          <p className="text-5xl" aria-hidden="true">📶</p>
+          <h1 className="text-2xl font-bold">Couldn't open this page</h1>
+          <p className="text-muted-foreground">Check your internet connection and try again.</p>
+          <button type="button" onClick={() => void q.refetch()} className="inline-flex justify-center rounded-xl bg-primary text-primary-foreground h-12 items-center px-5 font-semibold">Try again</button>
+        </div>
+      </div>
+    );
+  }
   if (!page || !product || !theme) {
     return (
       <div className="min-h-screen grid place-items-center px-6 text-center bg-background">
@@ -80,6 +93,6 @@ export default function PublishedPage() {
       </div>
     );
   }
-  return <ProductRenderer product={product} theme={theme} content={page.content ?? {}} mode="live" slug={slug} pageUrl={pageUrlFor(slug)} />;
+  return <ProductRenderer product={product} theme={theme} content={page.content ?? {}} mode="live" slug={slug} pageUrl={pageUrlFor(slug)} publishedAt={page.published_at} />;
 }
 

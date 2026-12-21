@@ -40,7 +40,10 @@ const AMOUNT = /(₹|rs\.?|inr)?\s*(\d[\d,]*(?:\.\d+)?)\s*(crore|cr|lakh|lac|tho
 
 /** "₹9.3 lakh" → 930000. Null when there is no number. */
 export function amountOf(s: string): number | null {
-  const m = s.match(AMOUNT);
+  // The first figure with a ₹ or a unit wins; a bare number is used only if there is none, and never a
+  // year ("Raising in 2027 ₹2 crore" is ₹2 crore, not 2027).
+  const all = [...s.matchAll(new RegExp(AMOUNT.source, "gi"))];
+  const m = all.find((x) => x[1] || x[3]) ?? all.find((x) => !/^(19|20)\d\d$/.test(x[2]));
   if (!m) return null;
   const n = parseFloat(m[2].replace(/,/g, ""));
   if (!Number.isFinite(n)) return null;
@@ -130,9 +133,13 @@ export function tractionChart(lines: string[], tractionInput: string): TractionC
   if (!g) return null;
   const growth = parseFloat(g[1]) / 100;
   if (!(growth > 0) || growth > 3) return null;
-  const mm = text.match(/(\d{1,2})\s*months?/i);
-  const months = Math.max(2, Math.min(12, mm ? parseInt(mm[1], 10) : 6));
-  const tot = text.match(/(\d[\d,]*(?:\.\d+)?)\s+([A-Za-z][A-Za-z ]{1,22}?)\s+in\s+(?:the\s+(?:last|first)\s+)?\d{1,2}\s*months?/i);
+  const tot = text.match(/(\d[\d,]*(?:\.\d+)?)\s+([A-Za-z][A-Za-z ]{1,22}?)\s+in\s+(?:the\s+(?:last|first)\s+)?(\d{1,2})\s*months?/i);
+  // The period the growth covers: the one stated with the total, else the first "N months" that is not
+  // something else (18 months of runway, a 24-month plan).
+  const period = [...text.matchAll(/(\d{1,2})\s*-?\s*months?(?!\s*(?:of\s+)?(?:runway|plan|roadmap|contract|lock))/gi)]
+    .find((x) => !/runway\s*(?:of\s*)?$/i.test(text.slice(Math.max(0, (x.index ?? 0) - 12), x.index)));
+  const mm = tot ? tot[3] : period?.[1];
+  const months = Math.max(2, Math.min(12, mm ? parseInt(mm, 10) : 6));
   const total = tot ? parseFloat(tot[1].replace(/,/g, "")) : NaN;
   const weights = Array.from({ length: months }, (_, i) => Math.pow(1 + growth, i));
   const sum = weights.reduce((a, b) => a + b, 0);
@@ -171,6 +178,13 @@ export function unitChart(lines: string[], modelInput: string): { chart: UnitCha
         totalN = value;
         total = `${inr(value)}${m[3] ? ` ${m[3].trim()}` : ""}`.trim();
       } else segs.push({ label: cap(label), value, pct: m[4] ? parseFloat(m[4]) : undefined });
+    }
+    // At most 6 parts (what a shared link keeps): the smallest beyond 5 are added up as "Other",
+    // so the shares still add up to 100%.
+    if (segs.length > 6) {
+      const rest = [...segs].sort((a, b) => b.value - a.value);
+      const kept = rest.slice(0, 5);
+      segs.splice(0, segs.length, ...segs.filter((x) => kept.includes(x)), { label: "Other", value: rest.slice(5).reduce((a, x) => a + x.value, 0) });
     }
     if (segs.length >= 2) {
       const sum = segs.reduce((a, s) => a + s.value, 0);

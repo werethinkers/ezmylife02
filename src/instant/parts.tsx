@@ -236,7 +236,13 @@ export function LeadForm(props: {
     finally { setBusy(false); }
   };
   if (sent) {
-    const wa = props.ownerWa && props.waTemplate ? waTo(props.ownerWa, fill(props.waTemplate, { ...props.vars, lead_name: sent, extra })) : null;
+    // The template is also the plain RSVP button's message, with blank "Name: " / "Number of guests: " for the
+    // guest to type into. Here the guest already gave them, so the blanks go and their answers are added.
+    const answered = () => {
+      const base = fill(props.waTemplate!, { ...props.vars, lead_name: sent, extra }).replace(/(?:\s*[\p{L} ]{2,30}:[ \t]*)+$/u, "").trimEnd();
+      return [base, props.waTemplate!.includes("{lead_name}") ? "" : `Name: ${sent}`, props.extra ? `${props.extra.label}: ${extra}` : "", msg.trim()].filter(Boolean).join("\n");
+    };
+    const wa = props.ownerWa && props.waTemplate ? waTo(props.ownerWa, answered()) : null;
     return (
       <div className="ip-done">
         {props.done(sent)}
@@ -248,7 +254,7 @@ export function LeadForm(props: {
   return (
     <form className="ip-form" onSubmit={submit} noValidate>
       <label className="ip-field"><span>Your name</span><input value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" maxLength={80} /></label>
-      <label className="ip-field"><span>Mobile number</span><input value={phone} onChange={(e) => setPhone(e.target.value.replace(/[^\d +]/g, "").slice(0, 14))} inputMode="numeric" autoComplete="tel" placeholder="98765 43210" /></label>
+      <label className="ip-field"><span>Mobile number</span><input value={phone} onChange={(e) => setPhone(e.target.value.replace(/[^\d +()-]/g, "").slice(0, 18))} inputMode="numeric" autoComplete="tel" placeholder="98765 43210" /></label>
       {props.extra && (
         <label className="ip-field"><span>{props.extra.label}</span>
           <select value={extra} onChange={(e) => setExtra(e.target.value)}>{props.extra.options.map((o) => <option key={o}>{o}</option>)}</select>

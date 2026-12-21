@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
 import { fallbackTheme, getProduct } from "@/instant/catalog";
-import { deleteDraft, leadCounts, myPages, republish, unpublish, type PageRow } from "@/instant/api";
+import { deleteDraft, leadCounts, myPages, payPageWithCredits, republish, unpublish, type PageRow } from "@/instant/api";
 import { ShareKit } from "@/instant/ShareKit";
 import { pageUrlFor } from "@/instant/util";
 import { useLinkPreview } from "@/instant/linkPreview";
@@ -98,7 +98,17 @@ export default function MyPages() {
   const counts = useQuery({ queryKey: ["ip-lead-counts"], queryFn: leadCounts });
   const [sharing, setSharing] = useState<PageRow | null>(null);
   const refresh = () => { qc.invalidateQueries({ queryKey: ["ip-my-pages"] }); qc.invalidateQueries({ queryKey: ["ip-lead-counts"] }); };
-  const act = async (fn: () => Promise<unknown>, ok: string) => { try { await fn(); toast({ title: ok }); refresh(); } catch (e) { toast({ title: "Couldn't do that", description: e instanceof Error ? e.message : "", variant: "destructive" }); } };
+  // The page RPCs answer { ok: false, reason } instead of throwing, so that counts as a failure too.
+  const act = async (fn: () => Promise<unknown>, ok: string) => {
+    try {
+      const r = await fn();
+      if (r && typeof r === "object" && (r as { ok?: boolean }).ok === false) {
+        const reason = (r as { reason?: string }).reason;
+        throw new Error(reason === "expired" ? "This page's year online has ended. Renew it to put it back." : "Please try again.");
+      }
+      toast({ title: ok }); refresh();
+    } catch (e) { toast({ title: "Couldn't do that", description: e instanceof Error ? e.message : "", variant: "destructive" }); refresh(); }
+  };
 
   const sp = sharing ? getProduct(sharing.product_id) : undefined;
   const st = sp?.themes.find((t) => t.id === sharing?.variant_id) ?? (sp && fallbackTheme(sp));
@@ -128,7 +138,9 @@ export default function MyPages() {
         <div className="grid gap-3">
           {pages.data?.map((p) => {
             const prod = getProduct(p.product_id);
-            const [label, cls] = STATUS[p.status];
+            // A page past its year online is not shown to anyone, whatever its status says.
+            const expired = !!p.expires_at && new Date(p.expires_at).getTime() <= Date.now() && (p.status === "published" || p.status === "unpublished");
+            const [label, cls] = expired ? ["Expired", "bg-red-100 text-red-800"] : STATUS[p.status];
             const n = counts.data?.[p.id] ?? 0;
             return (
               <article key={p.id} className="grid gap-3 rounded-2xl border-2 border-ink bg-card p-4 shadow-block-sm md:p-5">
@@ -137,18 +149,19 @@ export default function MyPages() {
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2"><h2 className="truncate font-bold">{p.title || prod?.name}</h2><span className={"text-xs font-semibold px-2 py-0.5 rounded-full " + cls}>{label}</span></div>
                     <p className="text-sm text-muted-foreground">{prod?.name}{p.slug ? ` · ${pageUrlFor(p.slug).replace("https://", "")}` : ""}</p>
-                    <p className="text-sm text-muted-foreground tabular-nums">{p.views.toLocaleString("en-IN")} views{p.expires_at ? ` · live until ${new Date(p.expires_at).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}` : ""}</p>
+                    <p className="text-sm text-muted-foreground tabular-nums">{p.views.toLocaleString("en-IN")} views{p.expires_at ? ` · ${expired ? "ended" : "live until"} ${new Date(p.expires_at).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}` : ""}</p>
                   </div>
                 </div>
                 <div className="flex flex-wrap gap-2">
-                  {p.status === "published" && p.slug && <>
+                  {p.status === "published" && !expired && p.slug && <>
                     <Button size="sm" variant="outline" asChild><a href={`/p/${p.slug}`} target="_blank" rel="noopener noreferrer"><Eye className="h-4 w-4 mr-1.5" /> View</a></Button>
                     <Button size="sm" variant="outline" onClick={() => setSharing(p)}><Share2 className="h-4 w-4 mr-1.5" /> Share & QR</Button>
                   </>}
                   {prod && <Button size="sm" variant="outline" asChild><Link to={`/make/${prod.id}?page=${p.id}`}><Pencil className="h-4 w-4 mr-1.5" /> {p.status === "draft" || p.status === "pending_payment" ? "Continue" : "Edit"}</Link></Button>}
                   {p.slug && <Button size="sm" variant="outline" asChild><Link to={`/my-pages/${p.id}`}><Inbox className="h-4 w-4 mr-1.5" /> {prod?.family === "event" ? "RSVPs" : "Leads"}{n ? ` (${n} new)` : ""}</Link></Button>}
-                  {p.status === "published" && <Button size="sm" variant="ghost" onClick={() => act(() => unpublish(p.id), "Page taken offline")}><EyeOff className="h-4 w-4 mr-1.5" /> Take offline</Button>}
-                  {p.status === "unpublished" && <Button size="sm" variant="ghost" onClick={() => act(() => republish(p.id), "Page is live again")}><Globe className="h-4 w-4 mr-1.5" /> Put back online</Button>}
+                  {p.status === "published" && !expired && <Button size="sm" variant="ghost" onClick={() => act(() => unpublish(p.id), "Page taken offline")}><EyeOff className="h-4 w-4 mr-1.5" /> Take offline</Button>}
+                  {p.status === "unpublished" && !expired && <Button size="sm" variant="ghost" onClick={() => act(() => republish(p.id), "Page is live again")}><Globe className="h-4 w-4 mr-1.5" /> Put back online</Button>}
+                  {expired && <Button size="sm" variant="ghost" onClick={() => act(() => payPageWithCredits(p.id), "Renewed for another year")}><Globe className="h-4 w-4 mr-1.5" /> Renew</Button>}
                   {(p.status === "draft" || p.status === "pending_payment") && <Button size="sm" variant="ghost" onClick={() => act(() => deleteDraft(p.id), "Draft deleted")}><Trash2 className="h-4 w-4 mr-1.5" /> Delete</Button>}
                 </div>
               </article>

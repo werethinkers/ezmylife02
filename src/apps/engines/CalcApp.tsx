@@ -16,7 +16,7 @@ import { StepLabel } from "../shell/StepLabel";
 import { HistoryList, addHistory, type HistoryItem } from "../shell/HistoryList";
 import { useAppStore, uid } from "../lib/store";
 import { runApp, NeedsCredits, errorText } from "../lib/api";
-import { downloadText } from "../lib/files";
+import { csvCell, downloadText } from "../lib/files";
 import type { CalcDef, CalcOutput, Source } from "../types";
 
 type Values = Record<string, string>;
@@ -33,7 +33,6 @@ function summaryText(name: string, def: CalcDef, v: Values, out: CalcOutput) {
   return `${name}\n\n${given}\n\n${res}${out.note ? `\n\n${out.note}` : ""}`;
 }
 
-const csvCell = (s: string) => (/[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s);
 
 /** Numbers in, answer out — worked out in the browser as you type. The AI only explains, on request. */
 export default function CalcApp({ toolId, def }: { toolId: string; def: CalcDef }) {

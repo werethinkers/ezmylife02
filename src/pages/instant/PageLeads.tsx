@@ -5,6 +5,8 @@ import { Navbar } from "@/components/Navbar";
 import { Button } from "@/components/ui/button";
 import { getProduct } from "@/instant/catalog";
 import { getMyPage, leadsFor, setLeadStatus, type LeadRow } from "@/instant/api";
+import { csvCell } from "@/apps/lib/files";
+import { useToast } from "@/hooks/use-toast";
 import { fmtPhone, telHref, waTo } from "@/instant/util";
 
 const STATUSES: LeadRow["status"][] = ["new", "contacted", "converted", "closed"];
@@ -16,12 +18,24 @@ export default function PageLeads() {
   const leads = useQuery({ queryKey: ["ip-leads", pageId], queryFn: () => leadsFor(pageId) });
   const prod = page.data ? getProduct(page.data.product_id) : undefined;
   const c = page.data?.published_content ?? page.data?.content ?? {};
-  const owner = String(c.name || c.hosts || page.data?.title || "");
+  // Who the reply comes from. On a birthday or festival card `name` is the person it is for, so the sender
+  // signs it ("Hi Priya, this is Priya" was the recipient's name).
+  const personal = prod?.family === "celebration" || prod?.family === "festival";
+  const owner = String((personal ? c.sender : c.name || c.hosts) || page.data?.title || "");
+  const { toast } = useToast();
 
-  const change = async (id: string, s: LeadRow["status"]) => { await setLeadStatus(id, s); qc.invalidateQueries({ queryKey: ["ip-leads", pageId] }); qc.invalidateQueries({ queryKey: ["ip-lead-counts"] }); };
+  const change = async (id: string, s: LeadRow["status"]) => {
+    try {
+      await setLeadStatus(id, s);
+    } catch (e) {
+      toast({ title: "Couldn't change the status", description: e instanceof Error ? e.message : "Please try again.", variant: "destructive" });
+    }
+    qc.invalidateQueries({ queryKey: ["ip-leads", pageId] }); qc.invalidateQueries({ queryKey: ["ip-lead-counts"] });
+  };
   const exportCsv = () => {
     const rows = [["Date", "Type", "Name", "Phone", "Message", "Details", "Status"], ...(leads.data ?? []).map((l) => [new Date(l.created_at).toLocaleString("en-IN"), l.kind, l.name, "+91" + l.phone, l.message ?? "", JSON.stringify(l.context), l.status])];
-    const csv = rows.map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(",")).join("\n");
+    // csvCell neutralises names like "=HYPERLINK(…)" a visitor could type, so they don't run in Excel.
+    const csv = rows.map((r) => r.map(csvCell).join(",")).join("\n");
     const u = URL.createObjectURL(new Blob(["﻿" + csv], { type: "text/csv" })); const a = document.createElement("a"); a.href = u; a.download = `${page.data?.slug ?? "leads"}-leads.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(u), 2000);
   };
   const replyText = (l: LeadRow) => l.kind === "rsvp" ? `Hi ${l.name.split(" ")[0]}, thank you for your RSVP for ${owner}! Looking forward to seeing you.` : `Hi ${l.name.split(" ")[0]}, this is ${owner}. Thanks for your enquiry${l.context?.offer ? ` about our ${String(l.context.offer).toLowerCase()}` : ""}. When is a good time to talk?`;

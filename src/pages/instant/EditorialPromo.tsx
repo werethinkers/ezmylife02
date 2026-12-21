@@ -30,6 +30,9 @@ interface Props {
   hasPrice: boolean;
   hosting: string;
   create: string;
+  /** Opens the builder in place. /make/:id only changes its query string when going to `create`,
+   *  which the wizard does not watch, so the links call this instead (a new tab still uses the link). */
+  onCreate?: () => void;
   related: { product: Product; price: number; credits: number }[];
 }
 
@@ -59,7 +62,12 @@ function Sunflower({ className }: { className?: string }) {
 
 const field = "w-full rounded-xl border-2 border-ink bg-card px-4 text-base font-medium text-card-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2";
 
-export function EditorialPromo({ product, promo, priceText, hasPrice, hosting, create, related }: Props) {
+export function EditorialPromo({ product, promo, priceText, hasPrice, hosting, create, onCreate, related }: Props) {
+  const openBuilder = (e: React.MouseEvent) => {
+    if (!onCreate || e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+    e.preventDefault();
+    onCreate();
+  };
   const [themeId, setThemeId] = useState(product.themes[0].id);
   const [name, setName] = useState("");
   const [msg, setMsg] = useState("");
@@ -95,7 +103,7 @@ export function EditorialPromo({ product, promo, priceText, hasPrice, hosting, c
 
             <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-4">
               <Button asChild size="lg" className="h-14 px-8 text-base">
-                <Link to={create}>{cta} <ArrowRight className="h-5 w-5" /></Link>
+                <Link to={create} onClick={openBuilder}>{cta} <ArrowRight className="h-5 w-5" /></Link>
               </Button>
               <p className="text-[15px] leading-tight text-muted-foreground">
                 <strong className="font-display text-xl text-foreground">{priceText}</strong>{" "}
@@ -208,7 +216,7 @@ export function EditorialPromo({ product, promo, priceText, hasPrice, hosting, c
               <p className="mt-2 text-lg">Your {plainName(product.name)} {promo.audience}, live on its own link for {hosting}. Pay securely with UPI, cards or netbanking, and get your invoice by email right away.</p>
               <GiveGet className="mt-5" give="names, a photo and your message" get={`a card link to send on WhatsApp, live for ${hosting}`} time="about 5 minutes" />
               <Button asChild size="lg" className="mt-6 h-14 w-full px-8 text-base sm:w-auto">
-                <Link to={create}>Start making <ArrowRight className="h-5 w-5" /></Link>
+                <Link to={create} onClick={openBuilder}>Start making <ArrowRight className="h-5 w-5" /></Link>
               </Button>
             </div>
           </div>
@@ -251,7 +259,7 @@ export function EditorialPromo({ product, promo, priceText, hasPrice, hosting, c
           <Sunflower className="h-20 w-20 motion-safe:animate-[spin_60s_linear_infinite]" />
           <h2 className="max-w-3xl font-display text-3xl font-extrabold text-balance md:text-5xl">Send a little <span className="marker">sunshine</span> today.</h2>
           <Button asChild size="lg" className="h-14 px-8 text-base">
-            <Link to={create}>{cta} <ArrowRight className="h-5 w-5" /></Link>
+            <Link to={create} onClick={openBuilder}>{cta} <ArrowRight className="h-5 w-5" /></Link>
           </Button>
           <p className="text-sm text-muted-foreground">{priceText} · {hasPrice ? "paid once" : "no payment"} · live for {hosting} · free edits, same link</p>
         </section>

@@ -42,7 +42,7 @@ export default function ProductPromo({ productIdOverride, pathOverride }: { prod
   const { productId: paramId = "" } = useParams();
   const productId = productIdOverride ?? paramId;
   const product = getProduct(productId);
-  const { list, rows } = useProducts();
+  const { list, rows, loading: productsLoading } = useProducts();
   const [designId, setDesignId] = useState<string | null>(null);
   const [device, setDevice] = useState<"phone" | "laptop">("phone");
   const navigate = useNavigate();
@@ -57,7 +57,9 @@ export default function ProductPromo({ productIdOverride, pathOverride }: { prod
   if (!product) return <Navigate to="/websites" replace />;
 
   const row = rows.get(product.id);
-  if (row && !row.is_active) return <Navigate to="/create" replace />;
+  // Inactive products have no row at all for visitors (the table's read rule hides them), so once the
+  // list has loaded, a missing row means the product is switched off, not that it is free.
+  if ((row && !row.is_active) || (!productsLoading && rows.size > 0 && !row)) return <Navigate to="/create" replace />;
   // Step 2 — the 7-step form editor + live preview (formerly its own page at /create/:id). Reused
   // as-is: same form state, credit pricing and publish/Supabase calls, just nested in this wizard.
   if (step === 2) return <BuilderInner product={product} onBack={() => setStep(1)} />;
@@ -122,7 +124,7 @@ export default function ProductPromo({ productIdOverride, pathOverride }: { prod
       </div>
 
       {EDITORIAL_PROMOS.has(product.id) ? (
-        <EditorialPromo product={product} promo={promo} priceText={priceText} hasPrice={!!price} hosting={hosting} create={create} related={related} />
+        <EditorialPromo product={product} promo={promo} priceText={priceText} hasPrice={!!price} hosting={hosting} create={create} onCreate={goToBuild} related={related} />
       ) : (
         <>
       <section className={cn(CONTAINER, "py-8")}>

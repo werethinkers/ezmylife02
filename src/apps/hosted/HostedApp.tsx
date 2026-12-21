@@ -25,10 +25,12 @@ import { HostedFrame } from "./HostedFrame";
  */
 
 const USE_WINDOW_MS = 30 * 60 * 1000;
-const sessionKeyFor = (id: string) => `ez.use.${id}`;
-const stillPaid = (id: string) => {
+// Same key as UsageGate: per signed-in person, so another account on this tab starts unpaid.
+const sessionKeyFor = (id: string, uid: string | undefined) => `ez.use.${uid ?? "anon"}.${id}`;
+const stillPaid = (id: string, uid: string | undefined) => {
+  if (!uid) return false;
   try {
-    return Date.now() - Number(sessionStorage.getItem(sessionKeyFor(id)) || 0) < USE_WINDOW_MS;
+    return Date.now() - Number(sessionStorage.getItem(sessionKeyFor(id, uid)) || 0) < USE_WINDOW_MS;
   } catch {
     return false;
   }
@@ -38,15 +40,15 @@ export default function HostedApp({ toolId }: { toolId: string }) {
   const { user } = useAuth();
   const { creditCost } = useToolPricing(toolId);
   const app = useQuery({ queryKey: ["hosted-app", toolId], queryFn: () => getHostedApp(toolId), staleTime: 5 * 60 * 1000 });
-  const [state, setState] = useState<"idle" | "charging" | "open" | "blocked">(() => (stillPaid(toolId) ? "open" : "idle"));
+  const [state, setState] = useState<"idle" | "charging" | "open" | "blocked">(() => (stillPaid(toolId, user?.id) ? "open" : "idle"));
   const [reason, setReason] = useState<"login" | "credits" | "error">("credits");
   const busy = useRef(false);
 
-  useEffect(() => setState(stillPaid(toolId) ? "open" : "idle"), [toolId]);
+  useEffect(() => setState(stillPaid(toolId, user?.id) ? "open" : "idle"), [toolId, user?.id]);
 
   const start = useCallback(async () => {
     if (busy.current) return;
-    if (stillPaid(toolId)) return setState("open");
+    if (stillPaid(toolId, user?.id)) return setState("open");
     if (!user) {
       setReason("login");
       setState("blocked");
@@ -60,7 +62,7 @@ export default function HostedApp({ toolId }: { toolId: string }) {
         onInsufficient: (required, balance) => emitCreditPrompt({ kind: "buy", required, balance }),
       });
       try {
-        sessionStorage.setItem(sessionKeyFor(toolId), String(Date.now()));
+        sessionStorage.setItem(sessionKeyFor(toolId, user?.id), String(Date.now()));
       } catch {
         /* ignore */
       }

@@ -3,7 +3,8 @@
 // with a marker, so nothing is lost on reload or on the sign-in round trip before publishing.
 import type { Content } from "./types";
 
-export interface Draft { variantId: string; content: Content; pageId?: string; idb?: boolean }
+/** ownerId: who was signed in when it was saved (none for a guest), so another account on this browser does not get it. */
+export interface Draft { variantId: string; content: Content; pageId?: string; idb?: boolean; ownerId?: string }
 
 const key = (id: string) => `ip-draft:${id}`;
 const DB = "ip-drafts", STORE = "drafts";

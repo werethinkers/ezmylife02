@@ -48,7 +48,9 @@ const TIER_MODELS: Record<string, string[]> = {
 const tierOf = (b: { tier?: unknown } | null) => (b?.tier === "quick" || b?.tier === "premium" ? String(b.tier) : "standard");
 const IMAGE_MODEL = "google/gemini-2.5-flash-image";
 
-const MAX_IMAGE_CHARS = Number.MAX_SAFE_INTEGER;
+// The page sends photos at most 1600 px (JPEG, or a composed PNG): a few MB. Anything far bigger did not
+// come from the page and is refused rather than sent on to the model. ~11 MB of image as base64.
+const MAX_IMAGE_CHARS = 15_000_000;
 
 const bad = (message: string, status = 400) => json({ error: message, message }, status);
 

@@ -23,8 +23,7 @@ import { PITCH_DECK_APP, pitchDeckWhatsApp } from "../../../supabase/functions/_
 import { LinkedInChecklist, LinkedInWorkbench } from "./LinkedInWorkbench";
 import { LinkedInScore } from "./LinkedInScore";
 import { JobPostMatch } from "./JobPostMatch";
-import { draftAfterParts, partsText } from "./profileScore";
-import { draftSkills } from "./linkedinSections";
+import { draftAfterParts, draftMatchOptions, partsText } from "./profileScore";
 import { markdownToBlocks } from "../output/markdown";
 import { extractPalette, roledSwatches } from "../output/palette";
 import { extractFonts, extractTagline } from "../output/typography";
@@ -394,9 +393,10 @@ export function ResultView({
   // The impact answers count as the person's own facts, as on the server.
   const impactAnswers = ["built", "scale", "result"].map((k) => handoffInput?.values?.[k] ?? "").filter(Boolean);
   const factsKey = impactAnswers.join("\n");
+  const target = handoffInput?.values?.target ?? "";
   const postsKey = (jobPosts ?? []).join("\u0001");
   useEffect(() => {
-    if (toolId === LINKEDIN_APP) return setWaSummary(linkedinWhatsApp(text, { originalText: scoreSource, jobPosts: jobPosts ?? [], facts: factsKey }) ?? undefined);
+    if (toolId === LINKEDIN_APP) return setWaSummary(linkedinWhatsApp(text, { originalText: scoreSource, jobPosts: jobPosts ?? [], facts: factsKey, target }) ?? undefined);
     // The pitch deck's is a digest (one-liner, key numbers, one line per slide, top investor questions), not the first 3,500 characters.
     if (toolId === PITCH_DECK_APP) return setWaSummary(pitchDeckWhatsApp(text) ?? undefined);
     if (toolId !== "income-tax-regime-planner") return setWaSummary(undefined);
@@ -406,21 +406,22 @@ export function ResultView({
       live = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [toolId, text, scoreSource, postsKey, factsKey]);
+  }, [toolId, text, scoreSource, postsKey, factsKey, target]);
   const selectedLogo = logoState?.slots[logoState.selected];
   // The rewritten draft as profile text, for the job-post keyword match (Suggested Additions are not counted).
   // The person's existing skills stay on LinkedIn, so they count here as they do in the score (see draftAfterParts).
   const draftText = useMemo(() => (toolId === LINKEDIN_APP ? partsText(draftAfterParts(text, scoreSource ?? sourceText)) : ""), [toolId, text, scoreSource, sourceText]);
-  // Honest: a draft keyword counts only if the original has it too, and never one of its suggested skills.
-  const draftMatchOptions = useMemo(
-    () => (toolId === LINKEDIN_APP ? { alsoIn: (scoreSource ?? sourceText)?.trim() ? scoreSource ?? sourceText : undefined, exclude: draftSkills(text).suggested } : undefined),
-    [toolId, text, sourceText, scoreSource],
+  // Honest: a draft keyword counts only with evidence in their profile, their numbers or their target role (as in the
+  // score), and never one of its suggested skills.
+  const draftMatch = useMemo(
+    () => (toolId === LINKEDIN_APP ? draftMatchOptions(text, scoreSource ?? sourceText, factsKey, target) : undefined),
+    [toolId, text, sourceText, scoreSource, factsKey, target],
   );
   const selectedLogoUrl = selectedLogo?.status === "ready" ? selectedLogo.url : undefined;
 
   return (
     <div className="space-y-4">
-      {toolId === LINKEDIN_APP ? <LinkedInScore text={text} originalText={scoreSource} jobPosts={jobPosts ?? []} scoredPosts={scoredPosts} facts={impactAnswers.join("\n")} /> : <ScoreCard toolId={toolId} text={text} />}
+      {toolId === LINKEDIN_APP ? <LinkedInScore text={text} originalText={scoreSource} jobPosts={jobPosts ?? []} scoredPosts={scoredPosts} facts={impactAnswers.join("\n")} target={target} /> : <ScoreCard toolId={toolId} text={text} />}
       {toolId === LINKEDIN_APP && onJobPostsChange && (
         <JobPostMatch
           resultOnly
@@ -430,7 +431,7 @@ export function ResultView({
           posts={jobPosts ?? []}
           onChange={onJobPostsChange}
           profileText={draftText}
-          matchOptions={draftMatchOptions}
+          matchOptions={draftMatch}
           profileLabel="Rewritten draft"
           baselineText={sourceText}
         />

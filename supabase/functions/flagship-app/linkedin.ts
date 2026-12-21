@@ -5,7 +5,7 @@ import { chat, type ChatMessage } from "../_shared/llm.ts";
 import { IMPACT_LABELS, finalizeDeterministic, finalizeMakeover, readShownScores, type MakeoverSources } from "../_shared/linkedin/finalize.ts";
 import { draftSkills } from "../_shared/linkedin/profile.ts";
 
-export { LINKEDIN_APP, ZERO_SCORE_ERROR, dateFacts, jobPostKeywordFacts, linkedinInputRejection } from "../_shared/linkedin/finalize.ts";
+export { LINKEDIN_APP, ZERO_SCORE_ERROR, dateFacts, jobPostKeywordFacts, linkedinInputRejection, numberMapFacts } from "../_shared/linkedin/finalize.ts";
 
 const MAX_PROFILE = 120_000;
 const MAX_POST = 8_000;

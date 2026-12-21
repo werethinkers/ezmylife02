@@ -10,21 +10,28 @@ import { Calculator, IndianRupee, Percent, FileText, TrendingDown } from "lucide
 import { usePrefill, useWriteBack } from "@/apps/lib/context";
 import { ContextBanner } from "@/apps/shell/ContextBanner";
 
+// GST slabs since 22 September 2025: 5% and 18%, 40% for luxury and sin goods; 12% and 28% were
+// folded into them. 3% is the rate on gold and silver.
 const gstRates = [
   { value: "0", label: "0% (Exempt)" },
+  { value: "3", label: "3% (Gold, silver)" },
   { value: "5", label: "5% (Essential items)" },
-  { value: "12", label: "12% (Standard)" },
   { value: "18", label: "18% (Standard)" },
-  { value: "28", label: "28% (Luxury)" },
+  { value: "40", label: "40% (Luxury and sin goods)" },
 ];
 
+// TDS rates (Income-tax Act). noPan: the rate when the payee has no PAN (section 206AA: twice the rate or
+// 20%, whichever is higher; capped at 5% for 194Q). 194H has been 2% since 1 October 2024.
 const tdsCategories = [
-  { value: "194C", label: "194C - Contractors (1%/2%)", rate: 2 },
-  { value: "194J", label: "194J - Professional Fees (10%)", rate: 10 },
-  { value: "194H", label: "194H - Commission (5%)", rate: 5 },
-  { value: "194I", label: "194I - Rent (10%)", rate: 10 },
-  { value: "194A", label: "194A - Interest (10%)", rate: 10 },
-  { value: "194Q", label: "194Q - Purchase of Goods (0.1%)", rate: 0.1 },
+  { value: "194C-ind", label: "194C - Contractor, individual or HUF (1%)", rate: 1, noPan: 20 },
+  { value: "194C", label: "194C - Contractor, others (2%)", rate: 2, noPan: 20 },
+  { value: "194J", label: "194J - Professional Fees (10%)", rate: 10, noPan: 20 },
+  { value: "194J-tech", label: "194J - Technical Services (2%)", rate: 2, noPan: 20 },
+  { value: "194H", label: "194H - Commission (2%)", rate: 2, noPan: 20 },
+  { value: "194I", label: "194I - Rent, land or building (10%)", rate: 10, noPan: 20 },
+  { value: "194I-pm", label: "194I - Rent, plant or machinery (2%)", rate: 2, noPan: 20 },
+  { value: "194A", label: "194A - Interest (10%)", rate: 10, noPan: 20 },
+  { value: "194Q", label: "194Q - Purchase of Goods (0.1%)", rate: 0.1, noPan: 5 },
 ];
 
 export const TaxEstimator = () => {
@@ -75,10 +82,10 @@ export const TaxEstimator = () => {
   const calculateTDS = () => {
     const category = tdsCategories.find(c => c.value === tdsCategory);
     let rate = category?.rate || 10;
-    
-    // If no PAN, TDS rate is 20% or higher of the two
+
+    // Without a PAN the section's own no-PAN rate applies (20% for most, 5% for 194Q).
     if (!isPAN) {
-      rate = Math.max(rate, 20);
+      rate = Math.max(rate, category?.noPan ?? 20);
     }
     
     const tds = tdsAmount * (rate / 100);
@@ -232,7 +239,7 @@ export const TaxEstimator = () => {
                   
                   {!isPAN && (
                     <p className="text-sm text-yellow-800 bg-amber-500/10 p-2 rounded">
-                      ⚠️ Without PAN, TDS will be deducted at 20% or applicable rate, whichever is higher.
+                      ⚠️ Without PAN, TDS is deducted at {tdsResult.rate}% ({tdsCategory === "194Q" ? "5% for purchase of goods" : "20% or the normal rate, whichever is higher"}).
                     </p>
                   )}
                 </div>

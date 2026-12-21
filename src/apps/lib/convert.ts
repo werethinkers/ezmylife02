@@ -205,6 +205,7 @@ async function splitPdf(files: File[], o: Opts, onProgress: Progress): Promise<C
     }
     return { files: out, summary: `${plural(total, "page")} saved as ${plural(total, "separate PDF")}` };
   }
+  if (!(o.Pages ?? "").trim()) throw new Error(`Enter the pages to keep, like 1-3, 5. This PDF has ${plural(total, "page")}.`);
   const pages = parsePageList(o.Pages ?? "", total);
   const doc = await PDFDocument.create();
   const copied = await doc.copyPages(src, pages.map((p) => p - 1));

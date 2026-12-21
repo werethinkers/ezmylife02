@@ -227,7 +227,7 @@ I'm a product manager with 5 years in payments. I work with engineering, design 
   const finHeads = (fin.output.split(/^## Headlines.*$/m)[1] ?? "").split(/^## /m)[0].split("\n").filter((l: string) => /^\d\./.test(l));
   check("9i five headlines, none a copy of the current one", finHeads.length === 5 && !finHeads.some((l: string) => /Payments & UPI$/.test(l) && /Product Manager at Kiranpay Technologies/.test(l)), finHeads);
   // The promised "after" equals "Check again" on the returned text: the same scorer, the same text, the same posts.
-  const recheck = scoreDraft(fin.output, ["Requirements\n• SQL\n• A/B testing\n• Product roadmaps"], sample, "").score;
+  const recheck = scoreDraft(fin.output, ["Requirements\n• SQL\n• A/B testing\n• Product roadmaps"], sample, "", "Senior product manager roles in fintech").score;
   const promised = readShownScores(fin.output).after;
   check("9j report's 'after' score == Check again on the returned text", !!promised && promised.total === recheck.total && promised.parts.every((p, i) => p.value === recheck.areas[i].value), { promised, recheck: recheck.areas.map((a) => a.value) });
 

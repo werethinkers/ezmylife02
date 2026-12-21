@@ -128,6 +128,8 @@ export default function CoachApp({ toolId, def }: { toolId: string; def: CoachDe
       r.save(title, output, { values, messages }, r.newId());
       session.update((d) => ({ ...d, ticket: undefined }));
     } catch (e) {
+      // Past the summary window the ticket is no use: drop it so the form shows and a new session can start.
+      if ((e as { data?: { error?: string } })?.data?.error === "session_ended") session.update((d) => ({ ...d, ticket: undefined }));
       if (!(e instanceof NeedsCredits)) toast.error(errorText(e));
     } finally {
       setBusy(null);

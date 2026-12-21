@@ -259,7 +259,7 @@ export default function AnalyseApp({ toolId, def }: { toolId: string; def: Analy
   const linkedinChecker = (): Record<string, string> => {
     if (toolId !== LINKEDIN_APP || !profileSourceText.trim()) return {};
     const match = keywordMatch(jobPosts, profileSourceText);
-    const s = scoreProfile(partsFromText(profileSourceText), match);
+    const s = scoreProfile(partsFromText(profileSourceText), match, { target: typeof values.target === "string" ? values.target : "" });
     return {
       "Profile checker findings": s.areas.map((x) => `${x.label}: ${x.notes.join("; ")}`).join(" | "),
       ...(match?.missing.length

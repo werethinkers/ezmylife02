@@ -18,7 +18,14 @@ export default function Menu({ product, theme, content: c, mode }: RenderProps) 
   const Main = mode === "preview" ? "div" : "main";
   useThemeFonts(theme);
   const o = product.opts;
-  const items: Item[] = (Array.isArray(c.items) ? c.items : []).filter((i: Item) => i?.name);
+  // Dishes added before new items got their dropdowns filled in were saved without category and type,
+  // though the form showed the first of each: read them that way.
+  const firstCat = Array.isArray(o.categories) ? (o.categories[0] as string | undefined) : undefined;
+  const items: Item[] = (Array.isArray(c.items) ? c.items : []).filter((i: Item) => i?.name).map((i: Item) => ({
+    ...i,
+    ...(i.category === undefined && firstCat ? { category: firstCat } : {}),
+    ...(i.diet === undefined && o.diet ? { diet: "Veg" } : {}),
+  }));
   const cats = useMemo(() => { const seen: string[] = []; items.forEach((i) => { const k = i.category || "Menu"; if (!seen.includes(k)) seen.push(k); }); return seen; }, [items]);
   const [cat, setCat] = useState<string | null>(null);
   const [vegOnly, setVegOnly] = useState(false);

@@ -103,13 +103,20 @@ export default function TrackerApp({ toolId, def }: { toolId: string; def: Track
       toast.error(`Column names didn't match. Use: ${inputCols.map((c) => c.label).join(", ")}`);
       return;
     }
-    const added = grid.slice(1).map((line) => {
+    const parsed = grid.slice(1).map((line) => {
       const r: TrackerRow = { id: uid() } as TrackerRow;
       for (const [c, i] of map) r[c.key] = i >= 0 ? (line[i] ?? "").trim() : "";
       return r;
     });
+    // Same rule as Save: a row missing a required column is left out (blank lines too).
+    const added = parsed.filter((r) => inputCols.every((c) => !c.required || String(r[c.key] ?? "").trim()));
+    const skipped = parsed.length - added.length;
+    if (!added.length) {
+      toast.error(`No rows imported: every row was missing ${inputCols.filter((c) => c.required).map((c) => c.label).join(", ")}.`);
+      return;
+    }
     setRows([...added, ...rows]);
-    toast.success(`Imported ${added.length} ${def.itemName}${added.length === 1 ? "" : "s"} ${label}`);
+    toast.success(`Imported ${added.length} ${def.itemName}${added.length === 1 ? "" : "s"} ${label}${skipped ? `. ${skipped} row${skipped === 1 ? "" : "s"} skipped: a required column was empty` : ""}`);
   };
 
   const { profile } = useWorkspace();
@@ -132,6 +139,7 @@ export default function TrackerApp({ toolId, def }: { toolId: string; def: Track
   const registerPdf = usePreparedPdf(register, { wait: 1500 });
   const saveRegister = () => {
     if (registerPdf.state === "ready" && register) void saveFile(registerPdf.pdf.blob, `${register.fileName}.pdf`, appName);
+    else if (registerPdf.state === "error") toast.error("The PDF could not be made on this device. Try CSV instead.");
     else toast.info("Your PDF is nearly ready — try again in a moment.");
   };
 

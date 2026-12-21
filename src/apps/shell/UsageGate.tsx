@@ -15,27 +15,59 @@ import { emitCreditPrompt } from "@/lib/creditPrompt";
  */
 
 const USE_WINDOW_MS = 30 * 60 * 1000;
-const key = (id: string) => `ez.use.${id}`;
-const stillPaid = (id: string) => {
+// Per signed-in person, so someone else signing in on the same tab doesn't inherit the paid window.
+const key = (id: string, uid: string | undefined) => `ez.use.${uid ?? "anon"}.${id}`;
+const stillPaid = (id: string, uid: string | undefined) => {
+  if (!uid) return false;
   try {
-    return Date.now() - Number(sessionStorage.getItem(key(id)) || 0) < USE_WINDOW_MS;
+    return Date.now() - Number(sessionStorage.getItem(key(id, uid)) || 0) < USE_WINDOW_MS;
   } catch {
     return false;
   }
 };
 
+/** Whether a file matches an <input accept="…"> list (".pdf", "image/*", "application/pdf"). Empty accepts anything. */
+const fileMatches = (f: File, accept: string) => {
+  const rules = accept.split(",").map((r) => r.trim().toLowerCase()).filter(Boolean);
+  if (!rules.length) return true;
+  const name = f.name.toLowerCase(), type = (f.type || "").toLowerCase();
+  return rules.some((r) => (r.startsWith(".") ? name.endsWith(r) : r.endsWith("/*") ? type.startsWith(r.slice(0, -1)) : type === r));
+};
+
+/**
+ * Whether an event inside the app is real use, worth starting a paid session for. Files the app
+ * will reject (a .docx dropped on JPG to PDF) and clearing a box are not: "failed runs are free".
+ */
+function isRealUse(e: React.SyntheticEvent<HTMLDivElement>): boolean {
+  const t = e.target as HTMLElement;
+  if (e.type === "drop") {
+    const files = Array.from((e.nativeEvent as DragEvent).dataTransfer?.files ?? []);
+    if (!files.length) return false;
+    const accept = e.currentTarget.querySelector<HTMLInputElement>("input[type=file]")?.accept ?? "";
+    return files.some((f) => fileMatches(f, accept));
+  }
+  if (t instanceof HTMLInputElement && t.type === "file") {
+    const files = Array.from(t.files ?? []);
+    return files.some((f) => fileMatches(f, t.accept));
+  }
+  if ((t instanceof HTMLInputElement && !["checkbox", "radio", "range", "color"].includes(t.type)) || t instanceof HTMLTextAreaElement) {
+    return t.value.trim() !== "";
+  }
+  return true;
+}
+
 export function UsageGate({ toolId, children }: { toolId: string; children: ReactNode }) {
   const { user } = useAuth();
   const { creditCost } = useToolPricing(toolId);
-  const [state, setState] = useState<"idle" | "charging" | "paid" | "blocked">(() => (stillPaid(toolId) ? "paid" : "idle"));
+  const [state, setState] = useState<"idle" | "charging" | "paid" | "blocked">(() => (stillPaid(toolId, user?.id) ? "paid" : "idle"));
   const [reason, setReason] = useState<"login" | "credits" | "error">("credits");
   const busy = useRef(false);
 
-  useEffect(() => setState(stillPaid(toolId) ? "paid" : "idle"), [toolId]);
+  useEffect(() => setState(stillPaid(toolId, user?.id) ? "paid" : "idle"), [toolId, user?.id]);
 
   const charge = useCallback(async () => {
     if (busy.current) return;
-    if (stillPaid(toolId)) return setState("paid");
+    if (stillPaid(toolId, user?.id)) return setState("paid");
     if (!user) {
       setReason("login");
       setState("blocked");
@@ -49,7 +81,7 @@ export function UsageGate({ toolId, children }: { toolId: string; children: Reac
         onInsufficient: (required, balance) => emitCreditPrompt({ kind: "buy", required, balance }),
       });
       try {
-        sessionStorage.setItem(key(toolId), String(Date.now()));
+        sessionStorage.setItem(key(toolId, user?.id), String(Date.now()));
       } catch {
         /* ignore */
       }
@@ -64,8 +96,8 @@ export function UsageGate({ toolId, children }: { toolId: string; children: Reac
     }
   }, [toolId, user]);
 
-  const onWork = () => {
-    if (state === "idle") void charge();
+  const onWork = (e: React.SyntheticEvent<HTMLDivElement>) => {
+    if (state === "idle" && isRealUse(e)) void charge();
   };
 
   return (

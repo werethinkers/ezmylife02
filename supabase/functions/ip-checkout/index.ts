@@ -199,11 +199,12 @@ serve(async (req) => {
 
     if (action === "share") {
       // Writes the page's link-preview file (its own title, text and image) and stores its address.
-      const { data: page } = await supabase.from("ip_pages").select("id, owner_id, slug, status, og_image").eq("id", String(body.page_id ?? "")).maybeSingle();
+      const { data: page } = await supabase.from("ip_pages").select("id, owner_id, slug, status, og_image, product_id").eq("id", String(body.page_id ?? "")).maybeSingle();
       // The owner, or an admin editing the link preview on the owner's behalf.
       const { data: isAdminShare } = await supabase.rpc("has_role", { _user_id: user.id, _role: "admin" });
       if (!page || (page.owner_id !== user.id && !isAdminShare) || page.status !== "published" || !page.slug) return json({ error: "Page not found." }, 404);
-      const { data: product } = await supabase.from("ip_products").select("family").eq("id", body.product_id ?? "").maybeSingle();
+      // The page's own product decides whether search engines may index it, never what the client sends.
+      const { data: product } = await supabase.from("ip_products").select("family").eq("id", page.product_id).maybeSingle();
       const url = await writeSharePage({
         slug: page.slug, title: String(body.title ?? "").slice(0, 120) || "EZYOURLIFE",
         description: String(body.description ?? "").slice(0, 300), image: page.og_image,
@@ -230,14 +231,17 @@ serve(async (req) => {
       // One path per person under the page's own slug: share.ezyourlife.com/p/<slug>/<person>/. Names
       // are slugified for the path and de-duplicated (two "Rahul"s don't collide), the name itself
       // stays in the title and in the ?to= it hands off to the live card.
-      const seen = new Map<string, number>();
+      // A path already taken ("Rahul", "Rahul", "Rahul 2" would give rahul, rahul-2, rahul-2) moves on to the next free number.
+      const used = new Set<string>();
       const batch = (peopleIn as Record<string, unknown>[]).map((p, i) => {
         const name = String(p.name ?? "").trim().slice(0, 30) || `Guest ${i + 1}`;
         const base = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 24) || "guest";
-        const n = (seen.get(base) ?? 0) + 1;
-        seen.set(base, n);
-        const personSlug = n > 1 ? `${base}-${n}` : base;
-        const target = `https://ezyourlife.com/p/${slug}?to=${encodeURIComponent(name)}${lang !== "en" ? `&lang=${lang}` : ""}`;
+        let personSlug = base;
+        for (let n = 2; used.has(personSlug); n++) personSlug = `${base}-${n}`;
+        used.add(personSlug);
+        // Same encoding as paramFromName in src/instant/festLang.ts: "-" for a space, "--" for a hyphen.
+        const toParam = encodeURIComponent(name.split(/\s+/).map((w) => w.replace(/-/g, "--")).join("-"));
+        const target = `https://ezyourlife.com/p/${slug}?to=${toParam}${lang !== "en" ? `&lang=${lang}` : ""}`;
         const meta: ShareMeta = {
           slug, path: `p/${slug}/${personSlug}`,
           title: String(p.title ?? "").slice(0, 120) || "EZYOURLIFE",

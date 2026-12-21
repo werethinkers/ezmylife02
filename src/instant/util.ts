@@ -19,7 +19,8 @@ export function waDigits(p: unknown): string {
   if (d.length === 10) d = "91" + d;
   return d;
 }
-export const isMobile = (p: unknown) => /^[6-9]\d{9}$/.test(waDigits(p).replace(/^91/, ""));
+// "+91 98765 43210" (15 characters), "098765 43210" and "9876543210" are all the same number.
+export const isMobile = (p: unknown) => /^[6-9]\d{9}$/.test(waDigits(p).replace(/^(91|0)(?=\d{10}$)/, ""));
 export const waTo = (phone: unknown, text: string) => `https://api.whatsapp.com/send?phone=${waDigits(phone)}&text=${encodeURIComponent(text)}`;
 export const waShare = (text: string) => `https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`;
 export const telHref = (phone: unknown) => `tel:+${waDigits(phone)}`;
@@ -46,15 +47,31 @@ export function t12(hm?: string) {
 const mins = (hm?: string) => { const [h, m] = (hm || "0:0").split(":").map(Number); return h * 60 + (m || 0); };
 export const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
-/** "Open now · till 11 PM" from open days + opening/closing time. */
-export function openStatus(days: string[] | undefined, opens?: string, closes?: string, now = new Date()) {
+/**
+ * A YYYY-MM-DD date and HH:MM time as the moment they mean in India. Pages are made in India and their
+ * times are IST, so a visitor abroad must count down to the same moment, not to 7 PM their own time.
+ */
+export function istMoment(date: string, time?: string): Date {
+  return new Date(`${date}T${time || "00:00"}:00+05:30`);
+}
+
+/** The clock in India: a Date whose local fields (getDay, getHours…) read Indian time on any device. */
+function indiaNow(now: Date) {
+  return new Date(now.getTime() + (330 + now.getTimezoneOffset()) * 60000);
+}
+
+/** "Open now · till 11 PM" from open days + opening/closing time (in India time). */
+export function openStatus(days: string[] | undefined, opens?: string, closes?: string, at = new Date()) {
   if (!opens || !closes) return null;
+  const now = indiaNow(at);
   const open = days && days.length ? days : DAYS;
   const di = (now.getDay() + 6) % 7, m = now.getHours() * 60 + now.getMinutes();
   const todayOpen = open.includes(DAYS[di]);
   const o = mins(opens), c = mins(closes) <= o ? mins(closes) + 1440 : mins(closes);
   if (o === mins(closes) && todayOpen) return { open: true, label: "Open 24 hours" };
   if (todayOpen && m >= o && m < c) return { open: true, label: `Open now · till ${t12(closes)}` };
+  // Hours that run past midnight (6 PM to 2 AM): at 1 AM it is still yesterday's opening.
+  if (c > 1440 && open.includes(DAYS[(di + 6) % 7]) && m + 1440 < c) return { open: true, label: `Open now · till ${t12(closes)}` };
   for (let k = 0; k < 8; k++) {
     const d = (di + k) % 7;
     if (!open.includes(DAYS[d])) continue;
@@ -138,13 +155,17 @@ export function messageVars(product: Product, content: Content, link: string, ex
   return { ...content, product: product.name, link, title: titleOf(product, content), ...extra };
 }
 
+// vCard text values escape \ , ; and line breaks (RFC 6350), or "Sharma, Sons & Co" splits into fields.
+const vc = (v: unknown) => String(v ?? "").replace(/\\/g, "\\\\").replace(/([,;])/g, "\\$1").replace(/\r?\n/g, "\\n");
+
 export function vcardBlob(c: Content) {
-  const lines = ["BEGIN:VCARD", "VERSION:3.0", `FN:${c.name || ""}`, `N:${String(c.name || "").split(" ").slice(1).join(" ")};${String(c.name || "").split(" ")[0]};;;`];
-  if (c.title) lines.push(`TITLE:${c.title}`);
-  if (c.company) lines.push(`ORG:${c.company}`);
+  const name = String(c.name || "");
+  const lines = ["BEGIN:VCARD", "VERSION:3.0", `FN:${vc(name)}`, `N:${vc(name.split(" ").slice(1).join(" "))};${vc(name.split(" ")[0])};;;`];
+  if (c.title) lines.push(`TITLE:${vc(c.title)}`);
+  if (c.company) lines.push(`ORG:${vc(c.company)}`);
   if (c.phone) lines.push(`TEL;TYPE=CELL:+${waDigits(c.phone)}`);
-  if (c.email) lines.push(`EMAIL:${c.email}`);
-  if (c.location) lines.push(`ADR:;;;${c.location};;;`);
+  if (c.email) lines.push(`EMAIL:${vc(c.email)}`);
+  if (c.location) lines.push(`ADR:;;;${vc(c.location)};;;`);
   (c.links || []).forEach((l: { url?: string }) => { const u = safeUrl(l?.url); if (u) lines.push(`URL:${u}`); });
   lines.push("END:VCARD");
   return new Blob([lines.join("\r\n")], { type: "text/vcard" });

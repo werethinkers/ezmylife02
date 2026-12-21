@@ -93,7 +93,7 @@ function sanitizeChart(raw: unknown): ShareChart | undefined {
     return points.length >= 2 ? { kind: "traction", unit: str(c.unit, 30), points, caption } : undefined;
   }
   if (c.kind === "unit") {
-    const segments = arr(c.segments, 4).map((s) => {
+    const segments = arr(c.segments, 6).map((s) => { // unitChart makes at most 6 parts
       const o = obj(s);
       return { label: str(o.label, 40), value: num(o.value, 0, 1e12), display: str(o.display, 30), share: num(o.share, 0, 1) };
     });

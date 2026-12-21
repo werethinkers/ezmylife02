@@ -456,7 +456,12 @@ export default function PlanApp({ toolId, def }: { toolId: string; def: PlanDef 
                 onOpen={(h) => {
                   // A deck saved earlier may carry a "Key message:" label or "[placeholder: …]": repair it as it opens.
                   r.open(isDeck ? { ...h, output: cleanDeckText(h.output) } : h);
-                  if (h.inputs) setValues({ ...emptyValues(def.fields), ...h.inputs });
+                  if (h.inputs) {
+                    setValues({ ...emptyValues(def.fields), ...h.inputs });
+                    // The saved deck's answers replace the form: earlier "This is needed." marks no longer apply.
+                    setFieldErrors({});
+                    setFormError(null);
+                  }
                 }}
                 onDelete={r.remove}
               />

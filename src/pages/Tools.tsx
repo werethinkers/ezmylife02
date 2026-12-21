@@ -119,7 +119,8 @@ const Tools = () => {
     [designs, query, scoped],
   );
   // Same picks as the home page's top ten (src/data/placements.ts).
-  const hot = useMemo(() => placedIn(live, "home-start"), [live]);
+  // From the shown apps, so a type filter (?type=) narrows these picks too.
+  const hot = useMemo(() => placedIn(shown, "home-start"), [shown]);
   const visibleGoals = activeGoal ? goals.filter((g) => g.goal.id === activeGoal.id) : goals;
   const catInfo = category ? categoryInfo(category) : null;
   const catTools = category ? byCategory.get(category) ?? [] : [];

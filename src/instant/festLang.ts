@@ -32,11 +32,12 @@ export function nameFromParam(raw: string | null | undefined): string {
   if (!raw) return "";
   let s = raw;
   try { s = decodeURIComponent(raw); } catch { /* keep as typed */ }
-  return s.replace(/[-_+]+/g, " ").replace(/[<>{}\\]/g, "").replace(/\s+/g, " ").trim().slice(0, 30);
+  // "-" stands for a space; a real hyphen travels as "--" (Mary-Jane → Mary--Jane), so it comes back intact.
+  return s.replace(/--|[-_+]/g, (m) => (m === "--" ? "-" : " ")).replace(/[<>{}\\]/g, "").replace(/\s+/g, " ").trim().slice(0, 30);
 }
 
 export function paramFromName(name: string): string {
-  return encodeURIComponent(name.trim().replace(/\s+/g, "-").slice(0, 30));
+  return encodeURIComponent(name.trim().slice(0, 30).split(/\s+/).map((w) => w.replace(/-/g, "--")).join("-"));
 }
 
 export interface Person { name: string; phone: string }

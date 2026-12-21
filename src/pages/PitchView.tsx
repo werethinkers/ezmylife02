@@ -188,12 +188,12 @@ export default function PitchView() {
       <header className="flex items-center justify-between gap-3 px-4 py-3 sm:px-6">
         <p className="min-w-0 truncate text-sm font-bold">{snap.name}</p>
         <p className="shrink-0 text-sm text-white/70" aria-live="polite">
-          Slide {slide.n} of {slides.length}
+          Slide {idx + 1} of {slides.length}
         </p>
       </header>
 
       <div className="mx-auto w-full max-w-[1100px] flex-1 px-3 sm:px-6">
-        <div ref={stage} className="overflow-hidden rounded-xl border border-white/15 shadow-2xl" role="group" aria-roledescription="slide" aria-label={`Slide ${slide.n} of ${slides.length}: ${slide.kicker}`}>
+        <div ref={stage} className="overflow-hidden rounded-xl border border-white/15 shadow-2xl" role="group" aria-roledescription="slide" aria-label={`Slide ${idx + 1} of ${slides.length}: ${slide.kicker}`}>
           <ScaledSlide slide={slide} theme={theme} name={snap.name} total={slides.length} />
         </div>
 

@@ -10,6 +10,8 @@ import { cn } from "@/lib/utils";
 import type { DeckSlide } from "./deck";
 import { dropOff, fetchStats, pitchUrl, revokeShare, saveShare, shareStatus, type PitchStats, type ShareStatus } from "./shareApi";
 import { buildSnapshot } from "./shareSnapshot";
+import { logoForShare } from "./logo";
+import { MAX_LOGO_CHARS } from "../../../supabase/functions/_shared/pitchShare";
 import type { ResolvedTheme } from "./themes";
 
 /*
@@ -36,7 +38,17 @@ export function SharePitch({ open, onOpenChange, deckRef, title, slides, theme, 
   const [statsErr, setStatsErr] = useState(false);
   const [error, setError] = useState("");
 
-  const snapshot = useMemo(() => buildSnapshot(slides, theme, name, notes), [slides, theme, name, notes]);
+  // The shared link keeps a logo only up to MAX_LOGO_CHARS: a bigger one (a photo logo) is redrawn smaller
+  // first, so viewers see it too. Until that is done the logo is the original (the server would drop it).
+  const [shareLogo, setShareLogo] = useState<string | undefined>(theme.logo);
+  useEffect(() => {
+    let live = true;
+    if (!theme.logo) { setShareLogo(undefined); return; }
+    void logoForShare(theme.logo, MAX_LOGO_CHARS).then((l) => { if (live) setShareLogo(l); });
+    return () => { live = false; };
+  }, [theme.logo]);
+  const shareTheme = useMemo(() => ({ ...theme, logo: shareLogo }), [theme, shareLogo]);
+  const snapshot = useMemo(() => buildSnapshot(slides, shareTheme, name, notes), [slides, shareTheme, name, notes]);
   const snapshotHash = useMemo(() => hashOf(JSON.stringify(snapshot)), [snapshot]);
   const [savedHash, setSavedHash] = useState<string | null>(null);
   const stale = !!share && !!savedHash && savedHash !== snapshotHash;
@@ -127,7 +139,7 @@ export function SharePitch({ open, onOpenChange, deckRef, title, slides, theme, 
   const url = share ? pitchUrl(share.shareId) : "";
   const live = !!share?.active;
   const waText = `Here is our pitch deck: ${url}${share?.protected ? "\n(I will send you the passcode separately.)" : ""}`;
-  const rows = stats ? dropOff(stats, slides.length) : [];
+  const rows = stats ? dropOff(stats, slides.map((s) => s.n)) : [];
   const peak = Math.max(stats?.views ?? 0, ...rows.map((r) => r.viewers), 1);
 
   const body = !user ? (

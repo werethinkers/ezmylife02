@@ -52,8 +52,21 @@ export interface MatchOptions {
 
 /** A word's base form, so "roadmaps" matches "roadmap" and "stakeholders" matches "stakeholder". */
 const stem = (w: string) => (w.length > 3 && /[^su]s$/.test(w) && !/(ss|is|us)$/.test(w) ? w.slice(0, -1) : w);
-/** Adjectives that name the same skill as their noun ("analytical" ↔ "analytics", "statistical" ↔ "statistics"). */
-const SAME_SKILL: Record<string, string> = { analytical: "analytic", statistical: "statistic" };
+/** Words that name the same skill ("analytical" ↔ "analytics" ↔ "analysed" ↔ "analysis", "statistical" ↔ "statistics"). */
+const SAME_SKILL: Record<string, string> = {
+  analytical: "analytic",
+  analyse: "analytic",
+  analyze: "analytic",
+  analysed: "analytic",
+  analyzed: "analytic",
+  analyses: "analytic",
+  analysing: "analytic",
+  analyzing: "analytic",
+  analysis: "analytic",
+  statistical: "statistic",
+};
+/** British and American spellings are one word ("optimised" ↔ "optimized", "visualisation" ↔ "visualization"). */
+const ISE = /^([a-z]{3,})is(e|ed|es|ing|ation|ations|er|ers)$/;
 /** "Fin-tech", "fin tech" and "FinTech" are one word, as are the other "-tech" sectors. */
 const TECH_SECTOR = / (fin|ed|health|reg|prop|insur|agri|legal|clean|food|ad|mar|hr|gov) tech(?= )/g;
 
@@ -73,7 +86,7 @@ export function normalise(text: string): string {
     .split(/\s+/)
     .flatMap((w) => (w.includes("/") && !SLASH_TERMS.test(w) ? w.split("/") : [w]))
     .filter(Boolean)
-    .map((w) => SAME_SKILL[w] ?? stem(w))
+    .map((w) => SAME_SKILL[w] ?? stem(w.replace(ISE, "$1iz$2")))
     .join(" ")} `.replace(TECH_SECTOR, " $1tech");
 }
 const has = (norm: string, phrase: string) => norm.includes(` ${phrase} `);
@@ -394,7 +407,20 @@ function requirementItems(post: string): { items: Map<string, string>; unread: s
 /** Words of a post with every claimed phrase blanked out, then the taxonomy terms found, longest first. */
 function taxonomyIn(raw: string, claimed: string[] = []): Term[] {
   let norm = normalise(raw);
+  // A claimed requirement inside a longer known term ("Analytical" inside "data analysis", both read as "analytic")
+  // never hides that term: the longer term is kept whole while the claimed ones are blanked.
+  const kept = new Map<string, string>();
+  for (const t of TERMS) {
+    if (t.inPost) continue;
+    for (const f of t.forms) {
+      if (!f.includes(" ") || !has(norm, f) || !claimed.some((c) => c !== f && ` ${f} `.includes(` ${c} `))) continue;
+      const key = f.replace(/ /g, "\u0001");
+      norm = norm.split(` ${f} `).join(` ${key} `);
+      kept.set(key, f);
+    }
+  }
   for (const c of claimed) norm = norm.split(` ${c} `).join(" \u0000 ");
+  for (const [key, f] of kept) norm = norm.split(key).join(f);
   const terms: Term[] = [];
   for (const t of TERMS) {
     if (t.inPost) {

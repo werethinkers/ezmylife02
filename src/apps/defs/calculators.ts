@@ -18,7 +18,9 @@ const yearsLabel = (m: number) => {
 };
 const err = (error: string) => ({ error });
 
-const RATE = (label = "Interest rate (% a year)", def?: string) => ({ key: "rate", label, type: "number" as const, half: true, default: def });
+const RATE = (label = "Interest rate (% a year)", def?: string) => ({ key: "rate", label, type: "number" as const, required: true, half: true, default: def });
+/** An empty box is not 0%: num("") is 0, so a cleared rate would quietly give an interest-free answer. */
+const blank = (x: unknown) => String(x ?? "").trim() === "";
 
 /** Monthly EMI for a loan. r = monthly rate as a fraction. */
 export const emiOf = (principal: number, r: number, n: number) => (r === 0 ? principal / n : (principal * r * (1 + r) ** n) / ((1 + r) ** n - 1));
@@ -57,6 +59,7 @@ export const emi: CalcDef = {
   sample: { amount: "1000000", rate: "9", tenure: "15", unit: "Years" },
   calc: (v) => {
     const P = num(v.amount);
+    if (blank(v.rate)) return err("Enter the interest rate.");
     const rate = num(v.rate);
     const n = Math.round(num(v.tenure) * (v.unit === "Months" ? 1 : 12));
     if (P <= 0) return err("Enter the loan amount.");
@@ -99,6 +102,7 @@ const prepay: CalcDef = {
   sample: { balance: "800000", rate: "9", months: "144", prepay: "100000", mode: "Same EMI, finish sooner" },
   calc: (v) => {
     const B = num(v.balance);
+    if (blank(v.rate)) return err("Enter the interest rate.");
     const rate = num(v.rate);
     const n = Math.round(num(v.months));
     const X = num(v.prepay);
@@ -170,6 +174,7 @@ const sip: CalcDef = {
   sample: { monthly: "5000", rate: "12", years: "10", stepup: "10" },
   calc: (v) => {
     const P = num(v.monthly);
+    if (blank(v.rate)) return err("Enter the expected return.");
     const rate = num(v.rate);
     const years = Math.round(num(v.years));
     const step = num(v.stepup);
@@ -227,7 +232,9 @@ const fd: CalcDef = {
   sample: { amount: "200000", rate: "7", years: "3", months: "0", freq: "Quarterly" },
   calc: (v) => {
     const P = num(v.amount);
+    if (blank(v.rate)) return err("Enter the interest rate.");
     const rate = num(v.rate);
+    if (num(v.years) < 0 || num(v.months) < 0) return err("Years and months can't be negative.");
     const months = Math.round(num(v.years) * 12 + num(v.months));
     if (P <= 0) return err("Enter the deposit amount.");
     if (months <= 0 || months > 600) return err("Enter a tenure of at least 1 month.");
@@ -291,6 +298,7 @@ const rd: CalcDef = {
   sample: { monthly: "5000", rate: "6.5", months: "60" },
   calc: (v) => {
     const R = num(v.monthly);
+    if (blank(v.rate)) return err("Enter the interest rate.");
     const rate = num(v.rate);
     const n = Math.round(num(v.months));
     if (R <= 0) return err("Enter the monthly deposit.");
@@ -346,10 +354,12 @@ const cagr: CalcDef = {
     const b = num(v.end);
     const t = num(v.years);
     if (a <= 0 || b <= 0) return err("Enter start and end values above zero.");
-    if (t <= 0 || t > 100) return err("Enter the number of years (more than 0).");
+    // Under about a month, a yearly rate is meaningless (0.01 years turned 2.4× into a 23-digit percentage).
+    if (t < 0.1 || t > 100) return err("Enter the number of years: at least 0.1, up to 100.");
     const g = (b / a) ** (1 / t) - 1;
     const rows: string[][] = [];
-    for (let y = 0; y <= Math.min(Math.ceil(t), 50); y++) rows.push([`Year ${y}`, int(a * (1 + g) ** Math.min(y, t))]);
+    // A part year's last row is labelled with its real length ("Year 2.5"), not rounded up.
+    for (let y = 0; y <= Math.min(Math.ceil(t), 50); y++) { const at = Math.min(y, t); rows.push([`Year ${Math.round(at * 100) / 100}`, int(a * (1 + g) ** at)]); }
     return {
       results: [
         { label: "Growth each year (CAGR)", value: pct(g * 100), main: true, tone: g >= 0 ? "good" : "bad" },
@@ -467,18 +477,18 @@ const percentage: CalcDef = {
 
 /** Whole years, months and days between two dates, counting the way people state their age. */
 export function ageBetween(from: Date, to: Date) {
-  let y = to.getFullYear() - from.getFullYear();
-  let m = to.getMonth() - from.getMonth();
-  let d = to.getDate() - from.getDate();
-  if (d < 0) {
-    m -= 1;
-    d += new Date(to.getFullYear(), to.getMonth(), 0).getDate();
-  }
-  if (m < 0) {
-    y -= 1;
-    m += 12;
-  }
-  return { y, m, d };
+  // Whole months are counted to the last "month-day" on or before `to`, the day held at the month's end
+  // when the month is shorter (31 Jan + 1 month = 28/29 Feb); the days left are counted from there.
+  // Borrowing the days of the month before `to` instead gave "1 month, -2 days" for 31 Jan → 1 Mar.
+  const after = (k: number) => {
+    const y = from.getFullYear(), m = from.getMonth() + k;
+    const last = new Date(y, m + 1, 0).getDate();
+    return new Date(y, m, Math.min(from.getDate(), last));
+  };
+  let months = (to.getFullYear() - from.getFullYear()) * 12 + (to.getMonth() - from.getMonth());
+  if (after(months) > to) months -= 1;
+  const d = Math.round((to.getTime() - after(months).getTime()) / 86400000);
+  return { y: Math.floor(months / 12), m: months % 12, d };
 }
 
 const age: CalcDef = {
@@ -506,7 +516,7 @@ const age: CalcDef = {
     if (next <= to) next = new Date(to.getFullYear() + 1, from.getMonth(), from.getDate());
     const toNext = Math.round((next.getTime() - to.getTime()) / 86400000);
     const results: CalcOutput["results"] = [
-      { label: `Age on ${to.toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric" })}`, value: `${a.y} years, ${a.m} months, ${a.d} days`, main: true },
+      { label: `Age on ${to.toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric" })}`, value: `${a.y} year${a.y === 1 ? "" : "s"}, ${a.m} month${a.m === 1 ? "" : "s"}, ${a.d} day${a.d === 1 ? "" : "s"}`, main: true },
       { label: "In days", value: int(days) },
       { label: "Next birthday in", value: `${toNext} days` },
     ];

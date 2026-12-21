@@ -41,8 +41,8 @@ export function shareHtml(m: ShareMeta): string {
 <meta name="twitter:image" content="${esc(img)}">
 <meta name="robots" content="${m.indexable ? "index,follow" : "noindex,nofollow"}">
 <link rel="canonical" href="${esc(target)}">
-<meta http-equiv="refresh" content="0; url=${esc(target)}">
-<script>location.replace(${JSON.stringify(target)})</script>
+<noscript><meta http-equiv="refresh" content="0; url=${esc(target)}"></noscript>
+<script>(function(){var t=new URL(${JSON.stringify(target)});new URLSearchParams(location.search).forEach(function(v,k){if(!t.searchParams.has(k))t.searchParams.set(k,v)});if(location.hash&&!t.hash)t.hash=location.hash;location.replace(t.toString())})()</script>
 <style>body{font-family:system-ui,sans-serif;display:grid;place-items:center;min-height:100vh;margin:0;background:#f6f6fb;color:#222}a{color:#6655f2}</style>
 </head><body><p>Opening <a href="${esc(target)}">${t}</a>…</p></body></html>`;
 }
@@ -88,6 +88,8 @@ async function ensureSiteFiles(token: string) {
 const PAGE_ROOT = "ezyourlife.com";
 const RESERVED = new Set([
   "www", "share", "api", "app", "mail", "email", "ftp", "admin", "blog", "shop", "status", "cdn", "static", "m",
+  "development", "dev", "staging", "stage", "test", "preview", "beta", "demo", "docs", "help", "support",
+  "create", "new", "login", "my-pages",
   "abhijay", "tracker", "libertywow", "libertyreview", "linkdeinscraper", "buildtogether", "pimizzhaar", "aeroiq",
   "kalyanerp", "libertypdp", "mailbrain", "kalyan", "sharkcrm", "libertyvmtool", "contentintelligence",
   "harshal-atika-wadrobe", "thankyoudad",

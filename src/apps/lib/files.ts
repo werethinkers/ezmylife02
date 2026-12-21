@@ -13,8 +13,9 @@ export function downloadBlob(blob: Blob, name: string) {
   setTimeout(() => URL.revokeObjectURL(url), 2000);
 }
 
+// CSV gets a UTF-8 byte-order mark, or Excel reads "₹" as "â‚¹".
 export const downloadText = (text: string, name: string, type = "text/plain") =>
-  downloadBlob(new Blob([text], { type: `${type};charset=utf-8` }), name);
+  downloadBlob(new Blob([type === "text/csv" ? `\ufeff${text}` : text], { type: `${type};charset=utf-8` }), name);
 
 /** "a PDF, TXT, PNG, or JPG file": the formats an upload box takes, for error messages. */
 export function acceptedFormats(kinds: string[]): string {
@@ -187,8 +188,11 @@ export { markdownToPlainText } from "../../../supabase/functions/_shared/linkedi
 
 /** Opens a clean print view (also "Save as PDF"). */
 export function printMarkdown(md: string, title: string) {
-  const w = window.open("", "_blank", "noopener,noreferrer,width=900,height=1000");
+  // Not "noopener": with it window.open returns null, so the print view could never be written to.
+  // The window is blank and ours, and opener is cut right away.
+  const w = window.open("", "_blank", "width=900,height=1000");
   if (!w) return false;
+  w.opener = null;
   w.document.write(docShell(title, markdownToHtml(md)));
   w.document.close();
   w.focus();
@@ -198,12 +202,18 @@ export function printMarkdown(md: string, title: string) {
 
 // ───────────── CSV ─────────────
 
+/**
+ * One CSV cell, quoted when needed. Text starting with = + - @ (or a tab/return) would run as a
+ * formula in Excel or Sheets, so it gets a leading apostrophe; plain numbers like -250 stay numbers.
+ */
+export function csvCell(v: unknown): string {
+  let s = v === null || v === undefined ? "" : String(v);
+  if (/^[=+\-@\t\r]/.test(s) && !/^[+-]?\d[\d,]*(\.\d+)?%?$/.test(s)) s = `'${s}`;
+  return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+}
+
 export function toCsv(rows: Record<string, unknown>[], columns: { key: string; label: string }[]): string {
-  const cell = (v: unknown) => {
-    const s = v === null || v === undefined ? "" : String(v);
-    return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-  };
-  return [columns.map((c) => cell(c.label)).join(","), ...rows.map((r) => columns.map((c) => cell(r[c.key])).join(","))].join("\n");
+  return [columns.map((c) => csvCell(c.label)).join(","), ...rows.map((r) => columns.map((c) => csvCell(r[c.key])).join(","))].join("\n");
 }
 
 export function parseCsv(text: string): string[][] {

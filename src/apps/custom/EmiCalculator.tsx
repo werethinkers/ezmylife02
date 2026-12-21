@@ -18,7 +18,7 @@ import { num } from "../shell/Fields";
 import { HistoryList, addHistory, type HistoryItem } from "../shell/HistoryList";
 import { useAppStore, uid } from "../lib/store";
 import { runApp, NeedsCredits, errorText } from "../lib/api";
-import { downloadText } from "../lib/files";
+import { csvCell, downloadText } from "../lib/files";
 import type { CalcOutput } from "../types";
 import { emi } from "../defs/calculators";
 
@@ -43,7 +43,6 @@ function summaryText(name: string, v: Values, out: CalcOutput) {
   return `${name}\n\n${given}\n\n${res}${out.note ? `\n\n${out.note}` : ""}`;
 }
 
-const csvCell = (s: string) => (/[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s);
 
 const AMOUNT_CHIPS = [
   { label: "₹5L", value: "500000" },

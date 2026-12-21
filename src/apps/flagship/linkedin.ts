@@ -55,12 +55,12 @@ export const WHATSAPP_WIN_CHARS = 140;
  * the job posts and the person's own answers it is checked against what they really said, as in the report.
  * A quick win that is too long ends at a sentence or a whole word: never in the middle of one.
  */
-export function linkedinWhatsApp(md: string, ctx: { originalText?: string; jobPosts?: string[]; facts?: string } = {}): string | null {
+export function linkedinWhatsApp(md: string, ctx: { originalText?: string; jobPosts?: string[]; facts?: string; target?: string } = {}): string | null {
   const text = md.replace(/\r\n?/g, "\n");
   const score = parseScore(LINKEDIN_APP, text);
   if (!score) return null;
   const name = profileName(text);
-  const headline = bestHeadline(text, ctx.jobPosts ?? [], ctx.originalText, ctx.facts ?? "") ?? items(section(text, "Headlines"))[0];
+  const headline = bestHeadline(text, ctx.jobPosts ?? [], ctx.originalText, ctx.facts ?? "", ctx.target ?? "") ?? items(section(text, "Headlines"))[0];
   const wins = items(section(text, "Quick wins")).slice(0, 3);
   const parts = score.parts.map((p) => `${p.label.replace(/\/.*$/, "")} ${p.value}/${p.max}`).join(" · ");
   return [

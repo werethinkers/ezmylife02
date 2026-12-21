@@ -123,10 +123,12 @@ export function statsFrom(rows: { slide: number; viewers: number | string; last_
  * Where viewers drop off: for each slide, how many reached it and what share of the previous slide's viewers
  * went on (null for slide 1, which is compared with the openings).
  */
-export function dropOff(stats: PitchStats, slideCount: number): { n: number; viewers: number; kept: number | null; lost: number }[] {
+export function dropOff(stats: PitchStats, slides: number | number[]): { n: number; viewers: number; kept: number | null; lost: number }[] {
   const rows: { n: number; viewers: number; kept: number | null; lost: number }[] = [];
   let prev = stats.views;
-  for (let n = 1; n <= slideCount; n++) {
+  // Views are logged by each slide's own number, which can skip (a deck without slide 7): walk those numbers.
+  const numbers = Array.isArray(slides) ? slides : Array.from({ length: slides }, (_, i) => i + 1);
+  for (const n of numbers) {
     const v = stats.slides[n] ?? 0;
     rows.push({ n, viewers: v, kept: prev > 0 ? Math.min(1, v / prev) : null, lost: Math.max(0, prev - v) });
     prev = v;

@@ -43,7 +43,7 @@ function NameLetters({ text, colors }: { text: string; colors: string[] }) {
 
 const EMBLEM: Record<string, string> = { wish: "✈️", hug: "🧶", bouquet: "💐", trophy: "🏆", diploma: "🎓", baby: "👶", candle: "🕯️" };
 
-export default function Celebration({ product, theme, content: c, mode, slug }: RenderProps) {
+export default function Celebration({ product, theme, content: c, mode, slug, publishedAt }: RenderProps) {
   // The page title is an h1 and the body a main landmark on the published page; inside a preview on another page
   // (the /make sample, the editor) they step down so that page keeps a single h1 and main.
   const H1 = mode === "preview" ? "h2" : "h1";
@@ -51,7 +51,8 @@ export default function Celebration({ product, theme, content: c, mode, slug }: 
   useThemeFonts(theme);
   const o = product.opts;
   const solemn = o.opening === "candle";
-  const vars = useMemo(() => ({ ...c, year: new Date().getFullYear() }), [c]);
+  // "Class of {year}": the year the card was made, so it doesn't change when opened in January.
+  const vars = useMemo(() => ({ ...c, year: (publishedAt ? new Date(publishedAt) : new Date()).getFullYear() }), [c, publishedAt]);
   const [opened, setOpened] = useState(false);
   const [opening, setOpening] = useState(false);
   const [momentDone, setMomentDone] = useState(false);
@@ -272,13 +273,15 @@ function Question({ title, doneText, done, onYes }: { title: string; doneText: s
 
 function Numbers({ age, c }: { age: number; c: Content }) {
   const now = new Date(); now.setHours(0, 0, 0, 0);
-  let next = now;
+  // The birthday the card is for is the one nearest today (just past or coming up), when they turn `age`.
+  // Always taking the next one made the counts a year short from the day after the birthday.
+  let bday = now;
   if (c.date) {
     const d = new Date(c.date + "T00:00:00");
-    next = new Date(now.getFullYear(), d.getMonth(), d.getDate());
-    if (next < now) next = new Date(now.getFullYear() + 1, d.getMonth(), d.getDate());
+    bday = [-1, 0, 1].map((k) => new Date(now.getFullYear() + k, d.getMonth(), d.getDate()))
+      .reduce((a, b) => (Math.abs(b.getTime() - now.getTime()) < Math.abs(a.getTime() - now.getTime()) ? b : a));
   }
-  const born = new Date(next.getFullYear() - age, next.getMonth(), next.getDate());
+  const born = new Date(bday.getFullYear() - age, bday.getMonth(), bday.getDate());
   const days = Math.max(0, Math.floor((Date.now() - born.getTime()) / 86400000));
   const stats: [number, string][] = [[age, "years"], [Math.floor(days / 7), "weeks"], [days, "days"]];
   return (

@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 import { parseScore, scoreBand } from "../output/score";
 import { LINKEDIN_APP } from "./linkedin";
 import { keywordMatch } from "./keywordMatch";
-import { areaTip, partsFromText, partsText, scoreDraft, scoreProfile, type ProfileScore } from "./profileScore";
+import { areaTip, partsFromText, partsText, scoreDraft, scoreOriginal, scoreProfile, type ProfileScore } from "./profileScore";
 import { readShownScores } from "../../../supabase/functions/_shared/linkedin/finalize.ts";
 
 /** lime, sun and coral stay light in both themes, so text on them is always ink. */
@@ -76,6 +76,7 @@ export function LinkedInScore({
   jobPosts,
   scoredPosts,
   facts = "",
+  target = "",
 }: {
   text: string;
   originalText?: string;
@@ -83,6 +84,8 @@ export function LinkedInScore({
   /** The job posts the report's score was worked out with (see ResultView). */
   scoredPosts?: string[];
   facts?: string;
+  /** The target role they typed: the headline is scored against it, here as on the server. */
+  target?: string;
 }) {
   const id = useId();
   const report = parseScore(LINKEDIN_APP, text);
@@ -94,7 +97,7 @@ export function LinkedInScore({
   const postsChanged = scoredPosts !== undefined && scoredPosts.filter((p) => p.trim()).join("\u0001") !== jobPosts.filter((p) => p.trim()).join("\u0001");
   // The original, scored now with the same checker (and the same job posts) as the re-check, so the delta is like for like.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const original = useMemo(() => (originalText?.trim() ? scoreProfile(partsFromText(originalText), keywordMatch(posts, originalText)) : null), [originalText, postsKey]);
+  const original = useMemo(() => (originalText?.trim() ? scoreOriginal(originalText, posts, target) : null), [originalText, postsKey, target]);
   const total = report?.total ?? original?.total;
   const parts: Part[] = report?.parts.length ? withTips(report.parts, original) : original ? toParts(original) : [];
   const [showParts, setShowParts] = useState(false);
@@ -124,13 +127,13 @@ export function LinkedInScore({
   // A pasted, updated profile is the person's own: scored as written.
   const checkPasted = () => {
     const profile = partsFromText(pasted);
-    setAfter(checked("Your updated profile", scoreProfile(profile, keywordMatch(posts, partsText(profile)))));
+    setAfter(checked("Your updated profile", scoreProfile(profile, keywordMatch(posts, partsText(profile)), { target })));
   };
   // The rewritten draft: re-scored with the exact text the report was scored from, which gives the report's own
   // "after these changes" numbers. Without that text (an uploaded file, not kept), the report's numbers are shown
   // as they are rather than re-scoring different text.
   const checkDraft = () => {
-    if (originalText?.trim() || !shown.after) setAfter(checked("Your rewritten draft", scoreDraft(text, posts, originalText, facts).score));
+    if (originalText?.trim() || !shown.after) setAfter(checked("Your rewritten draft", scoreDraft(text, posts, originalText, facts, target).score));
     else setAfter({ label: "Your rewritten draft", total: shown.after.total, parts: shown.after.parts, wins: [], fromReport: true });
   };
   const delta = after ? after.total - before.total : 0;

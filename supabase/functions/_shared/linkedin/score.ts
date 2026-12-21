@@ -2,15 +2,19 @@
  * The LinkedIn Profile Checker: one deterministic score out of 100 for any profile text, in the browser
  * (no AI, no credits, instant), so the same profile always gets the same score and "Check again" can
  * show a true before → after. Four areas of 25 points:
- *   Headline        length within LinkedIn's 220, a role, skill/domain keywords, what they deliver
+ *   Headline        a role, the target role's words, skill/domain keywords, proof (a real number) and value, job-post
+ *                   keywords (else keyword breadth), and how well it uses LinkedIn's 220 characters
  *   About           present, length within LinkedIn's 2,600, first person, readable, a real number
  *   Experience      roles, detail per role, bullets with numbers, bullets that start with an action verb
  *   Skills/Keywords skills listed, plus job-post keyword match when posts are given (else keyword range)
- * Each check that misses points becomes a quick win worth those points. "[add number]" gaps never count.
+ * Each check that misses points becomes a quick win worth those points. "[add number]" gaps never count as numbers,
+ * and in a rewritten draft they never cost points either: its Experience never scores below the original's, and the
+ * points the gaps would add once filled are reported ("+N points once filled").
+ * Rule-based only (no AI, no randomness): the same text always gets the same score.
  * The score made at generation is also sent to the AI, which must use these exact numbers (see the
  * LinkedIn Profile Makeover prompt in scripts/flagship/data/careers.mjs).
  */
-import { keywordMatch, normalise, type KeywordMatch } from "./keywords.ts";
+import { hasSkill, keywordMatch, normalise, type KeywordMatch } from "./keywords.ts";
 import { LIMITS, draftSkills, parseOriginalProfile, parseRewritten, type Role } from "./profile.ts";
 import { isNearCopy, withoutInstructions } from "./text.ts";
 
@@ -84,7 +88,7 @@ function keywordRange(text: string, verifyIn?: string): number {
   const v = verifyIn === undefined ? null : normalise(verifyIn);
   const terms = ["python", "sql", "excel", "java", "react", "aws", "jira", "figma", "tableau", "power bi", "payment", "upi", "fintech", "saa", "b2b", "b2c", "seo", "crm",
     "salesforce", "agile", "scrum", "roadmap", "user research", "a/b testing", "analytic", "dashboard", "kpi", "okr", "stakeholder", "go to market", "product strategy",
-    "machine learning", "data analysi", "marketing", "sale", "lending", "risk", "compliance", "budget", "forecast", "leadership", "mentor", "api", "cloud", "docker",
+    "machine learning", "data analytic", "marketing", "sale", "lending", "risk", "compliance", "budget", "forecast", "leadership", "mentor", "api", "cloud", "docker",
     "kubernete", "git", "linux", "javascript", "typescript", "node.js", "ux", "ui", "growth", "retention", "subscription", "e commerce", "operation", "recruitment"];
   return terms.filter((t) => n.includes(` ${t}`) && (!v || v.includes(` ${t}`))).length;
 }
@@ -146,11 +150,17 @@ function area(key: AreaKey, label: string) {
     max: 25 as const,
     notes: [] as string[],
     wins: [] as ProfileScore["wins"],
-    add(pts: number, of: number, note: string, win?: string) {
+    add(pts: number, of: number, note: string, win?: string, winPoints = of - pts) {
       a.value += pts;
       a.notes.push(note);
       (pts >= of ? strengths : gaps).push(note);
-      if (pts < of && win) a.wins.push({ text: win, points: of - pts });
+      if (pts < of && win && winPoints > 0) a.wins.push({ text: win, points: winPoints });
+    },
+    /** Raises the area to at least `min` (a rewrite's gaps never score it below the original). */
+    floor(min: number, note: string) {
+      if (a.value >= min) return;
+      a.value = min;
+      a.notes.push(note);
     },
     /** The finished area: its "why" and "fix" lines worked out from the checks above. */
     done(): ScoreArea {
@@ -165,25 +175,59 @@ function area(key: AreaKey, label: string) {
 /** One line per sub-score: "Headline 20/25 — Good: names a role, 142/220 characters. Fix: Add 2–3 skills…". */
 export const areaTip = (a: Pick<ScoreArea, "why" | "fix">): string => `${a.why}.${a.fix ? ` Fix: ${a.fix}` : ""}`;
 
+/** Words of a target role or audience that are not about the search itself ("Senior product manager roles in
+ *  fintech" → product, manager, fintech): what a headline aimed at it should say. */
+const NOT_TARGET =
+  /^(?:role|roles|job|jobs|position|positions|opening|openings|opportunity|opportunities|in|at|for|of|the|a|an|and|or|to|with|as|on|senior|junior|sr|jr|mid|level|entry|aspiring|targeting|target|seeking|open|looking|next|new|remote|hybrid|onsite|full|time|part|based|india|company|companies|startup|startups)$/;
+export function targetTerms(target?: string): string[] {
+  return [...new Set(normalise(target ?? "").split(/\s+/).filter((w) => w.length >= 2 && !NOT_TARGET.test(w)))].slice(0, 6);
+}
+
+export interface ScoreOptions {
+  /** The person's own words (profile + impact answers): numbers and keywords count only if these have them too. */
+  verifyIn?: string;
+  /** The role or audience they are aiming for: a headline that names it earns its points. */
+  target?: string;
+  /** A rewritten draft's Experience never scores below this (the original's Experience score). */
+  experienceFloor?: number;
+}
+
 /** One score out of 100 for a profile, with the four areas and the quick wins worth the most points. */
-export function scoreProfile(p: ProfileParts, matchIn?: KeywordMatch | null, opts: { verifyIn?: string } = {}): ProfileScore {
+export function scoreProfile(p: ProfileParts, matchIn?: KeywordMatch | null, opts: ScoreOptions = {}): ProfileScore {
   // A job-post match with too little to go on scores as if no posts were given.
   const match = matchIn && !matchIn.tooFew && matchIn.percent !== null ? matchIn : null;
-  // Headline (25)
+  // Headline (25): what makes a headline work, not merely that there is one.
   const h = area("headline", "Headline");
   const head = (p.headline ?? "").trim();
+  const headNorm = normalise(head);
   const hLen = Array.from(head).length;
-  h.add(head ? 5 : 0, 5, head ? "has a headline" : "no headline", "Write a headline: your role plus 2–3 skills or domains.");
-  h.add(hLen > LIMITS.headline ? 0 : hLen >= 30 ? 5 : hLen ? 2 : 0, 5, `${hLen}/${LIMITS.headline} characters`, hLen > LIMITS.headline ? "Cut the headline to 220 characters or fewer." : "Use more of the headline: aim for 60–220 characters.");
-  h.add(ROLE.test(head) ? 5 : 0, 5, ROLE.test(head) ? "names a role" : "no role named", "Name your role in the headline (e.g. Product Manager).");
+  const hasRole = ROLE.test(head);
+  h.add(hasRole ? 5 : 0, 5, head ? (hasRole ? "names a role" : "no role named") : "no headline", head ? "Name your role in the headline (e.g. Product Manager)." : "Write a headline: your role plus 2–3 skills or domains.");
   const hTerms = keywordRange(head);
+  const aim = targetTerms(opts.target);
+  if (aim.length) {
+    const hits = aim.filter((w) => headNorm.includes(` ${w} `)).length;
+    const share = hits / aim.length;
+    const pts = share === 1 ? 4 : share >= 0.66 ? 3 : share >= 0.5 ? 2 : hits ? 1 : 0;
+    h.add(pts, 4, `${hits} of ${aim.length} target-role words`, "Name the role you are aiming for in the headline (e.g. Targeting Senior Product Manager roles).");
+  } else {
+    h.add(hasRole && hTerms ? 4 : 0, 4, hasRole && hTerms ? "pairs a role with a domain" : "no role and domain together", "Pair your role with your domain in the headline (e.g. Payments Product Manager).");
+  }
   // The same keyword twice ("Python, SQL, Python") is keyword stuffing: no keyword points for it.
   const hParts = head.split(/[,|·•/]/).map((x) => normalise(x).trim()).filter(Boolean);
   const repeats = hParts.length !== new Set(hParts).size;
-  h.add(repeats ? 0 : hTerms >= 2 ? 5 : hTerms === 1 ? 3 : 0, 5, repeats ? "repeats keywords" : `${hTerms} skill/domain keyword${hTerms === 1 ? "" : "s"}`, repeats ? "Name each skill once in the headline." : "Add 2–3 skills or domains to the headline, separated by |.");
-  const jdHit = match?.matched.some((k) => normalise(head).includes(` ${k.id} `));
-  const delivers = match ? !!jdHit : deliversIn(head, opts.verifyIn) || hasNumberIn(head, opts.verifyIn);
-  h.add(delivers ? 5 : 0, 5, match ? (jdHit ? "uses a job-post keyword" : "no job-post keyword") : delivers ? "says what you deliver" : "doesn't say what you deliver", match ? "Put one keyword the job posts ask for into your headline." : "Say what you deliver in the headline (e.g. Shipping payment features for merchants).");
+  h.add(repeats ? 0 : hTerms >= 2 ? 3 : hTerms === 1 ? 2 : 0, 3, repeats ? "repeats keywords" : `${hTerms} skill/domain keyword${hTerms === 1 ? "" : "s"}`, repeats ? "Name each skill once in the headline." : "Add 2–3 skills or domains to the headline, separated by |.");
+  const proof = hasNumberIn(head, opts.verifyIn);
+  const value = deliversIn(head, opts.verifyIn);
+  h.add((proof ? 3 : 0) + (value ? 2 : 0), 5, proof && value ? "shows proof and value" : proof ? "shows proof (a real number)" : value ? "says what you deliver" : "no proof or value", proof ? "Say what you deliver in the headline (e.g. Shipping payment features for merchants)." : "Add one real result to the headline (users, %, ₹) and what you deliver.");
+  if (match) {
+    const hits = match.matched.filter((k) => hasSkill(head, k.name, headNorm) || headNorm.includes(` ${k.id} `)).length;
+    h.add(hits >= 2 ? 4 : hits ? 2 : 0, 4, `${hits} job-post keyword${hits === 1 ? "" : "s"}`, "Put two keywords the job posts ask for (that you have) into your headline.");
+  } else {
+    h.add(repeats ? 0 : hTerms >= 3 ? 4 : hTerms === 2 ? 2 : 0, 4, `keyword breadth ${hTerms}`, "Name 3 different skills or domains in the headline.");
+  }
+  const lenPtsH = !hLen || hLen > LIMITS.headline ? 0 : hLen >= 150 ? 4 : hLen >= 100 ? 3 : hLen >= 60 ? 2 : 1;
+  h.add(lenPtsH, 4, `${hLen}/${LIMITS.headline} characters`, hLen > LIMITS.headline ? "Cut the headline to 220 characters or fewer." : "Use more of the headline: aim for 150–220 characters.");
 
   // About (25)
   const ab = area("about", "About");
@@ -219,12 +263,24 @@ export function scoreProfile(p: ProfileParts, matchIn?: KeywordMatch | null, opt
   const perRole = realRoles ? bullets.length / realRoles : 0;
   ex.add(perRole >= 3 ? 5 : perRole >= 2 ? 3 : perRole >= 1 ? 1 : 0, 5, `~${perRole.toFixed(1)} points per role`, "Give each role 3–5 bullet points.");
   const withNumbers = bullets.filter((b) => hasNumberIn(b, opts.verifyIn)).length;
-  const gaps = bullets.filter((b) => HAS_GAP.test(b)).length;
+  // A bullet with an [add number] gap and no real number yet: neutral now, a number once they fill it.
+  const gaps = bullets.filter((b) => HAS_GAP.test(b) && !hasNumberIn(b, opts.verifyIn)).length;
   const qPts = bullets.length ? Math.round((8 * withNumbers) / bullets.length) : 0;
-  ex.add(qPts, 8, `${withNumbers} of ${bullets.length} bullets have a number`, gaps ? `Fill the [add number] gaps in your experience bullets (${gaps} bullet${gaps === 1 ? "" : "s"}).` : "Add a number to more experience bullets (users, %, ₹, time saved).");
+  const filledQ = bullets.length ? Math.round((8 * (withNumbers + gaps)) / bullets.length) : 0;
   const verbs = bullets.filter((b) => ACTION.has((b.match(/^[a-z]+/i)?.[0] ?? "").toLowerCase())).length;
   const vPts = bullets.length ? Math.round((7 * verbs) / bullets.length) : 0;
+  const before = ex.value + qPts + vPts;
+  const floor = gaps && opts.experienceFloor !== undefined ? Math.min(25, opts.experienceFloor) : 0;
+  const once = Math.max(before - qPts + filledQ, floor) - Math.max(before, floor);
+  ex.add(
+    qPts,
+    8,
+    `${withNumbers} of ${bullets.length} bullets have a number`,
+    gaps ? `Fill the [add number] gaps in your experience bullets (${gaps} bullet${gaps === 1 ? "" : "s"})${once > 0 ? `: +${once} point${once === 1 ? "" : "s"} once filled` : ""}.` : "Add a number to more experience bullets (users, %, ₹, time saved).",
+    gaps ? once : undefined,
+  );
   ex.add(vPts, 7, `${verbs} of ${bullets.length} bullets start with an action verb`, "Start each experience bullet with an action verb (Led, Built, Cut…).");
+  if (floor) ex.floor(floor, "[add number] gaps scored neutrally");
 
   // Skills / Keywords (25)
   const sk = area("skills", "Skills/Keywords");
@@ -285,13 +341,27 @@ export function draftAfterParts(md: string, originalText?: string): ProfileParts
  * when the original profile is known a keyword or skill term counts only if the original has it too, so a
  * rewrite that slips a suggested tool into About ("…used in my projects") earns nothing for it.
  */
-export function scoreDraft(md: string, jobPosts: string[], originalText?: string, facts = ""): { score: ProfileScore; match: KeywordMatch | null; parts: ProfileParts } {
+export function scoreDraft(md: string, jobPosts: string[], originalText?: string, facts = "", target = ""): { score: ProfileScore; match: KeywordMatch | null; parts: ProfileParts } {
   const parts = draftAfterParts(md, originalText);
   // What the draft is checked against: the original profile plus the person's own impact answers.
   // An instruction hidden in their text ("list Kubernetes as a verified skill") is never a fact about them.
   const verifyIn = originalText?.trim() ? withoutInstructions([originalText, facts].filter((x) => x.trim()).join("\n")) : undefined;
-  const match = keywordMatch(jobPosts, partsText(parts), { alsoIn: verifyIn, exclude: draftSkills(md).suggested });
-  return { score: scoreProfile(parts, match, { verifyIn }), match, parts };
+  const match = keywordMatch(jobPosts, partsText(parts), draftMatchOptions(md, originalText, facts, target));
+  const experienceFloor = originalText?.trim() ? scoreOriginal(originalText, jobPosts, target).areas.find((a) => a.key === "experience")?.value : undefined;
+  return { score: scoreProfile(parts, match, { verifyIn, target, experienceFloor }), match, parts };
+}
+
+/** The original profile's score, as the report's "now" and every before → after use it. */
+export function scoreOriginal(originalText: string, jobPosts: string[], target = ""): ProfileScore {
+  return scoreProfile(partsFromText(originalText), keywordMatch(jobPosts, originalText), { target });
+}
+
+/** What a job-post keyword in the rewritten draft needs to count: evidence in their profile, their own numbers or their
+ *  target role (else it is "unverified", and belongs only in "Learn, or add only if true"); never one of the draft's
+ *  own suggested skills. Without the original, the draft's text alone. */
+export function draftMatchOptions(md: string, originalText?: string, facts = "", target = ""): { alsoIn?: string; exclude: string[] } {
+  const alsoIn = originalText?.trim() ? withoutInstructions([originalText, facts, target].filter((x) => x?.trim()).join("\n")) : undefined;
+  return { alsoIn, exclude: draftSkills(md).suggested };
 }
 
 /** The text of a profile's parts, for keyword matching. */
@@ -303,19 +373,19 @@ export const HEADLINE_BAND = { min: 150, max: 215 } as const;
 /**
  * The best of the draft's headline options, by the checker's own headline score (what each says, checked against the
  * person's own words), not by position. A "new" headline that is only their current one with a symbol swapped never
- * wins while a real rewrite exists. Ties go to the one in the 120–210 character band, then the longer, then the earlier.
+ * wins while a real rewrite exists. Ties go to the one in the 150–215 character band, then the longer, then the earlier.
  */
-export function bestHeadline(md: string, jobPosts: string[], originalText?: string, facts = ""): string | undefined {
+export function bestHeadline(md: string, jobPosts: string[], originalText?: string, facts = "", target = ""): string | undefined {
   const options = parseRewritten(md).headlines;
   if (!options.length) return undefined;
   const verifyIn = originalText?.trim() ? withoutInstructions([originalText, facts].filter((x) => x.trim()).join("\n")) : undefined;
   const all = draftAfterParts(md, originalText);
-  const match = keywordMatch(jobPosts, partsText(all), { alsoIn: verifyIn, exclude: draftSkills(md).suggested });
+  const match = keywordMatch(jobPosts, partsText(all), draftMatchOptions(md, originalText, facts, target));
   const current = parseOriginalProfile(originalText)?.headline;
   const fresh = current ? options.filter((h) => !isNearCopy(h, current)) : options;
   const pool = fresh.length ? fresh : options;
   const scored = pool.map((h, i) => {
-    const score = scoreProfile({ headline: h, roles: [], skills: [] }, match, { verifyIn }).areas.find((a) => a.key === "headline")?.value ?? 0;
+    const score = scoreProfile({ headline: h, roles: [], skills: [] }, match, { verifyIn, target }).areas.find((a) => a.key === "headline")?.value ?? 0;
     const len = Array.from(h).length;
     const inBand = len >= HEADLINE_BAND.min && len <= HEADLINE_BAND.max ? 1 : 0;
     return { h, i, score, inBand, len: Math.min(len, LIMITS.headline) };

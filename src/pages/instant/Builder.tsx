@@ -16,14 +16,20 @@ import { FieldMemory } from "@/apps/shell/FieldMemory";
 import { useProducts } from "@/instant/useProducts";
 import { useRefreshWallet, useWallet } from "@/hooks/useWallet";
 import { fmtCredits } from "@/lib/creditRate";
-import { checkout, createPage, getMyPage, getShop, rememberShop, republish, savePage, tagShopOnce, uploadContentImages, publishPrepaid, payPageWithCredits } from "@/instant/api";
-import { nameFromParam } from "@/instant/festLang";
+import { CheckoutError, checkout, createPage, getMyPage, getShop, rememberShop, republish, savePage, tagShopOnce, uploadContentImages, publishPrepaid, payPageWithCredits } from "@/instant/api";
 import { isMobile, pageUrlFor, titleOf } from "@/instant/util";
 import type { Content, Field, Product } from "@/instant/types";
 import { cn } from "@/lib/utils";
 import { PhoneMockup } from "@/components/ui/phone-mockup";
 import { FlowSteps } from "@/components/brand/FlowSteps";
 import { WEBSITE_CATEGORIES } from "@/components/brand/nav";
+
+// Field types whose `max` is a number of characters (on others it counts items or photos).
+const TEXT_TYPES: string[] = ["text", "textarea", "phone", "email", "url"];
+const fieldMax = (p: Product, id: string) => p.steps.flatMap((s) => s.fields).find((f) => f.id === id)?.max;
+// ?sender= and ?recipient= are ordinary URL text (the iOS keyboard and "make your own" both encode them
+// normally), so hyphens and plus signs in a name are kept. Only ?to= on a card uses "-" for spaces.
+const plainName = (raw: string | null) => (raw ?? "").replace(/[<>{}\\]/g, "").replace(/\s+/g, " ").trim().slice(0, 30);
 
 const SAMPLE_GUARDED = ["reviews", "rating", "reviews_count", "team", "stats"];
 
@@ -34,6 +40,7 @@ function validate(p: Product, c: Content): { step: number; errors: Record<string
     let e = "";
     if (f.required && (v == null || String(v).trim() === "")) e = "Required";
     else if (f.type === "phone" && v && !isMobile(v)) e = "Enter a 10-digit mobile number";
+    else if (f.max && TEXT_TYPES.includes(f.type) && typeof v === "string" && v.length > f.max) e = `Keep this to ${f.max} characters (it has ${v.length}).`;
     else if (f.type === "phone" && v && String(v).replace(/\D/g, "").endsWith("9000000000")) e = "Replace the sample number with your own";
     // Example reviews, ratings and people must never go live as if they were real.
     else if (SAMPLE_GUARDED.includes(f.id) && v && JSON.stringify(v) === JSON.stringify(p.sample[f.id]) && (!Array.isArray(v) || v.length > 0))
@@ -57,25 +64,30 @@ export function BuilderInner({ product, onBack }: { product: Product; onBack: ()
   const editId = params.get("page");
   const navigate = useNavigate();
   const { toast } = useToast();
-  const { user } = useAuth();
-  const { list } = useProducts();
+  const { user, loading: authLoading } = useAuth();
+  const { list, loading: productsLoading } = useProducts();
   // Websites and cards are paid in credits only. Short of credits, the person buys a pack and comes back.
   const listed = list.find((l) => l.product.id === product.id);
-  const { total: balance } = useWallet();
+  const { total: balance, wallet, isLoading: walletLoading } = useWallet();
   const refreshWallet = useRefreshWallet();
   const needCredits = listed?.credits ?? 0;
   const canPayCredits = !!user && needCredits > 0 && balance >= needCredits;
   // ?design=<theme id> opens a specific design (used by the kit links), unless a saved page is being edited.
   const wantedDesign = params.get("design");
   const initial = useMemo<Draft>(() => {
-    const base = readDraft(product.id) ?? { variantId: product.themes[0].id, content: { ...product.sample } };
+    const fresh: Draft = { variantId: product.themes[0].id, content: { ...product.sample } };
+    const saved = readDraft(product.id);
+    // A draft made by someone signed in belongs to them: another account on this browser starts blank
+    // (checked again once sign-in has loaded, below). A guest's draft is kept, for the sign-in round trip.
+    const base = saved && !(saved.ownerId && user && saved.ownerId !== user.id) ? saved : fresh;
     const withDesign = wantedDesign && !editId && product.themes.some((t) => t.id === wantedDesign) ? { ...base, variantId: wantedDesign } : base;
     if (editId) return withDesign;
     // From a card ("make your own"): ?sender=<their name>. From a shop's QR: ?shop=<shop slug>.
     // From the iOS keyboard: ?sender=, ?recipient=, ?message= pre-fill those fields.
-    const sender = nameFromParam(params.get("sender"));
-    const recipient = nameFromParam(params.get("recipient"));
-    const message = params.get("message");
+    const cap = (id: string, v: string) => { const m = fieldMax(product, id); return m ? v.slice(0, m) : v; };
+    const sender = cap("sender", plainName(params.get("sender")));
+    const recipient = cap("recipient", plainName(params.get("recipient")));
+    const message = params.get("message") ? cap("message", params.get("message")!) : null;
     const shop = params.get("shop");
     const extra: Content = {};
     if (sender && product.steps.some((st) => st.fields.some((f) => f.id === "sender"))) extra.sender = sender;
@@ -89,6 +101,10 @@ export function BuilderInner({ product, onBack }: { product: Product; onBack: ()
   const [content, setContent] = useState<Content>(initial.content);
   const [pageId, setPageId] = useState<string | undefined>(editId ?? initial.pageId);
   const [published, setPublished] = useState<{ slug: string } | null>(null);
+  // An offline page ("Take offline" on My pages) is still paid for: editing it puts it back online for free.
+  const [offline, setOffline] = useState(false);
+  // A draft with many photos keeps them in IndexedDB; publishing waits until they are back (see below).
+  const [draftReady, setDraftReady] = useState(() => !!editId || !readDraft(product.id)?.idb);
   // -1: every step closed (how the form starts).
   const [step, setStep] = useState(-1);
   // Which step has its "More details" fold open (it closes when another step opens).
@@ -122,8 +138,10 @@ export function BuilderInner({ product, onBack }: { product: Product; onBack: ()
 
   // A draft with many photos lives in IndexedDB; bring its photos back once it has loaded.
   useEffect(() => {
-    if (editId || !readDraft(product.id)?.idb) return;
-    readFullDraft(product.id).then((d) => { if (d) { setContent(d.content); setVariantId(wantedDesign && product.themes.some((t) => t.id === wantedDesign) ? wantedDesign : d.variantId); } });
+    if (editId || !readDraft(product.id)?.idb) { setDraftReady(true); return; }
+    readFullDraft(product.id).then((d) => {
+      if (d && !(d.ownerId && user && d.ownerId !== user.id)) { setContent(d.content); setVariantId(wantedDesign && product.themes.some((t) => t.id === wantedDesign) ? wantedDesign : d.variantId); }
+    }).finally(() => setDraftReady(true));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [product.id, editId]);
 
@@ -133,9 +151,22 @@ export function BuilderInner({ product, onBack }: { product: Product; onBack: ()
     getMyPage(editId).then((row) => {
       if (!row || row.product_id !== product.id) return;
       setContent(row.content); setVariantId(row.variant_id); setPageId(row.id);
-      if (row.status === "published" && row.slug) setPublished({ slug: row.slug });
+      if ((row.status === "published" || row.status === "unpublished") && row.slug) {
+        setPublished({ slug: row.slug });
+        setOffline(row.status === "unpublished");
+      }
     }).catch(() => toast({ title: "Couldn't open that page", variant: "destructive" }));
   }, [editId, user, product.id, toast]);
+
+  // Once sign-in has loaded: a draft saved by another account on this browser is not shown to this one.
+  useEffect(() => {
+    if (editId || authLoading) return;
+    const saved = readDraft(product.id);
+    if (saved?.ownerId && saved.ownerId !== user?.id) {
+      setContent({ ...product.sample }); setVariantId(product.themes[0].id); setPageId(undefined);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [authLoading, user?.id, product.id, editId]);
 
   useEffect(() => {
     if (!user) return;
@@ -145,9 +176,10 @@ export function BuilderInner({ product, onBack }: { product: Product; onBack: ()
   // Autosave the draft on this device.
   useEffect(() => {
     if (editId) return;
-    const t = setTimeout(() => { void writeDraft(product.id, { variantId, content, pageId }); }, 400);
+    if (authLoading || !draftReady) return; // don't overwrite a saved draft before it has been checked and restored
+    const t = setTimeout(() => { void writeDraft(product.id, { variantId, content, pageId, ownerId: user?.id }); }, 400);
     return () => clearTimeout(t);
-  }, [product.id, variantId, content, pageId, editId]);
+  }, [product.id, variantId, content, pageId, editId, user?.id, authLoading, draftReady]);
 
   const set = (id: string, v: unknown) => { setContent((c) => ({ ...c, [id]: v })); if (errors[id]) setErrors((e) => { const n = { ...e }; delete n[id]; return n; }); };
 
@@ -162,18 +194,26 @@ export function BuilderInner({ product, onBack }: { product: Product; onBack: ()
     try {
       setBusy("Saving your page…");
       let id = pageId;
+      // A page id carried in this device's draft must still be this person's own unpublished draft.
+      // Otherwise (deleted, already published, another account's) start a new page, so a new card is never
+      // written over a live one and a stale id never blocks publishing.
+      if (id && !editId) {
+        const row = await getMyPage(id).catch(() => null);
+        if (!row || row.owner_id !== user.id || row.product_id !== product.id || !["draft", "pending_payment"].includes(row.status)) id = undefined;
+      }
       const title = titleOf(product, content);
       if (!id) { const row = await createPage(user.id, product.id, variantId, title, {}); id = row.id; setPageId(id); }
       setBusy("Uploading photos…");
       const uploaded = await uploadContentImages(user.id, id, content);
       setContent(uploaded);
       await savePage(id, variantId, title, uploaded);
-      void writeDraft(product.id, { variantId, content: uploaded, pageId: id });
+      // Only a new page's draft lives on this device; editing a saved page never touches it.
+      if (!editId) void writeDraft(product.id, { variantId, content: uploaded, pageId: id, ownerId: user.id });
 
       if (published) {
-        setBusy("Updating your live page…");
+        setBusy(offline ? "Putting your page back online…" : "Updating your live page…");
         const r = await republish(id);
-        if (!r.ok) throw new Error("Couldn't update the live page.");
+        if (!r.ok) throw new Error(r.reason === "expired" ? "This page's year online has ended. Renew it from My pages." : "Couldn't update the live page.");
         checkout({ action: "updated", page_id: id }).catch(() => undefined); // WhatsApp + email confirmation
         toast({ title: "Live page updated" });
         navigate(`/create/done/${id}`); return;
@@ -190,12 +230,15 @@ export function BuilderInner({ product, onBack }: { product: Product; onBack: ()
       }
 
       if (needCredits > 0 && !free) {
-        if (!canPayCredits) {
-          // Not enough credits: the page and draft are saved, so after buying it opens here and publishes.
+        // Not enough credits: the page and draft are saved, so after buying it opens here and publishes.
+        const toCredits = (have: number) => {
           setBusy(null);
-          toast({ title: `This needs ${fmtCredits(needCredits)}`, description: `You have ${fmtCredits(balance)}. Buy credits and you'll come straight back to publish.` });
-          navigate(`/credits?next=${encodeURIComponent(`/make/${product.id}?publish=1`)}`); return; // the saved draft carries the page id
-        }
+          toast({ title: `This needs ${fmtCredits(needCredits)}`, description: `You have ${fmtCredits(have)}. Buy credits and you'll come straight back to publish.` });
+          navigate(`/credits?next=${encodeURIComponent(`/make/${product.id}?publish=1`)}`); // the saved draft carries the page id
+        };
+        // The balance on this page can lag (it reads 0 while the wallet loads), so only a loaded, short
+        // balance skips straight to buying; otherwise the server decides.
+        if (wallet && !canPayCredits) { toCredits(balance); return; }
         setBusy("Paying with credits…");
         try {
           const paid = await payPageWithCredits(id);
@@ -206,6 +249,7 @@ export function BuilderInner({ product, onBack }: { product: Product; onBack: ()
             navigate(`/create/done/${id}`); return;
           }
         } catch (e) {
+          if (e instanceof CheckoutError && e.status === 402) { refreshWallet(); toCredits(balance); return; }
           // Paying with credits is one database transaction (charge, order, publish), so a failure means
           // nothing was charged. If it did go through and only the answer was lost, a retry sees the page is live.
           refreshWallet();
@@ -222,17 +266,19 @@ export function BuilderInner({ product, onBack }: { product: Product; onBack: ()
       setBusy(null);
       toast({ title: "Couldn't publish", description: e instanceof Error ? e.message : "Please try again.", variant: "destructive" });
     }
-  }, [product, content, user, variantId, pageId, published, navigate, toast, canPayCredits, needCredits, balance, refreshWallet, openStep]);
+  }, [product, content, user, variantId, pageId, published, offline, editId, navigate, toast, canPayCredits, needCredits, balance, wallet, refreshWallet, openStep]);
 
   // Coming back from sign-in with ?publish=1 continues straight to checkout.
   useEffect(() => {
-    if (params.get("publish") === "1" && user && !busy) { params.delete("publish"); setParams(params, { replace: true }); publish(); }
-  }, [params, user, busy, publish, setParams]);
+    // Wait for what publishing reads: the price (product list), the wallet, and a big draft's photos.
+    const ready = user && !busy && draftReady && !productsLoading && !walletLoading;
+    if (params.get("publish") === "1" && ready) { params.delete("publish"); setParams(params, { replace: true }); publish(); }
+  }, [params, user, busy, publish, setParams, draftReady, productsLoading, walletLoading]);
 
   const isSite = (WEBSITE_CATEGORIES as readonly string[]).includes(product.category);
-  const cta = published ? "Update live page" : needCredits ? `Use ${fmtCredits(needCredits)} and publish` : "Publish free";
+  const cta = published ? (offline ? "Put back online" : "Update live page") : needCredits ? `Use ${fmtCredits(needCredits)} and publish` : "Publish free";
   // The phone's bottom bar is narrow, so it gets a shorter label.
-  const ctaShort = published ? "Update live page" : needCredits ? `Publish · ${fmtCredits(needCredits)}` : "Publish free";
+  const ctaShort = published ? (offline ? "Put back online" : "Update live page") : needCredits ? `Publish · ${fmtCredits(needCredits)}` : "Publish free";
 
   return (
     <div className="min-h-screen bg-background">
@@ -346,7 +392,7 @@ export function BuilderInner({ product, onBack }: { product: Product; onBack: ()
           </FieldMemory>
 
           <div className="flex flex-wrap gap-2 text-sm">
-            <Button variant="ghost" size="sm" onClick={() => { setContent(blank(product)); openStep(0); }}><Eraser className="h-4 w-4" /> Clear the example text</Button>
+            <Button variant="ghost" size="sm" onClick={() => { setContent((c) => ({ ...blank(product), ...(typeof c.shop === "string" && c.shop ? { shop: c.shop } : {}) })); openStep(0); }}><Eraser className="h-4 w-4" /> Clear the example text</Button>
             <Button variant="ghost" size="sm" onClick={() => { setContent({ ...product.sample }); setErrors({}); }}><RotateCcw className="h-4 w-4" /> Bring back the example</Button>
             {isAdmin && !published && <Button variant="outline" size="sm" disabled={!!busy} onClick={() => publish(true)}>Publish free (admin test)</Button>}
           </div>

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { nameFromParam } from "../festLang";
 import type { RenderProps } from "../types";
 import { themeVars } from "../themes";
-import { fill, fmtDate, gcalLink, mapsDir, mapsLink, t12, waTo } from "../util";
+import { fill, fmtDate, gcalLink, istMoment, mapsDir, mapsLink, t12, waTo } from "../util";
 import { isStock } from "../stock";
 import { BASE_CSS, Gallery, Icon, Img, LeadForm, MadeWith, fitWords, resolveImg, useRevealBar, useThemeFonts } from "../parts";
 import { Backdrop, FlipCount, FormFold, SIG_CSS, sigClass, usePointerFx } from "../signature";
@@ -15,7 +15,7 @@ export default function Event({ product, theme, content: c, mode, slug }: Render
   const H1 = mode === "preview" ? "h2" : "h1";
   useThemeFonts(theme);
   const o = product.opts;
-  const when = c.date ? new Date(`${c.date}T${c.time || "00:00"}:00`) : null;
+  const when = c.date ? istMoment(c.date, c.time) : null; // IST, like the calendar link
   const [now, setNow] = useState(Date.now());
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 30000); return () => clearInterval(t); }, []);
   const left = when ? when.getTime() - now : 0;

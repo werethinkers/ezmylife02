@@ -16,14 +16,20 @@ export default function PublishDone() {
   const { pageId = "" } = useParams();
   const [page, setPage] = useState<PageRow | null>(null);
   const [tries, setTries] = useState(0);
+  // "missing": no such page of yours (a wrong or someone else's id). "error": it could not be loaded.
+  const [problem, setProblem] = useState<"missing" | "error" | null>(null);
   const { ref, burst } = useConfetti();
 
   // After payment the webhook may publish a few seconds later, so wait for it.
   useEffect(() => {
     let stop = false;
     const load = async () => {
-      const row = await getMyPage(pageId).catch(() => null);
+      let failed = false;
+      const row = await getMyPage(pageId).catch(() => { failed = true; return null; });
       if (stop) return;
+      if (failed) { setProblem("error"); return; }
+      if (!row) { setProblem("missing"); return; }
+      setProblem(null);
       setPage(row);
       if (row && row.status !== "published" && tries < 40) setTimeout(() => setTries((t) => t + 1), 3000);
     };
@@ -46,7 +52,17 @@ export default function PublishDone() {
       <Navbar />
       <main className="mx-auto grid max-w-xl gap-6 px-4 py-10 pb-24">
         {product && <FlowSteps flow={(WEBSITE_CATEGORIES as readonly string[]).includes(product.category) ? "website" : "card"} step={live ? 4 : 3} />}
-        {!page && <div className="grid place-items-center py-24"><Loader2 className="h-8 w-8 animate-spin text-ink" /></div>}
+        {!page && !problem && <div className="grid place-items-center py-24"><Loader2 className="h-8 w-8 animate-spin text-ink" /></div>}
+        {!page && problem && (
+          <div className="grid gap-3 rounded-3xl border-2 border-ink bg-card p-8 text-center shadow-block">
+            <h1 className="text-2xl font-bold">{problem === "missing" ? "We couldn't find this page" : "Couldn't load your page"}</h1>
+            <p className="text-muted-foreground">{problem === "missing" ? "It may belong to another account, or the link is wrong. Your pages are all in My websites and cards." : "Check your internet connection and try again."}</p>
+            <div className="flex flex-wrap justify-center gap-2">
+              {problem === "error" && <Button onClick={() => { setProblem(null); setTries((t) => t + 1); }}>Try again</Button>}
+              <Button asChild variant="outline"><Link to="/my-pages">My websites and cards</Link></Button>
+            </div>
+          </div>
+        )}
         {page && !live && (
           <div className="grid gap-3 rounded-3xl border-2 border-ink bg-card p-8 text-center shadow-block">
             <Loader2 className="mx-auto h-8 w-8 animate-spin text-ink" />

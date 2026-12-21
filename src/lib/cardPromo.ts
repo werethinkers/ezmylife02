@@ -17,7 +17,8 @@ export const cardUrl = (code: string, origin = window.location.origin) => `${ori
 
 export interface CardStatus {
   valid: boolean;
-  reason?: "invalid" | "inactive" | "expired" | "used";
+  /** "error": the check itself failed (network, server), not a verdict on the card. */
+  reason?: "invalid" | "inactive" | "expired" | "used" | "error";
   credits?: number;
   per_app_limit?: number;
   expires_at?: string | null;
@@ -45,7 +46,8 @@ export async function cardStatus(code: string): Promise<CardStatus> {
   // card_promo_status is newer than the generated database types.
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const { data, error } = await (supabase as any).rpc("card_promo_status", { _code: code });
-  if (error || !data) return { valid: false, reason: "invalid" };
+  if (error) return { valid: false, reason: "error" };
+  if (!data) return { valid: false, reason: "invalid" };
   return data as CardStatus;
 }
 

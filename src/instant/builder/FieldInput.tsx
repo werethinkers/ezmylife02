@@ -86,7 +86,7 @@ export function FieldInput({ field: f, value, onChange, error, compact }: Props)
       return wrap(<>
         <Input id={id} type={type} value={value ?? ""} maxLength={f.max && f.type !== "number" ? f.max : undefined} placeholder={f.placeholder}
           inputMode={f.type === "phone" ? "numeric" : undefined} className="h-11 text-base"
-          onChange={(e) => onChange(f.type === "phone" ? e.target.value.replace(/[^\d +]/g, "").slice(0, 14) : e.target.value)} />
+          onChange={(e) => onChange(f.type === "phone" ? e.target.value.replace(/[^\d +()-]/g, "").slice(0, 18) : e.target.value)} />
         {/* A text box can offer quick picks (the greeting line): tap one to fill the box, or just type. */}
         {f.type === "text" && f.options && f.options.length > 0 && (
           <div className="flex flex-wrap gap-2 pt-1" role="group" aria-label={`${f.label}, quick picks`}>
@@ -130,13 +130,18 @@ function Gallery({ id, list, max, onChange }: { id: string; list: { photo: strin
   const [err, setErr] = useState("");
   const [adjustAt, setAdjustAt] = useState<number | null>(null);
   const move = (i: number, d: number) => { const n = [...list]; const [x] = n.splice(i, 1); n.splice(i + d, 0, x); onChange(n); };
+  // Photos removed or moved while a slow upload (HEIC) runs must stay that way: add to the list as it is
+  // when the upload ends, not as it was when it began.
+  const latest = useRef(list);
+  latest.current = list;
   const addFiles = async (all: File[]) => {
     const files = all.slice(0, max - list.length);
     setBusy(true); setErr("");
     try {
       const errs: string[] = [];
       const shots = await Promise.all(files.map((x) => shrinkImage(x).catch((er) => { errs.push(er instanceof Error ? er.message : "Couldn't use a photo."); return null; })));
-      onChange([...list, ...shots.filter(Boolean).map((photo) => ({ photo: photo as string, caption: "" }))]);
+      const now = latest.current;
+      onChange([...now, ...shots.filter(Boolean).map((photo) => ({ photo: photo as string, caption: "" }))].slice(0, max));
       const skipped = all.length - files.length;
       setErr([errs.length ? `${errs.length} photo${errs.length > 1 ? "s" : ""} couldn't be added. ${errs[0]}` : "", skipped > 0 ? `Only ${max} photos fit, so ${skipped} ${skipped > 1 ? "were" : "was"} left out.` : ""].filter(Boolean).join(" "));
     } finally { setBusy(false); }
@@ -287,8 +292,16 @@ function ListField({ f, value, onChange }: { f: Field; value: Loose; onChange: (
         );
       })}
       {list.length < (f.max ?? 12) && (
-        <Button type="button" variant="outline" className="h-11 rounded-xl" onClick={() => { onChange([...list, {}]); setOpen(list.length); }}><Plus className="h-4 w-4 mr-2" /> Add {f.itemLabel}</Button>
+        <Button type="button" variant="outline" className="h-11 rounded-xl" onClick={() => { onChange([...list, newItem(f)]); setOpen(list.length); }}><Plus className="h-4 w-4 mr-2" /> Add {f.itemLabel}</Button>
       )}
     </div>
   );
+}
+
+/** A new list item with each dropdown set to the option it shows ("Starters", "Veg"). Saved empty, a menu
+ *  dish had no category or veg mark on the live page although the form showed both. */
+function newItem(f: Field): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const sub of f.item ?? []) if (sub.type === "select" && sub.options?.length) out[sub.id] = sub.options[0];
+  return out;
 }

@@ -69,11 +69,16 @@ export const ProfitCalculator = () => {
     return sellingPrice - getEffectiveCost();
   };
 
+  // The selling price includes GST (calculateGST takes it out of the price), and that GST goes to the
+  // government, so it comes off the profit along with the fees.
   const calculateNetProfit = () => {
     const gross = calculateGrossProfit();
     const fees = calculatePlatformFee() + calculatePaymentFee();
-    return gross - fees;
+    return gross - fees - calculateGST();
   };
+
+  // Share of the selling price that is not yours: platform and payment fees plus the GST inside the price.
+  const priceShareLost = () => (platformFee + paymentGatewayFee) / 100 + gstRate / 100 / (1 + gstRate / 100);
 
   const calculateMargin = () => {
     if (sellingPrice === 0) return 0;
@@ -87,19 +92,21 @@ export const ProfitCalculator = () => {
   };
 
   // Suggested price based on target margin
+  // Margin is net profit ÷ selling price, and fees and GST are shares of that price, so the price is
+  // cost ÷ (1 − margin − fees − GST share). Taking the margin and the fees off one after the other gave
+  // ₹138.89 instead of ₹142.86 for cost 100, margin 20%, fees 10% (an 18% margin). 0 when no price can reach it.
   const calculateSuggestedPrice = () => {
     const cost = getEffectiveCost();
-    if (cost === 0) return 0;
-    const totalFeePercent = platformFee + paymentGatewayFee;
-    const priceBeforeFees = cost / (1 - targetMargin / 100);
-    return priceBeforeFees / (1 - totalFeePercent / 100);
+    const left = 1 - targetMargin / 100 - priceShareLost();
+    if (cost === 0 || left <= 0) return 0;
+    return cost / left;
   };
 
-  // Break-even
+  // Break-even: the price at which net profit is zero.
   const calculateBreakEven = () => {
     const cost = getEffectiveCost();
-    const totalFeePercent = platformFee + paymentGatewayFee;
-    return cost / (1 - totalFeePercent / 100);
+    const left = 1 - priceShareLost();
+    return left > 0 ? cost / left : 0;
   };
 
   const exportReport = () => {
@@ -266,6 +273,10 @@ Total Profit (${quantity} units): ₹${(calculateNetProfit() * quantity).toFixed
                         <span className="text-muted-foreground">Fees:</span>
                         <span>₹{(calculatePlatformFee() + calculatePaymentFee()).toFixed(2)}</span>
                       </div>
+                      <div className="flex justify-between">
+                        <span className="text-muted-foreground">GST in price ({gstRate}%):</span>
+                        <span>₹{calculateGST().toFixed(2)}</span>
+                      </div>
                       <div className="flex justify-between border-t pt-2 font-bold">
                         <span>Net Profit:</span>
                         <span className={calculateNetProfit() >= 0 ? 'text-green-800' : 'text-red-700'}>
@@ -416,10 +427,10 @@ Total Profit (${quantity} units): ₹${(calculateNetProfit() * quantity).toFixed
                 <CardContent className="p-4">
                   <h4 className="font-semibold mb-2">Recommended Selling Price</h4>
                   <p className="text-sm text-muted-foreground mb-2">
-                    To achieve {targetMargin}% profit margin after all fees:
+                    To achieve {targetMargin}% profit margin after all fees and GST (price includes GST):
                   </p>
                   <div className="text-3xl font-bold text-foreground">
-                    ₹{calculateSuggestedPrice().toFixed(2)}
+                    {calculateSuggestedPrice() > 0 ? `₹${calculateSuggestedPrice().toFixed(2)}` : getEffectiveCost() > 0 ? "Not reachable: lower the margin or the fees" : "₹0.00"}
                   </div>
                 </CardContent>
               </Card>

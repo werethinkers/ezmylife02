@@ -33,7 +33,11 @@ export function AppAbout({
 }) {
   const detail = useMemo(() => {
     const info = categoryInfo(category);
-    const { give, get } = giveGetFor(category, { kind: appKindOf(toolId, category), id: toolId });
+    // A calculator works out numbers whatever shelf it sits on: the category's wording ("a study plan
+    // or sheet, from your subjects and dates" under For Students) described Age Calculator wrongly.
+    const { give, get } = APPS[toolId]?.engine === "calc"
+      ? { give: "the numbers and dates you know", get: "the answer worked out, with the figures shown" }
+      : giveGetFor(category, { kind: appKindOf(toolId, category), id: toolId });
     return appDetail({ name, description, category }, APPS[toolId], { categoryLine: info.line, give, get, goalName: goalOf(category).name });
   }, [toolId, name, description, category]);
 

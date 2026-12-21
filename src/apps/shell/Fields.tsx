@@ -361,23 +361,31 @@ export function RowsEditor({
 /** Turns form values into the plain text the AI receives (tables become Markdown tables). */
 export function serializeValues(fields: Field[], values: FormValues): Record<string, string> {
   const out: Record<string, string> = {};
+  // Two fields can share a label ("Their address" under each party). Keying both by the label would let
+  // the second overwrite the first, so a repeated label falls back to the field's own key.
+  const labelCount = new Map<string, number>();
+  for (const f of fields) labelCount.set(f.label, (labelCount.get(f.label) ?? 0) + 1);
   for (const f of fields) {
     const v = values[f.key];
+    const name = (labelCount.get(f.label) ?? 0) > 1 ? f.key : f.label;
     if (Array.isArray(v)) {
       const cols = f.columns ?? [];
       const filled = v.filter((r) => cols.some((c) => (r[c.key] ?? "").trim()));
       if (!filled.length) continue;
-      out[f.label] =
+      out[name] =
         `\n| ${cols.map((c) => c.label).join(" | ")} |\n| ${cols.map(() => "---").join(" | ")} |\n` +
         filled.map((r) => `| ${cols.map((c) => (r[c.key] ?? "").replace(/\|/g, "/")).join(" | ")} |`).join("\n");
     } else if (typeof v === "string" && v.trim()) {
-      out[f.label] = f.type === "chips" ? v.split("|").join(", ") : v.trim();
+      out[name] = f.type === "chips" ? v.split("|").join(", ") : v.trim();
     }
   }
   return out;
 }
 
 export const num = (v: unknown) => {
+  // A plain number first ("1e7", "-2.5", "10,00,000"): stripping to digits would read 1e7 as 17.
+  const plain = String(v ?? "").replace(/[,\s₹]/g, "");
+  if (plain && Number.isFinite(Number(plain))) return Number(plain);
   const n = parseFloat(String(v ?? "").replace(/[^0-9.-]/g, ""));
   return Number.isFinite(n) ? n : 0;
 };

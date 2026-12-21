@@ -16,7 +16,7 @@ import { chat, image, ModelError, type ChatMessage, type Part } from "../_shared
 import { APP_SPECS, COMMON_RULES } from "../_shared/appSpecs.ts";
 import { FOLLOWUP_ID, IMAGE_ID, LITE, SECTION_ID, type FlagshipSpec } from "../_shared/appSpecs/flagship-base.ts";
 import { TAX_APP, taxFinal, taxSectionRefusal, taxSectionRejection } from "./tax.ts";
-import { LINKEDIN_APP, ZERO_SCORE_ERROR, dateFacts, jobPostKeywordFacts, linkedinFinal, linkedinInputRejection, linkedinSources } from "./linkedin.ts";
+import { LINKEDIN_APP, ZERO_SCORE_ERROR, dateFacts, jobPostKeywordFacts, linkedinFinal, linkedinInputRejection, linkedinSources, numberMapFacts } from "./linkedin.ts";
 import { PITCH_DECK_APP, PITCH_SLIDES, cleanDeckText, pitchDeckProblems } from "../_shared/pitchDeck.ts";
 
 const SERVICE_ROLE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
@@ -156,26 +156,53 @@ async function hmac(data: string): Promise<string> {
   return b64url(await crypto.subtle.sign("HMAC", key, enc.encode(data)));
 }
 async function makeTicket(user: string, app: string): Promise<string> {
-  const payload = b64url(enc.encode(JSON.stringify({ u: user, a: app, e: Date.now() + SESSION_HOURS * 3600_000 })));
+  // i: the session's id, so the server can count its turns (the client's message list can be trimmed).
+  const payload = b64url(enc.encode(JSON.stringify({ u: user, a: app, e: Date.now() + SESSION_HOURS * 3600_000, i: crypto.randomUUID() })));
   return `${payload}.${await hmac(payload)}`;
 }
-async function checkTicket(ticket: unknown, user: string | null, app: string): Promise<boolean> {
-  if (typeof ticket !== "string" || !user) return false;
+/** The ticket's session id ("" for tickets made before ids), or null when the ticket is not valid.
+ *  graceMs lets a paid session still be summed up after its time for turns has run out. */
+async function checkTicket(ticket: unknown, user: string | null, app: string, graceMs = 0): Promise<string | null> {
+  if (typeof ticket !== "string" || !user) return null;
   const [payload, sig] = ticket.split(".");
-  if (!payload || !sig || (await hmac(payload)) !== sig) return false;
+  if (!payload || !sig || (await hmac(payload)) !== sig) return null;
   try {
     const p = JSON.parse(atob(payload.replace(/-/g, "+").replace(/_/g, "/")));
-    return p.u === user && p.a === app && typeof p.e === "number" && p.e > Date.now();
+    const ok = p.u === user && p.a === app && typeof p.e === "number" && p.e + graceMs > Date.now();
+    return ok ? (typeof p.i === "string" ? p.i : "") : null;
   } catch {
-    return false;
+    return null;
   }
 }
+/** Counts one turn of a coaching session in the database; false once the session has used `max` turns. */
+async function takeCoachTurn(sessionId: string, user: string, app: string, max: number): Promise<boolean> {
+  // The counter guards against abuse; if it can't be reached, fall back to the message count rather than fail the turn.
+  try {
+    const r = await fetch(`${Deno.env.get("SUPABASE_URL") ?? ""}/rest/v1/rpc/flagship_coach_turn`, {
+      method: "POST",
+      headers: { apikey: SERVICE_ROLE, Authorization: `Bearer ${SERVICE_ROLE}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ _session_id: sessionId, _user_id: user, _app: app, _max: max }),
+    });
+    if (!r.ok) {
+      console.error("flagship_coach_turn", r.status, (await r.text()).slice(0, 200));
+      return true;
+    }
+    return (await r.json()) === true;
+  } catch (e) {
+    console.error("flagship_coach_turn", e);
+    return true;
+  }
+}
+// A paid session's summary can still be had for a week after its 6 hours of turns.
+const WRAP_GRACE_MS = 7 * 24 * 3600_000;
 
 Deno.serve(
   billed(
     {
       tool: (b: Body | null) => chargeFor(b),
       defaultCredits: (id) => APP_SPECS[id]?.credits,
+      // Studio pictures and "Make slide visuals" are AI images: free credits pay for only a few of them.
+      isImage: (id) => id === IMAGE_ID || specOf(id)?.flagship.shell === "studio",
     },
     async (_req, ctx) => {
       const body = (ctx.body ?? {}) as Body;
@@ -246,6 +273,8 @@ Deno.serve(
               li ? dateFacts(li.profileText, li.today) : "",
               // Which job-post keywords their own profile shows (for the headline and About) and which it doesn't.
               li ? jobPostKeywordFacts(li) : "",
+              // Each of their real numbers and the bullet it measures, so every figure lands on its own bullet.
+              li ? numberMapFacts(li) : "",
               history.length ? `Interview with the customer (their own words; keep their voice and details):\n${transcript(history)}` : "",
               context ? `Their documents:\n${context}` : "",
               imgs.length ? `${imgs.length} photo(s) or scanned page(s) are attached. Read them carefully.` : "",
@@ -397,11 +426,15 @@ Deno.serve(
           // Free inside a paid session: one coaching turn.
           case "turn": {
             if (f.shell !== "coach") return json({ error: "bad_action" }, 400);
-            if (!(await checkTicket(body.ticket, userId, toolId))) return json({ error: "session_ended", message: "This session has ended. Start a new one." }, 403);
+            const sessionId = await checkTicket(body.ticket, userId, toolId);
+            if (sessionId === null) return json({ error: "session_ended", message: "This session's time for questions has ended. Get your summary, or start a new one." }, 403);
             const max = (f.maxTurns ?? 20) * 2;
             const history = cleanMessages(body.messages, max + 2);
-            if (history.length > max) return json({ error: "session_full", message: "This session is full. Get your summary, then start a new one." }, 409);
+            const full = () => json({ error: "session_full", message: "This session is full. Get your summary, then start a new one." }, 409);
+            if (history.length > max) return full();
             if (!history.length || history[history.length - 1].role !== "user") return json({ error: "Say something first." }, 400);
+            // Counted on the server too: sending only the last few messages must not give endless turns.
+            if (sessionId && userId && !(await takeCoachTurn(sessionId, userId, toolId, f.maxTurns ?? 20))) return full();
             const reply = await chat(
               [{ role: "system", content: `${system}\n\n${f.guide ?? ""}${inputs ? `\n\nAbout the customer:\n${inputs}` : ""}\n\nKeep each reply short (under 150 words) and end with one question or next exercise.` }, ...history],
               { model: LITE, maxTokens: 600 },
@@ -412,7 +445,7 @@ Deno.serve(
           // Free inside a paid session: the scored summary that closes it.
           case "wrap": {
             if (f.shell !== "coach") return json({ error: "bad_action" }, 400);
-            if (!(await checkTicket(body.ticket, userId, toolId))) return json({ error: "session_ended", message: "This session has ended. Start a new one." }, 403);
+            if ((await checkTicket(body.ticket, userId, toolId, WRAP_GRACE_MS)) === null) return json({ error: "session_ended", message: "This session has ended. Start a new one." }, 403);
             const history = cleanMessages(body.messages, (f.maxTurns ?? 20) * 2 + 2);
             if (history.filter((m) => m.role === "user").length < 1) return json({ error: "Have the session first." }, 400);
             const out = await chat(

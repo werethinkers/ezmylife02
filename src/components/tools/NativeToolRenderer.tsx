@@ -308,5 +308,31 @@ export const NativeToolRenderer = ({ toolId }: NativeToolRendererProps) => {
   );
 };
 
+/*
+ * Old or alternative ids that open the same app as a catalogue id. They have no catalogue row
+ * and no price of their own, so the page sends them to the real id: that is the one charged
+ * (USAGE_GATED), priced and named. Without this, /tool/cgpa-calculator ran Grade Calculator
+ * free under a raw-id title.
+ */
+export const TOOL_ALIASES: Record<string, string> = {
+  "invoice-generator": "tool-1",
+  "ai-invoice-generator": "tool-1",
+  "expense-tracker": "tool-2",
+  "profit-calculator": "tool-3",
+  "tax-estimator": "tool-4",
+  "contract-drafter": "tool-6",
+  "salary-calculator": "tool-30",
+  "hiring-job-post": "tool-28",
+  "job-post-generator": "tool-28",
+  "lesson-plan": "lesson-planner",
+  "study-schedule": "study-planner",
+  "flashcards": "flashcard-maker",
+  "assignments": "assignment-tracker",
+  "citation-generator": "bibliography-generator",
+  "exam-planner": "exam-scheduler",
+  "cgpa-calculator": "grade-calculator",
+  "resize-image-3-5x4-5": "resize-image-3.5x4.5",
+};
+
 // Check if a tool has a native implementation
 export const hasNativeImplementation = (toolId: string): boolean => toolId in nativeTools || hasEngineApp(toolId);

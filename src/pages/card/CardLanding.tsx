@@ -28,7 +28,10 @@ const WHY_NOT: Record<string, string> = {
   inactive: "This card is no longer active.",
   expired: "This card has expired.",
   used: "This card has already been claimed.",
+  error: "We couldn't check this card just now. Check your internet connection and try again.",
 };
+// Claim failures that trying again cannot change.
+const FINAL_CLAIM = new Set(["used", "invalid", "inactive", "expired", "full", "already_claimed_by_you"]);
 
 export default function CardLanding() {
   const { code = "" } = useParams<{ code: string }>();
@@ -39,6 +42,7 @@ export default function CardLanding() {
   const [result, setResult] = useState<ClaimResult | null>(null);
   const [busy, setBusy] = useState(false);
   const claimed = useRef(false);
+  const [check, setCheck] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -46,7 +50,8 @@ export default function CardLanding() {
     return () => {
       cancelled = true;
     };
-  }, [code]);
+  }, [code, check]);
+  const recheck = () => { setStatus(null); setCheck((n) => n + 1); };
 
   const claim = async () => {
     setBusy(true);
@@ -114,12 +119,20 @@ export default function CardLanding() {
             ) : result && !result.ok ? (
               <div className="space-y-3">
                 <p className="text-[15px] font-medium">{result.message}</p>
-                <Button asChild variant="outline"><Link to="/ai-apps">Browse apps</Link></Button>
+                <div className="flex flex-wrap gap-2">
+                  {!FINAL_CLAIM.has(result.reason ?? "") && result.reason !== "sign_in" && (
+                    <Button onClick={() => void claim()} disabled={busy}>{busy ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : null}Try again</Button>
+                  )}
+                  <Button asChild variant="outline"><Link to="/ai-apps">Browse apps</Link></Button>
+                </div>
               </div>
             ) : !status?.valid ? (
               <div className="space-y-3">
                 <p className="text-[15px] font-medium">{WHY_NOT[status?.reason ?? "invalid"]}</p>
-                <Button asChild variant="outline"><Link to="/">Go to EZYOURLIFE</Link></Button>
+                <div className="flex flex-wrap gap-2">
+                  {status?.reason === "error" && <Button onClick={recheck}>Try again</Button>}
+                  <Button asChild variant="outline"><Link to="/">Go to EZYOURLIFE</Link></Button>
+                </div>
               </div>
             ) : user ? (
               <p className="flex items-center gap-2 text-sm"><Loader2 className="h-4 w-4 animate-spin" /> Adding your credits…</p>
