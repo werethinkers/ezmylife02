@@ -3,6 +3,7 @@ import { TEMPLATE_ACCENT, templateFor, todayText } from "./choice";
 import { markdownToBlocks, plainLine } from "./markdown";
 import { extractPalette, pickAccent } from "./palette";
 import { extractFonts } from "./typography";
+import { parseScore, scoreBand } from "./score";
 import type { Letterhead, PdfBlock, PdfDoc, TemplateId } from "./types";
 
 /** The saved business details as a letterhead, or nothing when no business name is saved. */
@@ -15,13 +16,24 @@ export function letterheadFrom(p: WorkspaceProfile): Letterhead | undefined {
   return { name, tagline: p.industry?.trim() || undefined, lines };
 }
 
-/** First one or two sentences of the first paragraph: the line under a report's title. */
+/** A paragraph that only introduces what follows: ends with a colon, or is one short bold phrase. */
+const isLabel = (text: string) => {
+  const t = text.trim();
+  return /:\**\s*$/.test(t) || (/^\*\*[^*]+\*\*$/.test(t) && t.split(/\s+/).length <= 8);
+};
+
+/** First one or two sentences of the first paragraph: the line under a report's title. A report that
+ *  opens with a highlighted "> " verdict uses that verdict's first line instead. */
 function summaryOf(blocks: PdfBlock[]): string | undefined {
-  const p = blocks.find((b) => b.t === "p") as { text: string } | undefined;
+  const first = blocks[0];
+  const lead = first?.t === "box" ? (first.blocks.find((b) => b.t === "p") as { text: string } | undefined) : undefined;
+  if (lead?.text.trim()) return plainLine(lead.text.split("\n")[0]);
+  // Skip label lines such as "**Quick Wins for This Week:**": they introduce a list and say nothing alone.
+  const p = blocks.find((b) => b.t === "p" && !isLabel(b.text)) as { text: string } | undefined;
   if (!p) return undefined;
   const text = plainLine(p.text.replace(/\n/g, " "));
   const sentences = text.match(/[^.!?।]+[.!?।]+/g) ?? [text];
-  const s = sentences.slice(0, 2).join(" ").trim();
+  const s = sentences.slice(0, 2).map((x) => x.trim()).join(" ");
   return s.length > 240 ? `${s.slice(0, 237).trim()}…` : s;
 }
 
@@ -33,6 +45,9 @@ export function docFromText(opts: {
   fileName: string;
   profile: WorkspaceProfile;
   template?: TemplateId;
+  /** The line under the title, when the app builds its own (e.g. "LinkedIn Profile Audit & Rewrite · Goal: Get hired").
+   *  A result's score out of 100 is added after it. Default: the report's opening sentence. */
+  subtitle?: string;
 }): PdfDoc {
   const template = opts.template ?? templateFor(opts.toolId);
   const { title, blocks: rawBlocks } = markdownToBlocks(opts.text);
@@ -42,18 +57,37 @@ export function docFromText(opts: {
   // Likewise, when the result names its own two Google Fonts (a brand kit's "Typography"
   // section), the PDF's headings and body text use those instead of the template's defaults.
   const fonts = extractFonts(opts.text);
+  // A result that states a score out of 100 (see ./score.ts) leads the first page with it: the
+  // score on its own tile, then its sub-scores, and the score again in the line under the title.
+  const score = parseScore(opts.toolId, opts.text);
+  const scoreBlocks: PdfBlock[] = score
+    ? [
+        {
+          t: "tiles",
+          items: [
+            { label: score.label, value: `${score.total} / 100 · ${scoreBand(score.total)}`, main: true },
+            ...(score.after !== undefined && score.after !== score.total ? [{ label: "After these changes", value: `${score.after} / 100` }] : []),
+          ],
+        },
+        ...(score.parts.length ? [{ t: "tiles" as const, items: score.parts.slice(0, 4).map((p) => ({ label: p.label, value: `${p.value} / ${p.max}` })) }] : []),
+      ]
+    : [];
+  const summary = template === "report" ? summaryOf(blocks) : undefined;
   return {
     template,
     title: title ? plainLine(title) : opts.appName,
     kicker: opts.appName,
-    subtitle: template === "report" ? summaryOf(blocks) : undefined,
+    subtitle:
+      [opts.subtitle?.trim(), score && `${score.label}: ${score.total} / 100${score.after !== undefined && score.after !== score.total ? ` → ${score.after} / 100 after these changes` : ""}`]
+        .filter(Boolean)
+        .join(" · ") || summary,
     date: /[\u0900-\u097F]/.test(opts.text) ? new Date().toLocaleDateString("hi-IN", { day: "numeric", month: "long", year: "numeric" }) : todayText(),
     accent: TEMPLATE_ACCENT[template],
     accentHex: pickAccent(palette),
     fonts: fonts.heading || fonts.body ? fonts : undefined,
     landscape: template === "register",
     letterhead: letterheadFrom(opts.profile),
-    blocks,
+    blocks: [...scoreBlocks, ...blocks],
     fileName: opts.fileName,
   };
 }

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Check, Download, ImagePlus, Loader2, Mic, MicOff, Send, Sparkles, Wand2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -7,7 +7,7 @@ import { Markdown } from "@/components/common/Markdown";
 import { cn } from "@/lib/utils";
 import { FieldInput, serializeValues } from "../shell/Fields";
 import { OutputPanel } from "../shell/OutputPanel";
-import { NeedsCredits, errorText } from "../lib/api";
+import { NeedsCredits, errorText, retryAfterOf } from "../lib/api";
 import { downloadBlob, dataUrlToBlob } from "../lib/files";
 import type { Field, FormValues } from "../types";
 import type { FlagshipDef } from "./types";
@@ -16,10 +16,19 @@ import { BrandBoard } from "../output/brandBoard";
 import { BrandMockups } from "../output/brandMockups";
 import { LogoConcepts, type LogoState } from "../output/logoConcepts";
 import { SectionRegen } from "../output/sectionRegen";
+import { ScoreCard } from "../output/ScoreCard";
+import { LINKEDIN_APP, linkedinWhatsApp } from "./linkedin";
+import type { DeckContext } from "../pitchdeck/deck";
+import { PITCH_DECK_APP, pitchDeckWhatsApp } from "../../../supabase/functions/_shared/pitchDeck";
+import { LinkedInChecklist, LinkedInWorkbench } from "./LinkedInWorkbench";
+import { LinkedInScore } from "./LinkedInScore";
+import { JobPostMatch } from "./JobPostMatch";
+import { draftAfterParts, partsText } from "./profileScore";
+import { draftSkills } from "./linkedinSections";
 import { markdownToBlocks } from "../output/markdown";
 import { extractPalette, roledSwatches } from "../output/palette";
 import { extractFonts, extractTagline } from "../output/typography";
-import type { BrandContext } from "../lib/handoff";
+import type { BrandContext, Handoff } from "../lib/handoff";
 
 /** The brand's colours, fonts, tagline and (once picked) logo, for "Use in…" — see ../lib/handoff. */
 function brandContextFrom(text: string, logos?: LogoState): BrandContext {
@@ -49,6 +58,19 @@ export const missingFields = (fields: Field[], v: FormValues) =>
 
 export const inputsOf = (fields: Field[], v: FormValues) => serializeValues(fields, v);
 
+/** Money fields holding a negative or non-numeric value, with the message to show under each. Blank is fine. */
+export function moneyErrors(fields: Field[], v: FormValues): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const f of fields) {
+    const raw = v[f.key];
+    if (f.type !== "money" || typeof raw !== "string" || !raw.trim()) continue;
+    const t = raw.replace(/[\s,₹]/g, "");
+    if (t.startsWith("-")) out[f.key] = "Can't be negative.";
+    else if (!/^\d+(\.\d+)?$|^\.\d+$/.test(t)) out[f.key] = "Enter a number, like 50000 or 50000.50.";
+  }
+  return out;
+}
+
 /** A grid of form fields, with "Fill in an example". */
 export function FieldGrid({
   toolId,
@@ -57,6 +79,8 @@ export function FieldGrid({
   onChange,
   sample,
   disabled,
+  errors,
+  onFillExample,
 }: {
   toolId: string;
   fields: Field[];
@@ -64,17 +88,30 @@ export function FieldGrid({
   onChange: (v: FormValues) => void;
   sample?: FormValues;
   disabled?: boolean;
+  errors?: Record<string, string>;
+  /** Also run by "Fill in an example", for inputs outside these fields (e.g. the analyse screen's paste box). */
+  onFillExample?: () => void;
 }) {
   if (!fields.length) return null;
   return (
     <div>
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         {fields.map((f) => (
-          <FieldInput key={f.key} field={f} idPrefix={toolId} value={values[f.key]} onChange={(x) => onChange({ ...values, [f.key]: x })} />
+          <FieldInput key={f.key} field={f} idPrefix={toolId} value={values[f.key]} onChange={(x) => onChange({ ...values, [f.key]: x })} error={errors?.[f.key]} />
         ))}
       </div>
       {sample && (
-        <Button type="button" variant="ghost" size="sm" className="mt-3 gap-1.5" disabled={disabled} onClick={() => onChange({ ...values, ...sample })}>
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          className="mt-3 gap-1.5"
+          disabled={disabled}
+          onClick={() => {
+            onChange({ ...values, ...sample });
+            onFillExample?.();
+          }}
+        >
           <Wand2 className="h-3.5 w-3.5" /> Fill in an example
         </Button>
       )}
@@ -94,14 +131,15 @@ export function YouGet({ items, working, title = "What you get" }: { items: stri
     return () => clearInterval(t);
   }, [working, items.length]);
   return (
-    <div className={cn(card, working && "bg-sand")} aria-live="polite">
+    // While working the card turns sand, which stays light in dark mode too, so its text goes ink.
+    <div className={cn(card, working && "bg-sand text-ink")} aria-live="polite">
       <p className="flex items-center gap-2 text-[15px] font-bold">
         {working ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
         {working ? "Writing your result — usually 20 to 60 seconds" : title}
       </p>
       <ul className="mt-3 space-y-1.5 text-sm">
         {items.map((s, i) => (
-          <li key={s} className={cn("flex items-start gap-2", working && i > done && "text-muted-foreground")}>
+          <li key={s} className={cn("flex items-start gap-2", working && i > done && "text-zinc-600")}>
             {working && i === done ? (
               <Loader2 className="mt-0.5 h-4 w-4 shrink-0 animate-spin" />
             ) : (
@@ -157,7 +195,7 @@ interface Msg {
 }
 
 /** Questions about the finished result, 2 credits each. */
-function FollowUp({ toolId, result }: { toolId: string; result: string }) {
+function FollowUp({ toolId, result, placeholder = "e.g. Explain the second table in simple words" }: { toolId: string; result: string; placeholder?: string }) {
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [q, setQ] = useState("");
   const [busy, setBusy] = useState(false);
@@ -200,7 +238,7 @@ function FollowUp({ toolId, result }: { toolId: string; result: string }) {
           void ask();
         }}
       >
-        <Textarea rows={1} value={q} onChange={(e) => setQ(e.target.value)} placeholder="e.g. Explain the second table in simple words" className="min-h-10 resize-none" aria-label="Your question" />
+        <Textarea rows={1} value={q} onChange={(e) => setQ(e.target.value)} placeholder={placeholder} className="min-h-10 resize-none" aria-label="Your question" />
         <Button type="submit" size="icon" className="h-10 w-10 shrink-0" disabled={busy || !q.trim()} aria-label="Ask">
           {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
         </Button>
@@ -214,14 +252,30 @@ function Pictures({ toolId, label, ideas }: { toolId: string; label: string; ide
   const [prompt, setPrompt] = useState("");
   const [busy, setBusy] = useState(false);
   const [pics, setPics] = useState<string[]>([]);
+  // When the picture service is busy, the server says how long to wait; Make stays off until then.
+  const [waitUntil, setWaitUntil] = useState(0);
+  const [failNote, setFailNote] = useState("");
+  const [, tick] = useState(0);
+  const waiting = waitUntil > Date.now();
+  useEffect(() => {
+    if (!waiting) return;
+    const t = window.setTimeout(() => tick((n) => n + 1), Math.min(waitUntil - Date.now() + 50, 60_000));
+    return () => window.clearTimeout(t);
+  }, [waiting, waitUntil]);
   const make = async () => {
-    if (!prompt.trim() || busy) return;
+    if (!prompt.trim() || busy || waitUntil > Date.now()) return;
     setBusy(true);
+    setFailNote("");
     try {
       const { output } = await runFlagship<string>(toolId, "image", { prompt });
       setPics((p) => [output, ...p]);
     } catch (e) {
-      if (!(e instanceof NeedsCredits)) toast.error(errorText(e));
+      if (!(e instanceof NeedsCredits)) {
+        toast.error(errorText(e));
+        setFailNote(errorText(e));
+        const after = retryAfterOf(e);
+        if (after) setWaitUntil(Date.now() + after * 1000);
+      }
     } finally {
       setBusy(false);
     }
@@ -234,17 +288,23 @@ function Pictures({ toolId, label, ideas }: { toolId: string; label: string; ide
       <p className="mt-0.5 text-xs text-muted-foreground">Optional. 30 credits a picture, charged only when it is made.</p>
       <div className="mt-3 flex flex-wrap gap-1.5">
         {ideas.map((i) => (
-          <button key={i} type="button" onClick={() => setPrompt(i)} className="rounded-full border-2 border-ink/30 px-3 py-1 text-xs font-semibold hover:border-ink hover:bg-sun">
+          <button key={i} type="button" onClick={() => setPrompt(i)} className="rounded-full border-2 border-ink/30 px-3 py-1 text-xs font-semibold hover:border-ink hover:bg-sun hover:text-ink">
             {i}
           </button>
         ))}
       </div>
       <div className="mt-3 flex items-end gap-2">
         <Textarea rows={2} value={prompt} onChange={(e) => setPrompt(e.target.value)} placeholder="Describe the picture" aria-label="Describe the picture" />
-        <Button onClick={make} disabled={busy || !prompt.trim()} className="shrink-0 gap-1.5">
+        <Button onClick={make} disabled={busy || waiting || !prompt.trim()} className="shrink-0 gap-1.5">
           {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />} Make
         </Button>
       </div>
+      {failNote && (
+        <p role="status" className="mt-2 text-xs font-medium text-foreground">
+          {failNote}
+          {waiting && ` You can try again at ${new Date(waitUntil).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}.`}
+        </p>
+      )}
       {pics.length > 0 && (
         <div className="mt-3 grid grid-cols-2 gap-2">
           {pics.map((src, i) => (
@@ -277,6 +337,14 @@ export function ResultView({
   onLogoStateChange,
   category,
   onSectionPatched,
+  pdfSubtitle,
+  handoffInput,
+  sourceText,
+  scoreSource,
+  jobPosts,
+  scoredPosts,
+  onJobPostsChange,
+  deck,
 }: {
   toolId: string;
   def: FlagshipDef;
@@ -300,15 +368,75 @@ export function ResultView({
    *  SectionRegen) back into the caller's saved copy — not just updated on screen like onEdit.
    *  Works on any flagship result; leave it out to simply not offer the control. */
   onSectionPatched?: (next: string) => void;
+  /** The line under the PDF's title, when the app builds its own (see OutputPanel). */
+  pdfSubtitle?: string;
+  /** What the result was made from, sent with it by "Use in…" (see ../lib/handoff.ts). */
+  handoffInput?: Handoff["input"];
+  /** What the result was made from (the pasted profile or a file's text), for LinkedIn's Before | After view. */
+  sourceText?: string;
+  /** LinkedIn Profile Makeover: the exact text the report was scored from, when the app still has it (else the
+   *  score card uses the report's own numbers; see AnalyseApp's scoreSource). */
+  scoreSource?: string;
+  /** LinkedIn Profile Makeover: the target job posts (up to 3), compared with the rewritten draft. */
+  jobPosts?: string[];
+  /** LinkedIn Profile Makeover: the job posts the report's score was worked out with, so "Check again" on the draft
+   *  scores with exactly those and gives the report's own number (undefined: not known, use jobPosts). */
+  scoredPosts?: string[];
+  onJobPostsChange?: (posts: string[]) => void;
+  /** Pitch Deck Builder: the Step 2 answers and chosen deck style, for the Slides tab, slide PDF and .pptx. */
+  deck?: DeckContext;
 }) {
   const isBrandKit = toolId === "brand-identity-studio";
   const brand = isBrandKit ? brandContextFrom(text, logoState) : undefined;
+  // The tax planner's WhatsApp message is a short summary read from the report's calculated sections;
+  // the LinkedIn makeover's is its score, best headline and top quick wins (the full report is far too long for a chat).
+  const [waSummary, setWaSummary] = useState<string | undefined>();
+  // The impact answers count as the person's own facts, as on the server.
+  const impactAnswers = ["built", "scale", "result"].map((k) => handoffInput?.values?.[k] ?? "").filter(Boolean);
+  const factsKey = impactAnswers.join("\n");
+  const postsKey = (jobPosts ?? []).join("\u0001");
+  useEffect(() => {
+    if (toolId === LINKEDIN_APP) return setWaSummary(linkedinWhatsApp(text, { originalText: scoreSource, jobPosts: jobPosts ?? [], facts: factsKey }) ?? undefined);
+    // The pitch deck's is a digest (one-liner, key numbers, one line per slide, top investor questions), not the first 3,500 characters.
+    if (toolId === PITCH_DECK_APP) return setWaSummary(pitchDeckWhatsApp(text) ?? undefined);
+    if (toolId !== "income-tax-regime-planner") return setWaSummary(undefined);
+    let live = true;
+    void import("../../../supabase/functions/_shared/taxEngine").then((m) => live && setWaSummary(m.taxWhatsAppSummary(text) ?? undefined));
+    return () => {
+      live = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [toolId, text, scoreSource, postsKey, factsKey]);
   const selectedLogo = logoState?.slots[logoState.selected];
+  // The rewritten draft as profile text, for the job-post keyword match (Suggested Additions are not counted).
+  // The person's existing skills stay on LinkedIn, so they count here as they do in the score (see draftAfterParts).
+  const draftText = useMemo(() => (toolId === LINKEDIN_APP ? partsText(draftAfterParts(text, scoreSource ?? sourceText)) : ""), [toolId, text, scoreSource, sourceText]);
+  // Honest: a draft keyword counts only if the original has it too, and never one of its suggested skills.
+  const draftMatchOptions = useMemo(
+    () => (toolId === LINKEDIN_APP ? { alsoIn: (scoreSource ?? sourceText)?.trim() ? scoreSource ?? sourceText : undefined, exclude: draftSkills(text).suggested } : undefined),
+    [toolId, text, sourceText, scoreSource],
+  );
   const selectedLogoUrl = selectedLogo?.status === "ready" ? selectedLogo.url : undefined;
 
   return (
     <div className="space-y-4">
-      {def.note && <p className="rounded-xl border-2 border-ink/20 bg-sand px-3 py-2 text-xs text-muted-foreground">{def.note}</p>}
+      {toolId === LINKEDIN_APP ? <LinkedInScore text={text} originalText={scoreSource} jobPosts={jobPosts ?? []} scoredPosts={scoredPosts} facts={impactAnswers.join("\n")} /> : <ScoreCard toolId={toolId} text={text} />}
+      {toolId === LINKEDIN_APP && onJobPostsChange && (
+        <JobPostMatch
+          resultOnly
+          // The boxes for the posts live in step 4 of the form: this only shows the match, and takes the person there.
+          onEditPosts={() => window.dispatchEvent(new CustomEvent("ez:open-step", { detail: { toolId, step: "s4" } }))}
+          className="bg-card"
+          posts={jobPosts ?? []}
+          onChange={onJobPostsChange}
+          profileText={draftText}
+          matchOptions={draftMatchOptions}
+          profileLabel="Rewritten draft"
+          baselineText={sourceText}
+        />
+      )}
+      {toolId === LINKEDIN_APP && <LinkedInWorkbench text={text} sourceText={sourceText} verifySource={scoreSource ? [scoreSource, ...impactAnswers].join("\n") : undefined} />}
+      {def.note && <p className="rounded-xl border-2 border-ink/20 bg-sand px-3 py-2 text-xs text-zinc-800">{def.note}</p>}
       <BrandBoard text={text} fallbackName={title} />
       {isBrandKit && resultId && onLogoStateChange && (
         <>
@@ -330,8 +458,15 @@ export function ResultView({
         onEdit={onEdit}
         brand={brand}
         logoUrls={logoState?.slots.filter((s) => s.status === "ready" && s.url).map((s) => s.url as string)}
+        whatsappText={waSummary}
+        pdfSubtitle={pdfSubtitle}
+        handoffInput={handoffInput}
+        deck={deck}
+        plainHeader={toolId === LINKEDIN_APP}
+        flowing={toolId === LINKEDIN_APP}
       />
-      <FollowUp toolId={toolId} result={text} />
+      {toolId === LINKEDIN_APP && <LinkedInChecklist text={text} resultId={resultId} sourceText={sourceText} />}
+      <FollowUp toolId={toolId} result={text} placeholder={toolId === LINKEDIN_APP ? "e.g. Make headline #2 punchier for Series B fintech roles" : undefined} />
       {def.pictures && <Pictures toolId={toolId} label={def.pictures.label} ideas={def.pictures.ideas} />}
     </div>
   );

@@ -197,8 +197,8 @@ export default function TrackerApp({ toolId, def }: { toolId: string; def: Track
                 className={cn(
                   "mt-1 text-lg font-bold tabular-nums",
                   s.tone === "bad" && "text-destructive",
-                  s.tone === "warn" && "text-amber-600 dark:text-amber-400",
-                  s.tone === "good" && "text-emerald-600 dark:text-emerald-400",
+                  s.tone === "warn" && "text-yellow-700 dark:text-amber-400",
+                  s.tone === "good" && "text-emerald-700 dark:text-emerald-400",
                 )}
               >
                 {s.value}

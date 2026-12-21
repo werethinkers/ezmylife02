@@ -113,10 +113,10 @@ export const TaxEstimator = () => {
         </CardHeader>
         <CardContent>
           <Tabs defaultValue="gst" className="w-full">
-            <TabsList className="grid w-full grid-cols-3">
-              <TabsTrigger value="gst">GST Calculator</TabsTrigger>
-              <TabsTrigger value="tds">TDS Calculator</TabsTrigger>
-              <TabsTrigger value="monthly">Monthly Summary</TabsTrigger>
+            <TabsList className="grid h-auto w-full grid-cols-3">
+              <TabsTrigger className="whitespace-normal px-2 text-center leading-tight" value="gst">GST Calculator</TabsTrigger>
+              <TabsTrigger className="whitespace-normal px-2 text-center leading-tight" value="tds">TDS Calculator</TabsTrigger>
+              <TabsTrigger className="whitespace-normal px-2 text-center leading-tight" value="monthly">Monthly Summary</TabsTrigger>
             </TabsList>
 
             {/* GST Calculator */}
@@ -179,7 +179,7 @@ export const TaxEstimator = () => {
                       </div>
                       <div className="flex justify-between border-t pt-2">
                         <span className="text-muted-foreground">Total GST:</span>
-                        <span className="font-bold text-primary">₹{gstResult.gst.toFixed(2)}</span>
+                        <span className="font-bold text-foreground">₹{gstResult.gst.toFixed(2)}</span>
                       </div>
                       <div className="flex justify-between bg-primary/10 p-2 rounded">
                         <span className="font-semibold">Total Amount:</span>
@@ -231,7 +231,7 @@ export const TaxEstimator = () => {
                   </div>
                   
                   {!isPAN && (
-                    <p className="text-sm text-amber-500 bg-amber-500/10 p-2 rounded">
+                    <p className="text-sm text-yellow-800 bg-amber-500/10 p-2 rounded">
                       ⚠️ Without PAN, TDS will be deducted at 20% or applicable rate, whichever is higher.
                     </p>
                   )}
@@ -251,7 +251,7 @@ export const TaxEstimator = () => {
                       </div>
                       <div className="flex justify-between border-t pt-2">
                         <span className="text-muted-foreground">TDS Deducted:</span>
-                        <span className="font-bold text-red-500">₹{tdsResult.tds.toFixed(2)}</span>
+                        <span className="font-bold text-red-700">₹{tdsResult.tds.toFixed(2)}</span>
                       </div>
                       <div className="flex justify-between bg-primary/10 p-2 rounded">
                         <span className="font-semibold">Net Payable:</span>
@@ -325,13 +325,13 @@ export const TaxEstimator = () => {
                   <div className="grid md:grid-cols-3 gap-4">
                     <div className="text-center p-4 bg-green-500/10 rounded-lg">
                       <div className="text-sm text-muted-foreground mb-1">Output GST (Collected)</div>
-                      <div className="text-2xl font-bold text-green-500">
+                      <div className="text-2xl font-bold text-green-700">
                         ₹{monthlyGST.outputGST.toLocaleString('en-IN')}
                       </div>
                     </div>
                     <div className="text-center p-4 bg-blue-500/10 rounded-lg">
                       <div className="text-sm text-muted-foreground mb-1">Input GST (Credit)</div>
-                      <div className="text-2xl font-bold text-blue-500">
+                      <div className="text-2xl font-bold text-blue-700">
                         ₹{monthlyGST.inputGST.toLocaleString('en-IN')}
                       </div>
                     </div>
@@ -339,7 +339,7 @@ export const TaxEstimator = () => {
                       <div className="text-sm text-muted-foreground mb-1">
                         {monthlyGST.netGST >= 0 ? 'GST Payable' : 'GST Credit'}
                       </div>
-                      <div className={`text-2xl font-bold ${monthlyGST.netGST >= 0 ? 'text-red-500' : 'text-emerald-500'}`}>
+                      <div className={`text-2xl font-bold ${monthlyGST.netGST >= 0 ? 'text-red-700' : 'text-emerald-700'}`}>
                         ₹{Math.abs(monthlyGST.netGST).toLocaleString('en-IN')}
                       </div>
                     </div>
@@ -351,7 +351,7 @@ export const TaxEstimator = () => {
                     </p>
                   )}
                   {monthlyGST.netGST < 0 && (
-                    <p className="text-sm text-emerald-500 mt-4 text-center">
+                    <p className="text-sm text-emerald-700 mt-4 text-center">
                       You have ₹{Math.abs(monthlyGST.netGST).toLocaleString('en-IN')} GST credit to carry forward
                     </p>
                   )}

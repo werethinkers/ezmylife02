@@ -1,0 +1,76 @@
+// LinkedIn Profile Makeover on the server: the person's own text for the checks, and everything that runs after
+// the model answers (fact-check pass, skills, score). The logic itself is shared with the browser
+// (../_shared/linkedin/finalize.ts), so the report and the app's "Check again" use the same code.
+import { chat, type ChatMessage } from "../_shared/llm.ts";
+import { IMPACT_LABELS, finalizeDeterministic, finalizeMakeover, readShownScores, type MakeoverSources } from "../_shared/linkedin/finalize.ts";
+import { draftSkills } from "../_shared/linkedin/profile.ts";
+
+export { LINKEDIN_APP, ZERO_SCORE_ERROR, dateFacts, jobPostKeywordFacts, linkedinInputRejection } from "../_shared/linkedin/finalize.ts";
+
+const MAX_PROFILE = 120_000;
+const MAX_POST = 8_000;
+/** The fact-check pass may take this long before the first draft is kept (generation itself takes ~30–90 s). */
+const FACT_CHECK_MS = 40_000;
+
+/**
+ * What the checks are made against. The app sends the exact profile text and job posts it scores with
+ * (body.linkedin), so the report's score equals "Check again"; other callers (the public API) fall back to the
+ * documents sent as context. Impact answers come from the form values, by label.
+ */
+export function linkedinSources(linkedin: unknown, context: string, inputs: unknown): MakeoverSources {
+  const li = (linkedin && typeof linkedin === "object" ? linkedin : {}) as { profile_text?: unknown; job_posts?: unknown };
+  const values = (inputs && typeof inputs === "object" ? inputs : {}) as Record<string, unknown>;
+  return {
+    profileText: typeof li.profile_text === "string" ? li.profile_text.slice(0, MAX_PROFILE) : context,
+    impactAnswers: IMPACT_LABELS.map((l) => (typeof values[l] === "string" ? (values[l] as string).slice(0, 1000) : "")),
+    jobPosts: (Array.isArray(li.job_posts) ? li.job_posts : []).filter((p): p is string => typeof p === "string").slice(0, 3).map((p) => p.slice(0, MAX_POST)),
+    today: new Date().toISOString().slice(0, 10),
+    target: typeof values["Target role or audience"] === "string" ? (values["Target role or audience"] as string).slice(0, 300) : "",
+  };
+}
+
+/** The finished makeover and its skills as plain JSON arrays, so a caller never has to read them out of the text. */
+export interface LinkedinResult {
+  md: string;
+  /** Skills found in the person's own profile, most relevant to the target role first. */
+  verifiedSkills: string[];
+  /** Skills to learn, or add only if true. Names only; each one stays whole, including a bracketed example. */
+  suggestedSkills: string[];
+  /** The draft's "after these changes" score as written in the report (null when it has none). */
+  afterTotal: number | null;
+}
+
+/** The finished result after the fact-check pass, the skills check and the score. Never fails the paid run: if
+ *  anything here throws, the deterministic steps alone are tried, and failing that the model's text is returned. */
+export async function linkedinFinal(draft: string, src: MakeoverSources, opts: { model?: string; images: string[] }): Promise<LinkedinResult> {
+  const started = Date.now();
+  try {
+    const done = await finalizeMakeover(draft, src, {
+      chat: (messages, o) => chat(messages as ChatMessage[], o),
+      model: opts.model,
+      timeoutMs: FACT_CHECK_MS,
+      images: opts.images,
+    });
+    console.log(
+      JSON.stringify({
+        app: "linkedin-profile-makeover",
+        factChecked: done.factChecked,
+        skillsChecked: done.skillsChecked,
+        verified: done.verifiedSkills.length,
+        movedOrSuggested: done.suggestedSkills.length,
+        score: [done.before?.total ?? null, done.after.total],
+        ms: Date.now() - started,
+      }),
+    );
+    return { md: done.md, verifiedSkills: done.verifiedSkills, suggestedSkills: done.suggestedSkills.map((s) => s.name), afterTotal: done.after.total };
+  } catch (e) {
+    console.error("linkedin finalize failed, deterministic only:", e);
+    try {
+      const done = finalizeDeterministic(draft, src);
+      return { md: done.md, verifiedSkills: done.verifiedSkills, suggestedSkills: done.suggestedSkills.map((s) => s.name), afterTotal: done.after.total };
+    } catch {
+      const skills = draftSkills(draft);
+      return { md: draft, verifiedSkills: skills.verified, suggestedSkills: skills.suggested, afterTotal: readShownScores(draft).after?.total ?? null };
+    }
+  }
+}

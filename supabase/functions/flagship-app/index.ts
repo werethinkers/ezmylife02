@@ -15,6 +15,9 @@ import { json } from "../_shared/http.ts";
 import { chat, image, ModelError, type ChatMessage, type Part } from "../_shared/llm.ts";
 import { APP_SPECS, COMMON_RULES } from "../_shared/appSpecs.ts";
 import { FOLLOWUP_ID, IMAGE_ID, LITE, SECTION_ID, type FlagshipSpec } from "../_shared/appSpecs/flagship-base.ts";
+import { TAX_APP, taxFinal, taxSectionRefusal, taxSectionRejection } from "./tax.ts";
+import { LINKEDIN_APP, ZERO_SCORE_ERROR, dateFacts, jobPostKeywordFacts, linkedinFinal, linkedinInputRejection, linkedinSources } from "./linkedin.ts";
+import { PITCH_DECK_APP, PITCH_SLIDES, cleanDeckText, pitchDeckProblems } from "../_shared/pitchDeck.ts";
 
 const SERVICE_ROLE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
 const MAX_FIELD = 6000;
@@ -45,6 +48,10 @@ interface Body {
   previous?: string;
   /** "section" only: the exact heading text of the one section to regenerate. */
   section?: string;
+  /** Income Tax Regime Planner: the app's own normalised reading of the form, cross-checked on the server. */
+  tax_input?: unknown;
+  /** LinkedIn Profile Makeover: the exact profile text and job posts the app scores with (see ./linkedin.ts). */
+  linkedin?: { profile_text?: unknown; job_posts?: unknown };
 }
 
 const specOf = (id: unknown): FlagshipSpec | null => {
@@ -218,8 +225,27 @@ Deno.serve(
             if (f.shell === "interview" && history.filter((m) => m.role === "user").length < 2 && !inputs.trim()) {
               return json({ error: "Answer a few questions first." }, 400);
             }
+            if (toolId === TAX_APP) {
+              return await taxFinal({
+                inputs: body.inputs,
+                clientInput: body.tax_input,
+                context,
+                images: imgs,
+                model: spec.model,
+                instruction: typeof body.previous === "string" && body.instruction ? String(body.instruction) : undefined,
+              });
+            }
+            // LinkedIn Profile Makeover: today's date and the role durations worked out from the profile go into the
+            // prompt; after the model answers, the result is fact-checked, its skills verified and its score computed.
+            const li = toolId === LINKEDIN_APP ? linkedinSources(body.linkedin, context, body.inputs) : null;
+            // Not a profile (a 2-character paste, a recipe): refused before the model runs. A 4xx is never charged.
+            const notProfile = li && linkedinInputRejection(li, { hasMedia: imgs.length > 0 || !!audio, revision: typeof body.previous === "string" && !!body.instruction });
+            if (notProfile) return json({ error: notProfile, code: "not_a_profile", charged: 0 }, 422);
             const text = [
               inputs ? `What the customer told us:\n${inputs}` : "",
+              li ? dateFacts(li.profileText, li.today) : "",
+              // Which job-post keywords their own profile shows (for the headline and About) and which it doesn't.
+              li ? jobPostKeywordFacts(li) : "",
               history.length ? `Interview with the customer (their own words; keep their voice and details):\n${transcript(history)}` : "",
               context ? `Their documents:\n${context}` : "",
               imgs.length ? `${imgs.length} photo(s) or scanned page(s) are attached. Read them carefully.` : "",
@@ -272,6 +298,39 @@ Deno.serve(
             if (toolId === "brand-identity-studio") {
               finalOut = clampSectionWords(finalOut, /^#{1,6}\s*brand story\b.*$/im, 100);
             }
+            // The Pitch Deck Builder promises 12 named slides (Go-to-Market is Slide 9) and 10 investor questions. If the
+            // model dropped or renamed one, ask once for the full deck again, naming exactly what is wrong; keep the
+            // retry only if it is better than the first answer. Nothing is charged for either call unless this returns 2xx.
+            if (toolId === PITCH_DECK_APP) {
+              const problems = pitchDeckProblems(finalOut);
+              if (problems.length) {
+                try {
+                  const retry = await chat(
+                    [
+                      ...messages,
+                      { role: "assistant", content: finalOut.slice(0, 40_000) },
+                      {
+                        role: "user",
+                        content: `The deck does not match the promised format: ${problems.join("; ")}. Rewrite the WHOLE deck in the same format with exactly these 12 slides, each headed '### Slide n: Name' — ${PITCH_SLIDES.map((n, i) => `${i + 1} ${n}`).join(", ")} — put the 'Contact:' line inside Slide 12, and give exactly 10 investor questions numbered Q1 to Q10. Keep every figure consistent between the Traction, Business Model and Financials slides.`,
+                      },
+                    ],
+                    { model: spec.model, maxTokens: spec.maxTokens },
+                  );
+                  if (retry?.trim() && pitchDeckProblems(retry).length < problems.length) finalOut = retry;
+                } catch {
+                  // Keep the first deck rather than fail the whole request over the retry.
+                }
+              }
+              // Never ship a literal "Key message:" label or "[placeholder: …]" in the deck.
+              finalOut = cleanDeckText(finalOut);
+            }
+            if (li) {
+              const done = await linkedinFinal(finalOut, li, { model: spec.model, images: imgs });
+              // A draft that scores 0 / 100 is not a result: answer with an error so billed() charges nothing.
+              if (done.afterTotal === 0) return json({ error: ZERO_SCORE_ERROR, code: "zero_score", charged: 0 }, 422);
+              // The skills also come back as real arrays (never comma-joined text), so each one stays whole.
+              return json({ ok: true, output: done.md, verifiedSkills: done.verifiedSkills, suggestedSkills: done.suggestedSkills });
+            }
             return json({ ok: true, output: finalOut });
           }
 
@@ -284,6 +343,10 @@ Deno.serve(
             const previous = typeof body.previous === "string" ? body.previous.slice(0, 40_000) : "";
             if (!sectionName) return json({ error: "Pick a section to regenerate." }, 400);
             if (!previous.trim()) return json({ error: "Make the result once first." }, 400);
+            if (toolId === TAX_APP) {
+              const refusal = taxSectionRefusal(sectionName);
+              if (refusal) return refusal;
+            }
             const shape = f.sections?.find((s) => s.toLowerCase().startsWith(sectionName.toLowerCase())) ?? sectionName;
             const instruction = typeof body.instruction === "string" ? body.instruction.trim().slice(0, 300) : "";
             const prompt = [
@@ -297,6 +360,10 @@ Deno.serve(
               .join("\n\n");
             const out = await chat([{ role: "system", content: system }, { role: "user", content: prompt }], { model: spec.model, maxTokens: 2500 });
             if (!out || !out.trim()) return json({ error: "No result came back. Please try again. You were not charged." }, 502);
+            if (toolId === TAX_APP) {
+              const rejection = taxSectionRejection(out, previous);
+              if (rejection) return rejection;
+            }
             return json({ ok: true, output: out.trim() });
           }
 
@@ -384,8 +451,14 @@ Deno.serve(
             return json({ error: "bad_action" }, 400);
         }
       } catch (e) {
-        const status = e instanceof ModelError ? e.status : 500;
-        return json({ error: e instanceof Error ? e.message : String(e) }, status >= 400 ? status : 500);
+        // A non-2xx answer is never charged (billed() charges only on success); the message says so.
+        if (e instanceof ModelError) {
+          const status = e.status >= 400 ? e.status : 500;
+          const headers = e.retryAfter ? { "Retry-After": String(e.retryAfter) } : undefined;
+          return json({ error: e.message, code: e.code, retry_after: e.retryAfter, charged: 0 }, status, headers);
+        }
+        console.error("[flagship-app] failed:", e);
+        return json({ error: "Something went wrong on our side. Please try again. You were not charged.", charged: 0 }, 500);
       }
     },
   ),

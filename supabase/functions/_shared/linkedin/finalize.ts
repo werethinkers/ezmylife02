@@ -1,0 +1,1400 @@
+/*
+ * LinkedIn Profile Makeover, after the model answers: what the code guarantees instead of trusting the prompt.
+ * Run by the flagship-app function on every finished result (first run and revisions), and unit-tested
+ * in src/apps/flagship/linkedin.test.ts.
+ *
+ *   1. Fact-check and proofread (a second, strict model pass over Headlines, About and Experience, given only
+ *      the person's own text, their answers, today's date and the role durations worked out here). Capped
+ *      in time; if it fails, times out or returns something malformed, the first draft is kept.
+ *   2. Skills: every skill the model listed is checked against the person's own text (whole words, plus safe
+ *      aliases such as Postgres ↔ PostgreSQL, Golang ↔ Go, JS ↔ JavaScript). Only those found stay in
+ *      "Verified Skills"; every other one moves to "Learn, or add only if true". The section is rebuilt.
+ *   3. "Next steps" and "Quick wins" name the real number of verified skills, never "all 15".
+ *   4. Score: the "now" score of the original and the "after these changes" score of the final draft are worked
+ *      out by the same checker as "Check again" (./score.ts) and written into the report; any other score the
+ *      model wrote ("88/100") is corrected to those numbers.
+ */
+import { hasSkill, keywordMatch, normalise, termFor, termsIn } from "./keywords.ts";
+import { HEADLINE_ANGLES, LIMITS, baseSkillName, isSkillName, matchRoles, parseOriginalProfile, profileDetail, profileInputProblem, skillLineParts, skillLineText, splitAngle } from "./profile.ts";
+import { afterDates, bestHeadline, isWorkSentence, partsFromText, scoreDraft, scoreProfile, type ProfileScore } from "./score.ts";
+import { insertSectionBefore, isNearCopy, items, removeSection, replaceSection, section, withoutInstructions } from "./text.ts";
+
+export { withoutInstructions };
+
+export const LINKEDIN_APP = "linkedin-profile-makeover";
+
+/** The three optional impact answers, by the labels the form sends them under (checked against the app
+ *  definition in the tests). Their facts count as the person's own, like the profile. */
+export const IMPACT_LABELS = ["What did you build or own?", "How many users / customers / team members?", "What measurable result did you get?"];
+export const VERIFIED_HEADING = "Verified Skills (from your profile — ready to add to LinkedIn)";
+export const PIN_HEADING = "Top 3 skills to pin";
+export const SUGGESTED_HEADING = "Learn, or add only if true";
+
+export interface MakeoverSources {
+  /** The profile as the person gave it: pasted text and text read from their files. */
+  profileText: string;
+  /** Their answers to the impact questions. */
+  impactAnswers: string[];
+  /** Target job posts (0–3), for the keyword part of the score. */
+  jobPosts: string[];
+  /** YYYY-MM-DD. */
+  today: string;
+  /** The role or audience they typed as their goal: allowed in headlines as an aim, never as experience. */
+  target?: string;
+}
+
+/**
+ * "Credits only when it works", checked before the model is called: the reason this request's profile text can't be
+ * made into a makeover (too short, or not a profile: a recipe, a chat message), or null when it can. Pictures or a
+ * recording may hold the profile, so a request with any is not judged on its text; nor is a revision of a finished
+ * result (its profile was checked when it was made). The caller answers with a 4xx, which billed() never charges.
+ */
+export function linkedinInputRejection(src: MakeoverSources, opts: { hasMedia: boolean; revision: boolean }): string | null {
+  if (opts.hasMedia || opts.revision) return null;
+  return profileInputProblem(src.profileText)?.message ?? null;
+}
+
+/** Shown when a finished draft scores 0 / 100: nothing usable came out, so the run is not charged. */
+export const ZERO_SCORE_ERROR = "We couldn't make a usable makeover from this text. Please paste your actual LinkedIn profile (role, experience, or skills). You were not charged.";
+
+// ─── Dates ───
+
+const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+const MONTH = "jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?";
+const RANGE = new RegExp(
+  `(?:(${MONTH})\\.?\\s+)?((?:19|20)\\d{2})\\s*(?:[-–—]|to)\\s*(?:(present|current|now|till date|to date|date)|(?:(${MONTH})\\.?\\s+)?((?:19|20)\\d{2}))`,
+  "i",
+);
+const monthIndex = (m?: string) => (m ? MONTHS.indexOf(m.slice(0, 3).toLowerCase()) : -1);
+const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
+
+/** How long a role lasted, as LinkedIn counts it (start and end months both included). */
+export function durationOf(text: string, today: string): { label: string; months: number } | null {
+  const m = text.match(RANGE);
+  if (!m) return null;
+  const [ty, tm] = today.split("-").map(Number);
+  const sy = Number(m[2]);
+  const sm = monthIndex(m[1]);
+  const ongoing = !!m[3];
+  const ey = ongoing ? ty : Number(m[5]);
+  const em = ongoing ? tm - 1 : monthIndex(m[4]);
+  if (sm < 0 || em < 0) {
+    const years = Math.max(0, ey - sy);
+    return { label: years ? `about ${plural(years, "year")}` : "under a year", months: years * 12 };
+  }
+  const months = Math.max(1, (ey - sy) * 12 + (em - sm) + 1);
+  const y = Math.floor(months / 12);
+  const mo = months % 12;
+  return { label: [y && plural(y, "year"), mo && plural(mo, "month")].filter(Boolean).join(" "), months };
+}
+
+/** The month numbers (year × 12 + month) a role's dates cover, both ends included; null when it has no date range. */
+function spanOf(text: string, today: string): [number, number] | null {
+  const m = text.match(RANGE);
+  if (!m) return null;
+  const [ty, tm] = today.split("-").map(Number);
+  const sy = Number(m[2]);
+  const sm = monthIndex(m[1]);
+  const ongoing = !!m[3];
+  const ey = ongoing ? ty : Number(m[5]);
+  const em = ongoing ? tm - 1 : monthIndex(m[4]);
+  // Only years given: the whole of the first year to the start of the last, as the "about N years" label counts it.
+  if (sm < 0 || em < 0) return [sy * 12, Math.max(sy, ey) * 12 - 1 + (ey > sy ? 0 : 1)];
+  return [sy * 12 + sm, Math.max(sy * 12 + sm, ey * 12 + em)];
+}
+
+/** All the time spent in the listed roles, overlapping roles counted once: "7 years 5 months". Null without dated roles. */
+export function totalExperience(profileText: string, today: string): { label: string; months: number } | null {
+  const roles = parseOriginalProfile(profileText)?.roles ?? [];
+  const spans = roles
+    .map((r) => spanOf(`${r.heading}\n${r.text.split("\n").slice(0, 3).join("\n")}`, today))
+    .filter((x): x is [number, number] => !!x)
+    .sort((a, b) => a[0] - b[0]);
+  if (!spans.length) return null;
+  let months = 0;
+  let [from, to] = spans[0];
+  for (const [a, b] of spans.slice(1)) {
+    if (a <= to + 1) to = Math.max(to, b);
+    else {
+      months += to - from + 1;
+      [from, to] = [a, b];
+    }
+  }
+  months += to - from + 1;
+  const y = Math.floor(months / 12);
+  const mo = months % 12;
+  return { months, label: [y && plural(y, "year"), mo && plural(mo, "month")].filter(Boolean).join(" ") || "under a month" };
+}
+
+/** One line per dated role: "Software Engineer at Acme (Mar 2024 – Present): 2 years 10 months as of 2026-12-17". */
+export function roleDurations(profileText: string, today: string): string[] {
+  const roles = parseOriginalProfile(profileText)?.roles ?? [];
+  return roles
+    .map((r) => {
+      const d = durationOf(`${r.heading}\n${r.text.split("\n").slice(0, 3).join("\n")}`, today);
+      return d ? `${r.heading.split(" · ").slice(0, 2).join(" · ").slice(0, 100)}: ${d.label}${/present|current|now|date/i.test(r.heading + r.text.slice(0, 200)) ? ` so far, as of ${today}` : ""}` : null;
+    })
+    .filter((x): x is string => !!x);
+}
+
+/** The date facts added to both model passes. */
+export function dateFacts(profileText: string, today: string): string {
+  const roles = roleDurations(profileText, today);
+  const total = totalExperience(profileText, today);
+  return [
+    `Today's date: ${today}. Work out every duration from the role's dates and this date; never write one that contradicts them (a role that started in March 2024 is not "over the past year").`,
+    roles.length ? `Role durations, worked out by the app from the dates in the profile (use these):\n${roles.map((r) => `- ${r}`).join("\n")}` : "",
+    total ? `Total work experience across all the listed roles, overlaps counted once: ${total.label} as of ${today}. A figure such as "N years of experience" in the About must agree with this (never "5 years" above roles that add up to more), unless it names a narrower period the profile itself states, such as "5 years in payments".` : "",
+  ]
+    .filter(Boolean)
+    .join("\n");
+}
+
+// ─── Skills ───
+
+export interface SkillLine {
+  name: string;
+  note?: string;
+}
+
+/** A skills list's lines as skill names with any " — why" note kept: "Kafka — asked for in 2 posts". */
+function skillLines(text: string): SkillLine[] {
+  const out: SkillLine[] = [];
+  for (const raw of text.split("\n")) {
+    const l = skillLineText(raw) ?? "";
+    if (!l) continue;
+    // "Languages: Go, Python" is a label and its list; "Kubernetes: Helpful for …, which …" is a name and its note.
+    const { names, note } = skillLineParts(l);
+    for (const n of names) if (isSkillName(n)) out.push({ name: n, note: names.length === 1 ? note : undefined });
+  }
+  return out;
+}
+
+/** The Skills section as the model wrote it: its "verified" and its "suggested" lines (older headings too). */
+export function readSkillLines(md: string): { verified: SkillLine[]; suggested: SkillLine[] } {
+  const text = section(md.replace(/\r\n?/g, "\n"), "Skills");
+  const parts = text.split(/^(?=###\s)/m);
+  const isSuggested = (p: string) => /^###\s+\**\s*(missing|suggest|learn)/i.test(p);
+  // "Top 3 skills to pin" repeats skills already listed above it, with a reason each: it is not another list of skills.
+  const isPin = (p: string) => /^###\s+\**\s*top\s*\d*\s*skills/i.test(p);
+  const body = (p: string) => p.replace(/^###[^\n]*\n?/, "");
+  return {
+    verified: skillLines(parts.filter((p) => !isSuggested(p) && !isPin(p)).map((p) => (/^###\s/.test(p) ? body(p) : p)).join("\n")),
+    suggested: skillLines(parts.filter(isSuggested).map(body).join("\n")),
+  };
+}
+
+/** Every skill the model listed, sorted by the person's own text: found → verified, otherwise → suggested. A bracketed
+ *  example ("Data Analytics Tools (e.g., Tableau)") is not part of the name that is checked. */
+export function verifySkills(lines: { verified: SkillLine[]; suggested: SkillLine[] }, sourceText: string): { verified: string[]; suggested: SkillLine[] } {
+  const norm = normalise(sourceText);
+  const seen = new Set<string>();
+  const verified: string[] = [];
+  const suggested: SkillLine[] = [];
+  for (const s of [...lines.verified, ...lines.suggested]) {
+    const base = baseSkillName(s.name);
+    const id = normalise(base).trim();
+    if (!id || seen.has(id)) continue;
+    seen.add(id);
+    if (hasSkill(sourceText, s.name, norm)) verified.push(base);
+    else suggested.push(lines.suggested.find((x) => normalise(baseSkillName(x.name)).trim() === id) ?? { name: s.name, note: "not in your profile yet" });
+  }
+  return { verified, suggested };
+}
+
+/** The same skill written two ways ("Postgres" / "PostgreSQL", "Jira" / "JIRA", "A/B testing" / "AB Testing"). */
+const skillKey = (name: string) => {
+  const base = baseSkillName(name);
+  const t = termFor(base);
+  return t ? `t:${normalise(t.name).trim()}` : normalise(base).replace(/\s+/g, "").replace(/s$/, "");
+};
+
+/**
+ * Their verified skills with repeats merged and the most relevant first: the ones the target role and the job posts
+ * ask for, then the ones the headline, About and experience use, then the rest in their own order. Nothing is added
+ * and nothing is dropped except a repeat of a skill already in the list.
+ */
+export function orderSkills(skills: string[], ctx: { target?: string; jobPosts: string[]; headline?: string; about?: string; experience?: string }): string[] {
+  const unique: string[] = [];
+  const seen = new Set<string>();
+  for (const name of skills) {
+    const k = skillKey(name);
+    if (!k || seen.has(k)) continue;
+    seen.add(k);
+    unique.push(name);
+  }
+  // Only what the person is aiming for reorders the list (the target role, the job posts); where those say nothing, the
+  // order the rewrite gave stays, since that was chosen for the role as a whole.
+  const relevance = (name: string) => (ctx.target && hasSkill(ctx.target, name) ? 6 : 0) + 3 * ctx.jobPosts.filter((p) => hasSkill(p, name)).length;
+  return unique
+    .map((name, i) => ({ name, i, r: relevance(name) }))
+    .sort((a, b) => b.r - a.r || a.i - b.i)
+    .map((x) => x.name);
+}
+
+export interface SkillPin {
+  name: string;
+  reason: string;
+}
+
+/** The first three skills with one honest line each on why they lead: what in the person's own material names them. */
+export function skillPins(ordered: string[], ctx: { target?: string; jobPosts: string[]; headline?: string; about?: string; experience?: string }): SkillPin[] {
+  const posts = ctx.jobPosts.filter((p) => p.trim());
+  return ordered.slice(0, 3).map((name) => {
+    const n = posts.filter((p) => hasSkill(p, name)).length;
+    const why = [
+      ctx.target && hasSkill(ctx.target, name) ? "named in your target role" : "",
+      n > 0 ? `asked for in ${n} of ${plural(posts.length, "job post")}` : "",
+      ctx.headline && hasSkill(ctx.headline, name) ? "in your headline" : "",
+      ctx.about && hasSkill(ctx.about, name) ? "in your About" : "",
+      ctx.experience && hasSkill(ctx.experience, name) ? "used in your experience" : "",
+    ].filter(Boolean);
+    return { name, reason: why.length ? why.slice(0, 2).join(" and ") : "one of your listed skills" };
+  });
+}
+
+/** The rebuilt Skills section: the verified ones, then the ones to learn or add only if true. */
+export function renderSkills(verified: string[], suggested: SkillLine[], pins: SkillPin[] = []): string {
+  return [
+    `### ${VERIFIED_HEADING}`,
+    verified.length ? verified.map((s) => `- ${s}`).join("\n") : "- None found in the profile text you shared yet.",
+    "",
+    ...(pins.length ? [`### ${PIN_HEADING}`, ...pins.map((p, i) => `${i + 1}. **${p.name}** — ${p.reason}`), ""] : []),
+    `### ${SUGGESTED_HEADING}`,
+    suggested.length ? suggested.map((s) => `- ${s.name}${s.note ? ` — ${s.note}` : ""}`).join("\n") : "- Nothing to add for now.",
+    "",
+    "Add a skill from this second list to LinkedIn only once you have really used it or learned it.",
+  ].join("\n");
+}
+
+/** "Next steps" and "Quick wins" with the real number of verified skills: "add all 15 skills" → "add your 4 verified skills". */
+export function fixSkillCounts(md: string, verifiedCount: number): string {
+  let out = md;
+  for (const name of ["Next steps", "Quick wins"]) {
+    const body = section(out, name);
+    if (!body) continue;
+    const fixed = body
+      .split("\n")
+      .map((l) =>
+        l.replace(/\b(add|list|put)\s+(?:all\s+)?(?:of\s+)?(?:the\s+|your\s+|these\s+)?(?:top\s+)?\d+\s+(?:\w+\s+)?skills\b/gi, (_m, verb: string) => `${verb} your ${verifiedCount} verified skills`)
+          .replace(/\ball\s+(?:the\s+)?\d+\s+skills\b/gi, `your ${verifiedCount} verified skills`),
+      )
+      .join("\n");
+    out = replaceSection(out, name, fixed);
+  }
+  const steps = section(out, "Next steps");
+  if (steps && verifiedCount > 0 && !/verified skills/i.test(steps)) {
+    out = replaceSection(out, "Next steps", `${steps.trim()}\n- Add your ${verifiedCount} verified skill${verifiedCount === 1 ? "" : "s"} on LinkedIn: Profile → Skills → + (only the "Verified Skills" list).`);
+  }
+  return out;
+}
+
+// ─── Score ───
+
+export interface ShownScore {
+  total: number;
+  parts: { label: string; value: number; max: number }[];
+}
+
+/** The "now" score of the original and the "after these changes" score of the draft: the same checker and the
+ *  same inputs as "Check again" (LinkedInScore.tsx), so the two always agree. */
+export function scoresFor(md: string, src: Pick<MakeoverSources, "profileText" | "jobPosts"> & { impactAnswers?: string[] }): { before: ProfileScore | null; after: ProfileScore } {
+  const original = src.profileText.trim() ? src.profileText : undefined;
+  return {
+    before: original ? scoreProfile(partsFromText(original), keywordMatch(src.jobPosts, original)) : null,
+    after: scoreDraft(md, src.jobPosts, original, factsOf(src)).score,
+  };
+}
+
+/** The person's own impact answers as one text: facts the rewrite may use, as good as the profile. */
+export const factsOf = (src: { impactAnswers?: string[] }) => (src.impactAnswers ?? []).filter((a) => a?.trim()).join("\n");
+
+const signed = (n: number) => (n > 0 ? `+${n}` : String(n));
+
+/** The ## Profile Score section, written by code (the model is told not to write any score). */
+export function renderScore(before: ProfileScore | null, after: ProfileScore): string {
+  const head = before
+    ? `**Profile Score: ${before.total} / 100** now → **${after.total} / 100** after these changes (${signed(after.total - before.total)} points)`
+    : `**Profile Score: ${after.total} / 100** after these changes (your original profile came as pictures, so only the rewrite could be scored)`;
+  const rows = after.areas.map((a, i) =>
+    before
+      ? `| ${a.label} | ${before.areas[i].value} / 25 | ${a.value} / 25 | ${before.areas[i].notes.join("; ")} |`
+      : `| ${a.label} | ${a.value} / 25 | ${a.notes.join("; ")} |`,
+  );
+  return [
+    head,
+    "",
+    "Worked out by the app's profile checker from the text you shared, the same checker as **Check again**: headline, About, experience, and skills and keywords, 25 points each.",
+    "",
+    before ? "| Area | Now | After these changes | What the checker saw now |" : "| Area | After these changes | What the checker saw |",
+    before ? "|---|---|---|---|" : "|---|---|---|",
+    ...rows,
+  ].join("\n");
+}
+
+/** The numbers a finished report shows, read back from its Profile Score section (for the score card and Check again). */
+export function readShownScores(md: string): { before?: ShownScore; after?: ShownScore } {
+  const body = section(md.replace(/\r\n?/g, "\n"), "Profile Score");
+  const now = body.match(/Profile Score:\s*\**\s*(\d{1,3})\s*\/\s*100\**\s*now\b/i);
+  const aft = body.match(/(\d{1,3})\s*\/\s*100\**\s*after these changes/i);
+  const rows = [...body.matchAll(/^\|\s*([^|]+?)\s*\|\s*(\d{1,2})\s*\/\s*25\s*\|(?:\s*(\d{1,2})\s*\/\s*25\s*\|)?/gm)].filter((r) => !/^area$/i.test(r[1]));
+  const two = rows.some((r) => r[3] !== undefined);
+  const parts = (col: 2 | 3) => rows.map((r) => ({ label: r[1], value: Number(r[col]), max: 25 }));
+  return {
+    before: now ? { total: Number(now[1]), parts: two ? parts(2) : [] } : undefined,
+    after: aft ? { total: Number(aft[1]), parts: two ? parts(3) : parts(2) } : undefined,
+  };
+}
+
+/** Writes the score section (adding it after the title when the model left it out) and corrects any other
+ *  "NN/100" the model wrote: to the after-score where the sentence looks ahead ("to reach 88/100"), else the now-score. */
+export function injectScore(md: string, before: ProfileScore | null, after: ProfileScore): string {
+  const body = renderScore(before, after);
+  let out: string;
+  if (/^##\s+\**Profile Score/im.test(md)) out = replaceSection(md, "Profile Score", body);
+  else {
+    const lines = md.split("\n");
+    const title = lines.findIndex((l) => /^#\s/.test(l));
+    lines.splice(title + 1, 0, "", "## Profile Score", body, "");
+    out = lines.join("\n").replace(/\n{3,}/g, "\n\n");
+  }
+  // A score the model wrote elsewhere: only in the title area, Quick wins and Next steps, and only on a line about
+  // the score or profile, so a real number in a post idea ("scored 92/100") is never touched.
+  let where = "top";
+  return out
+    .split("\n")
+    .map((l) => {
+      if (/^##\s/.test(l)) where = l.replace(/^##\s+\**/, "").toLowerCase();
+      const inScope = where === "top" || where.startsWith("quick wins") || where.startsWith("next steps");
+      if (!inScope || /^#/.test(l) || !/\b(score|scores|scored|profile|checker)\b/i.test(l)) return l;
+      return l.replace(/\b(\d{1,3})(\s*(?:\/|out of)\s*100)\b/gi, (_m, _n, rest: string) =>
+        `${/\b(to|reach|reaches|after|could|would|will|boost|raise|increase|up|become|get|gets)\b/i.test(l) ? after.total : before?.total ?? after.total}${rest}`,
+      );
+    })
+    .join("\n");
+}
+
+// ─── Fact-check pass ───
+
+type Part = { type: "text"; text: string } | { type: "image_url"; image_url: { url: string } };
+export type FcMessage = { role: "system" | "user" | "assistant"; content: string | Part[] };
+export interface FactCheckDeps {
+  chat: (messages: FcMessage[], opts: { model?: string; maxTokens?: number; temperature?: number }) => Promise<string>;
+  model?: string;
+  /** Longest the pass may take before the first draft is kept (default 40 s). */
+  timeoutMs?: number;
+  /** Screenshots of the profile, when that is how it came. */
+  images?: string[];
+}
+
+const DRAFT_PARTS = [
+  { heading: "Headlines (5)", start: "Headlines" },
+  { heading: "About section", start: "About section" },
+  { heading: "Experience rewrites", start: "Experience rewrites" },
+];
+
+export const FACT_CHECK_SYSTEM = `You are a strict fact-checker and proofreader for a LinkedIn profile rewrite. You check a draft against the person's own words and fix it. You never add anything.`;
+
+/** The second pass: only the person's own text, their answers and the dates, then the three draft sections. */
+export function factCheckMessages(md: string, src: MakeoverSources, images: string[] = []): FcMessage[] {
+  const draft = DRAFT_PARTS.map((p) => `## ${p.heading}\n${section(md, p.start).trim()}`).join("\n\n");
+  const answers = src.impactAnswers.map((a, i) => (a.trim() ? `${IMPACT_LABELS[i] ?? "Answer"}: ${a.trim()}` : "")).filter(Boolean);
+  const text = [
+    dateFacts(src.profileText, src.today),
+    "SOURCE — the only facts you may use:",
+    src.profileText.trim() ? `=== THEIR PROFILE, AS THEY GAVE IT ===\n${src.profileText.trim().slice(0, 60_000)}` : "",
+    images.length ? `=== THEIR PROFILE IS ALSO IN ${images.length} ATTACHED SCREENSHOT(S) ===` : "",
+    answers.length ? `=== THEIR OWN ANSWERS ===\n${answers.join("\n")}` : "",
+    "=== END OF SOURCE ===",
+    `DRAFT TO CHECK:\n${draft}`,
+    [
+      "Fix the draft, then return it:",
+      '1. Delete every claim, metric, number, tool, technology, duty, deliverable or outcome the SOURCE does not directly state. Delete only those words: keep the rest of the rewrite, and never put their original wording back in place of a rewritten line. Do not replace a deleted claim with something else. Example: if the source only says "Wrote unit tests", keep that bullet about writing unit tests and remove additions such as "integration test suites", "fixing critical bugs in old code" or "zero-regression deployments". [add number] and [add detail] gaps may stay; where THEIR OWN ANSWERS give that number, use it instead of the gap.',
+      "Keep five different headline options in their five different angles (each 150 to 215 characters), none a copy of their current headline (their headline with \"and\" turned into \"&\" is a copy). Never shorten a rewritten headline back to their original. Keep every experience bullet as rewritten (verb, structure and [add number] / [add result] gaps), the oldest role included: delete only the words the source does not support.",
+      "2. Make every duration match the role's dates and today's date (use the role durations above). Remove or fix any that contradict them.",
+      "3. Fix spelling and grammar mistakes (for example \"Authore\" → \"Authored\", \"reducing failed payouts down 18%\" → \"reducing failed payouts by 18%\"). Keep every result with the bullet it belongs to: if the source gives a result for one duty (the risk team cutting failed payouts by 18%), never attach it to another (a launch) or to vague \"cross-functional collaboration\". Delete empty praise words (high-impact, scalable, robust, seamless) and a phrase said twice in one bullet.",
+      "4. Keep everything the source supports: same meaning, voice, headings, list format, the same roles in the same order (one ### per role), and five headline options of at most 220 characters each. Keep the About section within 2,600 characters.",
+      '5. Return ONLY these three sections, starting with "## Headlines (5)", then "## About section", then "## Experience rewrites". No notes, no preamble, nothing after.',
+    ].join("\n"),
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+  return [
+    { role: "system", content: FACT_CHECK_SYSTEM },
+    { role: "user", content: images.length ? [{ type: "text", text }, ...images.map((url) => ({ type: "image_url" as const, image_url: { url } }))] : text },
+  ];
+}
+
+const roleCount = (s: string) => (s.match(/^###\s/gm) ?? []).length;
+
+/** The checked sections put back into the result, each only when it came back well-formed (the headlines still a
+ *  list, the same number of roles); anything missing or broken keeps the first draft's version. With the sources, a
+ *  checked headline or bullet that is only their original wording again (or a repeat) gives way to the draft's
+ *  version of it, when that version adds no tool, number or claim of its own. */
+export function spliceFactChecked(md: string, reply: string, src?: MakeoverSources): { md: string; replaced: string[] } {
+  let out = md;
+  const replaced: string[] = [];
+  for (const p of DRAFT_PARTS) {
+    const was = section(md, p.start).trim();
+    let now = section(reply.replace(/\r\n?/g, "\n"), p.start).trim();
+    if (!was || !now) continue;
+    if (p.start === "Headlines" && !/^\s*(?:[-*•]|\d+[.)])\s+\S/m.test(now)) continue;
+    if (p.start === "Experience rewrites" && roleCount(now) !== roleCount(was)) continue;
+    if (now.length < was.length * 0.3) continue;
+    if (src && p.start === "Headlines") now = keepRewrittenHeadlines(was, now, src);
+    if (src && p.start === "Experience rewrites") now = keepRewrittenBullets(was, now, src);
+    out = replaceSection(out, p.start, now);
+    replaced.push(p.heading);
+  }
+  return { md: out, replaced };
+}
+
+/** The promise's value, or null if it fails or takes longer than `ms` (the timer is always cleared). */
+function within<T>(p: Promise<T>, ms: number): Promise<T | null> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<null>((resolve) => {
+    timer = setTimeout(() => resolve(null), ms);
+  });
+  return Promise.race([p.catch(() => null), late]).finally(() => clearTimeout(timer));
+}
+
+export interface Finalised {
+  md: string;
+  /** Sections the fact-check pass replaced (empty when it was skipped, failed or timed out). */
+  factChecked: string[];
+  /** False when there was no text to check the skills against (a profile given only as pictures). */
+  skillsChecked: boolean;
+  verifiedSkills: string[];
+  suggestedSkills: SkillLine[];
+  before: ProfileScore | null;
+  after: ProfileScore;
+}
+
+// ─── A profile with no work experience ───
+
+export const NO_EXPERIENCE_NOTE = "_Add your work experience to get this section._";
+/** Wording that claims a work history the profile doesn't give. */
+const CAREER =
+  /\b(?:throughout my career|over the (?:past |last )?(?:few )?(?:years?|decade)|in my career|my career|career spanning|years of (?:experience|work)|\d+\+?\s*(?:years?|yrs)|i have worked|i['’]ve worked|worked (?:on|with|at|as|for)|my experience|experienced in|track record|proven|seasoned|extensive|i have (?:built|designed|led|delivered|developed|managed|shipped|created))\b/i;
+const GAPS = /\[add [^\]\n]*\]/gi;
+/** Any ## heading for work history, however the model named it. */
+const EXPERIENCE_SECTION = "(?:work |professional |relevant )?experience";
+const EXPERIENCE_H2 = new RegExp(`^##\\s+\\**${EXPERIENCE_SECTION}`, "im");
+const numbersIn = (s: string) => (s.replace(GAPS, "").match(/\d[\d,]*(?:\.\d+)?/g) ?? []).map((n) => n.replace(/,/g, ""));
+
+/** Whether a sentence or headline says only what their own words say: no work history, no duties done, no tool and no
+ *  number they didn't give. */
+function grounded(raw: string, facts: string): boolean {
+  // A "[add …]" gap is a prompt for them, not a claim: it is never checked.
+  const text = raw.replace(GAPS, " ").replace(/\s+/g, " ").trim();
+  if (CAREER.test(text)) return false;
+  // Work done, or a result delivered, only when their own words say so (an impact answer such as "Led the UPI
+  // AutoPay launch" may be used): most of the sentence's content words must be theirs.
+  const claims = isWorkSentence(text.replace(GAPS, "x")) || /\b(?:building|scaling|shipping|delivering|driving|growing|launching|helping|cutting|reducing|increasing|improving)\b/i.test(text);
+  if (claims && ownShare(text, facts) < 0.6) return false;
+  if (termsIn(text).some((name) => !hasSkill(facts, name))) return false;
+  const known = new Set(numbersIn(facts));
+  return numbersIn(text).every((n) => known.has(n));
+}
+
+const FILLER = /^(?:with|that|this|from|have|your|their|about|into|across|over|more|than|work|working|also|using|while|where|which|them|they|were|been|being|each|every|other|some|such|very|well)$/;
+/** A rough word stem, so "launched" matches "launch" and "merchants" matches "merchant". */
+const stem = (w: string) => (w.length > 5 ? w.replace(/(?:ing|ed|es|s)$/, "") : w);
+const contentWords = (text: string) =>
+  normalise(text.replace(GAPS, " "))
+    .trim()
+    .split(/\s+/)
+    .filter((w) => w.length >= 4 && !FILLER.test(w));
+
+/** The share of a text's content words (4+ letters, not filler) that are in their own words. */
+function ownShare(text: string, facts: string): number {
+  const known = new Set(normalise(facts).split(/\s+/).filter(Boolean).map(stem));
+  const words = contentWords(text);
+  return words.length ? words.filter((w) => known.has(stem(w))).length / words.length : 1;
+}
+
+const listOf = (xs: string[]) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);
+
+// ─── Rewrites that stay rewrites, and only their facts ───
+
+/** Everything they said: the profile, their impact answers (never an instruction hidden in them). */
+const factsText = (src: MakeoverSources) => withoutInstructions([src.profileText, ...src.impactAnswers].filter((x) => x?.trim()).join("\n"));
+/** A line reduced for comparing: no gaps, marks or case. */
+const lineKey = (s: string) => normalise(s.replace(GAPS, " ").replace(/\*\*|__|`/g, "")).replace(/\s+/g, " ").trim();
+const BULLET_LINE = /^(\s*)([-*•]|\d+[.)])\s+(.*)$/;
+
+/** Their own lines and sentences, as keys: a "rewrite" equal to one of these is their original wording. */
+function ownLineKeys(profileText: string): Set<string> {
+  const keys = new Set<string>();
+  for (const line of profileText.replace(/\r\n?/g, "\n").split("\n")) {
+    const l = line.replace(/^\s*(?:[-*•▪●◦]|\d+[.)])\s+/, "").trim();
+    if (!l) continue;
+    keys.add(lineKey(l));
+    for (const sentence of l.match(/[^.!?]+[.!?]*/g) ?? []) keys.add(lineKey(sentence));
+  }
+  keys.delete("");
+  return keys;
+}
+
+/** A tool, technology or number that is not in their own words. */
+function addsTermOrNumber(text: string, facts: string): boolean {
+  const t = text.replace(GAPS, " ");
+  if (termsIn(t).some((name) => !hasSkill(facts, name))) return true;
+  const known = new Set(numbersIn(facts));
+  return numbersIn(t).some((n) => !known.has(n));
+}
+
+/** Verbs and joining words a rewrite may use freely: they change how a fact is said, not what it says. */
+const REWRITE_WORDS = new Set(
+  ("spearheaded drove driving owned owning delivered delivering enabled enabling ensured ensuring partnered partnering " +
+    "collaborated collaborating coordinated coordinating managed managing oversaw steered championed executed facilitated " +
+    "supported worked working across cross functional teams team together closely regular regularly weekly daily").split(" "),
+);
+
+/** An experience bullet that says only what they said: no tool or number they didn't give, and no more than two
+ *  words of its own unless most of it is theirs. "[add number]% improvement in API response time" (for "Built an
+ *  invoice API in Go") and "Wrote unit tests and built integration test suites for zero-regression deployments" (for
+ *  "Wrote unit tests") are not; "Spearheaded the UPI AutoPay launch for subscription merchants" is. */
+export function bulletGrounded(bullet: string, facts: string): boolean {
+  if (addsTermOrNumber(bullet, facts)) return false;
+  const known = new Set(normalise(facts).split(/\s+/).filter(Boolean).map(stem));
+  const fresh = contentWords(bullet).filter((w) => !known.has(stem(w)) && !REWRITE_WORDS.has(w));
+  return fresh.length <= 2 || ownShare(bullet, facts) >= 0.6;
+}
+
+/** A headline that adds no tool or number of its own (their target role may be named, as an aim). */
+const headlineSafe = (h: string, src: MakeoverSources) => !addsTermOrNumber(h, [factsText(src), src.target ?? ""].join("\n"));
+
+/** The headline options worth keeping: not their current headline (or that with a symbol swapped) or another line of
+ *  theirs, not a repeat, within LinkedIn's limit. */
+export function distinctHeadlines(list: string[], src: MakeoverSources): string[] {
+  const own = ownLineKeys(src.profileText);
+  const current = parseOriginalProfile(src.profileText)?.headline;
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const h of list) {
+    const k = lineKey(h);
+    // Their current headline with "and" turned into "&" is not a new headline.
+    if (!k || own.has(k) || seen.has(k) || Array.from(h).length > LIMITS.headline || (current && isNearCopy(h, current))) continue;
+    seen.add(k);
+    out.push(h);
+  }
+  return out;
+}
+
+/** Per option: the fact-checked headline, unless it is their original wording or a repeat; then the draft's. */
+function keepRewrittenHeadlines(draft: string, checked: string, src: MakeoverSources): string {
+  const was = items(draft);
+  const now = items(checked);
+  const list: string[] = [];
+  for (let i = 0; i < Math.max(was.length, now.length); i++) {
+    const options = [now[i], was[i] && headlineSafe(was[i], src) ? was[i] : undefined].filter((h): h is string => !!h);
+    const pick = options.find((h) => distinctHeadlines([...list, h], src).length === list.length + 1);
+    if (pick) list.push(pick);
+  }
+  return list.length ? list.map((h, i) => `${i + 1}. ${h}`).join("\n") : checked;
+}
+
+/** Per bullet: the fact-checked bullet, unless it is only their original wording while the draft's rewrite of it is
+ *  grounded; then the draft's. Only when both have the same bullets per role. */
+function keepRewrittenBullets(draft: string, checked: string, src: MakeoverSources): string {
+  const own = ownLineKeys(src.profileText);
+  const facts = factsText(src);
+  const roles = (t: string) => t.split(/^(?=###\s)/m);
+  const bulletsOf = (t: string) => t.split("\n").filter((l) => BULLET_LINE.test(l));
+  const was = roles(draft);
+  const now = roles(checked);
+  if (was.length !== now.length) return checked;
+  return now
+    .map((part, r) => {
+      const a = bulletsOf(was[r]);
+      const b = bulletsOf(part);
+      if (a.length !== b.length) return part;
+      let k = -1;
+      return part
+        .split("\n")
+        .map((line) => {
+          if (!BULLET_LINE.test(line)) return line;
+          k++;
+          const mine = line.match(BULLET_LINE)![3];
+          const theirs = a[k].match(BULLET_LINE)![3];
+          return own.has(lineKey(mine)) && lineKey(theirs) !== lineKey(mine) && bulletGrounded(theirs, facts) ? a[k] : line;
+        })
+        .join("\n");
+    })
+    .join("");
+}
+
+/**
+ * Experience bullets that only say what they said. A bullet with a tool or number they never gave, or mostly words
+ * of its own ("[add number] features added to the core backend architecture"), is removed. A role left with no
+ * bullets gets its original ones back (or one gap to fill).
+ */
+export function groundExperience(md: string, src: MakeoverSources): string {
+  const exp = section(md, "Experience rewrites");
+  if (!exp.trim()) return md;
+  const facts = factsText(src);
+  const original = parseOriginalProfile(src.profileText)?.roles ?? [];
+  const parts = exp.split(/^(?=###\s)/m);
+  const roleParts = parts.filter((p) => /^###\s/.test(p));
+  const pairs = matchRoles(
+    roleParts.map((p) => ({ heading: p.split("\n")[0].replace(/^###\s+/, "").replace(/\*\*/g, "").trim(), text: p })),
+    original,
+  );
+  let r = -1;
+  let changed = false;
+  const fixed = parts.map((part) => {
+    if (!/^###\s/.test(part)) return part;
+    r++;
+    const lines = part.split("\n");
+    const had = lines.filter((l) => BULLET_LINE.test(l)).length;
+    const orig = pairs[r] >= 0 ? original[pairs[r]] : undefined;
+    const back = orig ? originalBullets(orig.text) : [];
+    const covers = (text: string, own: string) => {
+      const words = new Set(contentWords(text).map(stem));
+      const ownWords = contentWords(own).map(stem);
+      return ownWords.length > 0 && ownWords.filter((w) => words.has(w)).length / ownWords.length >= 0.6;
+    };
+    const used = new Set<string>();
+    const kept = lines.flatMap((l) => {
+      const m = l.match(BULLET_LINE);
+      if (!m || bulletGrounded(m[3], facts)) return [l];
+      // An invented addition to one of their own bullets ("Wrote unit tests and built integration test suites…")
+      // goes back to that bullet as they wrote it, unless another bullet already says it.
+      const own = back.find((b) => !used.has(b) && covers(m[3], b) && !lines.some((x) => x !== l && BULLET_LINE.test(x) && covers(x, b)));
+      if (!own) return [];
+      used.add(own);
+      return [`${m[1]}${m[2]} ${own}`];
+    });
+    if (kept.length === lines.length && kept.every((l, i) => l === lines[i])) return part;
+    changed = true;
+    if (!had || kept.some((l) => BULLET_LINE.test(l))) return kept.join("\n");
+    const head = kept.filter((l) => l.trim());
+    return `${[...head, ...(back.length ? back.map((b) => `- ${b}`) : ["- [add what you did in this role]"])].join("\n")}\n\n`;
+  });
+  return changed ? replaceSection(md, "Experience rewrites", fixed.join("")) : md;
+}
+
+/** A role's own bullets or sentences, without its title and dates lines. */
+function originalBullets(text: string): string[] {
+  const lines = text.split("\n").map((l) => l.trim()).filter(Boolean);
+  const bullets = lines.filter((l) => /^(?:[-*•▪●◦]|\d+[.)])\s+/.test(l)).map((l) => l.replace(/^(?:[-*•▪●◦]|\d+[.)])\s+/, ""));
+  if (bullets.length) return bullets;
+  const body = lines.map((l, i) => (i === 0 || /\b(19|20)\d{2}\b/.test(l) ? afterDates(l) : l)).filter(Boolean);
+  return (body.join(" ").match(/[^.!?]+[.!?]*/g) ?? []).map((x) => x.trim()).filter((x) => x.split(/\s+/).length >= 3);
+}
+
+// ─── Older roles: stronger verbs, same facts ───
+
+/** Weak openers with a stronger word that says exactly the same thing, only for the phrases where that holds. */
+const VERB_UPGRADES: [RegExp, string][] = [
+  [/^worked (?:closely )?with (?=(?:the|our|a|an|cross[- ]functional)\s[^.]*\b(?:teams?|squads?|stakeholders?|partners?|departments?|groups?|engineers|designers|managers)\b)/i, "Partnered with "],
+  [/^wrote (?=(?:the |a |an |our )?(?:\w+ )?(?:documents?|documentation|reports?|specs?|specifications?|requirements?|guides?|proposals?|articles?|policies|briefs?)\b)/i, "Authored "],
+];
+
+/** A bullet the rewrite left in their own words, opened with a stronger verb where one says the same thing
+ *  ("Worked with the risk team to…" → "Partnered with the risk team to…"). Rewritten bullets are never touched. */
+export function upgradeUnchangedBullets(md: string, src: MakeoverSources): string {
+  const exp = section(md, "Experience rewrites");
+  if (!exp.trim()) return md;
+  const own = ownLineKeys(src.profileText);
+  const fixed = exp
+    .split("\n")
+    .map((line) => {
+      const m = line.match(BULLET_LINE);
+      if (!m || !own.has(lineKey(m[3]))) return line;
+      for (const [re, to] of VERB_UPGRADES) if (re.test(m[3])) return `${m[1]}${m[2]} ${m[3].replace(re, to)}`;
+      return line;
+    })
+    .join("\n");
+  return fixed === exp ? md : replaceSection(md, "Experience rewrites", fixed);
+}
+
+// ─── Their numbers in place of [add number] ───
+
+const NUM_GAP = /\[add (?:a |the )?(?:number|metric|count|figure|amount|percentage|percent|%)[^\]\n]*\](\s?%)?/gi;
+interface FactNumber {
+  value: string;
+  pct: boolean;
+  /** What the number counts: the last word of the phrase right after it ("1,200 subscription merchants" → merchant,
+   *  "2 engineering squads (14 people)" → squad). */
+  noun: string;
+  /** Stems of every word in its clause. */
+  around: Set<string>;
+}
+
+/** Singular, lower case: "Merchants" → "merchant". Only plurals, so "engineers" never matches "engineering". */
+const singular = (w: string) => {
+  const l = w.toLowerCase();
+  if (l.endsWith("ies")) return `${l.slice(0, -3)}y`;
+  return l.endsWith("s") && !l.endsWith("ss") ? l.slice(0, -1) : l;
+};
+/** The words of the noun phrase at the start of a text, up to a bracket, punctuation, a joining word or a verb that
+ *  starts a new clause ("SQL dashboards tracking merchant drop-offs" counts dashboards, not merchants). */
+const nounPhrase = (text: string) => {
+  const out: string[] = [];
+  for (const w of text.trim().split(/\s+/).slice(0, 4)) {
+    const word = w.replace(/^[^A-Za-z]+/, "");
+    if (!word || /^(?:in|on|at|for|of|to|by|after|before|with|from|and|or|over|across|per|a|an|the|that|which|who|where)$/i.test(word)) break;
+    if (out.length && /^[a-z]+(?:ing|ed)$/.test(word)) break;
+    const clean = word.replace(/[^A-Za-z-].*$/, "");
+    if (clean) out.push(singular(clean));
+    if (clean !== word) break;
+  }
+  return out;
+};
+
+function factNumbers(facts: string): FactNumber[] {
+  const out: FactNumber[] = [];
+  for (const clause of facts.split(/[\n;]+/)) {
+    const around = new Set(contentWords(clause).map(stem));
+    for (const m of clause.matchAll(/(\d[\d,]*(?:\.\d+)?)\s?(%|percent\b)?/g)) {
+      if (/^(19|20)\d{2}$/.test(m[1])) continue;
+      const phrase = nounPhrase(clause.slice((m.index ?? 0) + m[0].length));
+      out.push({ value: m[1], pct: !!m[2], noun: phrase[phrase.length - 1] ?? "", around });
+    }
+  }
+  return out;
+}
+
+/**
+ * "[add number] subscription merchants" → "1,200 subscription merchants" and "by [add number]%" → "by 18%", when their
+ * own answers or profile give that number for the same thing. A gap is filled only when exactly one of their numbers
+ * fits it; otherwise it stays for them to fill.
+ */
+export function fillKnownNumbers(text: string, facts: string): string {
+  const nums = factNumbers(facts);
+  if (!nums.length) return text;
+  return text.replace(NUM_GAP, (gap: string, pctMark: string | undefined, offset: number, whole: string) => {
+    const tail = whole.slice(offset + gap.length);
+    const pct = !!pctMark || /%|percent/i.test(gap) || /^\s?(?:%|percent\b)/i.test(tail);
+    const rest = tail.replace(/^\s?(?:%|percent\b)/i, "");
+    // A count fills only a gap followed by the same thing it counts ("[add number] subscription merchants");
+    // a percentage, one whose sentence talks about the same thing as theirs (failed, merchant, payouts).
+    const counted = nounPhrase(rest);
+    const next = contentWords(rest.split(/\s+/).slice(0, 4).join(" ")).map(stem);
+    const before = contentWords(whole.slice(Math.max(0, offset - 80), offset).split(/\s+/).slice(-6).join(" ")).map(stem);
+    const scored = nums
+      .filter((n) => n.pct === pct)
+      .map((n) => ({
+        n,
+        score: pct ? [...next, ...before].filter((w) => n.around.has(w)).length : n.noun && counted.includes(n.noun) ? 1 : 0,
+      }))
+      .filter((x) => x.score >= (pct ? 2 : 1))
+      .sort((a, b) => b.score - a.score);
+    if (!scored.length) return gap;
+    const best = scored.filter((x) => x.score === scored[0].score).map((x) => x.n.value);
+    if (new Set(best).size !== 1) return gap;
+    const v = best[0];
+    return pct && (pctMark || !/^\s?percent\b/i.test(tail)) ? `${v}%` : v;
+  });
+}
+
+/** Their numbers put into the headlines, About and experience bullets. */
+function fillSections(md: string, facts: string): string {
+  let out = md;
+  for (const name of ["Headlines", "About section", "Experience rewrites"]) {
+    const body = section(out, name);
+    if (!body.trim()) continue;
+    const filled = fillKnownNumbers(body, facts);
+    if (filled !== body) out = replaceSection(out, name, filled);
+  }
+  return out;
+}
+
+// ─── Five different headlines, always ───
+
+const firstClause = (s: string) => s.split(/[;\n]/)[0].replace(/[.\s]+$/, "").trim();
+
+/** Headline options made only from their title, employer, skills, answers and target, for when the model's own
+ *  options are too few (or all their current headline again). */
+export function headlineFallbacks(src: MakeoverSources): string[] {
+  const p = parseOriginalProfile(src.profileText);
+  const role = (p?.roles[0]?.heading ?? "").split(" · ")[0].replace(/\(.*?\)/g, "").replace(/:.*$/, "").trim();
+  const [roleTitle, roleCompany] = role.split(/\s+at\s+|\s*,\s*|\s+[-–—|]\s+/);
+  const headTitle = (p?.headline ?? "").split(/\s+at\s+|\s*\|\s*|\s*,\s*/)[0].trim();
+  const title = (roleTitle || headTitle || "").trim();
+  const company = roleTitle ? (roleCompany ?? "").trim() : ((p?.headline ?? "").match(/\s+at\s+([^|,]+)/)?.[1] ?? "").trim();
+  const skills = (p?.skills ?? []).slice(0, 4);
+  const [built, scale, result] = src.impactAnswers.map((a) => firstClause(a ?? ""));
+  const target = firstClause(src.target ?? "");
+  const at = company ? ` at ${company}` : "";
+  const join = (...parts: string[]) => (parts.every(Boolean) ? parts.join(" | ") : "");
+  return [
+    join(`${title}${at}`, skills.slice(0, 3).join(", ")),
+    join(title, built),
+    join(title, result),
+    join(`${title}${at}`, scale),
+    join(title, skills.join(" · ")),
+    join(`${title}${at}`, target && `Open to ${target}`),
+    title && skills.length ? `${title} working with ${listOf(skills.slice(0, 3))}` : "",
+    join(skills.slice(0, 3).join(", "), title),
+    title && skills.length ? `${title} (${skills.slice(0, 2).join(", ")})` : "",
+  ].filter((h) => h && Array.from(h).length <= LIMITS.headline);
+}
+
+/** Exactly five different headline options that are not their current headline: the model's, then ones made from
+ *  their own facts. Unchanged when the list is already right. */
+export function ensureHeadlines(md: string, src: MakeoverSources): string {
+  const body = section(md, "Headlines");
+  if (!body.trim() || !src.profileText.trim()) return md;
+  const now = items(body);
+  const good = distinctHeadlines(now, src);
+  const list = distinctHeadlines([...good, ...headlineFallbacks(src)], src).slice(0, 5);
+  if (good.length >= 5 && now.length === 5 && good.every((h, i) => h === now[i])) return md;
+  if (!list.length) return md;
+  return replaceSection(md, "Headlines", list.map((h, i) => `${i + 1}. ${h}`).join("\n"));
+}
+
+/**
+ * Enforced in code for a profile with no work experience: Experience holds only a note; the About keeps only sentences
+ * grounded in their own words, with at most two "[add …]" gaps, or else is written from their own title and skills;
+ * headline options that claim results, tools or numbers they never gave are dropped (a title-and-skills headline
+ * stands in if none is left).
+ */
+export function groundWithoutExperience(md: string, src: MakeoverSources): string {
+  const facts = factsText(src);
+  const p = parseOriginalProfile(src.profileText);
+  const title = p?.headline?.trim() ?? "";
+  const skills = p?.skills ?? [];
+  // Whatever the model called it ("Experience rewrites", "Experience", "Work Experience"…), no experience section
+  // survives: one note stands in its place.
+  let out = md;
+  for (let i = 0; i < 10 && EXPERIENCE_H2.test(out); i++) out = removeSection(out, EXPERIENCE_SECTION);
+  out = insertSectionBefore(out, ["Skills", "Featured section ideas", "First 10 posts", "Quick Visual Checks", "Next steps"], "Experience rewrites", NO_EXPERIENCE_NOTE);
+
+  // About: their own facts only, at most two gaps.
+  const about = section(out, "About section").trim();
+  let gaps = 0;
+  const kept = (about.match(/[^.!?\n]+[.!?]*/g) ?? [])
+    .map((s) => s.trim())
+    .filter((s) => s && grounded(s, facts))
+    .filter((s) => {
+      const n = (s.match(GAPS) ?? []).length;
+      if (gaps + n > 2) return false;
+      gaps += n;
+      return true;
+    });
+  const fallback = [
+    title ? `I'm a ${title.replace(/^(?:a|an)\s+/i, "")}${skills.length ? ` working with ${listOf(skills)}` : ""}.` : skills.length ? `I work with ${listOf(skills)}.` : "",
+    "[add one thing you have built or worked on]",
+  ]
+    .filter(Boolean)
+    .join(" ");
+  if (/^##\s+\**About section/im.test(out)) out = replaceSection(out, "About section", kept.length ? kept.join(" ") : fallback);
+
+  // Headlines: drop the ones that claim what they never said.
+  const heads = items(section(out, "Headlines"));
+  if (heads.length) {
+    const ok = heads.filter((h) => grounded(h, facts));
+    const fallbackHead = [title, skills.slice(0, 3).join(", ")].filter(Boolean).join(" | ");
+    const list = ok.length ? ok : fallbackHead ? [fallbackHead] : heads.slice(0, 1);
+    out = replaceSection(out, "Headlines", list.map((h, i) => `${i + 1}. ${h}`).join("\n"));
+  }
+  return out;
+}
+
+/** The headline options with the one the checker scores highest first, so "Option 1", the headline the score is worked
+ *  out from and the one the WhatsApp message promotes are the same. The others keep their order; nothing is added. */
+export function bestHeadlineFirst(md: string, src: MakeoverSources): string {
+  const list = items(section(md, "Headlines"));
+  if (list.length < 2 || !src.profileText.trim()) return md;
+  const best = bestHeadline(md, src.jobPosts, src.profileText, factsOf(src));
+  if (!best || list[0] === best) return md;
+  const at = list.indexOf(best);
+  if (at < 0) return md;
+  const ordered = [best, ...list.filter((_, i) => i !== at)];
+  return replaceSection(md, "Headlines", ordered.map((h, i) => `${i + 1}. ${h}`).join("\n"));
+}
+
+// ─── Headline angles: labelled, and not five copies of one suffix ───
+
+/** The headline options' angle labels taken off (so every step below works on the plain headline), remembered by text. */
+export function stripHeadlineAngles(md: string): { md: string; angles: Map<string, string> } {
+  const angles = new Map<string, string>();
+  const list = items(section(md, "Headlines")).map(splitAngle);
+  if (!list.some((h) => h.angle)) return { md, angles };
+  for (const h of list) if (h.angle) angles.set(lineKey(h.text), h.angle);
+  return { md: replaceSection(md, "Headlines", list.map((h, i) => `${i + 1}. ${h.text}`).join("\n")), angles };
+}
+
+const shareOf = (a: string, b: string) => {
+  const x = new Set(contentWords(a).map(stem));
+  const y = contentWords(b).map(stem);
+  return x.size && y.length ? y.filter((w) => x.has(w)).length / Math.max(x.size, y.length) : 0;
+};
+
+/** The angle a headline reads as, when the model gave it none (a fallback made from their facts, an older result). */
+function inferAngle(h: string): (typeof HEADLINE_ANGLES)[number] {
+  if (/\d|\[add number/i.test(h)) return "Impact & Metrics";
+  if (/^(?:helping|i help|i build|i turn|enabling)\b|\bhelp(?:ing)?\b/i.test(h)) return "Problem Solver / Value";
+  if (!/\s[|·]\s/.test(h)) return "Personal Brand / Concise";
+  return /\s[|·]\s/.test(h) && h.split(/\s[|·]\s/).length >= 3 ? "Recruiter Search" : "Domain Specialist";
+}
+
+/**
+ * Each headline option labelled with its angle ("1. **Recruiter Search:** …"): the model's own label where the option is
+ * still the one it labelled (or close to it after the fact-check), otherwise the angle it reads as. Each label once.
+ */
+export function labelHeadlines(md: string, angles: Map<string, string>): string {
+  const list = items(section(md, "Headlines")).map((h) => splitAngle(h).text);
+  if (!list.length) return md;
+  const used = new Set<string>();
+  const label: (string | undefined)[] = list.map((h) => {
+    const a = angles.get(lineKey(h));
+    if (!a || used.has(a)) return undefined;
+    used.add(a);
+    return a;
+  });
+  list.forEach((h, i) => {
+    if (label[i]) return;
+    const close = [...angles].filter(([, a]) => !used.has(a)).map(([k, a]) => ({ a, share: shareOf(k, h) })).sort((x, y) => y.share - x.share)[0];
+    if (close && close.share >= 0.5) {
+      label[i] = close.a;
+      used.add(close.a);
+    }
+  });
+  list.forEach((h, i) => {
+    if (label[i]) return;
+    const want = inferAngle(h);
+    const a = used.has(want) ? HEADLINE_ANGLES.find((x) => !used.has(x)) : want;
+    if (a) {
+      label[i] = a;
+      used.add(a);
+    }
+  });
+  return replaceSection(md, "Headlines", list.map((h, i) => `${i + 1}. ${label[i] ? `**${label[i]}:** ` : ""}${h}`).join("\n"));
+}
+
+const SUFFIX_SEP = /\s+(?:\||·|—|–|-)\s+/g;
+const AIM_CLAUSE = /(?:\s*[,|·—–-]\s*|\s+)(?:targeting|aiming for|seeking|open to|looking for|exploring)\b[^|·]*$/i;
+
+/**
+ * No two headline options end the same way ("… | Targeting Senior Product Manager Roles in Fintech" five times): a
+ * closing segment, or a "targeting / open to …" clause, that an earlier option already ends with is cut from the later
+ * ones. An option is never cut below 40 characters.
+ */
+export function dropRepeatedSuffixes(md: string): string {
+  const list = items(section(md, "Headlines"));
+  if (list.length < 2) return md;
+  const seen = new Set<string>();
+  let aim = false;
+  const out = list.map((h) => {
+    let t = h;
+    const aimed = t.match(AIM_CLAUSE);
+    if (aimed) {
+      const cut = t.slice(0, aimed.index).trim();
+      if (aim && cut.length >= 40) t = cut;
+      aim = true;
+    }
+    const seps = [...t.matchAll(SUFFIX_SEP)];
+    const last = seps[seps.length - 1];
+    if (last) {
+      const tail = t.slice((last.index ?? 0) + last[0].length);
+      const key = lineKey(tail);
+      const head = t.slice(0, last.index).trim();
+      if (key.split(" ").length >= 2 && seen.has(key) && head.length >= 40) t = head;
+      else if (key) seen.add(key);
+    }
+    return t;
+  });
+  return out.every((h, i) => h === list[i]) ? md : replaceSection(md, "Headlines", out.map((h, i) => `${i + 1}. ${h}`).join("\n"));
+}
+
+// ─── Each number stays with the fact it measures ───
+
+const CHANGE_VERB = /\b(?:reduc|cut|lower|decreas|increas|grow|grew|improv|rais|boost|lift)\w*/i;
+const clausesOf = (s: string) => s.split(/(?:,\s+|;\s+|\s+[—–]\s+)/);
+
+/**
+ * A number from their own answers belongs to the experience bullet it measures: "Failed merchant payouts down 18%"
+ * belongs with "Worked with the risk team to reduce failed merchant payouts", never with the UPI AutoPay launch bullet.
+ * Its home is the profile bullet sharing the most words with the answer (only when exactly one does). A rewritten
+ * bullet, or an About sentence, whose main clause (its first) comes from a different profile bullet loses the clause
+ * carrying that number (or, when the number is in its main clause, gets [add number] in its place), so no result is
+ * credited to work it didn't come from.
+ */
+export function keepNumbersWithTheirFacts(md: string, src: MakeoverSources): string {
+  const original = parseOriginalProfile(src.profileText)?.roles.flatMap((r) => r.text.split("\n").map((l) => l.replace(/^\s*(?:[-*•▪●◦]|\d+[.)])\s+/, "").trim()).filter((l) => l.split(/\s+/).length >= 3)) ?? [];
+  if (original.length < 2) return md;
+  const homes: { value: string; pct: boolean; home: number }[] = [];
+  for (const answer of src.impactAnswers) {
+    for (const clause of (answer ?? "").split(/[;\n]+/)) {
+      const nums = [...clause.matchAll(/(\d[\d,]*(?:\.\d+)?)\s?(%|percent\b)?/g)].filter((m) => !/^(19|20)\d{2}$/.test(m[1]));
+      if (!nums.length) continue;
+      const words = new Set(contentWords(clause.replace(/\d[\d,.]*\s?%?/g, " ")).map(stem));
+      const scores = original.map((b) => contentWords(b).map(stem).filter((w) => words.has(w)).length);
+      const best = Math.max(...scores);
+      if (best < 2 || scores.filter((x) => x === best).length !== 1) continue;
+      for (const m of nums) homes.push({ value: m[1], pct: !!m[2], home: scores.indexOf(best) });
+    }
+  }
+  if (!homes.length) return md;
+  const numRe = (h: { value: string; pct: boolean }) => `(?<![\\d.,])${h.value.replace(/[.,]/g, (c) => `\\${c}`)}${h.pct ? "\\s?(?:%|percent)" : "(?![\\d])"}`;
+  const hasNum = (s: string, h: { value: string; pct: boolean }) => new RegExp(numRe(h), "i").test(s);
+  /** The text with each misplaced number's clause taken out (or the number turned into a gap in the main clause). */
+  /** Which profile bullet a rewritten one (or a sentence) comes from: the one its main clause shares most words with. */
+  const identity = (text: string): number => {
+    const scores = original.map((b) => shareOf(b, clausesOf(text)[0]));
+    const best = Math.max(...scores);
+    return best === 0 || scores.filter((x) => x === best).length !== 1 ? -1 : scores.indexOf(best);
+  };
+  const moved = new Set<(typeof homes)[number]>();
+  const place = (text: string): string => {
+    const parts = clausesOf(text);
+    const own = identity(text);
+    if (own < 0) return text;
+    let kept = parts;
+    for (const h of homes) {
+      if (h.home === own || !kept.some((p) => hasNum(p, h))) continue;
+      moved.add(h);
+      kept = kept.map((p, i) => (i === 0 && hasNum(p, h) ? p.replace(new RegExp(numRe(h), "gi"), (x) => `[add number]${/%|percent/i.test(x) ? "%" : ""}`) : p)).filter((p, i) => i === 0 || !hasNum(p, h));
+    }
+    return kept === parts ? text : kept.join(", ").replace(/[,;\s]+$/, "");
+  };
+  let out = md;
+  const exp = section(out, "Experience rewrites");
+  if (exp.trim()) {
+    const fixed = exp
+      .split("\n")
+      .map((line) => {
+        const m = line.match(BULLET_LINE);
+        if (!m) return line;
+        const text = place(m[3]);
+        return text === m[3] ? line : `${m[1]}${m[2]} ${text}`;
+      })
+      .join("\n");
+    // A percentage taken off the wrong bullet goes onto its own one ("Partnered with the risk team to reduce failed
+    // merchant payouts" + "by 18%") when that bullet says what changed and carries no number yet.
+    const rehomed = [...moved].filter((h) => h.pct).reduce((body, h) => {
+      let done = false;
+      return body
+        .split("\n")
+        .map((line) => {
+          const m = line.match(BULLET_LINE);
+          if (done || !m || /\d|\[add/.test(m[3]) || identity(m[3]) !== h.home || !CHANGE_VERB.test(m[3])) return line;
+          done = true;
+          return `${m[1]}${m[2]} ${m[3].replace(/[.;,\s]+$/, "")} by ${h.value}%`;
+        })
+        .join("\n");
+    }, fixed);
+    if (rehomed !== exp) out = replaceSection(out, "Experience rewrites", rehomed);
+  }
+  const about = section(out, "About section");
+  if (about.trim()) {
+    const fixed = about.replace(/[^.!?\n]+[.!?]?/g, (sentence) => {
+      const lead = sentence.match(/^\s*/)?.[0] ?? "";
+      const body = sentence.trim();
+      const end = body.match(/[.!?]$/)?.[0] ?? "";
+      const placed = place(body.replace(/[.!?]$/, ""));
+      return placed === body.replace(/[.!?]$/, "") ? sentence : `${lead}${placed}${end}`;
+    });
+    if (fixed !== about) out = replaceSection(out, "About section", fixed);
+  }
+  return out;
+}
+
+// ─── Every bullet measurable, every word earning its place ───
+
+/** An experience bullet with no number and no [add …] gap gets an explicit "[add number]", in every role (the oldest
+ *  too), so a bullet is never just their sentence with a stronger verb. */
+export function gapEveryBullet(md: string): string {
+  const exp = section(md, "Experience rewrites");
+  if (!exp.trim() || !/^###\s/m.test(exp)) return md;
+  const fixed = exp
+    .split("\n")
+    .map((line) => {
+      const m = line.match(BULLET_LINE);
+      if (!m || /\d|\[add\b/i.test(m[3]) || m[3].split(/\s+/).length < 3) return line;
+      return `${m[1]}${m[2]} ${m[3].replace(/[.\s]+$/, "")} ([add number])`;
+    })
+    .join("\n");
+  return fixed === exp ? md : replaceSection(md, "Experience rewrites", fixed);
+}
+
+/** Praise words with nothing behind them. Taken out unless the person used the word themselves. */
+const BUZZWORDS = ["high-impact", "high impact", "cutting-edge", "best-in-class", "world-class", "results-driven", "results-oriented", "game-changing", "seamless", "seamlessly", "robust", "scalable", "innovative", "impactful", "dynamic", "synergistic"];
+
+/** Headlines, About and Experience without empty praise ("high-impact", "scalable payment solutions" → "payment
+ *  solutions", "robust, scalable systems" → "scalable systems") and with "reduced … down 18%" read as "reduced … by 18%". Words they used themselves stay. */
+export function scrubFiller(md: string, src: MakeoverSources): string {
+  const own = normalise(factsText(src));
+  const words = BUZZWORDS.filter((w) => !own.includes(` ${normalise(w).trim()} `));
+  const re = words.length ? new RegExp(`(\\b(?:a|an)\\s+)?\\b(?:${words.map((w) => w.replace(/-/g, "[- ]")).join("|")})\\b(?:\\s+|,\\s*(?!(?:and|or|but|that|which)\\b)(?=[a-z-]+\\s+\\w))(?=(\\S))`, "gi") : null;
+  let out = md;
+  for (const name of ["Headlines", "About section", "Experience rewrites"]) {
+    const body = section(out, name);
+    if (!body.trim()) continue;
+    let next = re ? body.replace(re, (_m, art: string | undefined, nextChar: string) => (art ? `${/^[aeiou]/i.test(nextChar) ? "an" : "a"} ` : "")) : body;
+    next = next.replace(/\b((?:reduc|cut|lower|decreas|brought|bring)\w*\s+[^.,;\n]{0,60}?)\s+down\s+(\d[\d,.]*\s?%?)/gi, "$1 by $2");
+    // Credit given to nothing in particular ("… through cross-functional collaboration").
+    next = next.replace(/\s*,?\s*(?:through|via|thanks to|by driving|with)\s+(?:strong\s+)?cross-functional collaboration\b/gi, "");
+    // A headline segment that claims scale they never mentioned ("| Scaled Merchant Payments").
+    if (name === "Headlines" && !/\bscal(?:e|ed|ing)\b/.test(own)) next = next.replace(/\s+[|·]\s+scal(?:ed|ing)\b[^|·\n]*?(?=\s+[|·]|\s*$)/gim, "");
+    if (next !== body) out = replaceSection(out, name, next);
+  }
+  return out;
+}
+
+// ─── Featured ideas that are safe to pin ───
+
+const CREDENTIAL = /\b(?:MBA|degree|diploma|graduation|convocation|alma mater|B\.?\s?Tech|B\.?E\b|M\.?\s?Tech|bachelor'?s|master'?s)\b/i;
+const SHOWCASE = /\b(?:case study|article|talk|teardown|demo|portfolio|project|framework|newsletter|post)\b/i;
+const INTERNAL = /\b(?:requirement documents?|requirements? docs?|PRDs?|internal|proprietary|specs?|design docs?|roadmap documents?|anonymi[sz]ed|dashboards?)\b/i;
+export const CONFIDENTIAL_NOTE = "(only with your employer's written permission, with every client, user and internal detail removed)";
+/** Safe ideas for an empty Featured list: public, theirs, and showing how they think. */
+const SAFE_FEATURED = [
+  "An original LinkedIn article: a framework or lesson from your own work, with no employer data in it: [add link]",
+  "A public product teardown of a product in your field, written by you: [add link]",
+  "A public talk, demo or portfolio piece you can share openly: [add link]",
+];
+
+/**
+ * Featured ideas: never a degree to pin (that belongs in Education), and never an employer's internal document
+ * (requirement documents, PRDs, internal dashboards) without a confidentiality warning. With nothing left, three safe
+ * kinds of item stand in.
+ */
+export function safeFeatured(md: string): string {
+  const body = section(md, "Featured section ideas");
+  if (!body.trim()) return md;
+  const list = items(body);
+  if (!list.length) return md;
+  const kept = list
+    .filter((x) => !(CREDENTIAL.test(x) && !SHOWCASE.test(x.replace(CREDENTIAL, ""))))
+    .map((x) => (INTERNAL.test(x) && !/confidential|permission|approval|public\b/i.test(x) ? `${x.replace(/[.\s]+$/, "")} ${CONFIDENTIAL_NOTE}` : x));
+  const out = kept.length ? kept : SAFE_FEATURED;
+  if (out.length === list.length && out.every((x, i) => x === list[i])) return md;
+  return replaceSection(md, "Featured section ideas", out.map((x) => `- ${x}`).join("\n"));
+}
+
+// ─── Job-post keywords for the prompt ───
+
+/**
+ * For the prompt: which job-post keywords their own profile already shows (to use in the Recruiter Search headline and
+ * the About section) and which it doesn't (only for "Learn, or add only if true"). Empty without job posts.
+ */
+export function jobPostKeywordFacts(src: Pick<MakeoverSources, "profileText" | "jobPosts" | "impactAnswers">): string {
+  const m = keywordMatch(src.jobPosts, withoutInstructions([src.profileText, ...src.impactAnswers].filter((x) => x?.trim()).join("\n")));
+  if (!m || m.tooFew) return "";
+  return [
+    m.matched.length
+      ? `Job-post keywords their profile already shows (use the most relevant, as their profile words them, in the Recruiter Search headline and in the About section): ${m.matched.slice(0, 12).map((k) => k.name).join(", ")}.`
+      : "",
+    m.missing.length
+      ? `Job-post keywords their profile does NOT show (only under "### Learn, or add only if true"; never in a headline, the About section, an experience bullet or Verified Skills): ${m.missing.slice(0, 15).map((k) => k.name).join(", ")}.`
+      : "",
+  ]
+    .filter(Boolean)
+    .join("\n");
+}
+
+/** Steps 2–4: skills, skill counts and the score. Deterministic: same input, same output. */
+export function finalizeDeterministic(mdIn: string, src: MakeoverSources, factChecked: string[] = [], given: Map<string, string> = new Map()): Finalised {
+  // Windows line endings (\r\n) would hide every bullet from the line readers below. The headline angle labels come
+  // off first (every step below reads plain headlines) and go back on at the end.
+  const { md, angles: found } = stripHeadlineAngles(mdIn.replace(/\r\n?/g, "\n"));
+  const angles = new Map([...given, ...found]);
+  const source = factsText(src);
+  const lines = readSkillLines(md);
+  const skillsChecked = !!source.trim();
+  const { verified, suggested } = skillsChecked ? verifySkills(lines, source) : { verified: lines.verified.map((s) => s.name), suggested: lines.suggested };
+  let out = md;
+  // No work experience in what they gave (no role, dates or Experience heading): whatever the model wrote, no
+  // Experience bullets (a short note instead), an About made only of their own facts, and headlines without
+  // invented results.
+  if (src.profileText.trim()) {
+    out = !profileDetail(src.profileText).hasExperience ? groundWithoutExperience(out, src) : groundExperience(out, src);
+    out = fillSections(out, factsText(src));
+    out = keepNumbersWithTheirFacts(out, src);
+    out = upgradeUnchangedBullets(out, src);
+    out = gapEveryBullet(out);
+    out = scrubFiller(out, src);
+    out = dropRepeatedSuffixes(out);
+    out = ensureHeadlines(out, src);
+    out = bestHeadlineFirst(out, src);
+  }
+  out = safeFeatured(out);
+  // The most relevant skills first (the target role, then the job posts, then what the rewrite itself uses), repeats merged.
+  const skillCtx = {
+    target: src.target,
+    jobPosts: src.jobPosts,
+    headline: items(section(out, "Headlines")).join("\n"),
+    about: section(out, "About section"),
+    experience: section(out, "Experience rewrites"),
+  };
+  const ordered = orderSkills(verified, skillCtx);
+  verified.splice(0, verified.length, ...ordered);
+  if (section(out, "Skills").trim() || lines.verified.length || lines.suggested.length) out = replaceSection(out, "Skills", renderSkills(verified, suggested, skillPins(verified, skillCtx)));
+  out = fixSkillCounts(out, verified.length);
+  out = labelHeadlines(out, angles);
+  const { md: done, before, after } = settleScore(out, src);
+  return { md: done, factChecked, skillsChecked, verifiedSkills: verified, suggestedSkills: suggested, before, after };
+}
+
+const tidyMd = (md: string) => md.replace(/\n{3,}/g, "\n\n").trim() + "\n";
+const sameScore = (a: ProfileScore, b: ProfileScore) => a.total === b.total && a.areas.every((x, i) => x.value === b.areas[i]?.value);
+
+/**
+ * Writes the score into the report and makes sure it is the score of the text as returned: the finished report is
+ * scored again exactly as "Check again" scores it (same function, same text), and while that differs from what was
+ * written, the score is written again from the finished text. The score section itself is never read by the scorer,
+ * so this settles at once; the loop is the guarantee that the promised "after" and "Check again" never disagree.
+ */
+export function settleScore(md: string, src: MakeoverSources): { md: string; before: ProfileScore | null; after: ProfileScore } {
+  let { before, after } = scoresFor(md, src);
+  let out = tidyMd(injectScore(md, before, after));
+  for (let i = 0; i < 3; i++) {
+    const again = scoresFor(out, src);
+    if (sameScore(again.after, after) && (!before || !again.before || sameScore(again.before, before))) break;
+    ({ before, after } = again);
+    out = tidyMd(injectScore(out, before, after));
+  }
+  return { md: out, before, after };
+}
+
+// ─── Every role rewritten, the oldest too ───
+
+export const DEEPEN_SYSTEM = "You rewrite the experience bullets of one role on a LinkedIn profile. You use only the facts you are given and never add a tool, number, team, duty or outcome.";
+
+export interface WeakRole {
+  heading: string;
+  /** The bullets as they came back, most of them still the person's own wording. */
+  bullets: string[];
+}
+
+/** Roles whose bullets are still mostly the person's own words (half or more): the rewrite did not really touch them. */
+export function weakRoles(md: string, src: MakeoverSources): WeakRole[] {
+  const own = ownLineKeys(src.profileText);
+  const parts = section(md, "Experience rewrites").split(/^(?=###\s)/m).filter((p) => /^###\s/.test(p));
+  const out: WeakRole[] = [];
+  for (const part of parts) {
+    const lines = part.split("\n");
+    const bullets = lines.filter((l) => BULLET_LINE.test(l)).map((l) => l.match(BULLET_LINE)![3].trim());
+    if (!bullets.length) continue;
+    const same = bullets.filter((b) => own.has(lineKey(b))).length;
+    if (same / bullets.length >= 0.5) out.push({ heading: lines[0].replace(/^###\s+/, "").trim(), bullets });
+  }
+  return out;
+}
+
+/** The request to rewrite one role's bullets, one for one. */
+export function deepenMessages(role: WeakRole, src: MakeoverSources): FcMessage[] {
+  const answers = src.impactAnswers.map((a, i) => (a?.trim() ? `${IMPACT_LABELS[i] ?? "Answer"}: ${a.trim()}` : "")).filter(Boolean);
+  const text = [
+    "SOURCE — the only facts you may use:",
+    `=== THEIR PROFILE ===\n${src.profileText.trim().slice(0, 20_000)}`,
+    answers.length ? `=== THEIR OWN ANSWERS ===\n${answers.join("\n")}` : "",
+    "=== END OF SOURCE ===",
+    `ROLE: ${role.heading}`,
+    `Their bullets for this role, still in their own words:\n${role.bullets.map((b) => `- ${b}`).join("\n")}`,
+    [
+      `Rewrite these ${role.bullets.length} bullet${role.bullets.length === 1 ? "" : "s"}, one for one and in the same order. Each new bullet: a strong past-tense action verb + what they did + for whom, where or with what (only as the source says) + the result they gave, or a gap such as [add number] or [add result] where they gave none.`,
+      'Example: "Built SQL dashboards on merchant onboarding drop-offs" → "Built [add number] SQL dashboards that tracked merchant onboarding drop-offs, [add result]".',
+      'Never keep a bullet word for word. Never add a tool, number, team, duty or outcome the source does not state, and never use a stronger verb that claims more ("Worked on" is not "Led").',
+      `Return only a "-" list of exactly ${role.bullets.length} bullet${role.bullets.length === 1 ? "" : "s"}.`,
+    ].join("\n"),
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+  return [
+    { role: "system", content: DEEPEN_SYSTEM },
+    { role: "user", content: text },
+  ];
+}
+
+/** A role's rewritten bullets put into the result, each only when it is a real rewrite (not their wording, not a one-word
+ *  swap unless it carries a gap) that adds nothing the source does not say; anything else keeps the bullet it had. */
+export function applyDeepened(md: string, role: WeakRole, reply: string, src: MakeoverSources): string {
+  const list = items(reply);
+  if (list.length !== role.bullets.length) return md;
+  const own = ownLineKeys(src.profileText);
+  const facts = factsText(src);
+  const accept = list.map((nb, i) => {
+    const was = role.bullets[i];
+    const real = !own.has(lineKey(nb)) && lineKey(nb) !== lineKey(was) && (GAPS.test(nb.replace(/\s+$/, "")) || !isNearCopy(nb, was));
+    GAPS.lastIndex = 0;
+    return real && bulletGrounded(nb, facts) ? nb : null;
+  });
+  if (!accept.some(Boolean)) return md;
+  const parts = section(md, "Experience rewrites").split(/^(?=###\s)/m);
+  const fixed = parts.map((part) => {
+    if (!/^###\s/.test(part) || part.split("\n")[0].replace(/^###\s+/, "").trim() !== role.heading) return part;
+    let k = -1;
+    return part
+      .split("\n")
+      .map((line) => {
+        const m = line.match(BULLET_LINE);
+        if (!m) return line;
+        k++;
+        return accept[k] ? `${m[1]}${m[2]} ${accept[k]}` : line;
+      })
+      .join("\n");
+  });
+  return replaceSection(md, "Experience rewrites", fixed.join(""));
+}
+
+export const HEADLINE_RETRY_SYSTEM = "You write LinkedIn headline options. You use only the facts you are given and never add a tool, skill, number or claim.";
+
+/** The request for more headline options when the first ones came back too few, repeated, or as their current one. */
+export function headlineRetryMessages(src: MakeoverSources, keep: string[], need: number): FcMessage[] {
+  const p = parseOriginalProfile(src.profileText);
+  const answers = src.impactAnswers.map((a, i) => (a?.trim() ? `${IMPACT_LABELS[i] ?? "Answer"}: ${a.trim()}` : "")).filter(Boolean);
+  const text = [
+    "SOURCE — the only facts you may use:",
+    `=== THEIR PROFILE ===\n${src.profileText.trim().slice(0, 20_000)}`,
+    answers.length ? `=== THEIR OWN ANSWERS ===\n${answers.join("\n")}` : "",
+    src.target?.trim() ? `=== THE ROLE THEY ARE AIMING FOR (a goal, not experience) ===\n${src.target.trim()}` : "",
+    "=== END OF SOURCE ===",
+    `Their current headline (do not repeat it): ${p?.headline ?? "(none)"}`,
+    keep.length ? `Options they already have (do not repeat them):\n${keep.map((h) => `- ${h}`).join("\n")}` : "",
+    `Write ${need} new LinkedIn headline option${need === 1 ? "" : "s"}, each clearly different from the others and from the ones above, each 150 to 215 characters: their target role, their domain and skills, and a result or number only where they gave one. Never end two options with the same phrase. Return only a numbered list.`,
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+  return [
+    { role: "system", content: HEADLINE_RETRY_SYSTEM },
+    { role: "user", content: text },
+  ];
+}
+
+/** Everything after the model answers: the fact-check pass (when deps are given), more headlines if fewer than five
+ *  different ones are left, then steps 2–4. */
+export async function finalizeMakeover(mdIn: string, src: MakeoverSources, deps?: FactCheckDeps): Promise<Finalised> {
+  // The headline angle labels are kept aside for the checks below and put back by finalizeDeterministic.
+  const { md, angles } = stripHeadlineAngles(mdIn.replace(/\r\n?/g, "\n"));
+  let draft = md;
+  let factChecked: string[] = [];
+  if (deps && (src.profileText.trim() || deps.images?.length) && DRAFT_PARTS.some((p) => section(md, p.start).trim())) {
+    const reply = await within(
+      deps.chat(factCheckMessages(md, src, deps.images ?? []), { model: deps.model, maxTokens: 4000, temperature: 0 }),
+      deps.timeoutMs ?? 40_000,
+    );
+    if (reply?.trim()) ({ md: draft, replaced: factChecked } = spliceFactChecked(md, reply, src));
+  }
+  // Fewer than five different headlines that are not their current one: ask once more, keep only the options that
+  // add nothing of their own (the rest are made from their facts in finalizeDeterministic).
+  const heads = section(draft, "Headlines");
+  if (deps && heads.trim() && src.profileText.trim()) {
+    const good = distinctHeadlines(items(heads), src).filter((h) => headlineSafe(h, src));
+    if (good.length < 5) {
+      const reply = await within(
+        deps.chat(headlineRetryMessages(src, good, 5 - good.length), { model: deps.model, maxTokens: 800, temperature: 0.7 }),
+        Math.min(deps.timeoutMs ?? 40_000, 20_000),
+      );
+      const more = items(reply ?? "").filter((h) => headlineSafe(h, src) && (profileDetail(src.profileText).hasExperience || grounded(h, factsText(src))));
+      const list = distinctHeadlines([...good, ...more], src).slice(0, 5);
+      if (list.length > good.length) draft = replaceSection(draft, "Headlines", list.map((h, i) => `${i + 1}. ${h}`).join("\n"));
+    }
+  }
+  // Roles that still read like their own wording (the oldest one, usually): one more request each, for just that role.
+  if (deps && profileDetail(src.profileText).hasExperience) {
+    const weak = weakRoles(draft, src);
+    if (weak.length) {
+      const replies = await Promise.all(weak.map((w) => within(deps.chat(deepenMessages(w, src), { model: deps.model, maxTokens: 900, temperature: 0.4 }), Math.min(deps.timeoutMs ?? 40_000, 20_000))));
+      weak.forEach((w, i) => {
+        if (replies[i]?.trim()) draft = applyDeepened(draft, w, replies[i]!, src);
+      });
+    }
+  }
+  return finalizeDeterministic(draft, src, factChecked, angles);
+}

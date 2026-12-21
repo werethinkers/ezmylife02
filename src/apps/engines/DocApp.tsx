@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Loader2, RotateCcw, ShieldCheck, Sparkles, Wand2 } from "lucide-react";
 import { toast } from "sonner";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -72,10 +72,24 @@ export default function DocApp({ toolId, def }: { toolId: string; def: DocAppDef
     });
   });
 
-  // Text sent from another app ("Use in…").
+  // Text sent from another app ("Use in…"), or a filled form from the website guide's agent.
+  const autorunRef = useRef(false);
   useEffect(() => {
     const h = takeHandoff(toolId);
     if (!h) return;
+    if (h.values && Object.keys(h.values).length) {
+      setValues((v) => {
+        const next = { ...v };
+        for (const f of def.fields) {
+          const val = h.values![f.key];
+          if (typeof val === "string" && val.trim() && f.type !== "rows") next[f.key] = val.slice(0, 6000);
+        }
+        return next;
+      });
+      autorunRef.current = !!h.autorun;
+      toast.success(`${h.fromName} filled in your details`);
+      return;
+    }
     const target = def.fields.find((f) => f.acceptsHandoff) ?? def.fields.find((f) => f.type === "textarea");
     if (target) {
       setValues((v) => ({ ...v, [target.key]: h.text.slice(0, 6000) }));
@@ -111,6 +125,20 @@ export default function DocApp({ toolId, def }: { toolId: string; def: DocAppDef
       setBusy(null);
     }
   };
+
+  // The agent's "Run it": one run once the filled values are in, if nothing required is missing.
+  // If something is missing, the form stays open with those fields to fill.
+  useEffect(() => {
+    if (!autorunRef.current) return;
+    autorunRef.current = false;
+    if (missing.length) {
+      toast.message(`Almost there: add ${missing.map((f) => f.label).join(", ")} and tap ${def.cta}.`);
+      document.getElementById(`${toolId}-form`)?.scrollIntoView({ behavior: "smooth", block: "start" });
+      return;
+    }
+    void generate();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [values]);
 
   const refine = async (instruction: string) => {
     setBusy("refine");
@@ -162,7 +190,7 @@ export default function DocApp({ toolId, def }: { toolId: string; def: DocAppDef
           {/* Workspace */}
           <div className="mt-6 grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
             <div className="flex flex-col gap-4 lg:col-span-7">
-              <form
+              <form id={`${toolId}-form`}
                 className={CARD}
                 onSubmit={(e) => {
                   e.preventDefault();

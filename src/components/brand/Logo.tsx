@@ -15,15 +15,15 @@ export function LogoMark({ className }: { className?: string }) {
 }
 
 /** The EZYOURLIFE logo: concentric sun/pink mark, bold name, and "THINK IT → DONE" tagline. */
-export function Logo({ className, compact = false }: { className?: string; compact?: boolean }) {
+export function Logo({ className, compact = false, mark = true }: { className?: string; compact?: boolean; /** The round mark before the name (the modern pages show the name alone). */ mark?: boolean }) {
   return (
     <span className={cn("inline-flex items-center gap-2.5 text-foreground", className)}>
-      <LogoMark className={compact ? "h-7 w-7" : "h-9 w-9"} />
+      {mark && <LogoMark className={compact ? "h-7 w-7" : "h-9 w-9"} />}
       <span className="flex flex-col leading-none">
         <span className="font-display text-[17px] font-extrabold tracking-tight">EZYOURLIFE</span>
         {!compact && (
           <span className="mt-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
-            THINK IT → DONE
+            THINK IT <span className="text-[hsl(var(--ember-ink,0_0%_40%))]">→</span> DONE
           </span>
         )}
       </span>

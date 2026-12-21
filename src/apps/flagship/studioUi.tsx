@@ -34,6 +34,21 @@ export function splitLabel(label: string): { label: string; hint?: string } {
   return m ? { label: m[1], hint: `(${m[2]})` } : { label };
 }
 
+const UNIT_IN_LABEL = /\s*\((₹|%)\)/;
+
+/** splitLabel, plus the field's unit shown inside its box (₹ before, % or "/ month" after) instead of
+ *  as "(₹)" / "(%)" in the label or under the box. Wherever the unit sits in the label — "Fixed monthly
+ *  costs (₹): rent, salaries, bills" too — it is taken out. Money fields are always ₹. */
+export function fieldLabelParts(f: { label: string; type?: string }): { label: string; hint?: string; prefix?: string; suffix?: string } {
+  const unit = f.label.match(UNIT_IN_LABEL)?.[1] ?? (f.type === "money" ? "₹" : undefined);
+  const { label, hint } = splitLabel(f.label.replace(UNIT_IN_LABEL, ""));
+  if (unit === "₹") return { label, hint, prefix: "₹" };
+  if (unit === "%") return { label, hint, suffix: "%" };
+  // A count per month ("Expected sales per month at start"): say the period in the box too.
+  if (f.type === "number" && /\bper month\b/i.test(label)) return { label, hint, suffix: "/ month" };
+  return { label, hint };
+}
+
 export function SyncChip({ state }: { state: "local" | "syncing" | "synced" | "error" }) {
   const map = {
     local: { Icon: HardDrive, text: "Saved on this device", cls: "text-black/50 dark:text-white/50" },
@@ -50,7 +65,24 @@ export function SyncChip({ state }: { state: "local" | "syncing" | "synced" | "e
 }
 
 /** What the finished result contains: a dark, visual-first preview card, before (or while) it exists. */
-export function WhatYouGet({ items, working, sample = true }: { items: string[]; working: boolean; sample?: boolean }) {
+/** The pairing shown in the sample preview: what the page itself is set in. */
+const SAMPLE_FONTS = {
+  heading: { name: "Unbounded", css: "'Unbounded', 'Hind', system-ui, sans-serif", text: "Your story, in 12 slides" },
+  body: { name: "Inter", css: "'Inter', 'Hind', system-ui, -apple-system, sans-serif", text: "Short, clear words an investor can read in three seconds." },
+} as const;
+
+/** A sample preview's look: four colour dots and the heading/body fonts (a deck's chosen theme, for instance). */
+export interface SampleStyle {
+  colors: string[];
+  heading: { name: string; css: string };
+  body: { name: string; css: string };
+  /** The line under the fonts. */
+  caption?: string;
+}
+
+export function WhatYouGet({ items, working, sample = true, sampleStyle }: { items: string[]; working: boolean; sample?: boolean; sampleStyle?: SampleStyle }) {
+  const fonts = sampleStyle ? { heading: { ...SAMPLE_FONTS.heading, ...sampleStyle.heading }, body: { ...SAMPLE_FONTS.body, ...sampleStyle.body } } : SAMPLE_FONTS;
+  const dots = sampleStyle?.colors ?? ["#F472D0", "#FACC15", "#C8E967", "#111111"];
   const [done, setDone] = useState(0);
   useEffect(() => {
     if (!working) {
@@ -81,16 +113,32 @@ export function WhatYouGet({ items, working, sample = true }: { items: string[];
         </ul>
       </div>
       {sample && (
-        <div className="mt-6 flex items-center gap-3 rounded-xl border border-white/10 bg-white/5 p-3">
-          <div className="flex -space-x-1" aria-hidden>
-            {["#F472D0", "#FACC15", "#C8E967", "#111111"].map((c) => (
-              <span key={c} className="h-6 w-6 rounded-full border-2 border-[#111111]" style={{ backgroundColor: c }} />
-            ))}
+        <div className="mt-6 rounded-xl border border-white/10 bg-white/5 p-3">
+          <div className="flex items-start gap-3">
+            <div className="flex shrink-0 -space-x-1 pt-1" aria-hidden>
+              {dots.map((c) => (
+                <span key={c} className="h-6 w-6 rounded-full border-2 border-white/30" style={{ backgroundColor: c }} />
+              ))}
+            </div>
+            <div className="w-px self-stretch bg-white/10" aria-hidden />
+            <div className="min-w-0 flex-1 space-y-2">
+              <div>
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-white/50">Heading · {fonts.heading.name}</p>
+                <p className="mt-0.5 text-[15px] font-bold leading-snug text-white" style={{ fontFamily: fonts.heading.css }}>
+                  {SAMPLE_FONTS.heading.text}
+                </p>
+              </div>
+              <div>
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-white/50">Body · {fonts.body.name}</p>
+                <p className="mt-0.5 text-[13px] leading-snug text-white/80" style={{ fontFamily: fonts.body.css }}>
+                  {SAMPLE_FONTS.body.text}
+                </p>
+              </div>
+            </div>
           </div>
-          <div className="h-6 w-px bg-white/10" aria-hidden />
-          <span className="text-xs text-white/60">
-            Sample output preview — <span className="font-semibold text-white/80">palette + font pairing</span>
-          </span>
+          <p className="mt-2.5 text-xs text-white/60">
+            {sampleStyle?.caption ? sampleStyle.caption : <>Sample output preview — <span className="font-semibold text-white/80">palette + font pairing</span></>}
+          </p>
         </div>
       )}
     </div>
@@ -119,7 +167,7 @@ function WorksWellWithCard({ tool }: { tool: CatalogTool }) {
             alt=""
             loading="lazy"
             onError={() => setImgFailed(true)}
-            className={cn("h-full w-full", media.previewFit === "contain" ? "bg-[#111111] object-contain p-2" : "object-cover")}
+            className={cn("h-full w-full scale-105 opacity-40 blur-[2px]", media.previewFit === "contain" ? "bg-[#111111] object-contain p-2" : "object-cover")}
           />
         ) : (
           <>
@@ -127,22 +175,23 @@ function WorksWellWithCard({ tool }: { tool: CatalogTool }) {
             <div className="pointer-events-none absolute -right-8 -top-8 h-28 w-28 rounded-full bg-[#F472D0]/25 blur-2xl" aria-hidden />
           </>
         )}
-        {hasPreview && <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/40 to-black/10" aria-hidden />}
+        {/* The preview picture can carry its own text: keep it dim and put a dark band behind the badge row and the title block, so it never runs through them. */}
+        {hasPreview && <div className="absolute inset-0 bg-gradient-to-b from-black/90 via-black/55 to-black/90" aria-hidden />}
       </div>
 
       <div className="relative flex items-center justify-between p-4">
-        <span className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-white/10 text-xs font-bold">
+        <span className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-black/60 text-xs font-bold ring-1 ring-white/20">
           {media.iconUrl && !iconFailed ? (
             <img src={media.iconUrl} alt="" loading="lazy" onError={() => setIconFailed(true)} className="h-full w-full object-cover" />
           ) : (
             initialsOf(tool.name)
           )}
         </span>
-        <span className="truncate rounded-full bg-white/10 px-2 py-0.5 text-[10px] font-semibold text-white/70">{tool.category}</span>
+        <span className="ml-2 min-w-0 truncate rounded-full bg-black/60 px-2 py-0.5 text-[10px] font-semibold text-white/85 ring-1 ring-white/15">{tool.category}</span>
       </div>
       <div className="relative p-4 pt-0">
-        <p className="font-bold">{tool.name}</p>
-        <p className="mt-1 line-clamp-2 text-xs text-white/70">{tool.description}</p>
+        <p className="font-bold [text-shadow:0_1px_2px_rgba(0,0,0,0.6)]">{tool.name}</p>
+        <p className="mt-1 line-clamp-2 text-xs text-white/80 [text-shadow:0_1px_2px_rgba(0,0,0,0.6)]">{tool.description}</p>
         <span className="relative mt-3 inline-flex w-fit items-center gap-1 rounded-full bg-white px-3 py-1 text-xs font-bold text-[#111111]">Try it →</span>
       </div>
     </Link>

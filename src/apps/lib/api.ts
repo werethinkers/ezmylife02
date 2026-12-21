@@ -61,3 +61,9 @@ export function useRun(toolId: string) {
 
 export const errorText =(e: unknown) =>
   e instanceof Error && e.message && e.message !== "needs_credits" ? e.message : "Something went wrong. You were not charged — please try again.";
+
+/** Seconds the server asked us to wait before trying again (busy AI service), if it said. */
+export const retryAfterOf = (e: unknown): number | undefined => {
+  const n = Number((e as { data?: { retry_after?: unknown } })?.data?.retry_after);
+  return Number.isFinite(n) && n > 0 ? Math.ceil(n) : undefined;
+};

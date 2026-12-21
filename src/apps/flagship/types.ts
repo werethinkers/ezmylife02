@@ -50,8 +50,15 @@ export interface AnalyseDef extends FlagshipBase {
     hint: string;
     /** The app cannot run without at least one file or pasted text. */
     required: boolean;
+    /** Example text put in the paste box by "Fill in an example", so the example can run as it is. */
+    sample?: string;
   };
   cta: string;
+  /** Optional fields shown as their own titled block just before the button (e.g. LinkedIn's "Add real numbers"). */
+  /** `about`: how the About page's FAQ names these questions ("key projects or numbers"). */
+  optionalBlock?: { title: string; hint?: string; keys: string[]; about?: string };
+  /** An app whose form runs as numbered steps: their names, with "(needed)" on the required ones. The About text lists these. */
+  formSteps?: string[];
 }
 
 /** One photo in, several finished pictures out, charged per picture (like ProductVision 360). */

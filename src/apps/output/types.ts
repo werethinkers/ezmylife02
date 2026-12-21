@@ -38,7 +38,16 @@ export type PdfBlock =
   /** A colour palette as swatch cards (name, hex, optional use note) instead of a plain table. */
   | { t: "swatches"; items: { name: string; hex: string; use?: string }[] };
 
+/** A pitch deck to draw as 16:9 slide pages (see ../pitchdeck/deckPdf). */
+export interface DeckPdfSpec {
+  slides: import("../pitchdeck/deck").DeckSlide[];
+  theme: import("../pitchdeck/themes").ResolvedTheme;
+  name: string;
+}
+
 export interface PdfDoc {
+  /** When set, the PDF is the slide deck (16:9 pages) instead of laid-out document pages. */
+  deck?: DeckPdfSpec;
   template: TemplateId;
   /** Big title on the document. */
   title: string;

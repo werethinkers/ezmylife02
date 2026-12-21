@@ -42,7 +42,7 @@ export const PDF_CSS = `
 .ezpdf-page b,.ezpdf-page strong{font-weight:600}
 .ezpdf-muted{color:#5d574d}
 .ezpdf-small{font-size:11.5px}
-.ezpdf-tag{display:inline-block;border:1.5px solid #121212;border-radius:99px;padding:1px 11px;font-size:11px;font-weight:600;background:var(--acc);color:var(--acc-fg)}
+.ezpdf-tag{display:inline-block;max-width:100%;border:1.5px solid #121212;border-radius:12px;padding:4px 12px 3px;font-size:11px;font-weight:600;line-height:1.3;white-space:normal;overflow-wrap:anywhere;vertical-align:middle;background:var(--acc);color:var(--acc-fg)}
 .ezpdf-titlebar{display:flex;justify-content:space-between;align-items:flex-end;gap:24px;border-bottom:3px solid #121212;padding-bottom:12px;margin-bottom:20px}
 .ezpdf-titlebar h1{margin:10px 0 0}
 .ezpdf-titlebar .ezpdf-sub{margin-top:4px;color:#5d574d}
@@ -60,6 +60,7 @@ export const PDF_CSS = `
 .ezpdf-page tfoot td{font-weight:700;border-top:1.6px solid #121212;border-bottom:none}
 .ezpdf-page .ezpdf-kvt td:first-child{width:34%;color:#5d574d}
 .ezpdf-page .num{text-align:right;white-space:nowrap}
+.ezpdf-page .nw{white-space:nowrap;min-width:5.6em}
 .ezpdf-box{border:1.8px solid #121212;border-radius:11px;padding:13px 17px;margin:8px 0 16px}
 .ezpdf-box.tint{background:#fff8ec}
 .ezpdf-box>:last-child{margin-bottom:0}
@@ -86,12 +87,14 @@ export const PDF_CSS = `
 .ezpdf-sign{display:flex;justify-content:space-between;gap:40px;margin-top:48px}
 .ezpdf-sign div{flex:1;border-top:1.4px solid #121212;padding-top:6px;font-size:12px}
 .ezpdf-cover .ezpdf-body{display:flex;flex-direction:column;justify-content:space-between}
-.ezpdf-cover .ezpdf-top{display:flex;justify-content:space-between;align-items:center;font-size:12px}
+.ezpdf-cover .ezpdf-top{display:flex;justify-content:space-between;align-items:center;gap:16px;font-size:12px}
+.ezpdf-cover .ezpdf-top>:first-child{min-width:0;max-width:68%;overflow-wrap:anywhere}
+.ezpdf-cover .ezpdf-top>:last-child{flex:none;white-space:nowrap}
 .ezpdf-slab{background:var(--acc);border:2.5px solid #121212;border-radius:20px;padding:46px 38px;box-shadow:11px 11px 0 #121212}
 .ezpdf-slab,.ezpdf-slab h1,.ezpdf-slab .ezpdf-label,.ezpdf-slab p{color:var(--acc-fg)}
-.ezpdf-slab h1{font-size:36px;margin:16px 0 14px}
+.ezpdf-slab h1{font-size:36px;margin:16px 0 14px;overflow-wrap:anywhere}
 .ezpdf-slab .ezpdf-label{font-size:11.5px}
-.ezpdf-slab p{font-size:16px;margin:0}
+.ezpdf-slab p{font-size:16px;line-height:1.45;margin:0;overflow-wrap:anywhere}
 .ezpdf-hi .ezpdf-label,.ezpdf-hi h1,.ezpdf-hi h2,.ezpdf-hi h3{letter-spacing:0;text-transform:none}
 .ezpdf-land table{font-size:12px}
 .ezpdf-land th,.ezpdf-land td{padding:5px 6px}
@@ -118,6 +121,8 @@ export function inline(s: string): string {
 }
 
 const NUMERIC = /^[\s(−\-+]*(₹|rs\.?|inr|\$)?\s*[\d,]+(\.\d+)?\s*(%|x|×|cr|lakh|k)?\)?$/i;
+/** A score such as "20 / 25" (bold or not): it must stay on one line, so its cell never breaks at the spaces. */
+const SCORE_CELL = /^\**\s*\d+(?:\.\d+)?\s*\/\s*\d+(?:\.\d+)?\s*\**$/;
 
 function tableHtml(b: Extract<PdfBlock, { t: "table" }>): string {
   const cols = b.head.length;
@@ -125,10 +130,13 @@ function tableHtml(b: Extract<PdfBlock, { t: "table" }>): string {
     const vals = b.rows.map((r) => (r[i] ?? "").replace(/\*\*/g, "").trim()).filter(Boolean);
     return i > 0 && vals.length > 0 && vals.filter((v) => NUMERIC.test(v)).length / vals.length >= 0.7;
   });
-  const cls = (i: number) => (numeric[i] ? ' class="num"' : "");
+  const cls = (i: number, cell = "") => {
+    const c = [numeric[i] ? "num" : "", SCORE_CELL.test(cell.trim()) ? "nw" : ""].filter(Boolean).join(" ");
+    return c ? ` class="${c}"` : "";
+  };
   const head = b.head.some((h) => h.trim()) ? `<thead><tr>${b.head.map((h, i) => `<th${cls(i)}>${inline(h)}</th>`).join("")}</tr></thead>` : "";
   return `<table${head ? "" : ' class="ezpdf-kvt"'}>${head}<tbody>${b.rows
-    .map((r) => `<tr>${r.map((c, i) => `<td${cls(i)}>${inline(c)}</td>`).join("")}</tr>`)
+    .map((r) => `<tr>${r.map((c, i) => `<td${cls(i, c)}>${inline(c)}</td>`).join("")}</tr>`)
     .join("")}</tbody>${b.foot ? `<tfoot><tr>${b.foot.map((c, i) => `<td${cls(i)}>${inline(c.replace(/\*\*/g, ""))}</td>`).join("")}</tr></tfoot>` : ""}</table>`;
 }
 
@@ -424,6 +432,8 @@ function shrink(canvas: HTMLCanvasElement, width: number): string {
 
 /** Makes the PDF file in the browser. The two libraries load only the first time a PDF is made. */
 export async function makePdf(doc: PdfDoc, onProgress?: (done: number, total: number) => void): Promise<MadePdf> {
+  // A pitch deck is drawn as slides, not document pages.
+  if (doc.deck) return (await import("../pitchdeck/deckPdf")).makeDeckPdf(doc, onProgress);
   ensurePdfStyles();
   const [{ default: html2canvas }, { jsPDF }] = await Promise.all([import("html2canvas"), import("jspdf")]);
   const host = document.createElement("div");
