@@ -5,7 +5,7 @@ import { ShowcaseCard } from "./ShowcaseCard";
 import { KIND_GRADIENT, creditsLabel } from "./styles";
 
 /**
- * What fills a design card: the phone picture of the real design, or, without one, the top of the
+ * What fills a design card: the 16:9 thumbnail of the real design, or, without one, the top of the
  * page drawn from the design's own colours, fonts and sample title.
  */
 export function DesignMedia({ d, className }: { d: DesignLite; className?: string }) {
@@ -39,7 +39,7 @@ export function DesignMedia({ d, className }: { d: DesignLite; className?: strin
         <div className={cn("h-full w-full", d.site ? KIND_GRADIENT.website : KIND_GRADIENT.card)} />
       )}
       {d.image && !failed && (
-        <img src={d.image} alt={`${d.name}: what the design looks like`} loading="lazy" onError={() => setFailed(true)} className="absolute inset-0 h-full w-full object-cover object-top" />
+        <img src={d.image} alt={`${d.name}: what the design looks like`} loading="lazy" onError={() => setFailed(true)} className="absolute inset-0 h-full w-full bg-[#0D0D12] object-contain" />
       )}
     </div>
   );

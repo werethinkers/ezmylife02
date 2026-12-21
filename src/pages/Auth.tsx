@@ -256,7 +256,7 @@ const Auth = () => {
 
 /** Three columns of app pictures drifting up and down, like a film reel of the store. Decorative. */
 function AuthWall() {
-  const pics = [...APP_PREVIEW_IDS].map((id) => `/app-previews/${id}.jpg`);
+  const pics = [...APP_PREVIEW_IDS].map((id) => `/app-previews/${id}.webp`);
   const cols = [0, 1, 2].map((c) => pics.filter((_, i) => i % 3 === c).slice(0, 7));
   return (
     <div aria-hidden className="relative hidden overflow-hidden lg:block">

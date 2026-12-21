@@ -81,8 +81,8 @@ export function HeroPicker({ catalog }: { catalog: CatalogTool[] }) {
             className="mt-3 w-full overflow-hidden rounded-2xl border-2 border-ink bg-background text-left transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             aria-label={`${design.name}: see the design`}
           >
-            <div className="flex aspect-[16/8] w-full items-end justify-center overflow-hidden border-b-2 border-ink bg-sand">
-              <img src={designPreviewUrl(task.toolId) ?? ""} alt="" className="h-full w-auto max-w-full object-cover object-top" />
+            <div className="aspect-video w-full overflow-hidden border-b-2 border-ink bg-[#0D0D12]">
+              <img src={designPreviewUrl(task.toolId) ?? ""} alt="" className="h-full w-full object-cover" />
             </div>
             <div className="p-3">
               <p className="truncate font-bold">{design.name}</p>
