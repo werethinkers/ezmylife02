@@ -1,6 +1,6 @@
 import { useEffect, useMemo } from "react";
 import { Link, useLocation, useSearchParams } from "react-router-dom";
-import { ArrowRight, FileCheck2, HardHat, ListChecks, MessageSquareText, Package, ScanEye } from "lucide-react";
+import { ArrowRight, FileCheck2, HardHat, ListChecks, MessageSquareText, Package, ScanEye, Search, X } from "lucide-react";
 import { PageSeo } from "@/components/seo/PageSeo";
 import { useToolsCatalog, type CatalogTool } from "@/hooks/useToolsCatalog";
 import { useAppCountLabel } from "@/lib/appCount";
@@ -14,10 +14,69 @@ import { ShowcaseCard } from "@/components/modern/ShowcaseCard";
 import { SitesContact } from "@/components/modern/SitesContact";
 import { CtaBand, EmptyState, PageHeader, SectionHead } from "@/components/modern/ui";
 import { BTN_OUTLINE, BTN_PRIMARY, CONTAINER, FOCUS_RING, pillClass, roundedLabel } from "@/components/modern/styles";
+import { AppShowcaseRow, type ShowcaseApp } from "@/components/AppShowcaseCard";
+import { ScrollRow } from "@/components/ui/scroll-row";
+
+const STUDIOS_SHOWCASE_APPS: ShowcaseApp[] = [
+  {
+    id: "ad-campaign-studio",
+    name: "Ad Campaign Studio",
+    description: "Plan a full paid-ad campaign for Meta or Google: audiences, 10 ad copies, creative briefs, budget split and a testing plan — plus ready-to-use ad images.",
+    imageSrc: "/app-previews/ad-campaign-studio.jpg",
+    category: "Marketing",
+    href: "/tool/ad-campaign-studio",
+    ctaLabel: "Try Studio",
+  },
+  {
+    id: "ai-headshot-studio",
+    name: "AI Headshot Studio",
+    description: "Turn a casual selfie into professional headshots — corporate, LinkedIn, creative, doctor or lawyer looks, all with natural lighting. No photographer needed.",
+    imageSrc: "/app-previews/ai-headshot-studio.jpg",
+    category: "AI Image",
+    href: "/tool/ai-headshot-studio",
+    ctaLabel: "Try Studio",
+  },
+  {
+    id: "brand-identity-studio",
+    name: "Brand Identity Studio",
+    description: "Get a full brand kit: name ideas, story, voice, colours, fonts, logo directions and taglines, with optional logo and mood images.",
+    imageSrc: "/app-previews/brand-identity-studio.jpg",
+    category: "Branding",
+    href: "/tool/brand-identity-studio",
+    ctaLabel: "Try Studio",
+  },
+  {
+    id: "catalogue-photo-studio",
+    name: "Catalogue Photo Studio",
+    description: "Turn one phone photo of a product into marketplace-ready shots: white background, angles, close-up, scale and infographic base.",
+    imageSrc: "/app-previews/catalogue-photo-studio.jpg",
+    category: "Commerce",
+    href: "/tool/catalogue-photo-studio",
+    ctaLabel: "Try Studio",
+  },
+  {
+    id: "food-menu-photo-studio",
+    name: "Food Menu Photo Studio",
+    description: "Turn quick kitchen photos into appetising menu shots for Zomato, Swiggy and your menu card: top-down, plated, thali and close-ups.",
+    imageSrc: "/app-previews/food-menu-photo-studio.jpg",
+    category: "Food & Dining",
+    href: "/tool/food-menu-photo-studio",
+    ctaLabel: "Try Studio",
+  },
+  {
+    id: "course-creator-studio",
+    name: "Course Creator Studio",
+    description: "Turn your expertise into an online course: outcomes, modules, lesson scripts, worksheets, quizzes, pricing and a launch plan.",
+    imageSrc: "/app-previews/course-creator-studio.jpg",
+    category: "Education",
+    href: "/tool/course-creator-studio",
+    ctaLabel: "Try Studio",
+  },
+];
 
 /** Studios per group before "See all" when every group is shown. */
 const PER_GROUP = 6;
-const GRID = "grid gap-5 sm:grid-cols-2 lg:grid-cols-3";
+const GRID = "grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3";
 
 const STEPS = [
   { Icon: MessageSquareText, h: "Answer a few questions", d: "Plain questions about your business or your job. Speak or type." },
@@ -27,9 +86,9 @@ const STEPS = [
 
 /** The Sites group: apps for roads, solar plants and construction. Not in the catalogue yet, so it is listed here. */
 const SITES = [
-  { name: "Site Watch", get: "Problems spotted, tasks sent and proof of work", to: "/studios/site-watch", Icon: ScanEye, gradient: "from-emerald-500 to-green-600" },
-  { name: "Site Attendance", get: "Who was on site, when, with proof", Icon: HardHat, gradient: "from-blue-500 to-indigo-600" },
-  { name: "Material Tracker", get: "Stock counts from photos", Icon: Package, gradient: "from-amber-500 to-orange-600" },
+  { name: "Site Watch", get: "Problems spotted, tasks sent and proof of work", to: "/studios/site-watch", Icon: ScanEye, gradient: "from-emerald-700 to-green-800" },
+  { name: "Site Attendance", get: "Who was on site, when, with proof", Icon: HardHat, gradient: "from-blue-600 to-indigo-700" },
+  { name: "Material Tracker", get: "Stock counts from photos", Icon: Package, gradient: "from-amber-600 to-orange-700" },
 ];
 
 function SiteMedia({ Icon, get, gradient }: { Icon: typeof ScanEye; get: string; gradient: string }) {
@@ -38,7 +97,7 @@ function SiteMedia({ Icon, get, gradient }: { Icon: typeof ScanEye; get: string;
       <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/20">
         <Icon className="h-5 w-5" aria-hidden />
       </span>
-      <p className="mt-3 max-w-[16rem] text-sm font-semibold leading-snug text-white/90">You get: {get.toLowerCase()}</p>
+      <p className="mt-3 max-w-[16rem] text-sm font-semibold leading-snug text-white">You get: {get.toLowerCase()}</p>
     </div>
   );
 }
@@ -54,7 +113,7 @@ function SitesSection() {
         line="Roads, solar plants and construction sites, watched and followed up."
         action={<span className="shrink-0 text-xs font-semibold text-zinc-500 dark:text-zinc-400">1 studio, 2 coming soon</span>}
       />
-      <div className={GRID}>
+      <ScrollRow size="card">
         {SITES.map((s) => (
           <ShowcaseCard
             key={s.name}
@@ -67,7 +126,7 @@ function SitesSection() {
             size="lg"
           />
         ))}
-      </div>
+      </ScrollRow>
       <SitesContact />
     </section>
   );
@@ -84,7 +143,7 @@ function GroupSection({ id, label, line, tools, capped, onSeeAll }: { id: string
         line={line}
         action={
           capped && tools.length > PER_GROUP ? (
-            <button type="button" onClick={onSeeAll} className={cn("inline-flex shrink-0 items-center gap-1 rounded text-xs font-semibold text-orange-700 underline-offset-4 hover:underline dark:text-orange-400", FOCUS_RING)}>
+            <button type="button" onClick={onSeeAll} className={cn("-my-1.5 inline-flex min-h-6 shrink-0 items-center gap-1 rounded py-1.5 text-xs font-semibold text-orange-700 underline-offset-4 hover:underline dark:text-orange-400", FOCUS_RING)}>
               See all {tools.length} <ArrowRight className="h-3.5 w-3.5" aria-hidden />
             </button>
           ) : (
@@ -92,11 +151,11 @@ function GroupSection({ id, label, line, tools, capped, onSeeAll }: { id: string
           )
         }
       />
-      <div className={GRID}>
+      <ScrollRow size="card">
         {list.map((t) => (
           <ToolCard key={t.id} tool={t} chip="" size="lg" />
         ))}
-      </div>
+      </ScrollRow>
     </section>
   );
 }
@@ -112,8 +171,31 @@ const Studios = () => {
     [byId],
   );
   const popular = useMemo(() => POPULAR_STUDIO_IDS.map((id) => byId.get(id)).filter((x): x is CatalogTool => !!x), [byId]);
-  const total = groups.reduce((n, g) => n + g.tools.length, 0);
+  // The live Sites studios count too, so the group pills always add up to the "All" pill.
+  const liveSites = SITES.filter((s) => s.to);
+  const total = groups.reduce((n, g) => n + g.tools.length, 0) + liveSites.length;
   const label = roundedLabel(total);
+
+  const q = params.get("q") ?? "";
+  const query = q.trim().toLowerCase();
+  const results = useMemo(
+    () =>
+      query
+        ? groups.flatMap((g) => g.tools).filter((t) => `${t.name} ${t.description} ${t.category} ${(t.tool_types ?? []).join(" ")}`.toLowerCase().includes(query))
+        : [],
+    [groups, query],
+  );
+  const siteResults = query ? SITES.filter((s) => `${s.name} ${s.get} sites`.toLowerCase().includes(query)) : [];
+  const setQuery = (v: string) =>
+    setParams(
+      (p) => {
+        const n = new URLSearchParams(p);
+        if (v) n.set("q", v);
+        else n.delete("q");
+        return n;
+      },
+      { replace: true },
+    );
 
   // ?tab=<group id> or ?tab=sites shows one group; no tab shows everything.
   const tabParam = params.get("tab");
@@ -153,6 +235,28 @@ const Studios = () => {
             eyebrow={total > 0 ? `${label} guided studios` : "Guided studios"}
             title="Studios"
             line="Big jobs, finished for you. A business plan, catalogue photos, a resume, a tax plan, a family book, and now your sites. Answer a few questions and a studio does the whole job, step by step."
+            aside={
+              <form className="relative" role="search" onSubmit={(e) => e.preventDefault()}>
+                <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400" aria-hidden />
+                <input
+                  value={q}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder="Search: business plan, resume…"
+                  aria-label="Search studios"
+                  className="w-full rounded-xl border border-zinc-200 bg-white py-2.5 pl-10 pr-10 text-base placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-orange-500 sm:text-sm dark:border-zinc-800 dark:bg-zinc-900"
+                />
+                {q && (
+                  <button
+                    type="button"
+                    onClick={() => setQuery("")}
+                    aria-label="Clear search"
+                    className={cn("absolute right-2 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-lg text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800", FOCUS_RING)}
+                  >
+                    <X className="h-4 w-4" aria-hidden />
+                  </button>
+                )}
+              </form>
+            }
           >
             <div className="mt-5 flex flex-wrap items-center gap-3">
               <a href="#all" className={BTN_PRIMARY}>
@@ -165,7 +269,7 @@ const Studios = () => {
             </div>
           </PageHeader>
 
-          <ol className="grid gap-3 md:grid-cols-3" aria-label="How a studio works">
+          <ScrollRow as="ol" size="step" label="How a studio works">
             {STEPS.map(({ Icon, h, d }, i) => (
               <li key={h} className="flex gap-3 rounded-2xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900">
                 <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-orange-100 text-orange-700 dark:bg-orange-950 dark:text-orange-300">
@@ -179,10 +283,10 @@ const Studios = () => {
                 </div>
               </li>
             ))}
-          </ol>
+          </ScrollRow>
 
           <div id="all" className="scroll-mt-24 space-y-12">
-            <div className="flex flex-wrap gap-2" role="group" aria-label="Studio groups">
+            <div className="ez-chips" role="group" aria-label="Studio groups">
               <button type="button" aria-pressed={!tab} onClick={() => pick(null)} className={pillClass(!tab)}>
                 All <span className="tabular-nums opacity-70">({total} live)</span>
               </button>
@@ -192,20 +296,69 @@ const Studios = () => {
                 </button>
               ))}
               <button type="button" aria-pressed={tab === "sites"} onClick={() => pick("sites")} className={pillClass(tab === "sites")}>
-                Sites <span className="opacity-70">(1 + 2 soon)</span>
+                Sites <span className="opacity-70">({liveSites.length} + {SITES.length - liveSites.length} soon)</span>
               </button>
             </div>
 
             {groups.length === 0 && <EmptyState message="Studios are being added. Check back soon." />}
 
+            {query ? (
+              <section aria-live="polite">
+                <SectionHead
+                  className="mb-5"
+                  title={
+                    <>
+                      Results for “{q.trim()}” <span className="text-base font-normal text-zinc-500 dark:text-zinc-400">({results.length + siteResults.length})</span>
+                    </>
+                  }
+                  action={
+                    <button type="button" onClick={() => setQuery("")} className={BTN_OUTLINE}>
+                      Clear search
+                    </button>
+                  }
+                />
+                {results.length + siteResults.length > 0 ? (
+                  <div className={GRID}>
+                    {results.map((t) => (
+                      <ToolCard key={t.id} tool={t} chip={STUDIO_TABS.find((x) => x.ids.includes(t.id))?.label ?? "Studio"} size="lg" />
+                    ))}
+                    {siteResults.map((s) => (
+                      <ShowcaseCard
+                        key={s.name}
+                        media={<SiteMedia Icon={s.Icon} get={s.get} gradient={s.gradient} />}
+                        title={s.name}
+                        chip={s.to ? "Live" : "Coming soon"}
+                        action={s.to ? "Open" : "Soon"}
+                        to={s.to}
+                        label={s.to ? `${s.name}: open the studio` : `${s.name}, coming soon`}
+                        size="lg"
+                      />
+                    ))}
+                  </div>
+                ) : (
+                  <EmptyState message="No studios match that search." action="Clear search" onAction={() => setQuery("")} />
+                )}
+              </section>
+            ) : (
+            <>
             {!tab && popular.length >= 3 && (
               <section aria-labelledby="popular-h">
                 <SectionHead id="popular-h" className="mb-5" eyebrow="The studios people open first" title="Start with a favourite" />
-                <div className={GRID}>
+                <ScrollRow size="card">
                   {popular.map((t) => (
                     <ToolCard key={t.id} tool={t} chip={STUDIO_TABS.find((x) => x.ids.includes(t.id))?.label ?? "Studio"} size="lg" />
                   ))}
-                </div>
+                </ScrollRow>
+              </section>
+            )}
+
+            {!tab && (
+              <section id="studios-showcase" className="py-2">
+                <AppShowcaseRow
+                  heading="See studios in action"
+                  subheading="Most-opened studios"
+                  apps={STUDIOS_SHOWCASE_APPS}
+                />
               </section>
             )}
 
@@ -215,6 +368,8 @@ const Studios = () => {
               ))}
 
             {(!tab || tab === "sites") && <SitesSection />}
+            </>
+            )}
           </div>
         </div>
 

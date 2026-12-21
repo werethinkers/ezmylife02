@@ -9,15 +9,27 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         guard let windowScene = scene as? UIWindowScene else { return }
 
         window = UIWindow(windowScene: windowScene)
-        window?.rootViewController = MainViewController()
+        if OnboardingViewController.shown {
+            window?.rootViewController = MainViewController()
+        } else {
+            window?.rootViewController = OnboardingViewController { [weak self] in
+                self?.window?.rootViewController = MainViewController()
+            }
+        }
         window?.makeKeyAndVisible()
 
         SceneDelegateProxy.shared.scene(scene, willConnectTo: session, options: connectionOptions)
-        for context in connectionOptions.urlContexts { EzyShareSheet.handle(context.url, in: window) }
+        for context in connectionOptions.urlContexts {
+            EzyShareSheet.handle(context.url, in: window)
+            EzyKeyboardPhotoPick.handle(context.url, in: window)
+        }
     }
 
     func scene(_ scene: UIScene, openURLContexts URLContexts: Set<UIOpenURLContext>) {
-        for context in URLContexts { EzyShareSheet.handle(context.url, in: window) }
+        for context in URLContexts {
+            EzyShareSheet.handle(context.url, in: window)
+            EzyKeyboardPhotoPick.handle(context.url, in: window)
+        }
         SceneDelegateProxy.shared.scene(scene, openURLContexts: URLContexts)
     }
 
@@ -52,6 +64,27 @@ enum EzyShareSheet {
             while let next = top?.presentedViewController { top = next }
             let sheet = UIActivityViewController(activityItems: [file], applicationActivities: nil)
             top?.present(sheet, animated: true)
+        }
+    }
+}
+
+/// ezyourlife://pick-photo?draft=<id>: sent by the keyboard (openGooglePhotosForInstantCard in
+/// KeyboardViewController.swift) when the person taps "From Google Photos" on a design. Brings the
+/// app to /keyboard/pick-photo, the one page that hosts the website's own Google Photos picker
+/// (src/components/GooglePhotosPicker.tsx) and hands the chosen photo back to the keyboard through
+/// EzyKeyboardPlugin.savePickedPhoto.
+enum EzyKeyboardPhotoPick {
+    static func handle(_ url: URL, in window: UIWindow?) {
+        guard url.scheme == "ezyourlife", url.host == "pick-photo" else { return }
+        var path = "/keyboard/pick-photo"
+        if let draft = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "draft" })?.value {
+            path += "?draft=\(draft)"
+        }
+        guard let dest = URL(string: "https://ezyourlife.com" + path) else { return }
+        if let main = window?.rootViewController as? MainViewController, main.isViewLoaded {
+            main.webView?.load(URLRequest(url: dest))
+        } else {
+            MainViewController.landingPath = path
         }
     }
 }

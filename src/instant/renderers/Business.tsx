@@ -9,6 +9,9 @@ import StayShowcase, { STAY_PRODUCTS } from "../showpieces/StayShowcase";
 import { Hero3D, PageBand, PageTiles, SITE_CSS, SiteNav, useSitePages, type Hero3DLook, type PageKey, type SitePage } from "../showpieces/SitePages";
 
 export default function Business({ product, theme, content: c, mode, slug }: RenderProps) {
+  // The page title is an h1 and the body a main landmark on the published page; inside a preview on another page
+  // (the /make sample, the editor) they step down so that page keeps a single h1 and main.
+  const H1 = mode === "preview" ? "h2" : "h1";
   useThemeFonts(theme);
   const o = product.opts;
   const [, tick] = useState(0);
@@ -99,10 +102,10 @@ export default function Business({ product, theme, content: c, mode, slug }: Ren
           <div className="ip-wrap biz-hero-in">
             <div className="biz-copy">
               {(c.area || c.city) && <p className="biz-eye">{[c.area, c.city].filter(Boolean).join(" · ")}</p>}
-              <h1 className="biz-h1" style={fitWords(name)}>
+              <H1 className="biz-h1" style={fitWords(name)}>
                 <span className="a">{o.heroVerb}</span>{" "}
                 <span className={"nm" + (prime ? " sig-h" : "")}>{words.map((w, i) => <span key={i} className={i % 2 ? "c" : "b"}>{w}{i < words.length - 1 ? " " : ""}</span>)}</span>
-              </h1>
+              </H1>
               {c.tagline && <p className="biz-tag">{c.tagline}</p>}
               <div className="biz-cta" ref={bar.ref}>
                 {c.offer && <a className="ip-btn ip-primary" {...toLead}>{c.offer}</a>}
@@ -429,13 +432,13 @@ const CSS = `
 /* hero */
 .biz-hero{position:relative;overflow:hidden;padding-block:clamp(36px,8cqi,96px) clamp(36px,7cqi,80px)}
 .biz-hero-in{position:relative;display:grid;gap:clamp(24px,5cqi,48px);align-items:center}
-.biz-copy{display:grid;gap:18px;container-type:inline-size;min-width:0;width:100%;justify-self:stretch}
-.biz-eye{display:inline-flex;align-items:center;gap:10px;font:700 .74rem/1.2 var(--fb);letter-spacing:.16em;text-transform:uppercase;color:var(--ac);margin:0}
+.biz-copy{display:grid;gap:18px;container-type:inline-size;min-width:0;width:100%;justify-self:stretch;position:relative;z-index:1}
+.biz-eye{display:inline-flex;align-items:center;gap:10px;font:700 .74rem/1.2 var(--fb);letter-spacing:.16em;text-transform:uppercase;color:var(--act,var(--ac));margin:0}
 .biz-eye::before{content:"";width:22px;height:2px;background:currentColor;flex:none}
 .biz-h1{font-family:var(--fd);font-weight:900;margin:0;line-height:.95;letter-spacing:-.015em;overflow-wrap:normal;word-break:normal;hyphens:none}
 .biz-h1 .a{display:block;font-size:clamp(1.15rem,5cqi,2rem);color:var(--mu);font-weight:700;letter-spacing:0;margin-bottom:.15em}
 .biz-h1 .nm{display:block;font-size:min(var(--hmax),calc(122cqi / var(--fit)),15cqi);text-wrap:balance}
-.biz-h1 .c{color:var(--ac)}
+.biz-h1 .c{color:var(--acl,var(--ac))}
 .biz-tag{font-size:clamp(1.02rem,3.8cqi,1.25rem);color:var(--mu);max-width:44ch;margin:0;line-height:1.5}
 .biz-cta{display:flex;flex-wrap:wrap;gap:10px;max-width:560px}
 .biz-cta .ip-btn{flex:1 1 12rem;border-radius:calc(var(--rad) * .8 + 4px)}
@@ -454,9 +457,9 @@ const CSS = `
 }
 
 /* bold: oversized type, outlined second word, a giant letter behind */
-.s-bold .biz-mark{position:absolute;right:-4%;top:-8%;font:900 clamp(16rem,60cqi,34rem)/1 var(--fd);color:transparent;-webkit-text-stroke:2px color-mix(in srgb,var(--ac) 40%,transparent);pointer-events:none;user-select:none}
+.s-bold .biz-mark{position:absolute;right:-4%;top:-8%;font:900 clamp(16rem,60cqi,34rem)/1 var(--fd);z-index:0;color:transparent;-webkit-text-stroke:2px color-mix(in srgb,var(--ac) 40%,transparent);pointer-events:none;user-select:none}
 .s-bold.dark .biz-h1 .c{color:transparent;-webkit-text-stroke:2px var(--tx)}
-.s-bold:not(.dark) .biz-h1 .c{color:var(--ac2);-webkit-text-stroke:2px var(--tx);paint-order:stroke fill}
+.s-bold:not(.dark) .biz-h1 .c{color:var(--acl2,var(--ac2));-webkit-text-stroke:2px var(--tx);paint-order:stroke fill}
 .s-bold .biz-media{transform:rotate(1.2deg);box-shadow:12px 12px 0 var(--ac)}
 
 /* photo: the cover fills the hero, text sits on a dark gradient */
@@ -468,7 +471,7 @@ const CSS = `
 .s-photo .biz-copy{max-width:760px}
 .s-photo .biz-h1 .a,.s-photo .biz-tag,.s-photo .biz-rate{color:rgba(255,255,255,.86)}
 .s-photo .biz-rate b{color:#fff}
-.s-photo .biz-h1 .c{color:var(--ac)}
+.s-photo .biz-h1 .c{color:var(--acl,var(--ac))}
 .s-photo .biz-eye{color:#fff}
 .s-photo .biz-cta .ip-ghost{color:#fff}
 @keyframes biz-zoom{from{transform:scale(1.08)}to{transform:scale(1)}}
@@ -584,7 +587,7 @@ const CSS = `
 .biz-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));margin:0;border-radius:var(--rad);overflow:hidden;background:var(--line);gap:1px;box-shadow:0 0 0 1px var(--line)}
 @container page (min-width:760px){.biz-stats{grid-template-columns:repeat(4,minmax(0,1fr))}}
 .biz-stats div{background:var(--sf);padding:clamp(18px,4cqi,30px) 18px;display:grid;gap:4px;align-content:start}
-.biz-stats dt{font:900 clamp(1.8rem,7cqi,2.8rem)/1 var(--fd);color:var(--ac);letter-spacing:-.02em}
+.biz-stats dt{font:900 clamp(1.8rem,7cqi,2.8rem)/1 var(--fd);color:var(--acl,var(--ac));letter-spacing:-.02em}
 .biz-stats dd{margin:0;color:var(--mu);font-size:.92rem;font-weight:600}
 .s-editorial .biz-stats div,.s-soft .biz-stats div{text-align:center}
 .s-editorial .biz-stats dt,.s-soft .biz-stats dt{font-weight:500}
@@ -629,16 +632,17 @@ const CSS = `
 .biz-foot .cr a{color:inherit}
 
 /* the action bar slides in once the hero buttons scroll away, so it never covers them */
-.biz-bar{left:0;right:0;bottom:0;z-index:40;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px;padding:10px 12px calc(10px + env(safe-area-inset-bottom,0px));background:color-mix(in srgb,var(--bg) 90%,transparent);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border-top:1px solid var(--line);transform:translateY(110%);transition:transform .35s cubic-bezier(.2,.8,.2,1);pointer-events:none}
+.biz-bar{left:0;right:0;bottom:0;z-index:40;display:flex;gap:8px;padding:10px 12px calc(10px + env(safe-area-inset-bottom,0px));background:color-mix(in srgb,var(--bg) 90%,transparent);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border-top:1px solid var(--line);transform:translateY(110%);transition:transform .35s cubic-bezier(.2,.8,.2,1);pointer-events:none}
 .biz-bar.on{transform:none;pointer-events:auto}
-.biz-bar .ip-btn{min-height:52px;padding:0 .4em;font-size:.9rem;border-radius:14px;white-space:nowrap;min-width:0;gap:.4em}
+/* Equal shares when there is room; never narrower than the label (one word keeps its width, two may wrap). */
+.biz-bar .ip-btn{flex:1 1 0;min-width:min-content;min-height:52px;padding:0 .4em;font-size:.9rem;line-height:1.1;text-align:center;border-radius:14px;gap:.4em}
 .biz-bar .ip-btn svg{flex:none;width:18px;height:18px}
 @media (min-width:760px){.biz-bar{left:50%;right:auto;bottom:16px;width:min(560px,calc(100% - 32px));border:1px solid var(--line);border-radius:20px;padding:8px;transform:translate(-50%,140%)}.biz-bar.on{transform:translateX(-50%)}}
 /* prime ("Signature"): the one layout we tune as our best. A grid-lit hero, numbers that count up,
    rows that stay on one line and swipe, moving chips, stacked reviews and details that fold shut. */
 .ipr-biz.s-prime{--rad:16px;--hmax:5.8rem}
 .s-prime .biz-grid{position:absolute;inset:0;background-image:linear-gradient(var(--line) 1px,transparent 1px),linear-gradient(90deg,var(--line) 1px,transparent 1px);background-size:34px 34px;opacity:.5;-webkit-mask:radial-gradient(ellipse at 50% 0%,#000 20%,transparent 72%);mask:radial-gradient(ellipse at 50% 0%,#000 20%,transparent 72%);pointer-events:none}
-.s-prime .biz-mark{position:absolute;right:-4%;top:-10%;font:900 clamp(15rem,58cqi,32rem)/1 var(--fd);color:var(--sf);pointer-events:none;user-select:none}
+.s-prime .biz-mark{position:absolute;right:-4%;top:-10%;z-index:0;font:900 clamp(15rem,58cqi,32rem)/1 var(--fd);color:var(--sf);opacity:.6;pointer-events:none;user-select:none}
 .s-prime .biz-h1 .nm>span{display:inline-block;animation:biz-rise .6s ease both}
 .s-prime .biz-h1 .nm>span:not(:last-child){margin-right:.22em}
 .s-prime .biz-h1 .nm>span:nth-child(2){animation-delay:.12s}

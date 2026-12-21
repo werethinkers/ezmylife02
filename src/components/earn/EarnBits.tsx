@@ -7,6 +7,7 @@ import { EARN_LINKS } from "@/components/brand/nav";
 import { INSTAGRAM_HANDLE, SUPPORT_EMAIL, instagramDm } from "@/data/social";
 import { cn } from "@/lib/utils";
 import { Shelf } from "@/components/store/Shelf";
+import { ScrollRow } from "@/components/ui/scroll-row";
 
 /** Section wrapper used on both earn pages. `tone` "card" gives a white band with ink rules. */
 export function EarnSection({ id, title, line, tone, children }: { id?: string; title: string; line?: string; tone?: "card"; children: ReactNode }) {
@@ -24,7 +25,7 @@ export function EarnSection({ id, title, line, tone, children }: { id?: string; 
 /** Numbered steps: one column on a phone, a row from tablets up. */
 export function EarnSteps({ steps, colour }: { steps: { h: string; d: string }[]; colour: string }) {
   return (
-    <ol className={cn("grid gap-4 sm:grid-cols-2", steps.length > 4 ? "lg:grid-cols-5" : "lg:grid-cols-4")}>
+    <ScrollRow as="ol" size="step">
       {steps.map((s, i) => (
         <li key={s.h} className={cn("block-card flex flex-col gap-2 p-5", colour)}>
           <span className="flex h-10 w-10 items-center justify-center rounded-full border-2 border-ink bg-sun font-display text-base font-extrabold" aria-hidden>
@@ -34,7 +35,7 @@ export function EarnSteps({ steps, colour }: { steps: { h: string; d: string }[]
           <p className="text-[15px] text-ink/85">{s.d}</p>
         </li>
       ))}
-    </ol>
+    </ScrollRow>
   );
 }
 
@@ -87,8 +88,8 @@ export function MessageUs({ title, line, word, subject, colour }: { title: strin
 /** The home page band: one card for creators, one for builders. */
 export function EarnBand() {
   const cards = [
-    { ...EARN_LINKS[0], tag: "For creators", h: "Share Ezyourlife. Earn on every sale.", d: "A free website and visiting card in your name, your own link, and a live dashboard of clicks, buyers and commission.", go: "Join free", bg: "bg-pink" },
-    { ...EARN_LINKS[1], tag: "For builders", h: "Built an app? List it with us.", d: "Say “Put my app on EzYourLife” in Claude. We review it, set the price, and you earn a share when people use it.", go: "List your app", bg: "bg-teal" },
+    { ...EARN_LINKS[0], tag: "For creators", h: "Share EZYOURLIFE. Earn on every sale.", d: "A free website and visiting card in your name, your own link, and a live dashboard of clicks, buyers and commission.", go: "Join free", bg: "bg-pink" },
+    { ...EARN_LINKS[1], tag: "For builders", h: "Built an app? List it with us.", d: "Say “Put my app on EZYOURLIFE” in Claude. We review it, set the price, and you earn a share when people use it.", go: "List your app", bg: "bg-teal" },
   ];
   return (
     <Shelf>

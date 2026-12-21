@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { onToolIconError } from "@/lib/toolIconFallback";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { CollapsibleCard } from "@/components/admin/CollapsibleCard";
@@ -163,7 +164,7 @@ const ToolRow = ({ tool, onChanged }: { tool: CatalogRow; onChanged: () => void 
       <TableCell>
         <div className="flex items-center gap-2">
           <div className="h-12 w-12 rounded-lg border bg-muted flex items-center justify-center overflow-hidden flex-shrink-0">
-            {iconUrl ? <img src={iconUrl} alt="" className={`w-full h-full ${iconFit === "contain" ? "object-contain p-1" : "object-cover"}`} /> : <ImageIcon className="h-5 w-5 text-muted-foreground" />}
+            {iconUrl ? <img src={iconUrl} alt="" onError={onToolIconError} className={`w-full h-full ${iconFit === "contain" ? "object-contain p-1" : "object-cover"}`} /> : <ImageIcon className="h-5 w-5 text-muted-foreground" />}
           </div>
           <div className="flex flex-col gap-1">
             <label className="cursor-pointer">

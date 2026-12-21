@@ -123,10 +123,10 @@ export const ExamScheduler = () => {
 
   const getTypeColor = (type: string) => {
     switch (type) {
-      case "final": return "bg-red-500/10 text-red-500 border-red-500/20";
-      case "midterm": return "bg-amber-500/10 text-amber-500 border-amber-500/20";
-      case "quiz": return "bg-blue-500/10 text-blue-500 border-blue-500/20";
-      default: return "bg-green-500/10 text-green-500 border-green-500/20";
+      case "final": return "bg-red-500/10 text-red-700 border-red-500/20";
+      case "midterm": return "bg-amber-500/10 text-yellow-800 border-amber-500/20";
+      case "quiz": return "bg-blue-500/10 text-blue-700 border-blue-500/20";
+      default: return "bg-green-500/10 text-green-700 border-green-500/20";
     }
   };
 
@@ -158,19 +158,19 @@ export const ExamScheduler = () => {
             </Card>
             <Card className="bg-amber-500/10 border-amber-500/20">
               <CardContent className="p-4 text-center">
-                <p className="text-2xl font-bold text-amber-500">{upcomingExams.length}</p>
+                <p className="text-2xl font-bold text-yellow-800">{upcomingExams.length}</p>
                 <p className="text-xs text-muted-foreground">Upcoming</p>
               </CardContent>
             </Card>
             <Card className="bg-blue-500/10 border-blue-500/20">
               <CardContent className="p-4 text-center">
-                <p className="text-2xl font-bold text-blue-500">{studySessions.length}</p>
+                <p className="text-2xl font-bold text-blue-700">{studySessions.length}</p>
                 <p className="text-xs text-muted-foreground">Study Sessions</p>
               </CardContent>
             </Card>
             <Card className="bg-green-500/10 border-green-500/20">
               <CardContent className="p-4 text-center">
-                <p className="text-2xl font-bold text-green-500">
+                <p className="text-2xl font-bold text-green-700">
                   {exams.filter(e => e.completed).length}
                 </p>
                 <p className="text-xs text-muted-foreground">Completed</p>
@@ -307,7 +307,7 @@ export const ExamScheduler = () => {
                             {exam.notes && (
                               <p className="text-sm text-muted-foreground">📝 {exam.notes}</p>
                             )}
-                            <div className={`text-sm font-medium ${daysUntil <= 3 ? "text-red-500" : daysUntil <= 7 ? "text-amber-500" : "text-green-500"}`}>
+                            <div className={`text-sm font-medium ${daysUntil <= 3 ? "text-red-700" : daysUntil <= 7 ? "text-yellow-800" : "text-green-700"}`}>
                               {daysUntil === 0 ? (
                                 <span className="flex items-center gap-1">
                                   <AlertCircle className="h-4 w-4" /> Today!

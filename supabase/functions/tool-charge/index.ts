@@ -1,4 +1,7 @@
 // Manages tool run lifecycle: start (quote + balance check) and complete (debit on success).
+// For work done in the browser only. A run started here is marked as the browser's to finish; every
+// other run belongs to the server (_shared/billing.ts) and cannot be finished from here, or anyone
+// could report their own paid run as failed while it was still working and keep the result free.
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.2";
 import { ensurePrice } from "../_shared/billing.ts";
@@ -40,6 +43,11 @@ serve(async (req) => {
       }
       const { data, error } = await supabase.rpc("start_tool_run", { _uid: uid, _tool_id: tool_id });
       if (error) throw new Error(error.message);
+      if (data?.ok && data.run_id) {
+        const { error: markError } = await supabase.from("tool_runs").update({ metadata: { settled_by: "client" } }).eq("id", data.run_id);
+        // Unmarked, it could never be completed: fail now, before the browser does the work.
+        if (markError) throw new Error(markError.message);
+      }
       return new Response(JSON.stringify(data), { headers: { ...corsHeaders, "Content-Type": "application/json" }, status: 200 });
     }
 
@@ -48,13 +56,20 @@ serve(async (req) => {
       const success = !!body.success;
       const errorText = body.error ? String(body.error).slice(0, 500) : null;
       if (!run_id) throw new Error("run_id required");
+      const { data: run, error: runError } = await supabase.from("tool_runs").select("tool_id, metadata").eq("id", run_id).eq("user_id", uid).maybeSingle();
+      if (runError) throw new Error(runError.message);
+      if (run && run.metadata?.settled_by !== "client") {
+        return new Response(JSON.stringify({ error: "not_allowed", message: "This run can't be finished from here." }), {
+          headers: { ...corsHeaders, "Content-Type": "application/json" }, status: 403,
+        });
+      }
+      // No such run of theirs: complete_tool_run answers "not_found".
       const { data, error } = await supabase.rpc("complete_tool_run", {
         _uid: uid, _run_id: run_id, _success: success, _error: errorText,
       });
       if (error) throw new Error(error.message);
       // Browser-only apps (editors, converters): the result stays on the device, so the update just confirms it.
       if (success && data?.ok && !data.noop) {
-        const { data: run } = await supabase.from("tool_runs").select("tool_id").eq("id", run_id).maybeSingle();
         if (run?.tool_id) {
           inBackground(notifyTaskDone({
             userId: uid, toolId: run.tool_id, runId: run_id,

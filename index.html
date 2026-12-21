@@ -3,13 +3,53 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <!-- Google tag (gtag.js) -->
-    <script async src="https://www.googletagmanager.com/gtag/js?id=G-C7ZBVNVDVX"></script>
+    <meta name="theme-color" content="#FAF7F0">
+    <!-- First paint: before any CSS or JS loads, paint the page's own background (black for the modern
+         pages, cream for the rest) so it never flashes white, then cream, then black. The list of black pages
+         comes from src/components/modern/modernPaths.ts (vite.config.ts writes it in). A page built with
+         data-boot already set (scripts/prerender-apps.mjs) keeps it. Also tints the browser bar to match
+         and preloads only the two fonts that look uses. -->
+    <script>
+      (function () {
+        var d = document.documentElement;
+        if (!d.getAttribute("data-boot")) {
+          var dark = [/*__MODERN_PATHS__*/];
+          var p = location.pathname;
+          d.setAttribute("data-boot", dark.some(function (r) { return r.test(p); }) ? "dark" : "light");
+        }
+        var isDark = d.getAttribute("data-boot") === "dark";
+        var t = document.querySelector('meta[name="theme-color"]');
+        if (t) t.setAttribute("content", isDark ? "#0A0A0C" : "#FAF7F0");
+        (isDark ? ["inter-latin-wght-normal", "space-grotesk-latin-wght-normal"] : ["hind-latin-400-normal", "unbounded-latin-700-normal"]).forEach(function (n) {
+          var l = document.createElement("link");
+          l.rel = "preload"; l.as = "font"; l.type = "font/woff2"; l.crossOrigin = "anonymous"; l.href = "/fonts/" + n + ".woff2";
+          document.head.appendChild(l);
+        });
+      })();
+    </script>
+    <style>
+      html[data-boot="dark"], html[data-boot="dark"] body { background: #0A0A0C; color: #F4F4F7; color-scheme: dark; }
+      html[data-boot="light"], html[data-boot="light"] body { background: #FAF7F0; color: #111111; }
+      html[data-boot="dark"] #root a { color: #C4B5FD; }
+      /* The build writes each page's text into #root as <main data-static> (scripts/prerender-*.mjs) for
+         search engines and browsers without JavaScript. Keep it hidden while the app loads, so it never
+         flashes as plain text before the app replaces it; show it after 4s in case the app never starts.
+         scripts/check-placeholder.mjs fails the build if a page's placeholder or this rule goes missing. */
+      #root > [data-static] { visibility: hidden; animation: ez-static-reveal 0s linear 4s forwards; }
+      @keyframes ez-static-reveal { to { visibility: visible; } }
+    </style>
+    <noscript><style>#root > [data-static] { visibility: visible; animation: none; }</style></noscript>
+    <!-- Google tag (gtag.js): queued now, the script itself loads after the page so it never competes with it. -->
     <script>
       window.dataLayer = window.dataLayer || [];
       function gtag(){dataLayer.push(arguments);}
       gtag('js', new Date());
       gtag('config', 'G-C7ZBVNVDVX');
+      window.addEventListener("load", function () {
+        var g = document.createElement("script");
+        g.async = true; g.src = "https://www.googletagmanager.com/gtag/js?id=G-C7ZBVNVDVX";
+        document.head.appendChild(g);
+      });
     </script>
     <title>EZYOURLIFE: AI apps, websites and cards for small business</title>
     <meta name="description" content="Business apps, websites and cards for small businesses in India. AI apps for bills, customers, staff and photos. Pay only for results, 100 free credits.">
@@ -19,7 +59,6 @@
     <meta name="robots" content="index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1" />
     <link rel="icon" type="image/png" href="/favicon.png">
     <!-- Brand fonts are self-hosted in /public/fonts (see src/fonts.css). -->
-    <meta name="theme-color" content="#FFF8EC">
     <!-- Home Screen app (iPhone "Add to Home Screen", Android "Install app"); see docs/ios-app.md -->
     <link rel="manifest" href="/manifest.webmanifest">
     <link rel="apple-touch-icon" href="/app-icons/icon-180.png">
@@ -28,9 +67,6 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <meta name="apple-mobile-web-app-title" content="EZYOURLIFE">
     <link rel="preconnect" href="https://cmwnjexfpcfpoeyemxhb.supabase.co" crossorigin>
-    <link rel="preload" href="/fonts/hind-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
-    <link rel="preload" href="/fonts/hind-devanagari-400-normal.woff2" as="font" type="font/woff2" crossorigin>
-    <link rel="preload" href="/fonts/unbounded-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
     <!-- Each page sets its own canonical address (src/lib/seo/head.ts); the build writes it into each page's HTML. -->
     <meta name="google-site-verification" content="TQHVedVyFhaWvvTZLY_QzvG3p8rKhXnWz0nLzpSFKog" />
 

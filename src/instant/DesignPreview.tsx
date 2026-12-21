@@ -25,7 +25,7 @@ export function DesignRail({ product, value, onChange, dark }: { product: Produc
         return (
           <button key={t.id} type="button" role="radio" aria-checked={on} onClick={() => onChange(t.id)} title={`${t.name} · ${styleLabel(t)}`}
             className={cn("flex shrink-0 items-center gap-2 rounded-full border-2 py-1 pl-1 pr-3 text-left text-sm font-semibold transition-colors",
-              on ? "border-ink bg-sun text-ink" : dark ? "border-white/25 bg-white/5 hover:border-white/70" : "border-ink/30 bg-card hover:border-ink")}>
+              on ? "border-ink bg-sun text-ink" : dark ? "border-white/25 bg-white/5 text-white hover:border-white/70" : "border-ink/30 bg-white text-ink hover:border-ink")}>
             <Swatch t={t} className="h-7 w-7" />
             <span className="leading-tight"><span className="block">{t.name}</span><span className={cn("block text-[11px] font-medium", on ? "text-ink/70" : "opacity-70")}>{i + 1}/{product.themes.length} · {styleLabel(t)}</span></span>
           </button>

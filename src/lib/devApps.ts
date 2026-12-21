@@ -581,6 +581,36 @@ export async function isAdmin(): Promise<boolean> {
   return data === true;
 }
 
+/** True when the user is admin OR has the tie_viewer role (read-only TiE access). */
+export async function hasTieAccess(): Promise<"admin" | "viewer" | false> {
+  const { data: u } = await supabase.auth.getUser();
+  if (!u.user) return false;
+  const { data: adm } = await supabase.rpc("has_role", { _user_id: u.user.id, _role: "admin" });
+  if (adm === true) return "admin";
+  const { data: tv } = await supabase.rpc("has_role", { _user_id: u.user.id, _role: "tie_viewer" });
+  if (tv === true) return "viewer";
+  return false;
+}
+
+/** Claim a TiE access code OR personal member token. Tries the member token first, falls back to shared code. */
+export async function claimTieAccessCode(code: string): Promise<{ ok: boolean; error?: string }> {
+  // Try as a personal member token first (TIE-XXXX format)
+  const upper = code.trim().toUpperCase();
+  if (/^TIE-[A-Z0-9]{4}$/.test(upper)) {
+    const { data, error } = await supabase.rpc("tie_claim_member_token", { _token: upper });
+    if (error) return { ok: false, error: error.message };
+    if (data === "granted" || data === "already_admin") return { ok: true };
+    if (data === "token_already_claimed") return { ok: false, error: "This ID has already been used by someone else" };
+    // If invalid_token, fall through to shared code check
+    if (data !== "invalid_token") return { ok: false, error: data as string };
+  }
+  // Try as a shared access code
+  const { data, error } = await supabase.rpc("tie_claim_access", { _code: code });
+  if (error) return { ok: false, error: error.message };
+  if (data === "granted" || data === "already_has_role") return { ok: true };
+  return { ok: false, error: data as string };
+}
+
 // ----- published apps -----
 
 export async function getHostedApp(toolId: string): Promise<{ tool_id: string; name: string; html: string; version_no: number; has_ai?: boolean } | null> {

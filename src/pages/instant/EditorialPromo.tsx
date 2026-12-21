@@ -9,6 +9,7 @@ import { fmtCredits } from "@/lib/creditRate";
 import type { Product } from "@/instant/types";
 import { cn } from "@/lib/utils";
 import { PhoneMockup } from "@/components/ui/phone-mockup";
+import { ScrollRow } from "@/components/ui/scroll-row";
 
 /** Products whose /make page uses the editorial layout below instead of the shared promo layout. */
 export const EDITORIAL_PROMOS = new Set<string>(["get-well-soon"]);
@@ -36,9 +37,9 @@ interface Props {
 const TICKS = ["Ready in about 5 minutes", "Opens on any phone, no app needed", "Free edits, same link"];
 // One tile per feature, in order. Colours are the site's block colours; ink text stays readable on every one.
 const TILES = [
-  { span: "md:col-span-7", bg: "bg-coral", icon: "text-7xl" },
-  { span: "md:col-span-5", bg: "bg-sun", icon: "text-7xl" },
-  { span: "md:col-span-5", bg: "bg-teal", icon: "text-7xl" },
+  { span: "md:col-span-7", bg: "bg-coral text-ink", icon: "text-7xl" },
+  { span: "md:col-span-5", bg: "bg-sun text-ink", icon: "text-7xl" },
+  { span: "md:col-span-5", bg: "bg-teal text-ink", icon: "text-7xl" },
   { span: "md:col-span-7", bg: "bg-card", icon: "text-7xl" },
 ];
 
@@ -57,7 +58,7 @@ function Sunflower({ className }: { className?: string }) {
   );
 }
 
-const field = "w-full rounded-xl border-2 border-ink bg-card px-4 text-base font-medium text-ink placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2";
+const field = "w-full rounded-xl border-2 border-ink bg-card px-4 text-base font-medium text-card-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2";
 
 export function EditorialPromo({ product, promo, priceText, hasPrice, hosting, create, related }: Props) {
   const [themeId, setThemeId] = useState(product.themes[0].id);
@@ -98,7 +99,7 @@ export function EditorialPromo({ product, promo, priceText, hasPrice, hosting, c
                 <Link to={create}>{cta} <ArrowRight className="h-5 w-5" /></Link>
               </Button>
               <p className="text-[15px] leading-tight text-muted-foreground">
-                <strong className="font-display text-xl text-ink">{priceText}</strong>{" "}
+                <strong className="font-display text-xl text-foreground">{priceText}</strong>{" "}
                 {hasPrice ? "paid once" : "no payment"}
                 <br />live for {hosting}
               </p>
@@ -107,7 +108,7 @@ export function EditorialPromo({ product, promo, priceText, hasPrice, hosting, c
 
             <ul className="mt-8 grid gap-2.5 text-[15px] font-medium">
               {TICKS.map((x) => (
-                <li key={x} className="flex items-center gap-2.5"><Check className="h-4 w-4 text-ink" strokeWidth={3} /> {x}</li>
+                <li key={x} className="flex items-center gap-2.5"><Check className="h-4 w-4 text-foreground" strokeWidth={3} /> {x}</li>
               ))}
             </ul>
           </div>
@@ -139,7 +140,7 @@ export function EditorialPromo({ product, promo, priceText, hasPrice, hosting, c
                       onClick={() => setThemeId(t.id)}
                       className={cn(
                         "flex min-h-11 items-center gap-2 rounded-xl border-2 border-ink px-3 text-sm font-semibold transition-colors",
-                        t.id === theme.id ? "bg-sun shadow-block-sm" : "bg-card hover:bg-sand",
+                        t.id === theme.id ? "bg-sun text-ink shadow-block-sm" : "bg-card hover:bg-muted",
                       )}
                     >
                       <span className="flex gap-0.5" aria-hidden="true">
@@ -164,7 +165,7 @@ export function EditorialPromo({ product, promo, priceText, hasPrice, hosting, c
       <section aria-labelledby="how-h" className="bg-ink text-cream">
         <div className="mx-auto max-w-7xl px-4 py-16 md:py-24">
           <h2 id="how-h" className="font-display text-3xl font-extrabold md:text-5xl">How it <span className="text-sun">works</span></h2>
-          <ol className="mt-10 grid gap-10 md:grid-cols-3 md:gap-8">
+          <ScrollRow as="ol" size="step" className="mt-10">
             {promo.steps.map(([t, d], i) => (
               <li key={t} className="border-t-2 border-cream pt-5">
                 <span className="font-display text-6xl font-extrabold leading-none text-sun md:text-7xl">{String(i + 1).padStart(2, "0")}</span>
@@ -172,7 +173,7 @@ export function EditorialPromo({ product, promo, priceText, hasPrice, hosting, c
                 <p className="mt-2 text-lg text-cream/85">{d}</p>
               </li>
             ))}
-          </ol>
+          </ScrollRow>
         </div>
       </section>
 
@@ -180,7 +181,7 @@ export function EditorialPromo({ product, promo, priceText, hasPrice, hosting, c
         {/* WHAT YOU GET */}
         <section aria-labelledby="feat-h" className="pt-16 md:pt-24">
           <h2 id="feat-h" className="font-display text-3xl font-extrabold md:text-5xl">What you <span className="marker">get</span></h2>
-          <div className="mt-10 grid gap-5 md:grid-cols-12">
+          <ScrollRow size="card" className="mt-10">
             {promo.features.map((f, i) => {
               const t = TILES[i % TILES.length];
               return (
@@ -193,12 +194,12 @@ export function EditorialPromo({ product, promo, priceText, hasPrice, hosting, c
                 </div>
               );
             })}
-          </div>
+          </ScrollRow>
         </section>
 
         {/* PRICE */}
         <section aria-labelledby="price-h" className="pt-16 md:pt-24">
-          <div className="grid items-center gap-8 rounded-3xl border-2 border-ink bg-sun p-6 shadow-block-lg md:grid-cols-[auto_1fr] md:gap-14 md:p-12">
+          <div className="grid items-center gap-8 rounded-3xl border-2 border-ink bg-sun p-6 text-ink shadow-block-lg md:grid-cols-[auto_1fr] md:gap-14 md:p-12">
             <div>
               <p className="font-display text-7xl font-extrabold leading-none md:text-9xl">{priceText}</p>
               <p className="mt-3 text-lg font-semibold">{hasPrice ? "paid once" : "no payment"} · live for {hosting}</p>
@@ -222,7 +223,7 @@ export function EditorialPromo({ product, promo, priceText, hasPrice, hosting, c
               <details key={q} className="group rounded-2xl border-2 border-ink bg-card shadow-block-sm">
                 <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-4 rounded-2xl p-5 text-lg font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink">
                   {q}
-                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full border-2 border-ink bg-sun text-xl leading-none transition-transform group-open:rotate-45" aria-hidden="true">+</span>
+                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full border-2 border-ink bg-sun text-xl leading-none text-ink transition-transform group-open:rotate-45" aria-hidden="true">+</span>
                 </summary>
                 <p className="px-5 pb-5 text-lg text-muted-foreground">{a}</p>
               </details>
@@ -234,7 +235,7 @@ export function EditorialPromo({ product, promo, priceText, hasPrice, hosting, c
         {related.length > 0 && (
           <section aria-labelledby="rel-h" className="pt-16 md:pt-24">
             <h2 id="rel-h" className="font-display text-3xl font-extrabold md:text-5xl">Other <span className="marker">designs</span></h2>
-            <div className="mt-10 grid grid-cols-2 gap-4 md:grid-cols-4">
+            <ScrollRow size="app" className="mt-10">
               {related.map(({ product: r, credits: rp }) => (
                 <Link key={r.id} to={`/make/${r.id}`} className="block-card block-lift p-4">
                   <span className="text-4xl" aria-hidden="true">{r.glyph}</span>
@@ -242,7 +243,7 @@ export function EditorialPromo({ product, promo, priceText, hasPrice, hosting, c
                   <p className="mt-1 text-sm text-muted-foreground">{rp ? `${fmtCredits(rp)} once` : "Free"}</p>
                 </Link>
               ))}
-            </div>
+            </ScrollRow>
           </section>
         )}
 

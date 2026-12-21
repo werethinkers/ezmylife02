@@ -4,6 +4,7 @@ import { Link, Navigate, useNavigate, useParams, useSearchParams } from "react-r
 import { ArrowLeft, ArrowRight, Check } from "lucide-react";
 import { PageSeo } from "@/components/seo/PageSeo";
 import { getProduct } from "@/instant/catalog";
+import { textSafe } from "@/instant/themes";
 import { BuilderInner } from "./Builder";
 import { GROUPS, groupOf } from "@/instant/catalog/groups";
 import { DesignRail, DeviceFrame, DeviceToggle, Swatch, styleLabel } from "@/instant/DesignPreview";
@@ -110,9 +111,9 @@ export default function ProductPromo({ productIdOverride, pathOverride }: { prod
             <ArrowLeft className="h-4 w-4" aria-hidden />
           </Link>
           <nav className="flex flex-wrap items-center gap-1.5 text-sm font-medium text-zinc-500 dark:text-zinc-400" aria-label="Breadcrumb">
-            <Link to={home} className={cn("underline underline-offset-4 hover:text-zinc-900 dark:hover:text-white", FOCUS_RING)}>{isSite ? "Websites" : "Cards & invites"}</Link>
+            <Link to={home} className={cn("-my-1.5 inline-flex min-h-6 items-center py-1.5 underline underline-offset-4 hover:text-zinc-900 dark:hover:text-white", FOCUS_RING)}>{isSite ? "Websites" : "Cards & invites"}</Link>
             <span aria-hidden="true">›</span>
-            <Link to={`${home}?cat=${product.category}${groupName ? `&type=${g}` : ""}`} className={cn("underline underline-offset-4 hover:text-zinc-900 dark:hover:text-white", FOCUS_RING)}>{groupName ?? product.category}</Link>
+            <Link to={`${home}?cat=${product.category}${groupName ? `&type=${g}` : ""}`} className={cn("-my-1.5 inline-flex min-h-6 items-center py-1.5 underline underline-offset-4 hover:text-zinc-900 dark:hover:text-white", FOCUS_RING)}>{groupName ?? product.category}</Link>
           </nav>
         </div>
         <ModernSteps flow={isSite ? "website" : "card"} step={1} className="max-w-3xl" />
@@ -127,7 +128,7 @@ export default function ProductPromo({ productIdOverride, pathOverride }: { prod
           <div className={device === "laptop" ? "grid gap-8 p-6 md:p-10" : "grid items-center gap-10 p-6 md:grid-cols-[1.1fr_1fr] md:p-10"}>
             <div className="min-w-0">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="inline-flex items-center whitespace-nowrap rounded-full border-[1.5px] border-foreground bg-primary px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-primary-foreground">
+                <span className="inline-flex items-center whitespace-nowrap rounded-full bg-ember px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-zinc-950">
                   {isSite ? "Website" : "Card & invite"}
                 </span>
                 <div className="flex items-center gap-2">
@@ -135,7 +136,7 @@ export default function ProductPromo({ productIdOverride, pathOverride }: { prod
                   <ShareButton path={seoPath} className="border-black/10 bg-white/15 text-current hover:bg-white/25" />
                 </div>
               </div>
-              <p className="mt-2 text-sm font-semibold uppercase tracking-widest" style={{ color: theme.c.ac }}>{promo.eyebrow}{product.seasonal ? ` · ${product.seasonal}` : ""}</p>
+              <p className="mt-2 text-sm font-semibold uppercase tracking-widest" style={{ color: textSafe(theme.c.ac, [theme.c.bg]) }}>{promo.eyebrow}{product.seasonal ? ` · ${product.seasonal}` : ""}</p>
               <h1 className="mt-3 text-4xl font-bold leading-[1.05] text-balance md:text-6xl" style={{ fontFamily: theme.f.d }}>
                 <span aria-hidden="true">{product.glyph} </span>{promo.headline}
               </h1>
@@ -297,7 +298,7 @@ export default function ProductPromo({ productIdOverride, pathOverride }: { prod
           app/studio sticky bar does. */}
       <div
         className={cn(
-          "z-40 flex items-center gap-3 border-zinc-200 bg-[#F7F6F2]/95 backdrop-blur-[14px] dark:border-zinc-800 dark:bg-[#0F1115]/95 md:hidden",
+          "z-40 flex items-center gap-3 border-zinc-200 bg-[#FAF7F0]/95 backdrop-blur-[14px] dark:border-zinc-800 dark:bg-[#17130F]/95 md:hidden",
           pathOverride
             ? "sticky bottom-[76px] mx-4 mb-4 rounded-2xl border p-2.5 pl-4 shadow-soft"
             : "fixed inset-x-0 bottom-0 border-t px-4 pb-[calc(12px+env(safe-area-inset-bottom,0px))] pt-3",

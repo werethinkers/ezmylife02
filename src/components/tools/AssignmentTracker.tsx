@@ -82,9 +82,9 @@ export const AssignmentTracker = () => {
 
   const getPriorityColor = (priority: string) => {
     switch (priority) {
-      case "high": return "bg-red-500/10 text-red-500 border-red-500/20";
-      case "medium": return "bg-amber-500/10 text-amber-500 border-amber-500/20";
-      case "low": return "bg-green-500/10 text-green-500 border-green-500/20";
+      case "high": return "bg-red-500/10 text-red-700 border-red-500/20";
+      case "medium": return "bg-amber-500/10 text-yellow-800 border-amber-500/20";
+      case "low": return "bg-green-500/10 text-green-700 border-green-500/20";
       default: return "";
     }
   };
@@ -128,19 +128,19 @@ export const AssignmentTracker = () => {
             </Card>
             <Card className="bg-green-500/10 border-green-500/20">
               <CardContent className="p-4 text-center">
-                <p className="text-2xl font-bold text-green-500">{stats.completed}</p>
+                <p className="text-2xl font-bold text-green-700">{stats.completed}</p>
                 <p className="text-xs text-muted-foreground">Completed</p>
               </CardContent>
             </Card>
             <Card className="bg-amber-500/10 border-amber-500/20">
               <CardContent className="p-4 text-center">
-                <p className="text-2xl font-bold text-amber-500">{stats.pending}</p>
+                <p className="text-2xl font-bold text-yellow-800">{stats.pending}</p>
                 <p className="text-xs text-muted-foreground">Pending</p>
               </CardContent>
             </Card>
             <Card className="bg-red-500/10 border-red-500/20">
               <CardContent className="p-4 text-center">
-                <p className="text-2xl font-bold text-red-500">{stats.overdue}</p>
+                <p className="text-2xl font-bold text-red-700">{stats.overdue}</p>
                 <p className="text-xs text-muted-foreground">Overdue</p>
               </CardContent>
             </Card>
@@ -257,7 +257,7 @@ export const AssignmentTracker = () => {
                           <div className="flex items-center gap-3 text-sm text-muted-foreground">
                             <span>{assignment.subject}</span>
                             <span>•</span>
-                            <span className={daysUntil < 0 && assignment.status !== "completed" ? "text-red-500" : ""}>
+                            <span className={daysUntil < 0 && assignment.status !== "completed" ? "text-red-700" : ""}>
                               {daysUntil === 0 ? "Due today" : 
                                daysUntil < 0 ? `${Math.abs(daysUntil)} days overdue` : 
                                `${daysUntil} days left`}

@@ -16,28 +16,30 @@ const DOCK_PATHS = [
 
 const TABS = ["home", "apps", "websites", "cards"] as const;
 
-/** The same tab bar on the modern pages (src/components/modern/): glass bar, zinc text, orange for the current tab. */
+/** The tab bar on the modern pages: a floating frosted bar, the current tab lit in ember. */
 function ModernDock({ current, signedIn, total, dark }: { current: ReturnType<typeof sectionOf>; signedIn: boolean; total: number; dark: boolean }) {
   const cell =
-    "relative flex min-h-[60px] flex-1 flex-col items-center justify-center gap-1 px-1 py-1.5 text-[11px] font-semibold leading-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-orange-500";
-  const tone = (on: boolean) => (on ? "text-orange-700 dark:text-orange-400" : "text-zinc-600 dark:text-zinc-400");
-  const icon = (on: boolean) => cn("flex h-7 w-7 items-center justify-center rounded-lg", on && "bg-orange-100 dark:bg-orange-950");
+    "relative flex min-h-[56px] flex-1 flex-col items-center justify-center gap-1 rounded-2xl px-1 py-1.5 text-[10.5px] font-medium leading-none transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-orange-500";
+  const tone = (on: boolean) => (on ? "text-zinc-950 dark:text-white" : "text-zinc-500 dark:text-zinc-400");
+  const icon = (on: boolean) => cn("flex h-6 w-6 items-center justify-center", on && "text-orange-600 dark:text-orange-400");
+  const dot = <span aria-hidden className="absolute top-1 h-1 w-1 rounded-full bg-orange-500" />;
   return (
-    <div className={dark ? "dark" : undefined}>
+    <div className={dark ? "ez-modern dark !min-h-0 !bg-transparent" : "ez-modern !min-h-0 !bg-transparent"}>
       {/* Spacer so page content never hides behind the bar. */}
-      <div className="h-[68px] md:hidden" aria-hidden />
+      <div className="h-[84px] md:hidden" aria-hidden />
       <nav
         aria-label="Quick navigation"
-        className="fixed inset-x-0 bottom-0 z-50 flex border-t border-zinc-200/80 bg-[#F7F6F2]/90 backdrop-blur-[14px] md:hidden dark:border-zinc-800/80 dark:bg-[#0F1115]/90"
-        style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
+        className="fixed inset-x-3 z-50 flex gap-0.5 rounded-[22px] border border-zinc-200/80 bg-white/80 p-1 shadow-[0_10px_40px_-10px_rgb(0_0_0/0.35)] backdrop-blur-xl backdrop-saturate-150 md:hidden dark:border-white/10 dark:bg-zinc-900/75"
+        style={{ bottom: "calc(env(safe-area-inset-bottom) + 10px)" }}
       >
         {TABS.map((id) => {
           const s = NAV_SECTIONS.find((x) => x.id === id)!;
           const on = current === id;
           return (
             <NavLink key={id} to={s.to} end={id === "home"} aria-current={on ? "page" : undefined} className={cn(cell, tone(on))}>
+              {on && dot}
               <span className={icon(on)}>
-                <s.Icon className="h-4 w-4" aria-hidden />
+                <s.Icon className="h-[18px] w-[18px]" aria-hidden />
               </span>
               {s.short}
             </NavLink>
@@ -47,19 +49,20 @@ function ModernDock({ current, signedIn, total, dark }: { current: ReturnType<ty
           <NavLink to="/profile" className={({ isActive }) => cn(cell, tone(isActive))}>
             {({ isActive }) => (
               <>
+                {isActive && dot}
                 <span className={icon(isActive)}>
-                  <User className="h-4 w-4" aria-hidden />
+                  <User className="h-[18px] w-[18px]" aria-hidden />
                 </span>
                 <span className="tabular-nums">{total > 999 ? "999+" : total} credits</span>
               </>
             )}
           </NavLink>
         ) : (
-          <NavLink to="/auth?mode=signup" className={cn(cell, "text-zinc-900 dark:text-white")}>
-            <span className="flex h-7 w-7 items-center justify-center rounded-lg border-[1.5px] border-foreground bg-primary text-primary-foreground">
-              <Gift className="h-4 w-4" aria-hidden />
+          <NavLink to="/auth?mode=signup" className={cn(cell, "bg-zinc-950 text-white dark:bg-white dark:text-zinc-950")}>
+            <span className="flex h-6 w-6 items-center justify-center">
+              <Gift className="h-[18px] w-[18px]" aria-hidden />
             </span>
-            Sign up free
+            Start free
           </NavLink>
         )}
       </nav>

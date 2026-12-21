@@ -12,6 +12,10 @@ type Item = { category?: string; name: string; price?: string; desc?: string; di
 const num = (p?: string) => { const n = Number(String(p ?? "").replace(/[^\d.]/g, "")); return Number.isFinite(n) && /^\s*[₹]?\s*[\d,]+(\.\d+)?\s*$/.test(String(p ?? "")) ? n : null; };
 
 export default function Menu({ product, theme, content: c, mode }: RenderProps) {
+  // The page title is an h1 and the body a main landmark on the published page; inside a preview on another page
+  // (the /make sample, the editor) they step down so that page keeps a single h1 and main.
+  const H1 = mode === "preview" ? "h2" : "h1";
+  const Main = mode === "preview" ? "div" : "main";
   useThemeFonts(theme);
   const o = product.opts;
   const items: Item[] = (Array.isArray(c.items) ? c.items : []).filter((i: Item) => i?.name);
@@ -67,7 +71,7 @@ export default function Menu({ product, theme, content: c, mode }: RenderProps) 
           <div className="mn-copy">
             {resolveImg(c.logo) && <Img src={c.logo} alt="" className="mn-logo" eager sizes="80px" />}
             <p className="mn-eye">{o.noun}</p>
-            <h1 className={"mn-h" + (prime ? " sig-h" : "")} style={fitWords(String(c.name ?? ""))}>{c.name}</h1>
+            <H1 className={"mn-h" + (prime ? " sig-h" : "")} style={fitWords(String(c.name ?? ""))}>{c.name}</H1>
             {c.tagline && <p className="mn-tag">{c.tagline}</p>}
             <p className="mn-meta">{st && <span className={"st" + (st.open ? " open" : "")}><i />{st.label}</span>}{c.area && <span>{c.area}</span>}</p>
             <div className="mn-acts">
@@ -118,7 +122,7 @@ export default function Menu({ product, theme, content: c, mode }: RenderProps) 
         </div>
       </nav>
 
-      <main className="ip-wrap mn-list">
+      <Main className="ip-wrap mn-list">
         {cats.filter((k) => !cat || k === cat).map((k) => {
           const group = shown.filter(({ it }) => (it.category || "Menu") === k);
           if (!group.length) return null;
@@ -151,7 +155,7 @@ export default function Menu({ product, theme, content: c, mode }: RenderProps) 
             </section>
           );
         })}
-      </main>
+      </Main>
       </>}
 
       {multi && page === "contact" && (
@@ -165,10 +169,10 @@ export default function Menu({ product, theme, content: c, mode }: RenderProps) 
         </section>
       )}
 
-      <main className="ip-wrap mn-list mn-end">
+      <Main className="ip-wrap mn-list mn-end">
         {(isStock(cover) || items.some((it) => isStock(it.photo))) && <p className="mn-cr">Some photos from <a href="https://unsplash.com/?utm_source=ezyourlife&utm_medium=referral" target="_blank" rel="noopener noreferrer">Unsplash</a></p>}
         <MadeWith product={product} />
-      </main>
+      </Main>
       </div>
 
       {o.cart && count > 0 && (
@@ -204,7 +208,7 @@ const CSS = `
 .mn-head-in{position:relative;display:grid;gap:clamp(22px,5cqi,44px);align-items:center}
 .mn-copy{display:grid;justify-items:center;text-align:center;gap:10px;container-type:inline-size;width:100%;min-width:0}
 .mn-logo{width:76px;height:76px;border-radius:20px;object-fit:contain;background:#fff;padding:4px;box-shadow:0 10px 24px -12px rgba(0,0,0,.5)}
-.mn-eye{font:700 .74rem/1 var(--fb);letter-spacing:.2em;text-transform:uppercase;color:var(--ac);margin:0}
+.mn-eye{font:700 .74rem/1 var(--fb);letter-spacing:.2em;text-transform:uppercase;color:var(--act,var(--ac));margin:0}
 .mn-h{font:900 min(var(--hmax),calc(118cqi / var(--fit)),14cqi)/.98 var(--fd);margin:0;text-wrap:balance;color:var(--tx);overflow-wrap:normal}
 .mn-tag{margin:0;color:var(--mu);font-size:1.05rem;max-width:36ch}
 .mn-meta{display:flex;flex-wrap:wrap;justify-content:center;gap:6px 16px;margin:2px 0 0;font-size:.88rem;color:var(--mu)}

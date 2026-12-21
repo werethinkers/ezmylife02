@@ -66,13 +66,13 @@ export const GradeCalculator = () => {
 
   const getGradeColor = (grade: string): string => {
     switch (grade) {
-      case "A+": return "text-green-600 bg-green-100 dark:bg-green-900/30";
-      case "A": return "text-green-500 bg-green-50 dark:bg-green-900/20";
-      case "B+": return "text-blue-600 bg-blue-100 dark:bg-blue-900/30";
-      case "B": return "text-blue-500 bg-blue-50 dark:bg-blue-900/20";
-      case "C": return "text-yellow-600 bg-yellow-100 dark:bg-yellow-900/30";
-      case "D": return "text-orange-600 bg-orange-100 dark:bg-orange-900/30";
-      default: return "text-red-600 bg-red-100 dark:bg-red-900/30";
+      case "A+": return "text-green-700 bg-green-100 dark:bg-green-900/30";
+      case "A": return "text-green-700 bg-green-50 dark:bg-green-900/20";
+      case "B+": return "text-blue-700 bg-blue-100 dark:bg-blue-900/30";
+      case "B": return "text-blue-700 bg-blue-50 dark:bg-blue-900/20";
+      case "C": return "text-yellow-800 bg-yellow-100 dark:bg-yellow-900/30";
+      case "D": return "text-orange-900 bg-orange-100 dark:bg-orange-900/30";
+      default: return "text-red-700 bg-red-100 dark:bg-red-900/30";
     }
   };
 
@@ -145,7 +145,7 @@ export const GradeCalculator = () => {
             <CardContent className="pt-6">
               <div className="text-center">
                 <TrendingUp className="h-8 w-8 mx-auto text-primary mb-2" />
-                <div className="text-3xl font-bold text-primary">
+                <div className="text-3xl font-bold text-foreground">
                   {overallPercentage.toFixed(1)}%
                 </div>
                 <p className="text-sm text-muted-foreground">Overall Percentage</p>
@@ -160,7 +160,7 @@ export const GradeCalculator = () => {
                 <div className="text-3xl font-bold">
                   {overallGrade}
                 </div>
-                <p className="text-sm opacity-70">Overall Grade</p>
+                <p className="text-sm text-foreground">Overall Grade</p>
               </div>
             </CardContent>
           </Card>
@@ -170,7 +170,7 @@ export const GradeCalculator = () => {
               <CardContent className="pt-6">
                 <div className="text-center">
                   <Calculator className="h-8 w-8 mx-auto text-violet-500 mb-2" />
-                  <div className="text-3xl font-bold text-violet-500">
+                  <div className="text-3xl font-bold text-violet-700">
                     {cgpa.toFixed(2)}
                   </div>
                   <p className="text-sm text-muted-foreground">CGPA (10 Scale)</p>

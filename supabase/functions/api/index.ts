@@ -38,6 +38,20 @@ const SERVICE_ROLE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
 const SITE = "https://ezyourlife.com";
 const PROMPTMASTER_ID = "promptmaster-ai";
 const PROMPTMASTER_CREDITS = 2;
+// The same special-purpose tools must be discoverable, plannable and runnable.
+// Keep the public "prompt" mode and improve endpoint intact for existing clients.
+const promptField: ApiField = { key: "prompt", label: "Your words", type: "textarea", required: true };
+function canPlan(id: string) {
+  return id === PROMPTMASTER_ID || Object.prototype.hasOwnProperty.call(APPS, id);
+}
+function commandFields(id: string): ApiField[] {
+  if (id === PROMPTMASTER_ID) return [promptField];
+  const spec = APPS[id];
+  if (spec?.kind === "vision" && !spec.fields?.length) {
+    return [{ key: "images", label: "Photos to read", type: "images", required: true }];
+  }
+  return spec?.fields ?? [];
+}
 const KEY_PREFIX = "ezy_live_";
 const PACKS: Record<string, { inr: number; credits: number }> = {
   p10: { inr: 10, credits: 15 },
@@ -159,7 +173,7 @@ function summary(row: CatalogRow, c: Awaited<ReturnType<typeof catalog>>) {
     types: row.tool_types ?? [],
     icon_url: row.icon_url,
     credits: priceFor(row.id, spec, c.prices),
-    runnable: !!spec || row.id === PROMPTMASTER_ID,
+    runnable: canPlan(row.id),
     mode: spec?.mode ?? (row.id === PROMPTMASTER_ID ? "prompt" : "web"),
     url: `${SITE}${row.dedicated_route ?? `/tool/${row.id}`}`,
   };
@@ -190,7 +204,7 @@ async function listApps(url: URL) {
   const limit = Math.min(200, Math.max(1, Number(url.searchParams.get("limit") ?? 50) || 50));
   const offset = Math.max(0, Number(url.searchParams.get("offset") ?? 0) || 0);
   let rows = c.rows.filter((r) => !category || r.category === category);
-  if (runnableOnly) rows = rows.filter((r) => APPS[r.id] || r.id === PROMPTMASTER_ID);
+  if (runnableOnly) rows = rows.filter((r) => canPlan(r.id));
   const ranked = rows.map((r) => ({ r, s: score(r, words) })).filter((x) => x.s > 0);
   if (words.length) ranked.sort((a, b) => b.s - a.s);
   return json({
@@ -208,7 +222,7 @@ async function getApp(id: string) {
   const spec = APPS[id];
   const base = summary(row, c);
   if (id === PROMPTMASTER_ID) {
-    return json({ ok: true, app: { ...base, actions: ["improve", "brainstorm"], fields: [{ key: "prompt", label: "Your words", type: "textarea", required: true }] } });
+    return json({ ok: true, app: { ...base, actions: ["improve", "brainstorm"], fields: commandFields(id) } });
   }
   return json({
     ok: true,
@@ -216,7 +230,7 @@ async function getApp(id: string) {
       ...base,
       intro: spec?.intro ?? row.description ?? "",
       cta: spec?.cta,
-      fields: spec?.fields ?? [],
+      fields: commandFields(id),
       sample: spec?.sample,
       prompt_label: spec?.promptLabel,
       styles: spec?.styles,
@@ -348,7 +362,8 @@ async function runApp(who: Who, id: string, body: Record<string, unknown>) {
   if (id === "content-workflow") return runWorkflow(who, body);
   if (NATIVE_APPS[id]) return runNative(who, id, body);
   const spec = API_CATALOG[id];
-  if (id === PROMPTMASTER_ID) return improve(who, body);
+  const inputs = (typeof body.inputs === "object" && body.inputs ? body.inputs : {}) as Record<string, unknown>;
+  if (id === PROMPTMASTER_ID) return improve(who, { ...body, prompt: body.prompt ?? inputs.prompt });
   if (!spec) {
     const c = await catalog();
     const row = c.rows.find((r) => r.id === id);
@@ -367,6 +382,22 @@ async function runApp(who: Who, id: string, body: Record<string, unknown>) {
     previous: str(body.previous, 24_000),
     instruction: str(body.instruction, 1000),
   };
+  // Form-based keyboards send one prompt or newline-separated image data URLs.
+  // Respect native payloads from API clients that already speak the engine protocol.
+  if (spec.kind === "chat" && !payload.messages && payload.prompt) {
+    payload.messages = [{ role: "user", content: payload.prompt }];
+  }
+  if (spec.kind === "vision" && !payload.images && typeof inputs.images === "string") {
+    const images = inputs.images.split(/\r?\n/).filter(Boolean);
+    if (!images.length || images.length > 6 || images.some((v) => !v.startsWith("data:image/") || v.length >= 9_000_000)) {
+      return fail(400, "invalid_images", "Choose one to six smaller photos.");
+    }
+    payload.images = images;
+    payload.inputs = undefined; // never put base64 in the text prompt
+  }
+  if (spec.runner === "ai-app" && spec.mode === "form" && !spec.fields?.length && !payload.inputs && payload.prompt) {
+    payload.inputs = { text: payload.prompt };
+  }
   if (spec.runner === "tracker") return addTrackerEntry(who, id, spec, body);
   if (spec.mode === "coach") return coachTurn(who, id, spec, body, payload);
   if (spec.runner === "flagship-app") {
@@ -444,6 +475,11 @@ async function runNative(who: Who, id: string, body: Record<string, unknown>) {
     if (typeof v === "string" && v.trim()) inputs[f.key] = v.slice(0, f.type === "image" ? 14_000_000 : 30_000);
     else if (typeof v === "number") inputs[f.key] = String(v);
     else if (f.default) inputs[f.key] = f.default;
+  }
+  // A line-item field ("Items", see /v1/command) is never one of app.fields itself — it's a dynamic group of
+  // "item:<id>:<key>" boxes, one group per item, so an app can take any number of them.
+  for (const [key, v] of Object.entries(raw)) {
+    if (key.startsWith("item:") && typeof v === "string" && v.trim()) inputs[key] = v.slice(0, 200);
   }
   if (typeof body.prompt === "string" && !inputs[app.fields[0].key]) inputs[app.fields[0].key] = body.prompt.slice(0, 30_000);
   const missing = app.fields.filter((f) => f.required && !inputs[f.key]).map((f) => f.label);
@@ -532,11 +568,16 @@ async function publishCard(who: Who, body: Record<string, unknown>): Promise<Res
 
   const variantId = str(body.variant_id, 100)?.trim() ?? productId;
 
+  // A photo comes in as a "data:image/…;base64,…" string, much longer than any text field. The
+  // whole saved page is capped at 400,000 bytes (ip_pages' pg_column_size check), so give an image
+  // key enough room for a well-shrunk photo while leaving the rest of that budget to the other fields.
+  const IMAGE_KEYS = new Set(["photo", "cover", "logo"]);
   const rawContent = typeof body.content === "object" && body.content ? body.content as Record<string, unknown> : {};
   const content: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(rawContent)) {
     const key = String(k).slice(0, 60);
-    if (typeof v === "string") content[key] = v.slice(0, 10_000);
+    const isImage = IMAGE_KEYS.has(key);
+    if (typeof v === "string") content[key] = isImage && v.startsWith("data:image/") ? v.slice(0, 350_000) : v.slice(0, 10_000);
     else if (typeof v === "number" || typeof v === "boolean") content[key] = v;
     else if (Array.isArray(v)) content[key] = (v as unknown[]).slice(0, 50).map((item) => (typeof item === "string" ? item.slice(0, 2000) : item));
   }
@@ -714,7 +755,7 @@ async function planCommand(who: Who, body: Record<string, unknown>) {
   const [c, profile] = await Promise.all([catalog(), loadProfile(who.userId).catch(() => ({} as Record<string, string>))]);
   const words = text.toLowerCase().split(/[^a-z0-9ऀ-ॿ]+/).filter((w) => w.length > 1);
   const wanted = str(body.app_id, 120);
-  let rows = c.rows.filter((r) => APPS[r.id]);
+  let rows = c.rows.filter((r) => canPlan(r.id));
   if (wanted) rows = rows.filter((r) => r.id === wanted);
   let ranked = rows.map((r) => ({ r, s: score(r, words) })).filter((x) => wanted || x.s > 0).sort((a, b) => b.s - a.s).slice(0, 8);
   // A problem said in plain words ("GST notice aaya hai, kya karu", "naukri ke liye kuch chahiye") rarely contains an
@@ -744,18 +785,22 @@ async function planCommand(who: Who, body: Record<string, unknown>) {
   }
   if (!ranked.length) return json({ ok: true, app: null, message: "No app matched. Try other words." });
 
+  // The app name is a routing hint on a bare tap, never the answer to its first question.
+  const bareTap = !!wanted && [ranked[0].r.name, wanted].some((v) => v.trim().toLowerCase() === text.toLowerCase());
   const candidates = ranked.map(({ r }) => {
     const spec = APPS[r.id];
     return {
       id: r.id,
       name: r.name,
-      about: (spec.intro || r.description || "").slice(0, 160),
-      fields: (spec.fields ?? []).map((f) => ({ key: f.key, label: f.label, type: f.type, required: !!f.required, options: f.options })),
-      prompt: spec.fields?.length ? undefined : (spec.promptLabel ?? "prompt"),
+      about: (spec?.intro || r.description || "").slice(0, 160),
+      fields: commandFields(r.id).map((f) => ({ key: f.key, label: f.label, type: f.type, required: !!f.required, options: f.options })),
+      prompt: commandFields(r.id).length ? undefined : (spec?.promptLabel ?? "prompt"),
     };
   });
-  let pick: { app_id?: string | null; alternatives?: unknown; inputs?: Record<string, unknown>; prompt?: string } = {};
-  try {
+  let pick: { app_id?: string | null; alternatives?: unknown; inputs?: Record<string, unknown>; prompt?: string; items?: unknown } = {};
+  if (bareTap || wanted === PROMPTMASTER_ID) {
+    pick = { app_id: wanted, inputs: bareTap ? {} : { prompt: text } };
+  } else try {
     const out = await chat([
       {
         role: "system",
@@ -763,23 +808,28 @@ async function planCommand(who: Who, body: Record<string, unknown>) {
           "You turn one spoken or typed request into an app run. Pick the single best app from the list, or null if none fits. " +
           "Fill its fields only with facts in the request (keep the person's language; numbers as digits; select fields must use one of the options; " +
           "a 'rows' field is one plain-text line per item, like '2 x Steel chair @ 1500, GST 18%'). " +
+          "A field of type 'items' is a list of line items (an invoice, a bill, an order): leave that field's key out of 'inputs' and instead return " +
+          "every item the request mentions as 'items': an array of {name, hsn, qty, unit, rate, discountPct, taxPct} (numbers as numbers; omit a key you don't know; " +
+          "split 'two chairs at 1500 and a table at 8000' into two separate items, not one). " +
           "Never invent names, amounts or dates. Apps with no fields take the whole request, cleaned up, as 'prompt'. " +
           "The request may be a problem or a need rather than a command (in any language): then pick the app that would solve it and get it done, " +
           "and answer null only if no app on the list could plausibly help at all, " +
           "and list up to 3 other apps from the list that could also help, best first, as 'alternatives'. " +
-          'Answer JSON only: {"app_id": string|null, "alternatives": string[], "inputs": {fieldKey: value}, "prompt": string|null}.',
+          'Answer JSON only: {"app_id": string|null, "alternatives": string[], "inputs": {fieldKey: value}, "items": object[], "prompt": string|null}.',
       },
       { role: "user", content: JSON.stringify({ request: text, apps: candidates }) },
-    ], { model: "google/gemini-3.5-flash-lite", json: true, maxTokens: 800, temperature: 0 });
-    pick = parseJson(out);
+    ], { model: "google/gemini-3.5-flash-lite", json: true, maxTokens: 1200, temperature: 0 });
+    pick = parseJson(out) ?? {};
   } catch (e) {
     console.error("command plan", e);
     pick = { app_id: ranked[0].r.id, inputs: {} };
   }
+  // An explicit tap wins over an empty or off-list model prediction. Do not
+  // borrow fields from a different prediction, even when both apps use the same keys.
+  if (wanted && pick.app_id !== wanted) pick = { app_id: wanted, inputs: {} };
   const chosen = ranked.find((x) => x.r.id === pick.app_id)?.r;
   if (!chosen) return json({ ok: true, app: null, message: "No app matched. Try other words." });
-  const spec = APPS[chosen.id];
-  const fields = spec.fields ?? [];
+  const fields = commandFields(chosen.id);
   const inputs: Record<string, string> = {};
   const fromProfile: string[] = [];
   // Small models sometimes echo a box's own label ("Customer", "Items (qty, rate, GST %)") as its value,
@@ -795,7 +845,9 @@ async function planCommand(who: Who, body: Record<string, unknown>) {
     return !words.length || words.some((w) => said.includes(w));
   };
   for (const f of fields) {
-    const raw = asText(pick.inputs?.[f.key]);
+    if (f.type === "items") continue; // expanded separately below, never a plain text value
+    if (["image", "images", "pdf"].includes(f.type)) continue;
+    const raw = asText(pick.inputs?.[f.key] ?? (chosen.id === PROMPTMASTER_ID ? pick.prompt : undefined));
     const v = raw && !echoed(f, raw) && inRequest(f, raw) ? raw : "";
     if (v) inputs[f.key] = v.slice(0, 4000);
     // Details the person already saved on ezyourlife.com (their business name, GSTIN, address…).
@@ -804,7 +856,51 @@ async function planCommand(who: Who, body: Record<string, unknown>) {
       fromProfile.push(f.key);
     }
   }
-  const missing = fields.filter((f) => f.required && !inputs[f.key]).map((f) => ({ key: f.key, label: f.label }));
+
+  // A line-item field ("Items") becomes one group of boxes per item the model found, so the invoice's
+  // own quantities/rates are checked and computed in code, not guessed by a model — see invoice-generate.
+  type OutField = { key: string; label: string; type: string; required: boolean; placeholder?: string; options?: string[]; default?: string; help?: string; section?: string };
+  const outFields: OutField[] = [];
+  const itemSubfields: { key: string; label: string; type: string; required?: boolean; default?: string }[] = [
+    { key: "name", label: "Name", type: "text", required: true },
+    { key: "hsn", label: "HSN/SAC", type: "text" },
+    { key: "qty", label: "Qty", type: "number", required: true, default: "1" },
+    { key: "unit", label: "Unit", type: "text", default: "pcs" },
+    { key: "rate", label: "Rate (₹)", type: "money", required: true },
+    { key: "discountPct", label: "Discount %", type: "number" },
+    { key: "taxPct", label: "GST %", type: "number", default: "18" },
+  ];
+  for (const f of fields) {
+    if (f.type !== "items") {
+      outFields.push({ key: f.key, label: f.label, type: f.type, required: !!f.required, placeholder: f.placeholder, options: f.options, default: f.default, help: f.help, section: f.section });
+      continue;
+    }
+    const rawItems = Array.isArray(pick.items) ? pick.items : [];
+    const picked = rawItems
+      .filter((it): it is Record<string, unknown> => !!it && typeof it === "object")
+      .map((it) => ({
+        name: asText(it.name).slice(0, 200),
+        hsn: asText(it.hsn).slice(0, 20),
+        qty: asText(it.qty),
+        unit: asText(it.unit).slice(0, 20),
+        rate: asText(it.rate),
+        discountPct: asText(it.discountPct),
+        taxPct: asText(it.taxPct),
+      }))
+      .filter((it) => it.name)
+      .slice(0, 50);
+    const groups = picked.length ? picked : [{ name: "", hsn: "", qty: "", unit: "", rate: "", discountPct: "", taxPct: "" }];
+    groups.forEach((it, i) => {
+      const id = `i${i + 1}`;
+      for (const sub of itemSubfields) {
+        const key = `item:${id}:${sub.key}`;
+        outFields.push({ key, label: sub.label, type: sub.type, required: !!sub.required, default: sub.default, section: f.section });
+        const v = (it as Record<string, string>)[sub.key];
+        if (v) inputs[key] = v.slice(0, 200);
+      }
+    });
+  }
+  const missing = outFields.filter((f) => f.required && !inputs[f.key]).map((f) => ({ key: f.key, label: f.label }));
   // Other apps that could solve the same problem: the model's list first, then the next best matches.
   const altIds = (Array.isArray(pick.alternatives) ? pick.alternatives : []).map(String);
   const alternatives = [...new Set([...altIds, ...ranked.map((x) => x.r.id)])]
@@ -818,11 +914,11 @@ async function planCommand(who: Who, body: Record<string, unknown>) {
     app: summary(chosen, c),
     alternatives,
     inputs,
-    prompt: fields.length ? undefined : (str(pick.prompt, 2000) || text),
+    prompt: fields.length ? undefined : bareTap ? "" : (str(pick.prompt, 2000) || text),
     missing,
-    ready: missing.length === 0,
+    ready: missing.length === 0 && !(bareTap && !fields.length),
     // Every box the app takes, so a keyboard or assistant can show them for checking before it runs.
-    fields: fields.map((f) => ({ key: f.key, label: f.label, type: f.type, required: !!f.required, placeholder: f.placeholder, options: f.options, default: f.default, help: f.help })),
+    fields: outFields,
     from_profile: fromProfile,
   });
 }

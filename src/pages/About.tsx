@@ -123,7 +123,7 @@ const About = () => {
 
   return (
     <MotionConfig reducedMotion="user">
-      <ModernPage section="about" className="overflow-x-hidden">
+      <ModernPage main section="about" className="overflow-x-hidden">
         <SEOHead
           {...seoFor("/about", countLabel)}
           keywords="what is ezyourlife, about ezyourlife, ezyourlife ai platform, ai app store mission, ezyourlife story, ezyourlife founders"
@@ -231,7 +231,7 @@ const About = () => {
                 <motion.div {...fadeUp} className="space-y-5 text-lg leading-relaxed text-zinc-600 dark:text-zinc-400">
                   <p>
                     At <span className="font-semibold text-zinc-900 dark:text-zinc-100">EZYOURLIFE</span>, we are building an AI-powered
-                    AI app marketplace designed to make digital work faster, simpler, and more accessible for everyone.
+                    app marketplace designed to make digital work faster, simpler, and more accessible for everyone.
                   </p>
                   <p>
                     The idea comes from a simple belief: AI should not feel complicated. It should feel useful. Today,
@@ -252,7 +252,7 @@ const About = () => {
                       transition={{ ...fadeUp.transition, delay: i * 0.08 }}
                       className={cn("relative p-5", CARD)}
                     >
-                      <span className="absolute right-4 top-4 font-display text-sm font-semibold text-zinc-400 dark:text-zinc-600">
+                      <span className="absolute right-4 top-4 font-display text-sm font-semibold text-zinc-600 dark:text-zinc-300">
                         0{i + 1}
                       </span>
                       <div className="mb-4 flex h-11 w-11 items-center justify-center rounded-xl bg-orange-100 dark:bg-orange-950">
@@ -334,7 +334,7 @@ const About = () => {
               {/* Vision */}
               <motion.div
                 {...fadeUp}
-                className={cn("relative overflow-hidden rounded-3xl border-[1.5px] border-foreground bg-primary p-8 text-primary-foreground shadow-soft-xl md:col-span-2 md:p-10", PILLAR_CARD)}
+                className={cn("relative overflow-hidden rounded-3xl ez-on-dark ez-lit border border-white/10 p-8 text-white shadow-soft-xl md:col-span-2 md:p-10", PILLAR_CARD)}
               >
                 <div aria-hidden className="absolute -right-16 -top-16 h-64 w-64 rounded-full bg-white/15 blur-3xl" />
                 <div className="relative">
@@ -424,7 +424,7 @@ const About = () => {
               {...fadeUp}
               className={cn("mx-auto grid max-w-6xl overflow-hidden shadow-soft-xl lg:grid-cols-5", CARD)}
             >
-              <div className="relative overflow-hidden border-[1.5px] border-foreground bg-primary p-8 text-primary-foreground md:p-10 lg:col-span-2">
+              <div className="relative overflow-hidden ez-on-dark ez-lit border border-white/10 p-8 text-white md:p-10 lg:col-span-2">
                 <div aria-hidden className="absolute -bottom-20 -left-20 h-72 w-72 rounded-full bg-white/10 blur-3xl" />
                 <div className="relative flex h-full flex-col">
                   <p className="text-xs font-semibold uppercase tracking-[0.18em] text-white/85">Get in touch</p>

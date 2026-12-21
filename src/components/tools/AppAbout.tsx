@@ -17,7 +17,7 @@ import { cn } from "@/lib/utils";
 export function AppAbout({ toolId, name, description, category, wide }: { toolId: string; name: string; description?: string; category: string; wide?: boolean }) {
   const detail = useMemo(() => {
     const info = categoryInfo(category);
-    const { give, get } = giveGetFor(category, { kind: appKindOf(toolId, category) });
+    const { give, get } = giveGetFor(category, { kind: appKindOf(toolId, category), id: toolId });
     return appDetail({ name, description, category }, APPS[toolId], { categoryLine: info.line, give, get, goalName: goalOf(category).name });
   }, [toolId, name, description, category]);
 

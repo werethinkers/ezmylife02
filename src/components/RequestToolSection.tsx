@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils";
 import { BTN_OUTLINE, BTN_PRIMARY, CONTAINER } from "@/components/modern/styles";
 
 const field =
-  "w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3.5 py-2.5 text-base placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-orange-500 sm:text-sm dark:border-zinc-800 dark:bg-zinc-950";
+  "w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3.5 py-2.5 text-base placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-orange-500 sm:text-sm dark:border-zinc-800 dark:bg-zinc-950/60";
 
 /** "Can't find the app you need?" request form. Drawn in the modern look: it sits on the home and business-apps pages. */
 const RequestToolSection = () => {
@@ -39,14 +39,14 @@ const RequestToolSection = () => {
   };
 
   return (
-    <section className="border-t border-zinc-200/80 py-14 dark:border-zinc-800/80">
+    <section className="border-t border-border py-16 sm:py-20">
       <div className={CONTAINER}>
         <div className="mx-auto max-w-4xl">
-          <div className="relative overflow-hidden rounded-3xl border border-zinc-200 bg-white shadow-soft-sm dark:border-zinc-800 dark:bg-zinc-900">
+          <div className="relative overflow-hidden rounded-[28px] border border-border bg-card shadow-soft-sm">
             <div className="relative grid md:grid-cols-2">
               {/* Left side - Message */}
-              <div className="flex flex-col justify-center space-y-5 border-b border-zinc-200 bg-orange-50/70 p-6 md:border-b-0 md:border-r md:p-10 dark:border-zinc-800 dark:bg-orange-950/20">
-                <div className="flex h-12 w-12 items-center justify-center rounded-2xl border-[1.5px] border-foreground bg-primary text-primary-foreground shadow-soft-sm">
+              <div className="flex flex-col justify-center space-y-5 border-b border-border bg-secondary/60 p-6 md:border-b-0 md:border-r md:p-10">
+                <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-border bg-card text-foreground shadow-soft-sm">
                   <Wrench className="h-6 w-6" aria-hidden />
                 </div>
                 <h2 className="font-display text-2xl font-bold leading-tight tracking-tight md:text-3xl">Can't find the app you need?</h2>

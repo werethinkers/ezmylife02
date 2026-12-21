@@ -90,6 +90,8 @@ export function safeImg(src: unknown): string | null {
   if (s.startsWith("data:image/")) return s;
   if (s.startsWith("sample:")) return s;
   if (/^https:\/\/images\.unsplash\.com\/photo-[\w-]+\?[\w=&.%-]*$/.test(s)) return s;
+  // Our own sample covers (made in Google Flow), served from /public/sample-photos.
+  if (/^\/sample-photos\/[a-z0-9-]+\.jpg$/.test(s)) return s;
   const base = (import.meta.env.VITE_SUPABASE_URL as string | undefined) ?? "";
   if (base && s.startsWith(`${base}/storage/v1/object/public/page-media/`)) return s;
   return null;
