@@ -86,9 +86,9 @@ const STEPS = [
 
 /** The Sites group: apps for roads, solar plants and construction. Not in the catalogue yet, so it is listed here. */
 const SITES = [
-  { name: "Site Watch", get: "Problems spotted, tasks sent and proof of work", to: "/studios/site-watch", Icon: ScanEye, gradient: "from-emerald-700 to-green-800" },
-  { name: "Site Attendance", get: "Who was on site, when, with proof", Icon: HardHat, gradient: "from-blue-600 to-indigo-700" },
-  { name: "Material Tracker", get: "Stock counts from photos", Icon: Package, gradient: "from-amber-600 to-orange-700" },
+  { name: "Site Watch", get: "Problems spotted, tasks sent and proof of work", to: "/studios/site-watch", Icon: ScanEye, gradient: "from-emerald-500 to-green-600" },
+  { name: "Site Attendance", get: "Who was on site, when, with proof", Icon: HardHat, gradient: "from-blue-500 to-indigo-600" },
+  { name: "Material Tracker", get: "Stock counts from photos", Icon: Package, gradient: "from-amber-500 to-orange-600" },
 ];
 
 function SiteMedia({ Icon, get, gradient }: { Icon: typeof ScanEye; get: string; gradient: string }) {
@@ -113,7 +113,7 @@ function SitesSection() {
         line="Roads, solar plants and construction sites, watched and followed up."
         action={<span className="shrink-0 text-xs font-semibold text-zinc-500 dark:text-zinc-400">1 studio, 2 coming soon</span>}
       />
-      <ScrollRow size="card">
+      <div className={GRID}>
         {SITES.map((s) => (
           <ShowcaseCard
             key={s.name}
@@ -126,7 +126,7 @@ function SitesSection() {
             size="lg"
           />
         ))}
-      </ScrollRow>
+      </div>
       <SitesContact />
     </section>
   );
@@ -151,11 +151,11 @@ function GroupSection({ id, label, line, tools, capped, onSeeAll }: { id: string
           )
         }
       />
-      <ScrollRow size="card">
+      <div className={GRID}>
         {list.map((t) => (
           <ToolCard key={t.id} tool={t} chip="" size="lg" />
         ))}
-      </ScrollRow>
+      </div>
     </section>
   );
 }
@@ -269,7 +269,7 @@ const Studios = () => {
             </div>
           </PageHeader>
 
-          <ScrollRow as="ol" size="step" label="How a studio works">
+          <ol className="grid gap-3 md:grid-cols-3" aria-label="How a studio works">
             {STEPS.map(({ Icon, h, d }, i) => (
               <li key={h} className="flex gap-3 rounded-2xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900">
                 <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-orange-100 text-orange-700 dark:bg-orange-950 dark:text-orange-300">
@@ -283,7 +283,7 @@ const Studios = () => {
                 </div>
               </li>
             ))}
-          </ScrollRow>
+          </ol>
 
           <div id="all" className="scroll-mt-24 space-y-12">
             <div className="ez-chips" role="group" aria-label="Studio groups">
@@ -344,11 +344,11 @@ const Studios = () => {
             {!tab && popular.length >= 3 && (
               <section aria-labelledby="popular-h">
                 <SectionHead id="popular-h" className="mb-5" eyebrow="The studios people open first" title="Start with a favourite" />
-                <ScrollRow size="card">
+                <div className={GRID}>
                   {popular.map((t) => (
                     <ToolCard key={t.id} tool={t} chip={STUDIO_TABS.find((x) => x.ids.includes(t.id))?.label ?? "Studio"} size="lg" />
                   ))}
-                </ScrollRow>
+                </div>
               </section>
             )}
 

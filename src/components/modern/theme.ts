@@ -11,11 +11,9 @@ type Mode = "light" | "dark";
 
 function readMode(): Mode {
   try {
-    // The modern look is purple and black only (Dec 2026); the old light choice is ignored.
-    void localStorage.getItem(KEY);
-    return "dark";
+    return localStorage.getItem(KEY) === "dark" ? "dark" : "light";
   } catch {
-    return "dark";
+    return "light";
   }
 }
 
@@ -40,7 +38,7 @@ export function toggleModernTheme() {
 }
 
 export function useModernTheme() {
-  const dark = useSyncExternalStore(subscribe, () => mode === "dark", () => true);
+  const dark = useSyncExternalStore(subscribe, () => mode === "dark", () => false);
   return { dark, toggle: toggleModernTheme };
 }
 

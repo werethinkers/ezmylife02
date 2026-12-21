@@ -19,7 +19,7 @@
         }
         var isDark = d.getAttribute("data-boot") === "dark";
         var t = document.querySelector('meta[name="theme-color"]');
-        if (t) t.setAttribute("content", isDark ? "#0A0A0C" : "#FAF7F0");
+        if (t) t.setAttribute("content", "#FAF7F0");
         (isDark ? ["inter-latin-wght-normal", "space-grotesk-latin-wght-normal"] : ["hind-latin-400-normal", "unbounded-latin-700-normal"]).forEach(function (n) {
           var l = document.createElement("link");
           l.rel = "preload"; l.as = "font"; l.type = "font/woff2"; l.crossOrigin = "anonymous"; l.href = "/fonts/" + n + ".woff2";
@@ -28,9 +28,8 @@
       })();
     </script>
     <style>
-      html[data-boot="dark"], html[data-boot="dark"] body { background: #0A0A0C; color: #F4F4F7; color-scheme: dark; }
+      html[data-boot="dark"], html[data-boot="dark"] body { background: #FAF7F0; color: #111111; }
       html[data-boot="light"], html[data-boot="light"] body { background: #FAF7F0; color: #111111; }
-      html[data-boot="dark"] #root a { color: #C4B5FD; }
       /* The build writes each page's text into #root as <main data-static> (scripts/prerender-*.mjs) for
          search engines and browsers without JavaScript. Keep it hidden while the app loads, so it never
          flashes as plain text before the app replaces it; show it after 4s in case the app never starts.
@@ -59,6 +58,7 @@
     <meta name="robots" content="index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1" />
     <link rel="icon" type="image/png" href="/favicon.png">
     <!-- Brand fonts are self-hosted in /public/fonts (see src/fonts.css). -->
+    <meta name="theme-color" content="#FFF8EC">
     <!-- Home Screen app (iPhone "Add to Home Screen", Android "Install app"); see docs/ios-app.md -->
     <link rel="manifest" href="/manifest.webmanifest">
     <link rel="apple-touch-icon" href="/app-icons/icon-180.png">
@@ -67,6 +67,9 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <meta name="apple-mobile-web-app-title" content="EZYOURLIFE">
     <link rel="preconnect" href="https://cmwnjexfpcfpoeyemxhb.supabase.co" crossorigin>
+    <link rel="preload" href="/fonts/hind-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="/fonts/hind-devanagari-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="/fonts/unbounded-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
     <!-- Each page sets its own canonical address (src/lib/seo/head.ts); the build writes it into each page's HTML. -->
     <meta name="google-site-verification" content="TQHVedVyFhaWvvTZLY_QzvG3p8rKhXnWz0nLzpSFKog" />
 

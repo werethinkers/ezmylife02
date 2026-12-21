@@ -12,6 +12,13 @@ const SIZES = {
   step: "ez-row-step",
 } as const;
 
+// The original site's layout for card and step lists: a swipe row on phones that becomes a 4-up grid
+// from md up (the CAROUSEL / CAROUSEL_CARD and TEXT_CARD classes those pages used before rows came in).
+const CLASSIC: Partial<Record<keyof typeof SIZES, string>> = {
+  card: "flex overflow-x-auto snap-x snap-mandatory gap-3.5 pb-3 scroll-px-4 -mx-4 px-4 no-scrollbar md:grid md:gap-5 md:pb-0 md:mx-0 md:px-0 md:grid-cols-2 lg:grid-cols-4 [&>*]:min-w-[82%] [&>*]:shrink-0 [&>*]:snap-start sm:[&>*]:min-w-[65%] md:[&>*]:min-w-0 [&>*]:h-[230px] [&>*]:min-h-0 md:[&>*]:h-[260px]",
+  step: "flex overflow-x-auto snap-x snap-mandatory items-stretch gap-3.5 pb-3 -mx-4 px-4 scroll-px-4 no-scrollbar md:grid md:gap-4 md:pb-0 md:mx-0 md:px-0 md:grid-cols-2 lg:grid-cols-4 [&>*]:w-[82vw] [&>*]:max-w-[320px] [&>*]:shrink-0 [&>*]:snap-start [&>*]:whitespace-normal [&>*]:break-words md:[&>*]:w-auto md:[&>*]:max-w-none md:[&>*]:min-w-0 [&>*]:h-auto [&>*]:self-stretch",
+};
+
 export function ScrollRow({
   children,
   size = "card",
@@ -55,7 +62,7 @@ export function ScrollRow({
           ref,
           onScroll: update,
           "aria-label": label,
-          className: cn("ez-row", SIZES[size], className),
+          className: cn(CLASSIC[size] ?? cn("ez-row", SIZES[size]), className),
         },
         children,
       )}

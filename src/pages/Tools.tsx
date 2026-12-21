@@ -372,7 +372,7 @@ const Tools = () => {
                   </h3>
                   <ScrollRow size="card">
                     {designResults.map((d) => (
-                      <DesignCard key={d.id} d={d} chip={d.site ? "Website" : "Card / invite"} size="md" className={cn(CAROUSEL_CARD, "h-[340px] md:h-[360px]")} />
+                      <DesignCard key={d.id} d={d} chip={d.site ? "Website" : "Card / invite"} size="md" className={CAROUSEL_CARD} />
                     ))}
                   </ScrollRow>
                 </div>

@@ -30,6 +30,6 @@ export const isModernPath = (pathname: string) => DARK_PATHS.some((r) => r.test(
 
 /** First-paint colours: the dark modern page (.ez-modern) and the cream block look (:root in index.css). */
 export const BOOT_COLORS = {
-  dark: { bg: "#0A0A0C", fg: "#F4F4F7" },
+  dark: { bg: "#FAF7F0", fg: "#111111" },
   light: { bg: "#FAF7F0", fg: "#111111" },
 } as const;

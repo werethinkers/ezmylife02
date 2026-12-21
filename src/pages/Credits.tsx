@@ -48,17 +48,17 @@ function SaleBand() {
   return (
     <section
       aria-label={`${BONUS_SALE.name}: ${BONUS_SALE.percent}% bonus credits until 31 December`}
-      className="relative isolate overflow-hidden rounded-[28px] border border-[#8B5CF6]/30 bg-[#0E0E12] p-6 md:p-10"
+      className="relative isolate overflow-hidden rounded-[28px] border-2 border-ink bg-zinc-950 p-6 text-white shadow-block md:p-10"
     >
       <div aria-hidden className="absolute -left-20 -top-32 -z-10 h-96 w-96 rounded-full bg-[radial-gradient(circle,hsl(var(--ember)/0.55),transparent_65%)]" />
       <div aria-hidden className="absolute -bottom-40 right-0 -z-10 h-96 w-[30rem] rounded-full bg-[radial-gradient(circle,hsl(var(--glow2)/0.35),transparent_65%)]" />
       <div className="flex flex-col gap-8 lg:flex-row lg:items-center lg:justify-between">
         <div className="max-w-xl">
           <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.16em]">
-            <Gift className="h-3.5 w-3.5 text-[#C4B5FD]" aria-hidden /> {BONUS_SALE.name} · Christmas &amp; New Year
+            <Gift className="h-3.5 w-3.5 text-[#FACC15]" aria-hidden /> {BONUS_SALE.name} · Christmas &amp; New Year
           </span>
           <h1 className="mt-4 font-display text-4xl font-semibold leading-[1.02] tracking-[-0.04em] md:text-6xl">
-            <span className="bg-gradient-to-r from-[#C4B5FD] via-[#8B5CF6] to-[#D946EF] bg-clip-text text-transparent">+{BONUS_SALE.percent}% credits</span> on every pack
+            <span className="bg-gradient-to-r from-[#FACC15] via-[#F9A8D4] to-[#F472D0] bg-clip-text text-transparent">+{BONUS_SALE.percent}% credits</span> on every pack
           </h1>
           <p className="mt-3 text-[15px] leading-relaxed text-white/70 md:text-base">
             Same prices, {BONUS_SALE.percent}% more credits. Ends 31 December 2026 at 11:59 pm India time.
@@ -81,9 +81,9 @@ function SaleBand() {
 }
 
 const PLAN_STYLE: Record<string, string> = {
-  personal: "border border-border bg-card",
-  creators: "border border-[#8B5CF6]/50 bg-[#0E0E12] bg-[radial-gradient(120%_80%_at_100%_0%,rgb(139_92_246/0.45),transparent_60%)] shadow-[0_30px_80px_-30px_rgb(139_92_246/0.6)]",
-  business: "border border-[#A78BFA]/40 bg-[linear-gradient(160deg,#6D28D9_0%,#4C1D95_55%,#2E1065_100%)]",
+  personal: "border-2 border-ink bg-card text-ink",
+  creators: "border-2 border-[#F472D0] bg-zinc-950 text-white",
+  business: "border-2 border-[#F472D0] bg-zinc-950 text-white",
 };
 
 /** One plan card: who it is for, the price, credits (with the sale bonus while it runs) and what that buys. */
@@ -92,14 +92,14 @@ function PlanCard({ planId, name, line, badge, pack, currency, busy, onBuy }: {
 }) {
   const bonus = bonusCredits(pack);
   const total = pack.credits + bonus;
-  const dark = true;
+  const dark = planId !== "personal";
   const featured = planId === "creators";
   return (
     <motion.div whileHover={{ y: -4 }} transition={{ type: "spring", stiffness: 300, damping: 24 }} className={cn("relative flex h-full flex-col rounded-[28px] p-6 shadow-soft md:p-7", PLAN_STYLE[planId])}>
       <div className="flex items-center gap-2">
         <h3 className="font-display text-3xl font-semibold tracking-[-0.03em]">{name}</h3>
         {badge && (
-          <span className={cn("rounded-full px-2.5 py-0.5 text-[11px] font-semibold", featured ? "bg-primary text-primary-foreground" : "bg-white/15 text-white")}>{badge}</span>
+          <span className={cn("rounded-full px-2.5 py-0.5 text-[11px] font-semibold", dark ? "bg-[#FACC15] text-ink" : "bg-secondary text-ink")}>{badge}</span>
         )}
       </div>
       <p className={cn("mt-1.5 min-h-[44px] text-sm", dark ? "text-white/65" : "text-foreground/65")}>{line}</p>
@@ -113,16 +113,16 @@ function PlanCard({ planId, name, line, badge, pack, currency, busy, onBuy }: {
         disabled={busy}
         className={cn(
           "mt-6 flex h-12 w-full items-center justify-center gap-2 rounded-full text-[15px] font-semibold transition disabled:opacity-60",
-          featured ? "bg-primary text-primary-foreground hover:bg-pink-hover" : "bg-white text-[#0A0A0C] hover:bg-white/90",
+          dark ? "border-2 border-ink bg-[#FACC15] text-ink hover:brightness-95" : "border-2 border-ink bg-primary text-primary-foreground shadow-block-sm hover:bg-pink-hover",
           FOCUS_RING,
         )}
       >
         {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : `Get ${name}`}
-        {!busy && bonus > 0 && <span className={cn("rounded-full px-2 py-0.5 text-[11px]", featured ? "bg-white/20" : "bg-black/10")}>+{bonus} bonus</span>}
+        {!busy && bonus > 0 && <span className={cn("rounded-full px-2 py-0.5 text-[11px]", "bg-black/10")}>+{bonus} bonus</span>}
       </button>
       <ul className="mt-6 space-y-2.5 text-[14.5px]">
         <li className="flex items-center gap-2.5">
-          <Zap className="h-4 w-4 shrink-0 text-[#C4B5FD]" aria-hidden />
+          <Zap className={cn("h-4 w-4 shrink-0", dark ? "text-[#FACC15]" : "text-ink")} aria-hidden />
           <span>
             <b className="tabular-nums">{total.toLocaleString("en-IN")}</b> credits
             {bonus > 0 && <span className={dark ? "text-white/55" : "text-foreground/55"}> ({pack.credits.toLocaleString("en-IN")} + {bonus.toLocaleString("en-IN")} bonus)</span>}
