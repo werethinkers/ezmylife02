@@ -4,7 +4,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { copyTextToClipboard } from "../lib/clipboard";
-import { LIMITS, charCount, draftSkills, matchRoles, parseOriginalProfile, parseRewritten, placeholders } from "./linkedinSections";
+import { LIMITS, charCount, draftSkills, matchRoles, parseOriginalProfile, parseRewritten, placeholders, postIdeas, skillsChange } from "./linkedinSections";
 import { normalise } from "./keywordMatch";
 import { items as listItems, section } from "./linkedin";
 import { readSkillLines, verifySkills } from "../../../supabase/functions/_shared/linkedin/finalize.ts";
@@ -72,10 +72,12 @@ function CharCount({ text, limit }: { text: string; limit: number }) {
 
 /** A rewritten part: the text, its count against LinkedIn's limit, gaps still to fill, and Copy. `unverified`:
  *  suggested skills it names that the original profile doesn't have, flagged so they are taken out before pasting. */
-function Rewrite({ text, limit, what, unverified = [] }: { text: string; limit?: number; what: string; unverified?: string[] }) {
+function Rewrite({ text, limit, what, unverified = [], label }: { text: string; limit?: number; what: string; unverified?: string[]; label?: string }) {
   const gaps = placeholders(text);
   return (
     <div className="rounded-lg border-2 border-ink bg-white p-3 text-zinc-900">
+      {/* The option's angle ("Recruiter Search"): shown, never copied. */}
+      {label && <p className="mb-1.5 inline-block rounded-md bg-[#EEF7C9] px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-[#3F4D0A]">{label}</p>}
       <p className="whitespace-pre-wrap text-sm leading-relaxed [overflow-wrap:anywhere]">{text}</p>
       {unverified.length > 0 && (
         <p className="mt-2 rounded-md border border-[#991B1B] bg-[#FEE2E2] px-2 py-1 text-xs font-semibold text-[#991B1B]">
@@ -98,7 +100,7 @@ function Rewrite({ text, limit, what, unverified = [] }: { text: string; limit?:
 
 /** A list of ideas (Featured section ideas, the first 10 posts): one card each, with its own Copy. Long lists show the
  *  first few and open on request. */
-function IdeaList({ title, intro, items, what, show = 4 }: { title: string; intro: string; items: string[]; what: string; show?: number }) {
+function IdeaList({ title, intro, items, what, show = 4, badges }: { title: string; intro: string; items: string[]; what: string; show?: number; badges?: (string | undefined)[] }) {
   const [all, setAll] = useState(false);
   const id = useId();
   const shown = all ? items : items.slice(0, show);
@@ -114,7 +116,10 @@ function IdeaList({ title, intro, items, what, show = 4 }: { title: string; intr
             <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#C6EA5F] text-xs font-bold text-[#111111]" aria-hidden>
               {i + 1}
             </span>
-            <p className="min-w-0 flex-1 whitespace-pre-wrap text-sm leading-relaxed [overflow-wrap:anywhere]">{t}</p>
+            <div className="min-w-0 flex-1">
+              {badges?.[i] && <p className="mb-1 inline-block rounded-md bg-[#FCE7F6] px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-[#831843]">{badges[i]}</p>}
+              <p className="whitespace-pre-wrap text-sm leading-relaxed [overflow-wrap:anywhere]">{t}</p>
+            </div>
             <CopyButton text={t} what={`${what} ${i + 1}`} />
           </li>
         ))}
@@ -193,7 +198,8 @@ export function LinkedInWorkbench({ text, sourceText, verifySource }: { text: st
     };
   }, [skills.suggested, sourceText]);
   const featured = useMemo(() => listItems(section(text, "Featured section ideas")), [text]);
-  const posts = useMemo(() => listItems(section(text, "First 10 posts")), [text]);
+  // Each post idea: its format as a badge, then the hook and its outline (the part that is copied).
+  const posts = useMemo(() => postIdeas(section(text, "First 10 posts")), [text]);
   if (!after.headlines.length && !after.about && !after.roles.length) return null;
   // Uploaded files are not kept, so a reopened result may have no original to compare with.
   const missing = before ? "Not included in original profile" : "Your original isn't saved with this result (uploaded files aren't stored). Add your profile again to compare.";
@@ -207,7 +213,7 @@ export function LinkedInWorkbench({ text, sourceText, verifySource }: { text: st
         {after.headlines.length > 0 && (
           <Compare title="Headline" before={before?.headline} missing={missing}>
             {after.headlines.map((h, i) => (
-              <Rewrite key={i} text={h} limit={LIMITS.headline} what={`headline option ${i + 1}`} unverified={unverifiedIn(h)} />
+              <Rewrite key={i} text={h} label={after.angles[i]} limit={LIMITS.headline} what={`${after.angles[i] ?? "headline"} option ${i + 1}`} unverified={unverifiedIn(h)} />
             ))}
           </Compare>
         )}
@@ -240,7 +246,16 @@ export function LinkedInWorkbench({ text, sourceText, verifySource }: { text: st
           </Compare>
         )}
         {featured.length > 0 && <IdeaList title="Featured section ideas" intro="Things worth pinning to your Featured section. Fill any [add link] before you use one." items={featured} what="featured idea" />}
-        {posts.length > 0 && <IdeaList title="First 10 posts to write" intro="Post ideas drawn from your experience. Copy one as your starting point." items={posts} what="post idea" show={3} />}
+        {posts.length > 0 && (
+          <IdeaList
+            title="First 10 posts to write"
+            intro="Each with a ready-to-use hook and what to cover. Copy one as your starting point."
+            items={posts.map((p) => [p.hook, ...p.outline.map((o) => `• ${o}`)].filter(Boolean).join("\n"))}
+            badges={posts.map((p) => p.format)}
+            what="post idea"
+            show={3}
+          />
+        )}
       </div>
     </div>
   );
@@ -253,8 +268,10 @@ interface Step {
 }
 
 /** Where each part goes on LinkedIn, click by click, ticked off and kept per result on this device. */
-export function LinkedInChecklist({ text, resultId }: { text: string; resultId?: string | null }) {
+export function LinkedInChecklist({ text, resultId, sourceText }: { text: string; resultId?: string | null; sourceText?: string }) {
   const roles = useMemo(() => parseRewritten(text).roles, [text]);
+  // The skills step only when there is something to do: a skill their profile doesn't list yet, or a new top 3 to pin.
+  const skillsTodo = useMemo(() => skillsChange(parseOriginalProfile(sourceText)?.skills ?? [], draftSkills(text).verified), [text, sourceText]);
   const steps: Step[] = useMemo(
     () => [
       { id: "headline", title: "Update Headline", path: ["LinkedIn Profile", "Pencil icon (top right of intro card)", "Headline", "Paste & Save"] },
@@ -265,14 +282,18 @@ export function LinkedInChecklist({ text, resultId }: { text: string; resultId?:
         title: `Update Experience: ${r.heading}`,
         path: ["Profile", "Experience", "Pencil icon on this role", "Description", "Paste & Save"],
       })),
-      { id: "skills", title: "Add Skills", path: ["Profile", "Skills section", "+ icon", "Add each verified skill"] },
+      ...(skillsTodo === "add"
+        ? [{ id: "skills", title: "Add Skills", path: ["Profile", "Skills section", "+ icon", "Add each verified skill"] }]
+        : skillsTodo === "pin"
+          ? [{ id: "skills", title: "Update Top Skills: your new top 3", path: ["Profile", "About section", "Pencil icon", "Top skills", "Add the 3 skills to pin", "Save"] }]
+          : []),
       {
         id: "url",
         title: "Verify Custom URL & Contact Info",
         path: ["Profile", "Public profile & URL (top right)", "Pencil next to your custom URL", "Save", "Back on your profile: Contact info (under your name)", "Pencil", "Check email, phone & website"],
       },
     ],
-    [roles],
+    [roles, skillsTodo],
   );
   const key = `ez.liChecklist.${resultId ?? "current"}`;
   const [done, setDone] = useState<Record<string, boolean>>({});

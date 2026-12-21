@@ -29,9 +29,80 @@ export interface OriginalProfile {
 }
 
 export interface RewrittenProfile {
+  /** The headline options as plain text, ready to paste (their angle labels taken off). */
   headlines: string[];
+  /** Each option's angle label ("Recruiter Search"…), where it has one. */
+  angles: (string | undefined)[];
   about: string;
   roles: Role[];
+}
+
+/** The five headline angles the makeover asks for, in order. Each option carries its label in the report
+ *  ("1. **Recruiter Search:** …"); the label is shown beside it, never copied into LinkedIn or scored. */
+export const HEADLINE_ANGLES = ["Recruiter Search", "Impact & Metrics", "Domain Specialist", "Problem Solver / Value", "Personal Brand / Concise"] as const;
+const escRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
+const ANGLE_LEAD = new RegExp(
+  `^\\s*(?:option\\s*\\d+\\s*[:.)—–-]?\\s*)?[[(]?\\s*(?:\\*\\*|__)?\\s*(${HEADLINE_ANGLES.map(escRe).join("|")})\\s*(?:\\*\\*|__)?\\s*[\\])]?\\s*(?:\\*\\*|__)?\\s*[:—–|-]\\s*(?:\\*\\*|__)?\\s*`,
+  "i",
+);
+
+/** "Recruiter Search: Product Manager | …" → { angle: "Recruiter Search", text: "Product Manager | …" }. A line without one
+ *  of the five labels is all text. */
+export function splitAngle(line: string): { angle?: string; text: string } {
+  const m = line.match(ANGLE_LEAD);
+  if (!m || !line.slice(m[0].length).trim()) return { text: line.trim() };
+  const angle = HEADLINE_ANGLES.find((a) => a.toLowerCase() === m[1].toLowerCase());
+  return { angle, text: line.slice(m[0].length).trim() };
+}
+
+/** One of the "First 10 posts": its format badge, a ready-to-use hook and a short outline. */
+export interface PostIdea {
+  format?: string;
+  hook: string;
+  outline: string[];
+}
+
+/**
+ * The "First 10 posts" section as post ideas. The prompt asks for "1. **Tactical Breakdown** — "hook"" with three
+ * outline bullets under it; older results (one line per idea) read as a hook with no format or outline.
+ */
+export function postIdeas(text: string): PostIdea[] {
+  const lines = text.replace(/\r\n?/g, "\n").split("\n");
+  const numbered = lines.some((l) => /^\s{0,1}\d+[.)]\s+\S/.test(l));
+  const clean = (t: string) => t.replace(/\*\*|__|`/g, "").replace(/\s+/g, " ").trim();
+  const out: PostIdea[] = [];
+  for (const line of lines) {
+    const top = numbered ? line.match(/^\s{0,1}\d+[.)]\s+(.*)$/) : line.match(/^[-*•]\s+(.*)$/);
+    const sub = line.match(/^\s*(?:[-*•]|[a-c][.)])\s+(.*)$/);
+    if (top) {
+      const head = clean(top[1]);
+      const m = head.match(/^(?:format:\s*)?([A-Za-z][A-Za-z /&-]{2,30}?)\s*(?:[—–|:]|\s-\s)\s*(?:hook:\s*)?(.+)$/i);
+      const format = m && m[1].trim().split(/\s+/).length <= 4 && !/^hook$/i.test(m[1].trim()) ? m[1].trim() : undefined;
+      const hook = (format ? m![2] : head.replace(/^hook:\s*/i, "")).replace(/^["“'‘]+|["”'’]+$/g, "").trim();
+      out.push({ format, hook, outline: [] });
+    } else if (sub && out.length) {
+      const t = clean(sub[1]);
+      const cur = out[out.length - 1];
+      if (/^hook:/i.test(t) && !cur.hook) cur.hook = t.replace(/^hook:\s*/i, "").replace(/^["“]|["”]$/g, "");
+      else if (t) cur.outline.push(t.replace(/^(?:outline|cover):\s*/i, ""));
+    }
+  }
+  return out.filter((p) => p.hook || p.outline.length);
+}
+
+/**
+ * Whether the makeover's Verified Skills give them something to do on LinkedIn: a skill their profile doesn't list yet,
+ * or a different top 3 to pin. The same skills with the same top 3 (just reordered lower down) is nothing to change.
+ * Without their original skills it can't tell, so it says yes.
+ */
+export function skillsChange(original: string[], verified: string[]): "add" | "pin" | null {
+  if (!verified.length) return null;
+  const key = (x: string) => x.toLowerCase().replace(/[^a-z0-9+#]+/g, " ").replace(/s\b/g, "").trim();
+  if (!original.length) return "add";
+  const own = new Set(original.map(key));
+  if (verified.some((v) => !own.has(key(v)))) return "add";
+  const top = (xs: string[]) => [...xs.slice(0, 3).map(key)].sort().join("|");
+  return top(verified) === top(original) ? null : "pin";
 }
 
 /** Section headings in a pasted profile or a LinkedIn "Save to PDF" export. */
@@ -244,6 +315,35 @@ export function profileDetail(text: string): { hasAbout: boolean; roles: number;
   return { hasAbout, roles, hasExperience, thin: !!text.trim() && !hasAbout && !hasExperience };
 }
 
+/** The shortest text worth making a paid makeover from. */
+export const PROFILE_MIN = { chars: 60, words: 10 } as const;
+/** Shown under the paste box and returned by the server when the text is not a LinkedIn profile. */
+export const NOT_A_PROFILE = "Please paste your actual LinkedIn profile (role, experience, or skills).";
+const ROLE_WORD =
+  /\b(manager|engineer|developer|analyst|designer|consultant|lead|head|director|founder|co-?founder|specialist|scientist|architect|marketer|accountant|teacher|lecturer|professor|doctor|nurse|pharmacist|lawyer|advocate|writer|editor|officer|executive|associate|intern|student|graduate|recruiter|strategist|owner|partner|ceo|cto|cfo|coo|vp|president|administrator|coordinator|technician|programmer|researcher|producer|trainer|coach|freelancer|entrepreneur|sde|pm)\b/i;
+const SECTION_LINE = /^\s*(?:about|summary|headline|experience|work experience|skills|top skills|education|certifications?|licenses(?: & certifications)?|projects|languages|honors(?: & awards)?|volunteering|contact)\s*(?::|$)/im;
+const CAREER_WORDS =
+  /\b(experience|experienced|worked|working|career|company|companies|team|teams|client|clients|customer|customers|project|projects|skill|skills|degree|university|college|graduated|b\.?tech|mba|bachelor|master|years|led|managed|built|launched|delivered|hired|promoted|linkedin|stakeholders?|product|business|software|marketing|sales|finance|startup|employer|internship|certified|responsible)\b/gi;
+
+/**
+ * Whether a pasted text can be a LinkedIn profile, before anything is charged: long enough (60+ characters and 10+
+ * words) and shaped like one, with a strong sign (a job title, a profile section heading such as Experience or Skills,
+ * or job dates) and at least one more (another strong sign, two career words, or "at Company"). A recipe, a chat
+ * message or random text fails; so does a 2-character paste. Run in the browser (the form) and on the server (before
+ * the model is called, so a rejected text is never charged).
+ */
+export function profileInputProblem(text: string): { reason: "short" | "not-profile"; message: string } | null {
+  const t = text.trim();
+  const words = t.split(/\s+/).filter(Boolean).length;
+  if (t.length < PROFILE_MIN.chars || words < PROFILE_MIN.words) {
+    return { reason: "short", message: `That's too short to be a profile. ${NOT_A_PROFILE}` };
+  }
+  const career = new Set((t.match(CAREER_WORDS) ?? []).map((w) => w.toLowerCase())).size;
+  const strong = [ROLE_WORD.test(t), SECTION_LINE.test(t), DATES.test(t)].filter(Boolean).length;
+  const extra = (career >= 2 ? 1 : 0) + (/\b(?:at|@)\s+[A-Z][\w&.-]+/.test(t) ? 1 : 0);
+  return strong >= 1 && strong + extra >= 2 ? null : { reason: "not-profile", message: NOT_A_PROFILE };
+}
+
 /** "Python, SQL • Excel" / one per line → ["Python", "SQL", "Excel"]. Brackets stay whole ("Tools (e.g., Tableau, SQL)")
  *  and are then taken off the name. */
 export const splitSkills = (text: string) => [
@@ -268,8 +368,10 @@ export function parseRewritten(md: string): RewrittenProfile {
       return { heading: head.replace(/^###\s+/, "").replace(/\*\*/g, "").trim(), text: plain(rest.join("\n")) };
     })
     .filter((r) => r.text);
+  const heads = items(section(text, "Headlines")).slice(0, 5).map(splitAngle);
   return {
-    headlines: items(section(text, "Headlines")).slice(0, 5),
+    headlines: heads.map((h) => h.text),
+    angles: heads.map((h) => h.angle),
     about: plain(section(text, "About section")),
     roles,
   };

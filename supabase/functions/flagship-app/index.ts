@@ -16,7 +16,7 @@ import { chat, image, ModelError, type ChatMessage, type Part } from "../_shared
 import { APP_SPECS, COMMON_RULES } from "../_shared/appSpecs.ts";
 import { FOLLOWUP_ID, IMAGE_ID, LITE, SECTION_ID, type FlagshipSpec } from "../_shared/appSpecs/flagship-base.ts";
 import { TAX_APP, taxFinal, taxSectionRefusal, taxSectionRejection } from "./tax.ts";
-import { LINKEDIN_APP, dateFacts, linkedinFinal, linkedinSources } from "./linkedin.ts";
+import { LINKEDIN_APP, ZERO_SCORE_ERROR, dateFacts, jobPostKeywordFacts, linkedinFinal, linkedinInputRejection, linkedinSources } from "./linkedin.ts";
 import { PITCH_DECK_APP, PITCH_SLIDES, cleanDeckText, pitchDeckProblems } from "../_shared/pitchDeck.ts";
 
 const SERVICE_ROLE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
@@ -238,9 +238,14 @@ Deno.serve(
             // LinkedIn Profile Makeover: today's date and the role durations worked out from the profile go into the
             // prompt; after the model answers, the result is fact-checked, its skills verified and its score computed.
             const li = toolId === LINKEDIN_APP ? linkedinSources(body.linkedin, context, body.inputs) : null;
+            // Not a profile (a 2-character paste, a recipe): refused before the model runs. A 4xx is never charged.
+            const notProfile = li && linkedinInputRejection(li, { hasMedia: imgs.length > 0 || !!audio, revision: typeof body.previous === "string" && !!body.instruction });
+            if (notProfile) return json({ error: notProfile, code: "not_a_profile", charged: 0 }, 422);
             const text = [
               inputs ? `What the customer told us:\n${inputs}` : "",
               li ? dateFacts(li.profileText, li.today) : "",
+              // Which job-post keywords their own profile shows (for the headline and About) and which it doesn't.
+              li ? jobPostKeywordFacts(li) : "",
               history.length ? `Interview with the customer (their own words; keep their voice and details):\n${transcript(history)}` : "",
               context ? `Their documents:\n${context}` : "",
               imgs.length ? `${imgs.length} photo(s) or scanned page(s) are attached. Read them carefully.` : "",
@@ -321,6 +326,8 @@ Deno.serve(
             }
             if (li) {
               const done = await linkedinFinal(finalOut, li, { model: spec.model, images: imgs });
+              // A draft that scores 0 / 100 is not a result: answer with an error so billed() charges nothing.
+              if (done.afterTotal === 0) return json({ error: ZERO_SCORE_ERROR, code: "zero_score", charged: 0 }, 422);
               // The skills also come back as real arrays (never comma-joined text), so each one stays whole.
               return json({ ok: true, output: done.md, verifiedSkills: done.verifiedSkills, suggestedSkills: done.suggestedSkills });
             }

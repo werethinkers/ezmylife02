@@ -18,7 +18,14 @@ import { appDetail } from "../../lib/appDetail";
 import { visibleHistory, whenFull } from "../shell/HistoryList";
 import { items as itemsOf } from "./linkedin";
 import { blockHtml } from "../output/render";
-import { FIRST_OPEN, badgeInitials, formatStep, goalStep, numbersStep, openForExample, openMissing, postsStep, profileStep, readiness } from "./intakeSteps";
+import { FIRST_OPEN, STALE_SCORE_LINE, badgeInitials, dropExampleAnswers, formatStep, goalStep, mentionedIn, numbersStep, openForExample, openMissing, postsStep, profileStep, readiness, scoreIsStale } from "./intakeSteps";
+import { NOT_A_PROFILE, profileInputProblem } from "./linkedinSections";
+import { areaTip, draftAfterParts, type ProfileScore } from "./profileScore";
+import { exampleTitle, inputKey, sameInputRun } from "./recentRuns";
+import { HEADLINE_ANGLES, postIdeas, skillsChange, splitAngle } from "./linkedinSections";
+import { CONFIDENTIAL_NOTE, dropRepeatedSuffixes, gapEveryBullet, jobPostKeywordFacts, keepNumbersWithTheirFacts, labelHeadlines, safeFeatured, scrubFiller, stripHeadlineAngles } from "../../../supabase/functions/_shared/linkedin/finalize.ts";
+import { asksFor, labelPhrase } from "../../lib/appDetail";
+import { section as sectionOf } from "../../../supabase/functions/_shared/linkedin/text.ts";
 import {
   IMPACT_LABELS,
   LINKEDIN_APP,
@@ -34,6 +41,8 @@ import {
   dateFacts,
   readSkillLines,
   readShownScores,
+  factsOf,
+  linkedinInputRejection,
   withoutInstructions,
   type FcMessage,
   type MakeoverSources,
@@ -220,7 +229,8 @@ test("4b. a suggested skill slipped into About or Experience still doesn't count
   const honest = scoreDraft(draft(SUGGESTED), [JD_BACKEND], ORIGINAL_4);
   const padded = scoreDraft(draft(SUGGESTED, "I build APIs in Go and use MySQL, gRPC, Rust and Jenkins in my projects."), [JD_BACKEND], ORIGINAL_4);
   assert.ok(!names(padded.match!.matched).some((n) => ["MySQL", "gRPC", "Rust", "Jenkins"].includes(n)), `matched: ${names(padded.match!.matched)}`);
-  for (const k of ["MySQL", "gRPC", "Rust", "Jenkins"]) assert.ok(names(padded.match!.missing).includes(k), `${k} should stay missing: ${names(padded.match!.missing)}`);
+  // In the draft's text, so not "missing", but unbacked by the original: shown apart as unverified, never counted.
+  for (const k of ["MySQL", "gRPC", "Rust", "Jenkins"]) assert.ok(names(padded.match!.unverified).includes(k), `${k} should be unverified: ${names(padded.match!.unverified)}`);
   assert.equal(padded.score.total, honest.score.total, `score ${honest.score.total} → ${padded.score.total}`);
   assert.equal(padded.match?.percent, honest.match?.percent);
 });
@@ -353,7 +363,8 @@ test("8b. a slow, failing or malformed fact-check keeps the first draft, and the
   const never = await finalizeMakeover(LLM_5, SRC_5, { chat: () => new Promise<string>(() => {}), timeoutMs: 30 });
   assert.deepEqual(never.factChecked, []);
   // Without the fact-check, the code still removes the invented addition and keeps their own bullet.
-  assert.ok(!/zero-regression/.test(never.md) && /^- Wrote unit tests$/m.test(never.md), "invented clause removed in code, own bullet kept");
+  // (A bullet with no number gets an explicit [add number], in every role.)
+  assert.ok(!/zero-regression/.test(never.md) && /^- Wrote unit tests \(\[add number\]\)$/m.test(never.md), "invented clause removed in code, own bullet kept");
   assert.ok(/I authore our API docs/.test(never.md) && /### Learn, or add only if true/.test(never.md) && readShownScores(never.md).after, "first draft kept, skills and score still done");
   const broken = await finalizeMakeover(LLM_5, SRC_5, { chat: async () => { throw new Error("gateway 500"); }, timeoutMs: 1000 });
   assert.deepEqual(broken.factChecked, []);
@@ -643,7 +654,8 @@ I'm a product manager with 5 years in payments. I led the UPI AutoPay launch for
 ### Business Analyst, Ledgerline Analytics, Pune (Jul 2019 – Mar 2022)
 - Built SQL dashboards on merchant onboarding drop-offs
 - Wrote requirement documents for the lending app`;
-const headlinesOf = (md: string) => (md.split(/^## Headlines.*$/m)[1] ?? "").split(/^## /m)[0].split("\n").map((l) => l.match(/^\d+\.\s+(.*)$/)?.[1]).filter((x): x is string => !!x);
+// The options as the app reads them: each one's angle label ("**Recruiter Search:**") taken off.
+const headlinesOf = (md: string) => parseRewritten(md).headlines;
 
 test("16a. bug 2: a fact-check that reverts all 5 headlines → still 5 different ones, none the original", async () => {
   const done = await finalizeMakeover(NEHA_DRAFT, NEHA_SRC, { chat: async (m) => (JSON.stringify(m).includes("strict fact-checker") ? NEHA_REVERTED : ""), timeoutMs: 2000 });
@@ -854,9 +866,9 @@ test("17b. bug 3: WhatsApp quick wins never end mid-word", () => {
 test("17c. bug 3: the prompt asks for short quick wins (under 110 characters)", () => {
   const spec = readFileSync("supabase/functions/_shared/appSpecs/flagship-careers.ts", "utf8");
   assert.ok(/Quick wins:[^"]*under 110 characters/.test(spec), "Quick wins rule");
-  assert.ok(/120 to 210 characters/.test(spec) && /\\"and\\" to \\"&\\"/.test(spec), "Headline rule");
+  assert.ok(/150 to 215 characters/.test(spec) && /\\"and\\" to \\"&\\"/.test(spec), "Headline rule");
   assert.ok(/Rank them strictly by relevance to the customer's target role/.test(spec) && /Do not write a \\"Top 3\\" list yourself/.test(spec), "Skills order rule");
-  assert.ok(/Treat EVERY role the same way, the current one and the oldest alike/.test(spec) && /word for word their own[^"]*is a failure/.test(spec), "Older roles rule");
+  assert.ok(/Treat EVERY role the same way, the current one and the oldest alike/.test(spec) && /word for word their own, theirs with only the verb swapped/.test(spec) && /\[add number\] where a metric would strengthen it/.test(spec), "Older roles rule");
 });
 
 test("17d. bug 4: the panel offers four tabs (Text, PDF pages, Word, WhatsApp) and Word opens when picked; Copy uses the safe helper", () => {
@@ -1138,10 +1150,13 @@ test("20b. total years are worked out from the role dates (overlaps once) and ha
   assert.ok(/Write the opening two or three lines again from scratch as a hook/.test(spec) && /never repeat the original opening/.test(spec) && /never write a number of years that the roles listed in the profile contradict/.test(spec), "About rule");
 });
 
-test("20c. five headline angles are asked for, in order, with no labels inside and the filler named", () => {
+test("20c. five headline angles are asked for, in order, labelled, 150–215 characters, no repeated suffix, the filler named", () => {
   const spec = readFileSync("supabase/functions/_shared/appSpecs/flagship-careers.ts", "utf8");
-  for (const a of ["Recruiter SEO", "Impact-led", "Concise", "Domain specialist", "Builder / value"]) assert.ok(spec.includes(a), a);
-  assert.ok(/option 3 is under 120/.test(spec) && /put no label such as/.test(spec) && /a college name, \\"Stakeholder Management\\"/.test(spec));
+  const at = HEADLINE_ANGLES.map((a) => spec.indexOf(`**${a}:**`));
+  assert.ok(at.every((i) => i > 0) && at.every((i, k) => k === 0 || i > at[k - 1]), "the five angles, in order");
+  assert.ok(/1\. \*\*Recruiter Search:\*\* <headline>/.test(spec) && /never part of the headline text/.test(spec));
+  assert.ok(/Every option is 150 to 215 characters/.test(spec) && /never end two options with the same phrase or suffix/.test(spec));
+  assert.ok(/a college name, \\"Stakeholder Management\\"/.test(spec));
 });
 
 test("20d. the Skills section ends with 'Top 3 skills to pin', each with an honest reason; the pins are never read as extra skills", () => {
@@ -1200,7 +1215,7 @@ test("20h. the report's cards: Featured ideas and First 10 posts are copy-ready;
   assert.equal(featured.length, 2);
   assert.equal(posts.length, 3);
   const w = readFileSync("src/apps/flagship/LinkedInWorkbench.tsx", "utf8");
-  assert.ok(/<IdeaList title="Featured section ideas"/.test(w) && /<IdeaList title="First 10 posts to write"/.test(w) && /<CopyButton text=\{t\}/.test(w), "cards with their own Copy");
+  assert.ok(/<IdeaList title="Featured section ideas"/.test(w) && /<IdeaList\s+title="First 10 posts to write"/.test(w) && /<CopyButton text=\{t\}/.test(w), "cards with their own Copy");
   assert.ok(/Replace the \$\{gaps === 1 \? "\[add …\] gap"/.test(w), "inline copy warns");
   const panel = readFileSync("src/apps/shell/OutputPanel.tsx", "utf8");
   assert.ok(/Replace the \$\{gaps === 1 \? "\[add …\] gap"/.test(panel), "the top bar copy warns");
@@ -1228,6 +1243,389 @@ test("20i. page copy: LinkedIn follow-up example, PDF line, one toolbar, same mo
   const shell = readFileSync("src/apps/shell/AppShell.tsx", "utf8");
   assert.ok(/\{!user && <li[^>]*>100 free credits for new accounts/.test(shell) && /RelatedApps ids=\{related\} monograms/.test(shell) && /line-clamp-2/.test(shell), "no offer for signed-in people; monograms; two-line names");
   assert.ok(/!media\.iconUrl|initialsOnly/.test(readFileSync("src/components/store/AppIcon.tsx", "utf8")));
+});
+
+// ─── 21. Example state, junk input, keyword match, score parity, Recent ───
+
+const SAMPLE_VALUES = (flagshipCareers[LINKEDIN_APP] as unknown as { sample: Record<string, string> }).sample;
+const NUMBER_KEYS = ["target", "built", "scale", "result"];
+
+test("21a. 'Fill in an example', then the person's own profile: the example's target and 3 numbers are cleared", () => {
+  const filled: Record<string, string> = { goal: "Get hired", ...SAMPLE_VALUES };
+  const out = dropExampleAnswers(filled, SAMPLE_VALUES, NUMBER_KEYS);
+  for (const k of NUMBER_KEYS) assert.equal(out[k], "", `${k} cleared`);
+  assert.equal(out.goal, "Get hired", "the goal is the person's choice too: kept");
+  // An answer they changed themselves after filling the example is theirs: kept.
+  const own = dropExampleAnswers<Record<string, string>>({ ...filled, target: "Head of Growth", result: "Churn down 9%" }, SAMPLE_VALUES, NUMBER_KEYS);
+  assert.equal(own.target, "Head of Growth");
+  assert.equal(own.result, "Churn down 9%");
+  assert.equal(own.built, "");
+  assert.deepEqual(dropExampleAnswers(filled, undefined, NUMBER_KEYS), filled, "no example: nothing changes");
+  // Wired in: filling sets the flag; any edit of the paste box (other than the example itself) or a file clears.
+  const app = readFileSync("src/apps/engines/AnalyseApp.tsx", "utf8");
+  assert.ok(/setExampleLoaded\(!!def\.sample\)/.test(app), "fillExample marks the example as loaded");
+  assert.ok(/onChange=\{\(e\) => editPasted\(e\.target\.value\)\}/.test(app) && /if \(text !== def\.upload\.sample\) forgetExample\(\)/.test(app), "editing the paste box forgets the example");
+  assert.ok(/if \(files\.length\) forgetExample\(\)/.test(app), "adding a file forgets the example");
+  assert.ok(/dropExampleAnswers\(v, def\.sample, \["target", \.\.\.\(def\.optionalBlock\?\.keys \?\? \[\]\)\]\)/.test(app), "target + all 3 numbers");
+});
+
+test("21b. a 2-character paste or a recipe is not a profile: never 'Done', never sent", () => {
+  const RECIPE = "Masala chai: boil 2 cups of water with ginger, cardamom and cloves. Add 2 teaspoons of tea leaves and sugar, then 1 cup of milk. Simmer for 3 minutes, strain and serve hot.";
+  assert.equal(profileInputProblem("hi")?.reason, "short");
+  assert.equal(profileInputProblem("Product Manager")?.reason, "short", "a title alone is under 60 characters / 10 words");
+  assert.equal(profileInputProblem(RECIPE)?.reason, "not-profile");
+  assert.equal(profileInputProblem("Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore.")?.reason, "not-profile");
+  assert.equal(profileInputProblem(RECIPE)?.message, NOT_A_PROFILE);
+  assert.equal(NOT_A_PROFILE, "Please paste your actual LinkedIn profile (role, experience, or skills).");
+  assert.equal(profileInputProblem(NEHA), null, "the example profile is a profile");
+  assert.equal(profileInputProblem("Ravi Kumar\nBackend Engineer at Acme Payments\nI build REST APIs in Go and PostgreSQL for payment teams."), null, "a short but real profile");
+  // Step 1 is never "Done" with a problem, and the form is not ready.
+  const s1 = profileStep([], 2, profileInputProblem("hi")!.message);
+  assert.equal(s1.done, false);
+  assert.equal(s1.chip, "Required");
+  assert.ok(/actual LinkedIn profile/.test(s1.sub), s1.sub);
+  assert.equal(profileStep([], 900, null).chip, "Done");
+  const app = readFileSync("src/apps/engines/AnalyseApp.tsx", "utf8");
+  assert.ok(/const hasProfile = hasInput && !profileProblem;/.test(app), "'Profile added' only for a real profile");
+  assert.ok(/if \(LI && !instruction && profileProblem\) \{/.test(app), "run() sends nothing for a non-profile");
+  assert.ok(/disabled=\{!!busy \|\| !!profileProblem\}/.test(app), "'Continue anyway' can't run a non-profile");
+  // The server refuses it too, before the model is called (a 4xx is never charged by billed()).
+  const src = { profileText: "hi", impactAnswers: [], jobPosts: [], today: "2026-12-21" };
+  assert.ok(/actual LinkedIn profile/.test(linkedinInputRejection(src, { hasMedia: false, revision: false }) ?? ""));
+  assert.equal(linkedinInputRejection(src, { hasMedia: true, revision: false }), null, "photos may be the profile");
+  assert.equal(linkedinInputRejection({ ...src, profileText: NEHA }, { hasMedia: false, revision: false }), null);
+  const index = readFileSync("supabase/functions/flagship-app/index.ts", "utf8");
+  assert.ok(index.indexOf("linkedinInputRejection(li") < index.indexOf("const out = await chat(messages"), "checked before the model runs");
+  assert.ok(/if \(done\.afterTotal === 0\) return json\(\{ error: ZERO_SCORE_ERROR, code: "zero_score", charged: 0 \}, 422\)/.test(index), "a 0 / 100 draft is not charged");
+});
+
+test("21c. 'Fintech' in the draft's Headline and About is found: any case, any spelling, the whole draft", () => {
+  const POSTS = ["Senior PM, FinTech. Requirements: payments, analytics, SQL, fintech domain knowledge."];
+  const DRAFT_TEXT = "Product Manager | Fintech & payments\nI'm a fintech product manager.\nSkills: SQL";
+  const m = keywordMatch(POSTS, DRAFT_TEXT)!;
+  assert.ok(names(m.matched).includes("Fintech"), `matched: ${names(m.matched)}`);
+  assert.ok(!names(m.missing).includes("Fintech"));
+  for (const spelling of ["FINTECH", "FinTech", "fin-tech", "Fin tech"]) assert.ok(names(keywordMatch(POSTS, `I lead ${spelling} products. Skills: SQL`)!.matched).includes("Fintech"), spelling);
+  assert.ok(names(keywordMatch(POSTS, "My skills: payment systems, SQL")!.matched).includes("Payments"), "payment ↔ payments");
+  assert.ok(names(keywordMatch(POSTS, "Strong analytical thinking, SQL")!.matched).includes("Analytics"), "analytical ↔ analytics");
+  // Checked against an original that never says fintech: in the draft, so not "missing"; unbacked, so shown apart.
+  const honest = keywordMatch(POSTS, DRAFT_TEXT, { alsoIn: "Payments PM. Skills: SQL, payments, analytics" })!;
+  assert.ok(names(honest.unverified).includes("Fintech") && !names(honest.missing).includes("Fintech") && !names(honest.matched).includes("Fintech"), JSON.stringify(honest));
+  assert.ok(names(keywordMatch(POSTS, DRAFT_TEXT, { alsoIn: "I work in fin-tech payments with SQL" })!.matched).includes("Fintech"), "the original's 'fin-tech' backs it");
+  // The full draft is scanned: Headline + About + Experience + Verified Skills (and the skills they already have).
+  const scored = scoreDraft(NEHA_DRAFT.replace("1. Product Manager, Payments |", "1. Product Manager, Payments & Fintech |"), POSTS, `${NEHA}\nFintech`, NEHA_ANSWERS.join("\n"));
+  assert.ok(names(scored.match!.matched).includes("Fintech"), `matched: ${names(scored.match!.matched)}`);
+  // "Mentioned in 1/1 post" says nothing: only shown with 2+ posts.
+  assert.equal(mentionedIn(1, 1), null);
+  assert.equal(mentionedIn(2, 3), "Mentioned in 2/3 posts");
+  assert.ok(/const seen = mentionedIn\(k\.posts, match\.posts\)/.test(readFileSync("src/apps/flagship/JobPostMatch.tsx", "utf8")));
+});
+
+test("21d. the report's promised 'after' == 'Check again': same scorer, same text, same posts — exactly", () => {
+  const facts = NEHA_ANSWERS.join("\n");
+  const FINTECH_POSTS = ["Senior PM, Payments. Own the UPI roadmap, run A/B testing, write PRDs, partner with NPCI. Requirements: SQL, stakeholder management, KYC and compliance.", "PM, Lending & Payments. Build the product roadmap, run user research. Use SQL and Tableau. Fintech, UPI, JIRA, A/B testing."];
+  for (const [label, md] of [["Neha", NEHA_DRAFT], ["Meena", MEENA_REPLY]] as const) {
+    const src = label === "Neha" ? NEHA_SRC : MEENA_SRC;
+    for (const posts of [[], FINTECH_POSTS, BACKEND_POSTS]) {
+      const s = { ...src, jobPosts: posts };
+      const server = finalizeDeterministic(md, s);
+      // The browser runs the same steps again on the server's answer: still its own number.
+      for (const out of [server, finalizeDeterministic(server.md, s)]) {
+        const promised = readShownScores(out.md).after!;
+        const again = scoreDraft(out.md, posts, s.profileText, factsOf(s)).score;
+        assert.equal(promised.total, again.total, `${label} with ${posts.length} posts: report ${promised.total}, Check again ${again.total}`);
+        assert.deepEqual(promised.parts.map((p) => p.value), again.areas.map((a) => a.value), `${label} sub-scores`);
+        assert.equal(out.after.total, again.total);
+      }
+    }
+  }
+  assert.equal(facts, factsOf(NEHA_SRC));
+  // Check again uses the posts the report was scored with, not ones edited since.
+  const card = readFileSync("src/apps/flagship/LinkedInScore.tsx", "utf8");
+  assert.ok(/const posts = scoredPosts \?\? jobPosts;/.test(card) && /scoreDraft\(text, posts, originalText, facts\)/.test(card), card.slice(0, 0));
+  assert.ok(/scoredPosts=\{LI \? scoredPosts\(\) : undefined\}/.test(readFileSync("src/apps/engines/AnalyseApp.tsx", "utf8")));
+});
+
+test("21e. a clean rewrite never loses Skills points: the skills already on the profile stay", () => {
+  // NEHA_DRAFT lists 3 verified skills; the profile already has 8. Adding skills on LinkedIn removes none.
+  const done = finalizeDeterministic(NEHA_DRAFT, { ...NEHA_SRC, jobPosts: [] });
+  const skills = (s: ProfileScore) => s.areas.find((a) => a.key === "skills")!.value;
+  assert.ok(skills(done.after) >= skills(done.before!), `Skills/Keywords ${skills(done.before!)} → ${skills(done.after)}`);
+  assert.equal(draftAfterParts(NEHA_DRAFT, NEHA).skills.length, 8, "UPI, Payments, SQL once each + the other 5 of theirs");
+  assert.deepEqual(draftAfterParts(NEHA_DRAFT).skills, ["UPI", "Payments", "SQL"], "without the original: the draft's own list");
+});
+
+test("21f. each sub-score has a one-line Why and, below full marks, a Fix", () => {
+  const s = scoreProfile(partsFromText(NEHA), null);
+  for (const a of s.areas) {
+    assert.ok(/^(Good|Low): /.test(a.why), `${a.label}: ${a.why}`);
+    if (a.value < a.max) assert.ok(a.fix && a.fix.length > 10, `${a.label} has a fix`);
+    else assert.equal(a.fix, undefined, `${a.label} at full marks has nothing to fix`);
+    assert.ok(!areaTip(a).includes("\n"), "one line");
+  }
+  const head = s.areas.find((a) => a.key === "headline")!;
+  assert.ok(areaTip(head).includes(head.why) && (!head.fix || areaTip(head).includes(`Fix: ${head.fix}`)), areaTip(head));
+  assert.ok(/\{p\.tip && <p/.test(readFileSync("src/apps/flagship/LinkedInScore.tsx", "utf8")), "shown under each bar");
+});
+
+test("21g. Recent: the same inputs replace their earlier run; example runs are tagged", () => {
+  const inputs = (pasted: string, target = "") => ({ goal: "Get hired", target, built: "", __input: { pasted, complete: true } });
+  const history = [
+    { id: "a", at: 1, title: "Neha Kulkarni — Get hired · Example", output: "x", inputs: inputs(NEHA, "Senior product manager roles in fintech") },
+    { id: "b", at: 2, title: "Ravi — Get hired", output: "y", inputs: inputs("Ravi Kumar\nBackend Engineer") },
+  ];
+  assert.equal(sameInputRun(history, inputs(NEHA, "Senior product manager roles in fintech")), "a");
+  assert.equal(sameInputRun(history, { ...inputs(NEHA, "Senior product manager roles in fintech"), built: "  " }), "a", "a blank answer is the same as none");
+  assert.equal(sameInputRun(history, inputs(NEHA, "Head of Product")), undefined, "a different target is a different run");
+  assert.equal(inputKey({ b: 1, a: [" x "] }), inputKey({ a: ["x"], b: 1 }), "key order and spacing don't matter");
+  assert.equal(exampleTitle("Neha Kulkarni — Get hired", true), "Neha Kulkarni — Get hired · Example");
+  assert.equal(exampleTitle("Neha Kulkarni — Get hired · Example", true), "Neha Kulkarni — Get hired · Example", "tagged once");
+  assert.equal(exampleTitle("Ravi — Get hired", false), "Ravi — Get hired");
+  assert.ok(exampleTitle("x".repeat(80), true).length <= 60);
+  const app = readFileSync("src/apps/engines/AnalyseApp.tsx", "utf8");
+  assert.ok(/\(LI \? sameInputRun\(r\.history, savedInputs\) : undefined\)/.test(app), "a repeat run reuses the saved one's id");
+});
+
+test("21h. editing the profile after a report clears the side panel's old score", () => {
+  assert.equal(scoreIsStale(NEHA, NEHA), false);
+  assert.equal(scoreIsStale(`${NEHA}\n`, NEHA), false, "spacing at the ends doesn't count");
+  assert.equal(scoreIsStale("Ravi Kumar\nBackend Engineer", NEHA), true);
+  assert.equal(scoreIsStale("anything", undefined), false, "no report open: nothing to be stale");
+  assert.equal(STALE_SCORE_LINE, "Edited — generate to see updated score.");
+  const app = readFileSync("src/apps/engines/AnalyseApp.tsx", "utf8");
+  assert.ok(/score=\{scoreStale \? undefined : scoreNow\} stale=\{scoreStale\}/.test(app));
+});
+
+// ─── 22. The Neha review: grounding, five labelled headlines, safe Featured, hooked posts, checklist, FAQ ───
+
+const SPEC = () => readFileSync("supabase/functions/_shared/appSpecs/flagship-careers.ts", "utf8");
+const NEHA_SRC_2: MakeoverSources = { ...NEHA_SRC, jobPosts: [] };
+/** What the review saw: the old prompt's kind of answer for the Neha example. */
+const NEHA_BAD = `# LinkedIn Profile Makeover: Neha Kulkarni
+## Profile Score
+Strong payments focus; few numbers.
+## Headlines (5)
+1. Product Manager | Payments & UPI | Scaled Merchant Payments | Targeting Senior Product Manager Roles in Fintech
+2. Payments PM | Led UPI AutoPay for 1,200 subscription merchants | Targeting Senior Product Manager Roles in Fintech
+3. Product Manager at Kiranpay | high-impact UPI AutoPay launch | Targeting Senior Product Manager Roles in Fintech
+4. Product Manager | scalable payment solutions for small merchants | SQL, A/B testing
+5. Fintech Product Manager | UPI, Payments, Product roadmaps
+## About section
+I'm a product manager with 5 years in payments, building scalable payment solutions for small merchants. I led the UPI AutoPay launch for 1,200 subscription merchants, reducing failed merchant payouts down 18% through cross-functional collaboration.
+## Experience rewrites
+### Product Manager, Kiranpay Technologies, Pune (Apr 2022 – Present)
+- Spearheaded the UPI AutoPay launch for 1,200 subscription merchants, reducing failed merchant payouts by 18%
+- Ran weekly sprint planning across 2 engineering squads (14 people)
+- Partnered with the risk team to reduce failed merchant payouts
+### Business Analyst, Ledgerline Analytics, Pune (Jul 2019 – Mar 2022)
+- Built SQL dashboards on merchant onboarding drop-offs
+- Authored requirement documents for the lending app
+## Skills
+### Verified Skills (from your profile — ready to add to LinkedIn)
+- Payments
+- Product roadmaps
+- UPI
+- SQL
+- JIRA
+- User research
+- A/B testing
+- Stakeholder management
+### Learn, or add only if true
+- Fintech — asked for by your target role
+## Featured section ideas
+- Pin your MBA from Symbiosis Institute of Business Management
+- Share anonymized requirement documents from the lending app
+- A write-up of the UPI AutoPay launch: [add link]
+## First 10 posts
+1. How I launched UPI AutoPay [add detail]
+2. Lessons from sprint planning [add detail]
+`;
+const GOOD_HEADS = [
+  "Recruiter Search: Product Manager, Payments & UPI | Product roadmaps, A/B testing, user research, SQL | Aiming for Senior Product Manager roles in fintech | Kiranpay Technologies",
+  "Impact & Metrics: Product Manager who led the UPI AutoPay launch for 1,200 subscription merchants | Payments, UPI and merchant payouts | Product roadmaps and A/B testing at Kiranpay",
+  "Domain Specialist: UPI and merchant payments Product Manager | AutoPay, subscription payments and payouts for small merchants | Product roadmaps, user research and SQL dashboards",
+  "Problem Solver / Value: I help small merchants get paid on time: Product Manager shipping UPI AutoPay and payout features with engineering, design and risk teams at Kiranpay Technologies",
+  "Personal Brand / Concise: Payments Product Manager turning UPI AutoPay and merchant payout problems into features small merchants rely on, from user research to roadmap to launch",
+];
+/** What the new prompt asks for, for the same example. */
+const NEHA_GOOD = NEHA_BAD.replace(/## Headlines \(5\)[\s\S]*?(?=## About)/, `## Headlines (5)\n${GOOD_HEADS.map((h, i) => `${i + 1}. **${h.split(": ")[0]}:** ${h.slice(h.indexOf(": ") + 2)}`).join("\n")}\n`)
+  .replace(/## About section[\s\S]*?(?=## Experience)/, `## About section
+I'm a payments product manager who helps small merchants get paid on time. For 5 years I have worked in payments with engineering, design and risk teams.
+
+At Kiranpay I led the UPI AutoPay launch for 1,200 subscription merchants. With the risk team, I helped cut failed merchant payouts by 18% in the 6 months after launch.
+`)
+  .replace(/## Experience rewrites[\s\S]*?(?=## Skills)/, `## Experience rewrites
+### Product Manager, Kiranpay Technologies, Pune (Apr 2022 – Present)
+- Led the UPI AutoPay launch for 1,200 subscription merchants, from roadmap to rollout
+- Ran weekly sprint planning for 2 engineering squads (14 people), keeping [add number] releases on schedule
+- Partnered with the risk team to cut failed merchant payouts by 18% in 6 months
+### Business Analyst, Ledgerline Analytics, Pune (Jul 2019 – Mar 2022)
+- Built [add number] SQL dashboards tracking merchant onboarding drop-offs for [add number] merchants, [add result]
+- Authored [add number] requirement documents that defined [add feature] for the lending app
+`)
+  .replace(/## Featured section ideas[\s\S]*$/, `## Featured section ideas
+- An original LinkedIn article: what launching UPI AutoPay taught me about subscription payments, in my own words: [add link]
+- A public teardown of a UPI payments app's AutoPay setup flow: [add link]
+## First 10 posts
+1. **Tactical Breakdown** — “Launching UPI AutoPay for subscription merchants looked simple on the roadmap. Here's what actually took the time.”
+   - The merchant problem AutoPay solved
+   - The 3 decisions that shaped the launch
+   - What you'd do differently (add your own example)
+2. **Lesson Learned** — “Failed payouts are a product problem, not just a risk problem.”
+   - What failed payouts cost a small merchant
+   - How product and risk teams split the work
+   - One change that helped (share it only if it's public)
+`);
+const expOf = (md: string) => sectionOf(md, "Experience rewrites");
+const bulletsOf = (md: string) => expOf(md).split("\n").filter((l) => /^\s*[-*]\s/.test(l));
+const roleBullets = (md: string, role: RegExp) => (expOf(md).split(/^### /m).find((r) => role.test(r.split("\n")[0])) ?? "").split("\n").filter((l) => /^\s*[-*]\s/.test(l));
+
+test("22a. the prompt: attribution, no outcome from an activity, no buzzwords, every bullet gapped, safe Featured, hooked posts", () => {
+  const spec = SPEC();
+  assert.ok(/Keep attribution and cause and effect exactly as the customer gave them/.test(spec) && /the 18% goes with that risk-team bullet only/.test(spec), "rule 12");
+  assert.ok(/Never merge two of their bullets into one/.test(spec) && /never becomes \\"…that reduced drop-off rates\\"/.test(spec), "rule 12: activity is not an outcome");
+  assert.ok(/\\"Scaled Merchant Payments\\"/.test(spec) && /\\"scalable payment solutions\\"/.test(spec) && /\\"high-impact\\"/.test(spec) && /never \\"reducing failed payouts down 18%\\"/.test(spec), "rule 13");
+  assert.ok(/Never suggest pinning a degree, MBA or other credential/.test(spec) && /Never suggest sharing an employer's internal or confidential material/.test(spec), "Featured");
+  assert.ok(/1\. \*\*<Format>\*\* — “<hook>”/.test(spec) && /three indented bullet points/.test(spec) && /Never end a post idea with \[add detail\]/.test(spec), "posts");
+  assert.ok(/"about": "key projects or numbers"/.test(readFileSync("src/apps/defs/flagship-careers.ts", "utf8")), "the FAQ names what the optional questions are about");
+  const fin = readFileSync("supabase/functions/_shared/linkedin/finalize.ts", "utf8");
+  assert.ok(/each 150 to 215 characters\), none a copy/.test(fin) && /Never end two options with the same phrase/.test(fin), "fact-check and retry prompts carry the new headline band");
+  assert.ok(/li \? jobPostKeywordFacts\(li\) : ""/.test(readFileSync("supabase/functions/flagship-app/index.ts", "utf8")), "matched job-post keywords reach the prompt");
+});
+
+test("22b. the bad Neha draft: the 18% stays with the risk-team bullet, nowhere else", () => {
+  const md = finalizeDeterministic(NEHA_BAD, NEHA_SRC_2).md;
+  const with18 = bulletsOf(md).filter((b) => /18\s?%/.test(b));
+  assert.deepEqual(with18.map((b) => b.trim()), ["- Partnered with the risk team to reduce failed merchant payouts by 18%"]);
+  assert.ok(bulletsOf(md).some((b) => /Spearheaded the UPI AutoPay launch for 1,200 subscription merchants$/.test(b)), "the launch bullet keeps its own fact");
+  const about = sectionOf(md, "About section");
+  assert.ok(!/18\s?%/.test(about) && !/cross-functional/i.test(about), about);
+  assert.ok(/I led the UPI AutoPay launch for 1,200 subscription merchants\./.test(about), about);
+});
+
+test("22c. every bullet has a number or an [add …] gap, the Business Analyst ones too; no buzzwords or 'down 18%'", () => {
+  const md = finalizeDeterministic(NEHA_BAD, NEHA_SRC_2).md;
+  for (const b of bulletsOf(md)) assert.ok(/\d|\[add/.test(b), b);
+  const ba = roleBullets(md, /Business Analyst/);
+  assert.equal(ba.length, 2);
+  for (const b of ba) assert.ok(/\[add number\]/.test(b), b);
+  assert.ok(!/high-impact|scalable|Scaled Merchant|down 18|cross-functional/i.test(md), md);
+  assert.equal(gapEveryBullet("## Experience rewrites\n### A\n- Wrote unit tests\n- Cut costs by 10%\n- Built [add number] tools\n"), "## Experience rewrites\n### A\n- Wrote unit tests ([add number])\n- Cut costs by 10%\n- Built [add number] tools\n");
+  const kept = scrubFiller("## About section\nI build robust, scalable systems.\n", { ...NEHA_SRC_2, profileText: "Engineer. I build scalable systems at Acme." });
+  assert.ok(/scalable systems/.test(kept) && !/robust/.test(kept), "a word the person used themselves stays");
+});
+
+test("22d. a number filled into the wrong role goes back to a gap: never Kiranpay's 1,200 on a Ledgerline bullet", () => {
+  const md = "## Experience rewrites\n### BA\n- Built 1,200 SQL dashboards tracking merchant onboarding drop-offs for 1,200 merchants, [add result]\n### PM\n- Led the UPI AutoPay launch for 1,200 subscription merchants\n";
+  const out = keepNumbersWithTheirFacts(md, NEHA_SRC_2);
+  assert.ok(out.includes("- Built [add number] SQL dashboards tracking merchant onboarding drop-offs for [add number] merchants, [add result]"), out);
+  assert.ok(out.includes("- Led the UPI AutoPay launch for 1,200 subscription merchants"));
+  assert.equal(fillKnownNumbers("Built [add number] SQL dashboards tracking merchant drop-offs", "1,200 subscription merchants"), "Built [add number] SQL dashboards tracking merchant drop-offs", "dashboards are not merchants");
+  assert.equal(fillKnownNumbers("for [add number] subscription merchants", "1,200 subscription merchants"), "for 1,200 subscription merchants");
+  const full = finalizeDeterministic(NEHA_GOOD, NEHA_SRC_2).md;
+  for (const b of roleBullets(full, /Business Analyst/)) assert.ok(!/1,200|18\s?%/.test(b), b);
+});
+
+test("22e. five headlines, each with its own angle label; no two end the same way", () => {
+  const md = finalizeDeterministic(NEHA_BAD, NEHA_SRC_2).md;
+  const parsed = parseRewritten(md);
+  assert.equal(parsed.headlines.length, 5);
+  assert.deepEqual([...parsed.angles].sort(), [...HEADLINE_ANGLES].sort());
+  for (const h of parsed.headlines) assert.ok(!HEADLINE_ANGLES.some((a) => h.startsWith(a)), `label stays out of the text: ${h}`);
+  assert.equal(parsed.headlines.filter((h) => /Targeting Senior Product Manager/i.test(h)).length, 1);
+  const tails = parsed.headlines.map((h) => h.split(/\s+[|·]\s+/).pop()!.toLowerCase());
+  assert.equal(new Set(tails).size, 5, tails.join(" / "));
+  assert.equal(dropRepeatedSuffixes("## Headlines (5)\n1. Product Manager at Kiranpay Technologies | UPI | Payments Leader\n2. Payments Product Manager who led UPI AutoPay | Payments Leader\n"), "## Headlines (5)\n1. Product Manager at Kiranpay Technologies | UPI | Payments Leader\n2. Payments Product Manager who led UPI AutoPay\n");
+});
+
+test("22f. the angle label is read in any common shape and never scored, copied or sent", () => {
+  for (const line of ["**Recruiter Search:** PM | UPI", "Recruiter Search: PM | UPI", "[Recruiter Search]: PM | UPI", "Option 1 — Recruiter Search: PM | UPI", "__recruiter search__ — PM | UPI"]) {
+    assert.deepEqual(splitAngle(line), { angle: "Recruiter Search", text: "PM | UPI" }, line);
+  }
+  assert.deepEqual(splitAngle("Product Manager | Payments"), { text: "Product Manager | Payments" });
+  assert.deepEqual(splitAngle("Recruiter Search:"), { text: "Recruiter Search:" }, "a label alone is not a headline");
+  const { md, angles } = stripHeadlineAngles("## Headlines (5)\n1. **Impact & Metrics:** Led UPI AutoPay for 1,200 merchants\n2. PM | Payments\n");
+  assert.equal(md, "## Headlines (5)\n1. Led UPI AutoPay for 1,200 merchants\n2. PM | Payments\n");
+  const back = labelHeadlines(md, angles);
+  assert.ok(back.includes("1. **Impact & Metrics:** Led UPI AutoPay for 1,200 merchants"), back);
+  assert.equal(parseRewritten(back).angles.filter(Boolean).length, 2, "an unlabelled option gets the best remaining angle");
+  assert.equal(new Set(parseRewritten(back).angles).size, 2);
+});
+
+test("22g. the good Neha draft: labels kept, every headline 150–215, a second pass changes nothing", () => {
+  for (const h of GOOD_HEADS) {
+    const t = h.slice(h.indexOf(": ") + 2);
+    assert.ok(t.length >= 150 && t.length <= 215, `${t.length}: ${t}`);
+  }
+  const once = finalizeDeterministic(NEHA_GOOD, NEHA_SRC_2);
+  const parsed = parseRewritten(once.md);
+  for (const h of parsed.headlines) assert.ok(h.length >= 150 && h.length <= 215, `${h.length}`);
+  assert.deepEqual([...parsed.angles].sort(), [...HEADLINE_ANGLES].sort());
+  parsed.headlines.forEach((h, i) => assert.ok(GOOD_HEADS.some((g) => g === `${parsed.angles[i]}: ${h}`), `label travels with its own option: ${parsed.angles[i]}`));
+  assert.equal(finalizeDeterministic(once.md, NEHA_SRC_2).md, once.md, "idempotent (the browser runs it again)");
+  assert.ok(expOf(once.md).includes("- Partnered with the risk team to cut failed merchant payouts by 18% in 6 months"));
+});
+
+test("22h. Featured: no degree, internal documents only with a warning, safe ideas when nothing is left", () => {
+  const md = finalizeDeterministic(NEHA_BAD, NEHA_SRC_2).md;
+  const featured = itemsOf(sectionOf(md, "Featured section ideas"));
+  assert.ok(!featured.some((f) => /MBA|degree/i.test(f)), featured.join("\n"));
+  const docs = featured.find((f) => /requirement documents/i.test(f));
+  assert.ok(docs && docs.includes(CONFIDENTIAL_NOTE), docs);
+  assert.ok(featured.some((f) => /write-up of the UPI AutoPay launch/.test(f)));
+  const empty = itemsOf(sectionOf(safeFeatured("## Featured section ideas\n- Pin your B.Tech degree certificate\n"), "Featured section ideas"));
+  assert.ok(empty.length >= 2 && empty.every((f) => !/degree|confidential/i.test(f)), empty.join("\n"));
+  const ok = "## Featured section ideas\n- Share the requirement documents publicly only with your employer's permission\n";
+  assert.equal(safeFeatured(ok), ok, "an idea that already says to ask permission is left alone");
+});
+
+test("22i. post ideas read as a format badge, a hook and a 3-point outline; old one-line ideas still read", () => {
+  const ideas = postIdeas(sectionOf(finalizeDeterministic(NEHA_GOOD, NEHA_SRC_2).md, "First 10 posts"));
+  assert.equal(ideas.length, 2);
+  assert.deepEqual(ideas[0], {
+    format: "Tactical Breakdown",
+    hook: "Launching UPI AutoPay for subscription merchants looked simple on the roadmap. Here's what actually took the time.",
+    outline: ["The merchant problem AutoPay solved", "The 3 decisions that shaped the launch", "What you'd do differently (add your own example)"],
+  });
+  assert.equal(ideas[1].format, "Lesson Learned");
+  const old = postIdeas("1. How I launched UPI AutoPay\n2. Lessons from sprint planning");
+  assert.deepEqual(old, [{ format: undefined, hook: "How I launched UPI AutoPay", outline: [] }, { format: undefined, hook: "Lessons from sprint planning", outline: [] }]);
+  const wb = readFileSync("src/apps/flagship/LinkedInWorkbench.tsx", "utf8");
+  assert.ok(/postIdeas\(/.test(wb) && /badges=/.test(wb) && /label=\{after\.angles\[i\]\}/.test(wb), "the page shows the badges and the headline labels");
+});
+
+test("22j. the 'Add Skills' step shows only when the skills changed: a new skill, or a new top 3", () => {
+  const own = ["Product roadmaps", "UPI", "Payments", "SQL", "JIRA"];
+  assert.equal(skillsChange(own, ["Payments", "Product roadmaps", "UPI", "SQL", "JIRA"]), null, "same skills, same top 3");
+  assert.equal(skillsChange(own, ["UPI", "Payments", "Product roadmaps", "JIRA", "SQL"]), null, "reordered below the top 3 only");
+  assert.equal(skillsChange(own, ["SQL", "Payments", "UPI", "JIRA"]), "pin");
+  assert.equal(skillsChange(own, ["Payments", "UPI", "Fintech"]), "add");
+  assert.equal(skillsChange([], ["Payments"]), "add", "original skills unknown: show it");
+  assert.equal(skillsChange(own, []), null);
+  const wb = readFileSync("src/apps/flagship/LinkedInWorkbench.tsx", "utf8");
+  assert.ok(/skillsChange\(parseOriginalProfile\(sourceText\)\?\.skills \?\? \[\], draftSkills\(text\)\.verified\)/.test(wb));
+  assert.ok(/<LinkedInChecklist[^>]*sourceText=\{sourceText\}/.test(readFileSync("src/apps/flagship/parts.tsx", "utf8")));
+});
+
+test("22k. the FAQ's 'What do I need' sentence reads as English", () => {
+  const def = flagshipCareers[LINKEDIN_APP];
+  const d = appDetail({ name: "LinkedIn Profile Makeover", category: "Careers" }, def, { categoryLine: "", give: "", get: "", goalName: "" });
+  const need = JSON.stringify(d).match(/LinkedIn Profile Makeover asks for [^."]*\./)?.[0] ?? "";
+  assert.equal(need, "LinkedIn Profile Makeover asks for your LinkedIn profile, your goal, your target role or audience, and optional details on key projects or numbers.");
+  assert.equal(labelPhrase("Your LinkedIn profile"), "your LinkedIn profile");
+  assert.equal(labelPhrase("Goal"), "your goal");
+  assert.equal(labelPhrase("Job description you are applying for (optional)"), "the job description you are applying for");
+  assert.equal(labelPhrase("About you"), "details about you");
+  assert.equal(labelPhrase("PAN number"), "your PAN number");
+  assert.equal(asksFor("X", [{ label: "Name" }, { label: "What did you build?" }]), "X asks for your name and answers to a few optional questions.");
+});
+
+test("22l. matched job-post keywords go to the headline and About; unmatched ones only to 'Learn, or add only if true'", () => {
+  const facts = jobPostKeywordFacts({ profileText: NEHA, impactAnswers: NEHA_ANSWERS, jobPosts: ["Requirements\n• SQL\n• A/B testing\n• Kafka\n• Payments\n• Kubernetes"] });
+  const [has, lacks] = facts.split("\n");
+  assert.ok(/Recruiter Search headline and in the About section/.test(has) && /SQL/.test(has) && /A\/B testing/.test(has) && !/Kafka/.test(has), has);
+  assert.ok(/Learn, or add only if true/.test(lacks) && /Kafka/.test(lacks) && /Kubernetes/.test(lacks) && !/SQL/.test(lacks), lacks);
+  assert.equal(jobPostKeywordFacts({ profileText: NEHA, impactAnswers: [], jobPosts: [] }), "");
 });
 
 (async () => {

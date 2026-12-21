@@ -407,7 +407,8 @@ export const flagshipCareers: Record<string, AppDef> = {
         "built",
         "scale",
         "result"
-      ]
+      ],
+      "about": "key projects or numbers"
     },
     "formSteps": [
       "Your LinkedIn profile (needed)",

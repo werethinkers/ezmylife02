@@ -7,6 +7,8 @@ import { imageVerdict, readRefusal, waitText } from "../../supabase/functions/_s
 import { chat, image, ModelError } from "../../supabase/functions/_shared/llm.ts";
 import { callErrorData } from "../../src/lib/callErrors";
 import { flagshipCareers } from "../../src/apps/defs/flagship-careers";
+import { scoreDraft } from "../../supabase/functions/_shared/linkedin/score.ts";
+import { readShownScores } from "../../supabase/functions/_shared/linkedin/finalize.ts";
 
 let failed = 0;
 let passed = 0;
@@ -224,6 +226,33 @@ I'm a product manager with 5 years in payments. I work with engineering, design 
   check("9h report text has the same whole skill and the arrays match it", /- Data Analytics Tools \(e\.g\., Tableau\)/.test(fin.output) && !/^- Tableau\)/m.test(fin.output), fin.output?.slice(0, 200));
   const finHeads = (fin.output.split(/^## Headlines.*$/m)[1] ?? "").split(/^## /m)[0].split("\n").filter((l: string) => /^\d\./.test(l));
   check("9i five headlines, none a copy of the current one", finHeads.length === 5 && !finHeads.some((l: string) => /Payments & UPI$/.test(l) && /Product Manager at Kiranpay Technologies/.test(l)), finHeads);
+  // The promised "after" equals "Check again" on the returned text: the same scorer, the same text, the same posts.
+  const recheck = scoreDraft(fin.output, ["Requirements\n• SQL\n• A/B testing\n• Product roadmaps"], sample, "").score;
+  const promised = readShownScores(fin.output).after;
+  check("9j report's 'after' score == Check again on the returned text", !!promised && promised.total === recheck.total && promised.parts.every((p, i) => p.value === recheck.areas[i].value), { promised, recheck: recheck.areas.map((a) => a.value) });
+
+  // 9k–9m. "Credits only when it works": a text that isn't a profile is refused before the model runs, never charged.
+  const finalWith = async (profileText: string, extra: Record<string, unknown> = {}) => {
+    world = { gateway: [{ status: 200, body: { choices: [{ message: { content: reply } }] } }], gemini: [geminiNoQuota], signedIn: true };
+    calls = [];
+    const res = await served.handler!(
+      new Request("https://fn.test/flagship-app", {
+        method: "POST",
+        headers: { Authorization: "Bearer user-token", "Content-Type": "application/json" },
+        body: JSON.stringify({ tool_id: "linkedin-profile-makeover", action: "final", request_id: "req-junk", inputs: { Goal: "Get hired" }, context: `### Pasted text\n${profileText}`, linkedin: { profile_text: profileText, job_posts: [] }, ...extra }),
+      }),
+    );
+    const data = await res.json();
+    const completes = calls.filter((c) => c.url.includes("complete_tool_run")).map((c) => (c.body as { _success: boolean })._success);
+    return { res, data, completes, modelCalls: calls.filter((c) => c.url.includes("ai.gateway.lovable.dev")).length };
+  };
+  const twoChars = await finalWith("hi");
+  check("9k a 2-character paste -> 422, model never called, not charged", twoChars.res.status === 422 && twoChars.modelCalls === 0 && !twoChars.completes.includes(true), { status: twoChars.res.status, model: twoChars.modelCalls, completes: twoChars.completes });
+  check("9l its message asks for the real profile", /actual LinkedIn profile/.test(twoChars.data.error) && twoChars.data.charged === 0, twoChars.data);
+  const recipe = await finalWith("Masala chai: boil 2 cups of water with ginger, cardamom and cloves. Add 2 teaspoons of tea leaves and sugar, then 1 cup of milk. Simmer for 3 minutes, strain and serve hot.");
+  check("9m a recipe -> 422, model never called, not charged", recipe.res.status === 422 && recipe.modelCalls === 0 && !recipe.completes.includes(true), { status: recipe.res.status, model: recipe.modelCalls, completes: recipe.completes });
+  const withPhoto = await finalWith("hi", { images: [IMG] });
+  check("9n photos may be the profile: not refused on the text alone", withPhoto.res.status !== 422, { status: withPhoto.res.status, data: withPhoto.data });
 
   // 10. Pure helpers.
   check("10a reads Gemini retryDelay", readRefusal(429, null, JSON.stringify(geminiNoQuota.body)).retryAfter === 37);

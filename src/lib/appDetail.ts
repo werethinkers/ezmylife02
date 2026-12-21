@@ -47,6 +47,7 @@ interface Loose {
   upload?: { label: string; required?: boolean };
   /** An app whose form runs as numbered steps (names, "(needed)" on the required ones). */
   formSteps?: string[];
+  optionalBlock?: { keys?: string[]; about?: string };
   multiple?: boolean;
   promptLabel?: string;
   styles?: string[];
@@ -62,6 +63,38 @@ const clip = (s: string, n: number) => {
 };
 const list = (xs: string[]) => (xs.length < 3 ? xs.join(" and ") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);
 const dot = (s: string) => (/[.!?…]$/.test(s.trim()) ? s.trim() : `${s.trim()}.`);
+/** "a, b, and c": the list the FAQ's "What do I need" answer reads as. */
+const oxford = (xs: string[]) => (xs.length < 3 ? xs.join(" and ") : `${xs.slice(0, -1).join(", ")}, and ${xs[xs.length - 1]}`);
+
+/**
+ * A form label as it reads inside a sentence: "Your LinkedIn profile" → "your LinkedIn profile", "Goal" → "your goal",
+ * "Job description you are applying for" → "the job description you are applying for". Names (LinkedIn, UPI, PAN)
+ * keep their capitals; "(optional)" notes come off.
+ */
+export function labelPhrase(label: string): string {
+  const t = label.replace(/\s*\((?:optional|needed|required|or)\b[^)]*\)\s*$/i, "").replace(/[:\s]+$/, "").trim();
+  const [first, ...rest] = t.split(/\s+/);
+  const lead = /^[A-Z][a-z'’]+$/.test(first) ? first.toLowerCase() : first;
+  const phrase = [lead, ...rest].join(" ");
+  if (/^about\b/i.test(phrase)) return `details ${phrase}`;
+  if (/^(?:your|my|a|an|the|any|some|one|up|how|what|which|who|when|where|why|for|with|\d)\b/i.test(phrase)) return phrase;
+  return `${rest.length >= 4 ? "the" : "your"} ${phrase}`;
+}
+
+/** "X asks for your LinkedIn profile, your goal, your target role or audience, and optional details on key projects or
+ *  numbers." Questions in a form ("What did you build or own?") are never pasted into the sentence: they read as one
+ *  item, named by the form's optional block where it says what they are about. */
+export function asksFor(name: string, fields: { label: string; required?: boolean }[], about?: string): string {
+  const questions = fields.filter((f) => /\?\s*$/.test(f.label));
+  const plain = fields.filter((f) => !/\?\s*$/.test(f.label));
+  const named = plain.slice(0, 4).map((f) => labelPhrase(f.label));
+  const parts = [
+    ...named,
+    ...(questions.length ? [about ? `${questions.every((q) => !q.required) ? "optional " : ""}details on ${about}` : questions.every((q) => !q.required) ? "answers to a few optional questions" : "answers to a few questions"] : []),
+    ...(plain.length > 4 ? ["a few more details"] : []),
+  ];
+  return `${name} asks for ${oxford(parts)}.`;
+}
 
 function labelled(fields: NonNullable<Loose["fields"]>, sample: Record<string, string>) {
   const out: string[] = [];
@@ -107,7 +140,7 @@ export function appDetail(app: { name: string; description?: string; category: s
       ],
       items: steps ? steps.map((x, i) => `Step ${i + 1}: ${x}`) : [...shown, ...more],
     });
-    faqs.push([`What do I need to use ${name}?`, `${name} asks for ${list(fields.slice(0, 4).map((f) => f.label.toLowerCase()))}${fields.length > 4 ? " and a few more details" : ""}. You do not need an account to look around; sign in when you are ready to use it.`]);
+    faqs.push([`What do I need to use ${name}?`, `${asksFor(name, fields, d.optionalBlock?.about)} You do not need an account to look around; sign in when you are ready to use it.`]);
   }
   if (d.engine === "tracker" && d.columns?.length) {
     sections.push({

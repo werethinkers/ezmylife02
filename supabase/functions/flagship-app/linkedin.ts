@@ -2,10 +2,10 @@
 // the model answers (fact-check pass, skills, score). The logic itself is shared with the browser
 // (../_shared/linkedin/finalize.ts), so the report and the app's "Check again" use the same code.
 import { chat, type ChatMessage } from "../_shared/llm.ts";
-import { IMPACT_LABELS, finalizeDeterministic, finalizeMakeover, type MakeoverSources } from "../_shared/linkedin/finalize.ts";
+import { IMPACT_LABELS, finalizeDeterministic, finalizeMakeover, readShownScores, type MakeoverSources } from "../_shared/linkedin/finalize.ts";
 import { draftSkills } from "../_shared/linkedin/profile.ts";
 
-export { LINKEDIN_APP, dateFacts } from "../_shared/linkedin/finalize.ts";
+export { LINKEDIN_APP, ZERO_SCORE_ERROR, dateFacts, jobPostKeywordFacts, linkedinInputRejection } from "../_shared/linkedin/finalize.ts";
 
 const MAX_PROFILE = 120_000;
 const MAX_POST = 8_000;
@@ -36,6 +36,8 @@ export interface LinkedinResult {
   verifiedSkills: string[];
   /** Skills to learn, or add only if true. Names only; each one stays whole, including a bracketed example. */
   suggestedSkills: string[];
+  /** The draft's "after these changes" score as written in the report (null when it has none). */
+  afterTotal: number | null;
 }
 
 /** The finished result after the fact-check pass, the skills check and the score. Never fails the paid run: if
@@ -60,15 +62,15 @@ export async function linkedinFinal(draft: string, src: MakeoverSources, opts: {
         ms: Date.now() - started,
       }),
     );
-    return { md: done.md, verifiedSkills: done.verifiedSkills, suggestedSkills: done.suggestedSkills.map((s) => s.name) };
+    return { md: done.md, verifiedSkills: done.verifiedSkills, suggestedSkills: done.suggestedSkills.map((s) => s.name), afterTotal: done.after.total };
   } catch (e) {
     console.error("linkedin finalize failed, deterministic only:", e);
     try {
       const done = finalizeDeterministic(draft, src);
-      return { md: done.md, verifiedSkills: done.verifiedSkills, suggestedSkills: done.suggestedSkills.map((s) => s.name) };
+      return { md: done.md, verifiedSkills: done.verifiedSkills, suggestedSkills: done.suggestedSkills.map((s) => s.name), afterTotal: done.after.total };
     } catch {
       const skills = draftSkills(draft);
-      return { md: draft, verifiedSkills: skills.verified, suggestedSkills: skills.suggested };
+      return { md: draft, verifiedSkills: skills.verified, suggestedSkills: skills.suggested, afterTotal: readShownScores(draft).after?.total ?? null };
     }
   }
 }

@@ -23,14 +23,43 @@ export const FIRST_OPEN: Record<StepKey, boolean> = { s1: true, s2: true, s3: fa
 const filled = (s: string | undefined) => !!s && s.trim().length > 0;
 const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
 
-/** Step 1: the profile, as files and/or pasted text. */
-export function profileStep(fileNames: string[], pastedChars: number): StepInfo {
-  const has = fileNames.length > 0 || pastedChars > 0;
+/** Step 1: the profile, as files and/or pasted text. `problem`: why the text given can't be used (too short, not a
+ *  profile), so the step is never "Done" for a 2-character paste or a recipe. */
+export function profileStep(fileNames: string[], pastedChars: number, problem?: string | null): StepInfo {
+  const given = fileNames.length > 0 || pastedChars > 0;
+  const has = given && !problem;
   const names = fileNames.length > 1 ? `${fileNames[0]} + ${fileNames.length - 1} more` : (fileNames[0] ?? "");
-  const sub = !has
+  const sub = !given
     ? "Add a PDF, text or photos of your profile"
-    : [names, pastedChars > 0 ? `${pastedChars.toLocaleString("en-IN")} characters pasted` : ""].filter(Boolean).join(" · ");
+    : problem
+      ? problem
+      : [names, pastedChars > 0 ? `${pastedChars.toLocaleString("en-IN")} characters pasted` : ""].filter(Boolean).join(" · ");
   return { done: has, chip: has ? "Done" : "Required", kind: has ? "done" : "required", sub };
+}
+
+/**
+ * "Fill in an example" fills in the example's target role and real numbers as well as its profile. Once the person
+ * pastes or types their own profile, those answers belong to someone else: each one still exactly as the example set
+ * it is cleared (an answer they changed themselves stays), so the example's numbers never reach their report.
+ */
+export function dropExampleAnswers<V extends Record<string, unknown>>(values: V, sample: Record<string, unknown> | undefined, keys: string[]): V {
+  if (!sample) return values;
+  const next: Record<string, unknown> = { ...values };
+  for (const k of keys) if (sample[k] !== undefined && values[k] === sample[k]) next[k] = "";
+  return next as V;
+}
+
+/** The side panel's line once the profile was edited after a report: the old report's numbers are not shown beside it. */
+export const STALE_SCORE_LINE = "Edited — generate to see updated score.";
+
+/** "Mentioned in 2/3 posts" on a missing keyword, only with 2 or more posts: with one post every keyword is "1/1",
+ *  which says nothing. */
+export const mentionedIn = (posts: number, of: number): string | null => (of >= 2 ? `Mentioned in ${posts}/${of} posts` : null);
+
+/** The side panel's score belongs to the result on screen: once the profile text differs from the text that result
+ *  was made from, it is stale ("Edited — generate to see updated score"). Unknown source text: never stale. */
+export function scoreIsStale(currentText: string, madeFromText: string | undefined): boolean {
+  return madeFromText !== undefined && currentText.trim() !== madeFromText.trim();
 }
 
 /** Step 2: the goal (required) and who should find them (optional). */

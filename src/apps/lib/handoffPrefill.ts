@@ -5,8 +5,8 @@
  */
 import type { Field } from "../types";
 import type { Handoff } from "./handoff";
-import { LINKEDIN_APP, items, profileHeadline, profileName, section } from "../flagship/linkedin";
-import { draftSkills } from "../flagship/linkedinSections";
+import { LINKEDIN_APP, profileHeadline, profileName, section } from "../flagship/linkedin";
+import { draftSkills, parseRewritten } from "../flagship/linkedinSections";
 import { PITCH_DECK_ID, deckPrefill, sizingPrefill } from "../pitchdeck/handoffMap";
 
 export interface Prefill {
@@ -60,7 +60,8 @@ function readLinkedIn(h: Handoff) {
     target,
     name,
     profession,
-    headlines: items(section(result, "Headlines")).slice(0, 5),
+    // Plain headlines, without their angle labels ("Recruiter Search: …").
+    headlines: parseRewritten(result).headlines,
     about: section(result, "About section").trim(),
     experience: section(result, "Experience rewrites").trim(),
     skills,

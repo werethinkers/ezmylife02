@@ -4,7 +4,7 @@ import { Check, ChevronDown, Loader2, Sparkles } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { FORMAT_TEXT, formatsFor, useOutputChoice } from "../output/choice";
 import { YouGet } from "./parts";
-import type { ChipKind, StepInfo } from "./intakeSteps";
+import { STALE_SCORE_LINE, type ChipKind, type StepInfo } from "./intakeSteps";
 import { FOCUS, SURFACE } from "./intakeStyles";
 
 /*
@@ -172,8 +172,9 @@ export function FormatCards({ toolId }: { toolId: string }) {
   );
 }
 
-/** "What you get": a score preview and what the report holds; while the report is being made, the live progress card. */
-export function WhatYouGet({ items, working, score }: { items: string[]; working: boolean; score?: { now: number; after?: number } }) {
+/** "What you get": a score preview and what the report holds; while the report is being made, the live progress card.
+ *  `stale`: the profile was edited since the open report, so its score is not shown. */
+export function WhatYouGet({ items, working, score, stale }: { items: string[]; working: boolean; score?: { now: number; after?: number }; stale?: boolean }) {
   if (working) return <YouGet items={items} working />;
   return (
     <section className={cn(SURFACE, "p-6")} aria-label="What you get">
@@ -185,10 +186,12 @@ export function WhatYouGet({ items, working, score }: { items: string[]; working
           aria-hidden
           className={cn("flex h-[72px] w-[72px] shrink-0 items-center justify-center rounded-full border-[7px] border-black/10 border-r-[#F472D0] border-t-[#F472D0] font-display text-[18px] font-bold dark:border-[#2A2A31] dark:border-r-[#F472D0] dark:border-t-[#F472D0]", INK)}
         >
-          {score ? <span className="text-center leading-none">{score.after ?? score.now}<span className="block text-[11px] font-semibold opacity-70">/ 100</span></span> : "/100"}
+          {score && !stale ? <span className="text-center leading-none">{score.after ?? score.now}<span className="block text-[11px] font-semibold opacity-70">/ 100</span></span> : stale ? "—" : "/100"}
         </div>
-        <p className={cn("text-[16px] leading-snug", MUTED)}>
-          {score
+        <p className={cn("text-[16px] leading-snug", MUTED)} aria-live="polite">
+          {stale
+            ? STALE_SCORE_LINE
+            : score
             ? score.after !== undefined && score.after !== score.now
               ? `Your profile score: ${score.now} now → ${score.after} after these changes.`
               : `Your profile score: ${score.now} / 100.`

@@ -23,7 +23,7 @@ import { PITCH_DECK_APP, pitchDeckWhatsApp } from "../../../supabase/functions/_
 import { LinkedInChecklist, LinkedInWorkbench } from "./LinkedInWorkbench";
 import { LinkedInScore } from "./LinkedInScore";
 import { JobPostMatch } from "./JobPostMatch";
-import { partsFromDraft, partsText } from "./profileScore";
+import { draftAfterParts, partsText } from "./profileScore";
 import { draftSkills } from "./linkedinSections";
 import { markdownToBlocks } from "../output/markdown";
 import { extractPalette, roledSwatches } from "../output/palette";
@@ -342,6 +342,7 @@ export function ResultView({
   sourceText,
   scoreSource,
   jobPosts,
+  scoredPosts,
   onJobPostsChange,
   deck,
 }: {
@@ -378,6 +379,9 @@ export function ResultView({
   scoreSource?: string;
   /** LinkedIn Profile Makeover: the target job posts (up to 3), compared with the rewritten draft. */
   jobPosts?: string[];
+  /** LinkedIn Profile Makeover: the job posts the report's score was worked out with, so "Check again" on the draft
+   *  scores with exactly those and gives the report's own number (undefined: not known, use jobPosts). */
+  scoredPosts?: string[];
   onJobPostsChange?: (posts: string[]) => void;
   /** Pitch Deck Builder: the Step 2 answers and chosen deck style, for the Slides tab, slide PDF and .pptx. */
   deck?: DeckContext;
@@ -405,7 +409,8 @@ export function ResultView({
   }, [toolId, text, scoreSource, postsKey, factsKey]);
   const selectedLogo = logoState?.slots[logoState.selected];
   // The rewritten draft as profile text, for the job-post keyword match (Suggested Additions are not counted).
-  const draftText = useMemo(() => (toolId === LINKEDIN_APP ? partsText(partsFromDraft(text)) : ""), [toolId, text]);
+  // The person's existing skills stay on LinkedIn, so they count here as they do in the score (see draftAfterParts).
+  const draftText = useMemo(() => (toolId === LINKEDIN_APP ? partsText(draftAfterParts(text, scoreSource ?? sourceText)) : ""), [toolId, text, scoreSource, sourceText]);
   // Honest: a draft keyword counts only if the original has it too, and never one of its suggested skills.
   const draftMatchOptions = useMemo(
     () => (toolId === LINKEDIN_APP ? { alsoIn: (scoreSource ?? sourceText)?.trim() ? scoreSource ?? sourceText : undefined, exclude: draftSkills(text).suggested } : undefined),
@@ -415,7 +420,7 @@ export function ResultView({
 
   return (
     <div className="space-y-4">
-      {toolId === LINKEDIN_APP ? <LinkedInScore text={text} originalText={scoreSource} jobPosts={jobPosts ?? []} facts={impactAnswers.join("\n")} /> : <ScoreCard toolId={toolId} text={text} />}
+      {toolId === LINKEDIN_APP ? <LinkedInScore text={text} originalText={scoreSource} jobPosts={jobPosts ?? []} scoredPosts={scoredPosts} facts={impactAnswers.join("\n")} /> : <ScoreCard toolId={toolId} text={text} />}
       {toolId === LINKEDIN_APP && onJobPostsChange && (
         <JobPostMatch
           resultOnly
@@ -460,7 +465,7 @@ export function ResultView({
         plainHeader={toolId === LINKEDIN_APP}
         flowing={toolId === LINKEDIN_APP}
       />
-      {toolId === LINKEDIN_APP && <LinkedInChecklist text={text} resultId={resultId} />}
+      {toolId === LINKEDIN_APP && <LinkedInChecklist text={text} resultId={resultId} sourceText={sourceText} />}
       <FollowUp toolId={toolId} result={text} placeholder={toolId === LINKEDIN_APP ? "e.g. Make headline #2 punchier for Series B fintech roles" : undefined} />
       {def.pictures && <Pictures toolId={toolId} label={def.pictures.label} ideas={def.pictures.ideas} />}
     </div>

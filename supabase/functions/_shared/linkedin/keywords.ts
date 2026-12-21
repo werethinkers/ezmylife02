@@ -31,7 +31,12 @@ export interface KeywordMatch {
   /** Fewer than 2 keywords found: say "add more detail to the job post" rather than show a number. */
   tooFew: boolean;
   matched: Keyword[];
+  /** Not in the profile text at all. */
   missing: Keyword[];
+  /** In the profile text, but not counted: with `alsoIn`, a keyword the rewrite uses that the person's own words don't
+   *  have (e.g. a domain taken from their target role), or one of the draft's own suggested skills. Never "missing" (it
+   *  is in the draft) and never matched (nothing they wrote backs it). Empty without `alsoIn` / `exclude`. */
+  unverified: Keyword[];
   /** Requirements a post lists that can't be read as a keyword ("5+ years of teaching in a CBSE school"): shown as
    *  "check these yourself" and counted as not matched, so the percentage never leaves them out. */
   unread: { text: string; posts: number }[];
@@ -47,6 +52,10 @@ export interface MatchOptions {
 
 /** A word's base form, so "roadmaps" matches "roadmap" and "stakeholders" matches "stakeholder". */
 const stem = (w: string) => (w.length > 3 && /[^su]s$/.test(w) && !/(ss|is|us)$/.test(w) ? w.slice(0, -1) : w);
+/** Adjectives that name the same skill as their noun ("analytical" ↔ "analytics", "statistical" ↔ "statistics"). */
+const SAME_SKILL: Record<string, string> = { analytical: "analytic", statistical: "statistic" };
+/** "Fin-tech", "fin tech" and "FinTech" are one word, as are the other "-tech" sectors. */
+const TECH_SECTOR = / (fin|ed|health|reg|prop|insur|agri|legal|clean|food|ad|mar|hr|gov) tech(?= )/g;
 
 /** Slash terms that are one thing; any other slash separates two words ("Agile/Scrum"). */
 const SLASH_TERMS = /^(a\/b|ci\/cd|ui\/ux|tcp\/ip|i\/o)$/;
@@ -64,8 +73,8 @@ export function normalise(text: string): string {
     .split(/\s+/)
     .flatMap((w) => (w.includes("/") && !SLASH_TERMS.test(w) ? w.split("/") : [w]))
     .filter(Boolean)
-    .map(stem)
-    .join(" ")} `;
+    .map((w) => SAME_SKILL[w] ?? stem(w))
+    .join(" ")} `.replace(TECH_SECTOR, " $1tech");
 }
 const has = (norm: string, phrase: string) => norm.includes(` ${phrase} `);
 
@@ -477,19 +486,21 @@ export function keywordMatch(jobPosts: string[], profileText: string, opts: Matc
   }
   const inText = (id: string, k: { name: string; term?: Term }, t: { raw: string; norm: string }) => (k.term ? hasSkill(t.raw, k.name, t.norm) : has(t.norm, id));
   const isExcluded = (id: string, k: { name: string; term?: Term }) => excluded.has(id) || excluded.has(normalise(k.name).trim()) || !!k.term?.forms.some((f) => excluded.has(f));
-  const all: Keyword[] = [...keywords].map(([id, k]) => ({
-    id,
-    name: k.name,
-    posts: k.posts,
-    inProfile: inText(id, k, profile) && (!also || inText(id, k, also)) && !isExcluded(id, k),
-  }));
+  const all: (Keyword & { inText: boolean })[] = [...keywords].map(([id, k]) => {
+    const found = inText(id, k, profile);
+    return { id, name: k.name, posts: k.posts, inText: found, inProfile: found && (!also || inText(id, k, also)) && !isExcluded(id, k) };
+  });
   const rank = (a: Keyword, b: Keyword) => b.posts - a.posts || a.name.localeCompare(b.name);
   const weight = (ks: { posts: number }[]) => ks.reduce((n, k) => n + k.posts, 0);
-  const matched = all.filter((k) => k.inProfile).sort(rank);
-  const missing = all.filter((k) => !k.inProfile).sort(rank);
+  const plain = ({ inText: _t, ...k }: Keyword & { inText: boolean }): Keyword => k;
+  const matched = all.filter((k) => k.inProfile).sort(rank).map(plain);
+  const missing = all.filter((k) => !k.inText).sort(rank).map(plain);
+  const unverified = all.filter((k) => k.inText && !k.inProfile).sort(rank).map(plain);
   const unreadList = [...unread.values()];
-  if (all.length < 2) return { posts: posts.length, percent: null, tooFew: true, matched, missing, unread: unreadList };
-  // Requirements that couldn't be read count as not matched: the percentage never quietly leaves them out.
+  if (all.length < 2) return { posts: posts.length, percent: null, tooFew: true, matched, missing, unverified, unread: unreadList };
+  // Requirements that couldn't be read count as not matched (as do unverified keywords): the percentage never quietly
+  // leaves them out.
   const raw = Math.round((weight(matched) / (weight(all) + weight(unreadList))) * 100);
-  return { posts: posts.length, percent: missing.length || unreadList.length ? Math.min(raw, 99) : raw, tooFew: false, matched, missing, unread: unreadList };
+  const gaps = missing.length || unverified.length || unreadList.length;
+  return { posts: posts.length, percent: gaps ? Math.min(raw, 99) : raw, tooFew: false, matched, missing, unverified, unread: unreadList };
 }

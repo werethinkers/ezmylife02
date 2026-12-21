@@ -20,7 +20,7 @@ import { OutputChoice } from "../output/OutputChoice";
 import { FORMAT_TEXT, useOutputChoice } from "../output/choice";
 import { FieldInput } from "../shell/Fields";
 import { BeforeYouStart, ExampleCard, FormatCards, PillRadios, ResultSummary, Step, WhatYouGet } from "../flagship/LinkedInIntake";
-import { FIRST_OPEN, formatStep, goalStep, numbersStep, openForExample, openMissing, postsStep, profileStep, readiness, type StepKey } from "../flagship/intakeSteps";
+import { FIRST_OPEN, dropExampleAnswers, formatStep, goalStep, numbersStep, openForExample, openMissing, postsStep, profileStep, readiness, scoreIsStale, type StepKey } from "../flagship/intakeSteps";
 import { useResults } from "../flagship/useResults";
 import { LINKEDIN_APP, linkedinPdfSubtitle, linkedinTitle } from "../flagship/linkedin";
 import type { HistoryItem } from "../shell/HistoryList";
@@ -31,7 +31,8 @@ import { prefillFrom } from "../lib/handoffPrefill";
 import { JobPostMatch } from "../flagship/JobPostMatch";
 import { keywordMatch } from "../flagship/keywordMatch";
 import { partsFromText, scoreProfile } from "../flagship/profileScore";
-import { profileDetail } from "../flagship/linkedinSections";
+import { profileDetail, profileInputProblem } from "../flagship/linkedinSections";
+import { exampleTitle, sameInputRun } from "../flagship/recentRuns";
 import { finalizeDeterministic, readShownScores } from "../../../supabase/functions/_shared/linkedin/finalize.ts";
 
 interface Item {
@@ -63,6 +64,8 @@ interface SavedInput {
   jobPosts?: string[];
   /** The pasted text is everything the result was made from (no files, nothing cut off), so it can be scored again. */
   complete?: boolean;
+  /** Made from "Fill in an example" (the example profile, unchanged): tagged as such in Recent. */
+  example?: boolean;
 }
 
 const readAsDataUrl = (f: File) =>
@@ -114,8 +117,13 @@ export default function AnalyseApp({ toolId, def }: { toolId: string; def: Analy
   const [uploadErrors, setUploadErrors] = useState<string[]>([]);
   // LinkedIn Profile Makeover: up to 3 target job posts, kept with the result.
   const [jobPosts, setJobPosts] = useState<string[]>(EMPTY_POSTS);
-  // LinkedIn Profile Makeover: the exact profile text a result made in this visit was scored from.
-  const [madeFrom, setMadeFrom] = useState<{ id: string; text: string } | null>(null);
+  // LinkedIn Profile Makeover: the exact profile text and job posts a result made in this visit was scored from.
+  const [madeFrom, setMadeFrom] = useState<{ id: string; text: string; jobPosts: string[] } | null>(null);
+  // "Fill in an example" filled the form. Its target and real numbers are someone else's: they go the moment the
+  // person adds their own profile (see forgetExample), so they never reach a real report.
+  const [exampleLoaded, setExampleLoaded] = useState(false);
+  // The paste box was left or pasted into: from then on a text that is not a profile is pointed out under it.
+  const [pasteTouched, setPasteTouched] = useState(false);
   // "Very little detail" warning, and whether the person chose to continue anyway (asked again if the profile changes).
   const [thinWarn, setThinWarn] = useState(false);
   const [thinOk, setThinOk] = useState(false);
@@ -129,8 +137,21 @@ export default function AnalyseApp({ toolId, def }: { toolId: string; def: Analy
   const [editInputs, setEditInputs] = useState(false);
   const [outputChoice] = useOutputChoice(toolId);
 
+  /** The person is adding their own profile while the example is loaded: the example's target role and real numbers
+   *  (any still as the example set them) are cleared. */
+  const forgetExample = () => {
+    if (!exampleLoaded) return;
+    setExampleLoaded(false);
+    setValues((v) => dropExampleAnswers(v, def.sample, ["target", ...(def.optionalBlock?.keys ?? [])]));
+  };
+  const editPasted = (text: string) => {
+    setPasted(text);
+    if (text !== def.upload.sample) forgetExample();
+  };
+
   const addFiles = async (files: FileList | null) => {
     if (!files) return;
+    if (files.length) forgetExample();
     const errors: string[] = [];
     setUploadErrors([]);
     for (const f of Array.from(files)) {
@@ -207,6 +228,10 @@ export default function AnalyseApp({ toolId, def }: { toolId: string; def: Analy
   const textItems = items.filter((i) => i.kind === "text");
   // The profile as text (pasted, or read from PDFs / .txt files): what the keyword match and the checker read.
   const profileSourceText = [pasted.trim(), ...textItems.map((i) => i.data)].filter(Boolean).join("\n\n");
+  // LinkedIn Profile Makeover: text that can't be a profile (too short, a recipe, random text) is never "added" and
+  // never sent. Photos or a recording may be the profile, so with any of those the text isn't judged here.
+  const hasMedia = items.some((i) => i.kind !== "text");
+  const profileProblem = LI && profileSourceText.trim() && !hasMedia ? (profileInputProblem(profileSourceText)?.message ?? null) : null;
   useEffect(() => {
     setThinWarn(false);
     setThinOk(false);
@@ -248,6 +273,13 @@ export default function AnalyseApp({ toolId, def }: { toolId: string; def: Analy
     // Everything missing in one message ("Please add: Your LinkedIn profile, Goal"), not one at a time.
     const miss = [...(def.upload.required && !hasInput ? [def.upload.label] : []), ...missingFields(def.fields, values).map((f) => f.label)];
     if (miss.length) return toast.error(`Please add: ${miss.join(", ")}`);
+    // LinkedIn Profile Makeover: not a profile → nothing is sent (and nothing charged); the reason shows under the paste box.
+    if (LI && !instruction && profileProblem) {
+      setFlagged(true);
+      setPasteTouched(true);
+      setOpen((o) => ({ ...o, s1: true }));
+      return;
+    }
     // LinkedIn Profile Makeover: a profile with no About and no experience gets a warning before any credits are spent.
     if (toolId === LINKEDIN_APP && !instruction && !thinOk && !thinConfirmed && profileSourceText.trim() && profileDetail(profileSourceText).thin) {
       setThinWarn(true);
@@ -282,17 +314,21 @@ export default function AnalyseApp({ toolId, def }: { toolId: string; def: Analy
             }).md
           : reply;
       const fallbackTitle = (items[0]?.name ?? (Object.values(values).find((v) => typeof v === "string" && v.trim()) as string | undefined) ?? appName).replace(/\.[a-z0-9]+$/i, "");
+      const isExample = LI && !items.length && !!def.upload.sample && pasted.trim() === def.upload.sample.trim();
       // LinkedIn makeovers are named after the person and goal ("Neha Kulkarni — Get hired"), not just the goal.
-      const title = (toolId === LINKEDIN_APP && linkedinTitle(output, pasted.trim() || textItems[0]?.data, values)) || fallbackTitle;
+      const title = exampleTitle((toolId === LINKEDIN_APP && linkedinTitle(output, pasted.trim() || textItems[0]?.data, values)) || fallbackTitle, isExample);
       const saved: SavedInput = {
         ...(pasted.trim() ? { pasted: pasted.trim().slice(0, SAVED_PASTE_LIMIT) } : {}),
         ...(items.length ? { files: [...new Set(items.map((i) => i.name.replace(/ p\d+$/, "")))] } : {}),
         ...(jobPosts.some((p) => p.trim()) ? { jobPosts: jobPosts.map((p) => p.slice(0, 8000)) } : {}),
         ...(!textItems.length && pasted.trim().length <= SAVED_PASTE_LIMIT ? { complete: true } : {}),
+        ...(isExample ? { example: true } : {}),
       };
-      const id = (instruction && r.activeId) || r.newId();
-      r.save(title, output, { ...values, [SAVED_INPUT]: saved }, id);
-      setMadeFrom({ id, text: profileSourceText });
+      const savedInputs = { ...values, [SAVED_INPUT]: saved };
+      // The same inputs as a saved result: this run replaces it (and moves to the top) rather than adding a duplicate.
+      const id = (instruction && r.activeId) || (LI ? sameInputRun(r.history, savedInputs) : undefined) || r.newId();
+      r.save(title, output, savedInputs, id);
+      setMadeFrom({ id, text: profileSourceText, jobPosts: jobPosts.filter((p) => p.trim()) });
       setResultParam(id);
     } catch (e) {
       if (!(e instanceof NeedsCredits)) toast.error(errorText(e));
@@ -308,8 +344,22 @@ export default function AnalyseApp({ toolId, def }: { toolId: string; def: Analy
    *  to the numbers written in the report, rather than re-scoring different text. */
   const scoreSource = (): string | undefined => {
     if (madeFrom && madeFrom.id === r.activeId) return madeFrom.text;
-    const saved = (r.history.find((h) => h.id === r.activeId)?.inputs as Record<string, unknown> | undefined)?.[SAVED_INPUT] as SavedInput | undefined;
-    return saved?.complete ? saved.pasted : undefined;
+    return savedInputOf(r.activeId)?.complete ? savedInputOf(r.activeId)?.pasted : undefined;
+  };
+  const savedInputOf = (id: string | null): SavedInput | undefined =>
+    (r.history.find((h) => h.id === id)?.inputs as Record<string, unknown> | undefined)?.[SAVED_INPUT] as SavedInput | undefined;
+  /** The job posts the open result's score was worked out with (undefined: not known). */
+  const scoredPosts = (): string[] | undefined => {
+    if (madeFrom && madeFrom.id === r.activeId) return madeFrom.jobPosts;
+    const saved = savedInputOf(r.activeId);
+    return saved ? (saved.jobPosts ?? []).filter((p) => p.trim()) : undefined;
+  };
+  /** The profile text the open result was made from, as the form would hold it again (undefined: no result open). */
+  const activeMadeFrom = (): string | undefined => {
+    if (!r.activeId) return undefined;
+    if (madeFrom && madeFrom.id === r.activeId) return madeFrom.text;
+    const saved = savedInputOf(r.activeId);
+    return saved ? (saved.pasted ?? "") : undefined;
   };
 
   const runRef = useRef(run);
@@ -322,6 +372,8 @@ export default function AnalyseApp({ toolId, def }: { toolId: string; def: Analy
     const saved = raw as SavedInput | undefined;
     setValues({ ...emptyValues(def.fields), ...(inputs as FormValues) });
     setPasted(saved?.pasted ?? "");
+    setExampleLoaded(false);
+    setPasteTouched(false);
     setJobPosts(saved?.jobPosts ?? EMPTY_POSTS);
     setItems([]);
     if (saved?.files?.length && !quiet) toast.info(`To make a new version, add ${saved.files.join(", ")} again. Files are not stored.`);
@@ -374,12 +426,15 @@ export default function AnalyseApp({ toolId, def }: { toolId: string; def: Analy
     setOpen(FIRST_OPEN);
     setFlagged(false);
     setEditInputs(false);
+    setExampleLoaded(false);
+    setPasteTouched(false);
   };
 
   /** "Fill in an example": the goal, target and real numbers, and an example profile in the paste box; opens the steps they go in. */
   const fillExample = () => {
     if (def.sample) setValues((v) => ({ ...v, ...def.sample }));
     if (def.upload.sample && kinds.includes("text")) setPasted(def.upload.sample);
+    setExampleLoaded(!!def.sample);
     setOpen((o) => openForExample(o));
   };
   // The result's "Edit job posts" button asks for step 4 (where the posts are typed) to open and come into view.
@@ -414,7 +469,7 @@ export default function AnalyseApp({ toolId, def }: { toolId: string; def: Analy
   const Icon = (k: Item["kind"]) => (k === "image" ? ImageIcon : k === "audio" ? FileAudio : FileText);
 
   // ───── pieces of the form shared by the classic layout and the LinkedIn Profile Makeover's stepped one ─────
-  const hasProfile = hasInput;
+  const hasProfile = hasInput && !profileProblem;
   const hasGoal = missingFields(def.fields, values).length === 0;
   const goal = typeof values.goal === "string" ? values.goal : "";
   const targetField = def.fields.find((f) => f.key === "target");
@@ -475,7 +530,8 @@ export default function AnalyseApp({ toolId, def }: { toolId: string; def: Analy
         })}
       </ul>
     ));
-  const profileMissing = LI && flagged && !hasProfile;
+  const profileMissing = LI && flagged && !hasInput;
+  const profileBad = LI && !!profileProblem && (pasteTouched || flagged);
   const pasteEl = kinds.includes("text") && (
     <div className={cn(LI ? "space-y-2" : "mt-3 space-y-1.5")}>
       <label htmlFor={`${toolId}-paste`} className={cn("font-semibold", LI ? "block text-[17px]" : "text-sm")}>
@@ -485,15 +541,23 @@ export default function AnalyseApp({ toolId, def }: { toolId: string; def: Analy
         id={`${toolId}-paste`}
         rows={LI ? 7 : 5}
         value={pasted}
-        onChange={(e) => setPasted(e.target.value)}
+        onChange={(e) => editPasted(e.target.value)}
+        onPaste={() => setPasteTouched(true)}
+        onBlur={() => setPasteTouched(true)}
         placeholder="Paste here…"
         aria-required={def.upload.required && !items.length ? true : undefined}
-        aria-invalid={profileMissing ? true : undefined}
-        className={cn(LI && "min-h-[170px] rounded-[14px] border-2 border-black/20 bg-white text-[17px] leading-relaxed dark:border-[#3A3A42] dark:bg-[#0E0E11]", profileMissing && "border-[#FF8A5B] dark:border-[#FF8A5B]")}
+        aria-invalid={profileMissing || profileBad ? true : undefined}
+        aria-describedby={profileBad ? `${toolId}-paste-problem` : undefined}
+        className={cn(LI && "min-h-[170px] rounded-[14px] border-2 border-black/20 bg-white text-[17px] leading-relaxed dark:border-[#3A3A42] dark:bg-[#0E0E11]", (profileMissing || profileBad) && "border-[#FF8A5B] dark:border-[#FF8A5B]")}
       />
       {profileMissing && (
         <p role="alert" className="text-[17px] font-semibold text-[#B4350E] dark:text-[#FF9B7A]">
           Add your profile first: upload a file or paste the text.
+        </p>
+      )}
+      {profileBad && (
+        <p id={`${toolId}-paste-problem`} role="alert" className="text-[17px] font-semibold text-[#B4350E] dark:text-[#FF9B7A]">
+          {profileProblem}
         </p>
       )}
     </div>
@@ -527,7 +591,8 @@ export default function AnalyseApp({ toolId, def }: { toolId: string; def: Analy
         <Button
           type="button"
           size="sm"
-          disabled={!!busy}
+          // Only a real (if short) profile can go ahead: text that isn't one never gets here, and never runs.
+          disabled={!!busy || !!profileProblem}
           onClick={() => {
             setThinOk(true);
             setThinWarn(false);
@@ -554,6 +619,7 @@ export default function AnalyseApp({ toolId, def }: { toolId: string; def: Analy
       sourceText={LI ? handoffInput()?.text : undefined}
       scoreSource={LI ? scoreSource() : undefined}
       jobPosts={jobPosts}
+      scoredPosts={LI ? scoredPosts() : undefined}
       onJobPostsChange={LI ? setJobPosts : undefined}
       resultId={r.activeId}
       pdfSubtitle={LI ? linkedinPdfSubtitle(r.history.find((h) => h.id === r.activeId)?.inputs ?? values) : undefined}
@@ -579,7 +645,7 @@ export default function AnalyseApp({ toolId, def }: { toolId: string; def: Analy
   const toggle = (k: StepKey) => () => setOpen((o) => ({ ...o, [k]: !o[k] }));
   const fileNames = [...new Set(items.filter((i) => i.data).map((i) => i.name.replace(/ p\d+$/, "")))];
   const info = {
-    s1: profileStep(fileNames, pasted.trim().length),
+    s1: profileStep(fileNames, pasted.trim().length, profileProblem),
     s2: goalStep(goal, typeof values.target === "string" ? values.target : ""),
     s3: numbersStep(def.optionalBlock?.keys.map((k) => (typeof values[k] === "string" ? (values[k] as string) : "")) ?? []),
     s4: postsStep(jobPosts, postsMatch && !postsMatch.tooFew ? postsMatch.percent : null),
@@ -591,6 +657,8 @@ export default function AnalyseApp({ toolId, def }: { toolId: string; def: Analy
   useEffect(() => setEditInputs(false), [r.activeId]);
   const shownScores = useMemo(() => (LI && r.output ? readShownScores(r.output) : null), [LI, r.output]);
   const scoreNow = shownScores?.before ? { now: shownScores.before.total, after: shownScores.after?.total } : undefined;
+  // The profile text was changed for a new run: the open result's "66 now → 77 after" no longer belongs beside it.
+  const scoreStale = LI && !!scoreNow && scoreIsStale(profileSourceText, activeMadeFrom());
   const summaryTitle = r.history.find((h) => h.id === r.activeId)?.title ?? appName;
   const summaryLine = [
     goal.trim(),
@@ -690,7 +758,7 @@ export default function AnalyseApp({ toolId, def }: { toolId: string; def: Analy
             </div>
 
             <aside className="flex min-w-0 flex-[1_1_360px] flex-col gap-4 lg:sticky lg:top-24 lg:self-start">
-              <WhatYouGet items={def.youGet} working={busy === "final"} score={scoreNow} />
+              <WhatYouGet items={def.youGet} working={busy === "final"} score={scoreStale ? undefined : scoreNow} stale={scoreStale} />
               <BeforeYouStart
                 hasProfile={hasProfile}
                 hasGoal={hasGoal}

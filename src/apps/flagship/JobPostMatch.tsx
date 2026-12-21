@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import { keywordMatch, type MatchOptions } from "./keywordMatch";
+import { mentionedIn } from "./intakeSteps";
 
 const MAX_POSTS = 3;
 const MAX_POST_CHARS = 8000;
@@ -114,20 +115,39 @@ export function JobPostMatch({
                 <p className="mb-1.5 text-xs font-bold uppercase tracking-wide text-muted-foreground">Missing keywords ({match.missing.length}) · most-asked first</p>
                 {match.missing.length ? (
                   <ul className="flex flex-wrap gap-1.5">
-                    {match.missing.map((k) => (
-                      <li key={k.id} className="rounded-full border border-ink/40 bg-sand px-2.5 py-0.5 text-xs font-semibold text-zinc-900">
-                        {k.name}
-                        <span className="ml-1 font-medium text-zinc-700">
-                          · Mentioned in {k.posts}/{match.posts} post{match.posts === 1 ? "" : "s"}
-                        </span>
-                      </li>
-                    ))}
+                    {match.missing.map((k) => {
+                      const seen = mentionedIn(k.posts, match.posts);
+                      return (
+                        <li key={k.id} className="rounded-full border border-ink/40 bg-sand px-2.5 py-0.5 text-xs font-semibold text-zinc-900">
+                          {k.name}
+                          {seen && <span className="ml-1 font-medium text-zinc-700">· {seen}</span>}
+                        </li>
+                      );
+                    })}
                   </ul>
                 ) : (
                   <p className="text-sm text-muted-foreground">Nothing missing: every keyword the posts ask for is already in the profile.</p>
                 )}
                 {match.missing.length > 0 && <p className="mt-2 text-sm font-bold">Add only the skills you genuinely have.</p>}
               </div>
+
+              {match.unverified.length > 0 && (
+                <div>
+                  <p className="mb-1.5 text-xs font-bold uppercase tracking-wide text-muted-foreground">
+                    In your draft, not in your original profile ({match.unverified.length})
+                  </p>
+                  <ul className="flex flex-wrap gap-1.5">
+                    {match.unverified.map((k) => (
+                      <li key={k.id} className="rounded-full border border-dashed border-ink/50 px-2.5 py-0.5 text-xs font-semibold">
+                        {k.name}
+                      </li>
+                    ))}
+                  </ul>
+                  <p className="mt-1.5 text-xs text-muted-foreground">
+                    The rewrite uses these, but nothing you wrote says you have them, so they don't count in the match. Keep them only if they're true, and add them to your own profile text.
+                  </p>
+                </div>
+              )}
 
               {match.unread.length > 0 && (
                 <div>
