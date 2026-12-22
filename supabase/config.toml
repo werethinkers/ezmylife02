@@ -95,6 +95,9 @@ verify_jwt = false
 [functions.fetch-gbp-details]
 verify_jwt = false
 
+[functions.mindcase-proxy]
+verify_jwt = false
+
 [functions.ip-checkout]
 verify_jwt = false
 

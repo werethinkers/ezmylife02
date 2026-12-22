@@ -194,7 +194,7 @@ export default function PitchView() {
 
       <div className="mx-auto w-full max-w-[1100px] flex-1 px-3 sm:px-6">
         <div ref={stage} className="overflow-hidden rounded-xl border border-white/15 shadow-2xl" role="group" aria-roledescription="slide" aria-label={`Slide ${idx + 1} of ${slides.length}: ${slide.kicker}`}>
-          <ScaledSlide slide={slide} theme={theme} name={snap.name} total={slides.length} />
+          <ScaledSlide slide={slide} theme={theme} name={snap.name} total={slides.length} position={idx + 1} />
         </div>
 
         <div className="mt-3 flex items-center justify-between gap-2">
@@ -208,7 +208,7 @@ export default function PitchView() {
           </div>
           <nav aria-label="Slides" className="flex max-w-full flex-1 flex-wrap items-center justify-center gap-1.5">
             {slides.map((s, k) => (
-              <button key={s.n} type="button" onClick={() => go(k)} aria-label={`Go to slide ${s.n}: ${s.kicker}`} aria-current={k === idx ? "true" : undefined} className="flex h-6 w-6 items-center justify-center">
+              <button key={s.n} type="button" onClick={() => go(k)} aria-label={`Go to slide ${k + 1}: ${s.kicker}`} aria-current={k === idx ? "true" : undefined} className="flex h-6 w-6 items-center justify-center">
                 <span className={k === idx ? "h-2.5 w-6 rounded-full bg-white" : "h-2.5 w-2.5 rounded-full bg-white/35 hover:bg-white/60"} />
               </button>
             ))}
@@ -223,7 +223,7 @@ export default function PitchView() {
         </div>
         {notes && (
           <div className="mt-3 rounded-xl border border-white/15 bg-white/5 p-4 text-sm leading-relaxed">
-            <p className="mb-1 text-xs font-bold uppercase tracking-wide text-white/60">Speaker notes · slide {slide.n}</p>
+            <p className="mb-1 text-xs font-bold uppercase tracking-wide text-white/60">Speaker notes · slide {idx + 1}</p>
             {notesText ? <NoteBody text={notesText} /> : <p>No notes for this slide.</p>}
           </div>
         )}

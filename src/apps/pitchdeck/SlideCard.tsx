@@ -37,7 +37,8 @@ export async function ensureThemeFonts(theme: ResolvedTheme): Promise<void> {
 
 const bulletSize = (words: number, narrow: boolean) => (words <= 24 ? 34 : words <= 40 ? 30 : words <= 58 ? 26 : 22) - (narrow ? 2 : 0);
 
-export function SlideCard({ slide, theme, name, total }: { slide: DeckSlide; theme: ResolvedTheme; name: string; total: number }) {
+export function SlideCard({ slide, theme, name, total, position }: { slide: DeckSlide; theme: ResolvedTheme; name: string; total: number; /** 1-based place in the deck shown, when slide numbers have gaps (a shared deck). */ position?: number }) {
+  const shownN = position ?? slide.n;
   const t = theme;
   const heading = { fontFamily: t.headingFont } as const;
   const logo = t.logo ? <img src={t.logo} alt="" style={{ maxHeight: 40, maxWidth: 150, objectFit: "contain" }} /> : null;
@@ -72,7 +73,7 @@ export function SlideCard({ slide, theme, name, total }: { slide: DeckSlide; the
         <svg width={46} height={46} viewBox="0 0 46 46" aria-hidden style={{ flex: "none" }}>
           <circle cx={23} cy={23} r={23} fill={t.accent} />
           <text x={23} y={30.5} textAnchor="middle" fontSize={22} fontWeight={800} fill={t.onAccent} fontFamily={t.bodyFont}>
-            {slide.n}
+            {shownN}
           </text>
         </svg>
         <span style={{ fontSize: 22, fontWeight: 700, letterSpacing: 3, color: t.muted, textTransform: "uppercase" }}>{slide.kicker}</span>
@@ -136,7 +137,7 @@ export function SlideCard({ slide, theme, name, total }: { slide: DeckSlide; the
         <span style={{ display: "flex", alignItems: "center", gap: 18 }}>
           {logo}
           <span>
-            {slide.n} / {total}
+            {shownN} / {total}
           </span>
         </span>
       </div>
@@ -145,7 +146,7 @@ export function SlideCard({ slide, theme, name, total }: { slide: DeckSlide; the
 }
 
 /** A slide that fills its container's width at 16:9, however small. */
-export function ScaledSlide({ slide, theme, name, total, className }: { slide: DeckSlide; theme: ResolvedTheme; name: string; total: number; className?: string }) {
+export function ScaledSlide({ slide, theme, name, total, position, className }: { slide: DeckSlide; theme: ResolvedTheme; name: string; total: number; position?: number; className?: string }) {
   const box = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(0.4);
   useLayoutEffect(() => {
@@ -163,7 +164,7 @@ export function ScaledSlide({ slide, theme, name, total, className }: { slide: D
   return (
     <div ref={box} className={className} style={{ position: "relative", width: "100%", aspectRatio: "16 / 9", overflow: "hidden", background: theme.bg }}>
       <div style={{ position: "absolute", left: 0, top: 0, width: SLIDE_W, height: SLIDE_H, transform: `scale(${scale})`, transformOrigin: "top left" }}>
-        <SlideCard slide={slide} theme={theme} name={name} total={total} />
+        <SlideCard slide={slide} theme={theme} name={name} total={total} position={position} />
       </div>
     </div>
   );

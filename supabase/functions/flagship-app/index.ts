@@ -18,6 +18,10 @@ import { FOLLOWUP_ID, IMAGE_ID, LITE, SECTION_ID, type FlagshipSpec } from "../_
 import { TAX_APP, taxFinal, taxSectionRefusal, taxSectionRejection } from "./tax.ts";
 import { LINKEDIN_APP, ZERO_SCORE_ERROR, dateFacts, jobPostKeywordFacts, linkedinFinal, linkedinInputRejection, linkedinSources, numberMapFacts } from "./linkedin.ts";
 import { PITCH_DECK_APP, PITCH_SLIDES, cleanDeckText, pitchDeckProblems } from "../_shared/pitchDeck.ts";
+import { cleanMarketData, marketFacts } from "../_shared/mindcase.ts";
+
+/** Apps whose form has "Fetch live competitor / market data"; only these read `live_data`. */
+export const LIVE_MARKET_APPS = new Set([PITCH_DECK_APP, "market-sizing-lab"]);
 
 const SERVICE_ROLE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
 const MAX_FIELD = 6000;
@@ -52,6 +56,8 @@ interface Body {
   tax_input?: unknown;
   /** LinkedIn Profile Makeover: the exact profile text and job posts the app scores with (see ./linkedin.ts). */
   linkedin?: { profile_text?: unknown; job_posts?: unknown };
+  /** Pitch Deck Builder, Market Sizing Lab: live competitor / market rows fetched through mindcase-proxy. */
+  live_data?: unknown;
 }
 
 const specOf = (id: unknown): FlagshipSpec | null => {
@@ -268,8 +274,11 @@ Deno.serve(
             // Not a profile (a 2-character paste, a recipe): refused before the model runs. A 4xx is never charged.
             const notProfile = li && linkedinInputRejection(li, { hasMedia: imgs.length > 0 || !!audio, revision: typeof body.previous === "string" && !!body.instruction });
             if (notProfile) return json({ error: notProfile, code: "not_a_profile", charged: 0 }, 422);
+            // Live competitor / market rows (checked again here: same caps, fetched in the last 30 days), labelled as live data.
+            const live = LIVE_MARKET_APPS.has(toolId) ? marketFacts(cleanMarketData(body.live_data)) : "";
             const text = [
               inputs ? `What the customer told us:\n${inputs}` : "",
+              live,
               li ? dateFacts(li.profileText, li.today) : "",
               // Which job-post keywords their own profile shows (for the headline and About) and which it doesn't.
               li ? jobPostKeywordFacts(li) : "",

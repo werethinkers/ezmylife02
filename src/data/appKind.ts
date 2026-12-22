@@ -16,7 +16,7 @@ export function appKindOf(toolId: string | undefined, category?: string | null):
  * to its category, so a letter in a sheet-heavy category is not described as a sheet.
  */
 export function appGiveGetOf(toolId: string | undefined, category?: string | null) {
-  return giveGetFor(category, { kind: appKindOf(toolId, category), id: toolId });
+  return giveGetFor(category, { kind: appKindOf(toolId, category), id: toolId, calc: !!toolId && APPS[toolId]?.engine === "calc" });
 }
 
 /** Plain one-line purpose from the shared engines (their own intro), when there is one. */

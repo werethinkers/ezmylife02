@@ -136,7 +136,7 @@ export function tractionChart(lines: string[], tractionInput: string): TractionC
   const tot = text.match(/(\d[\d,]*(?:\.\d+)?)\s+([A-Za-z][A-Za-z ]{1,22}?)\s+in\s+(?:the\s+(?:last|first)\s+)?(\d{1,2})\s*months?/i);
   // The period the growth covers: the one stated with the total, else the first "N months" that is not
   // something else (18 months of runway, a 24-month plan).
-  const period = [...text.matchAll(/(\d{1,2})\s*-?\s*months?(?!\s*(?:of\s+)?(?:runway|plan|roadmap|contract|lock))/gi)]
+  const period = [...text.matchAll(/(\d{1,2})\s*-?\s*months?\b(?!\s*(?:of\s+)?(?:runway|plan|roadmap|contract|lock))/gi)]
     .find((x) => !/runway\s*(?:of\s*)?$/i.test(text.slice(Math.max(0, (x.index ?? 0) - 12), x.index)));
   const mm = tot ? tot[3] : period?.[1];
   const months = Math.max(2, Math.min(12, mm ? parseInt(mm, 10) : 6));

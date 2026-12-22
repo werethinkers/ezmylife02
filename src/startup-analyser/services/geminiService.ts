@@ -1,6 +1,7 @@
 import type { AnalysisResult, StructuredData } from '../types';
 import { ensureStartupLibs } from '@/lib/startupLibs';
 import { streamFunction } from '@/lib/credits';
+import type { MarketData } from '@/lib/mindcase';
 
 /**
  * Calls the startup-analyser edge function with streaming to generate a comprehensive analysis.
@@ -9,7 +10,8 @@ export async function generateComprehensiveAnalysis(
   companyName: string,
   companyWebsite: string,
   onProgress: (message: string) => void,
-  pitchDeckText?: string | null
+  pitchDeckText?: string | null,
+  liveData?: MarketData | null
 ): Promise<AnalysisResult> {
   onProgress('10');
 
@@ -20,6 +22,8 @@ export async function generateComprehensiveAnalysis(
   if (pitchDeckText) {
     body.pitchDeckText = pitchDeckText.substring(0, 30000);
   }
+  // "Fetch live competitor / market data": the server checks it again and marks it as live data in the report.
+  if (liveData) body.liveData = liveData;
 
   // Signed-in call; the server checks and charges credits (401 / 402 are handled by useCredits).
   const resp = await streamFunction("startup-analyser", body);

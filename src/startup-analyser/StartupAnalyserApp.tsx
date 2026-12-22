@@ -1,4 +1,6 @@
 import React, { useState, useCallback, useEffect, useRef, useMemo } from 'react';
+import { LiveMarketData } from '@/components/live/LiveMarketData';
+import type { MarketData } from '@/lib/mindcase';
 import { generateComprehensiveAnalysis, streamChatMessage, extractPdfText } from './services/geminiService';
 import {
   BrainCircuitIcon, ClipboardDocumentListIcon, GlobeAltIcon, PaperAirplaneIcon,
@@ -167,6 +169,8 @@ export default function StartupAnalyserApp(): React.ReactNode {
   const [companyWebsite, setCompanyWebsite] = useState('');
   const [pitchDeckFile, setPitchDeckFile] = useState<File | null>(null);
   const [pitchDeckText, setPitchDeckText] = useState<string | null>(null);
+  // Live competitor / market rows (mindcase-proxy), sent with the analysis and marked as live data in the report.
+  const [liveData, setLiveData] = useState<MarketData | null>(null);
   // A deck sent here from the Pitch Deck Builder ("Use in…"): fills the form, and says so.
   const [handoffFrom, setHandoffFrom] = useState<{ fromName: string; stillNeeded?: string } | null>(null);
   useEffect(() => {
@@ -360,7 +364,7 @@ export default function StartupAnalyserApp(): React.ReactNode {
 
     try {
       const result = await chargeAnalysis(
-        async () => generateComprehensiveAnalysis(companyName, companyWebsite, setProgressMessage, pitchDeckText),
+        async () => generateComprehensiveAnalysis(companyName, companyWebsite, setProgressMessage, pitchDeckText, liveData),
       );
       if (!result) { setStep('input'); return; }
       setAnalysisResult(result);
@@ -388,7 +392,7 @@ export default function StartupAnalyserApp(): React.ReactNode {
     } finally {
       setProgressMessage('');
     }
-  }, [companyName, companyWebsite, pitchDeckText, user]);
+  }, [companyName, companyWebsite, pitchDeckText, liveData, user]);
 
   const handleStartOver = () => {
     setStep('input');
@@ -403,6 +407,7 @@ export default function StartupAnalyserApp(): React.ReactNode {
     setCurrentSessionId(null);
     setPitchDeckFile(null);
     setPitchDeckText(null);
+    setLiveData(null);
   };
 
   const handleSendMessage = async () => {
@@ -541,6 +546,7 @@ export default function StartupAnalyserApp(): React.ReactNode {
                 {isExtractingPdf && <p className="text-sm text-blue-600 mt-1 animate-pulse">Extracting text from PDF...</p>}
                 {pitchDeckText && !isExtractingPdf && <p className="text-sm text-green-600 mt-1">{handoffFrom ? `✓ Pitch summary loaded from ${handoffFrom.fromName} (${Math.round(pitchDeckText.length / 1000)}k chars)` : `✓ PDF text extracted (${Math.round(pitchDeckText.length / 1000)}k chars)`}</p>}
               </div>
+              <LiveMarketData value={liveData} onChange={setLiveData} disabled={isExtractingPdf} />
               {error && <p className="text-red-500 text-sm">{error}</p>}
               <div className="flex justify-center pt-1">
                 <BulkModeToggle toolId="startup-analyser" />

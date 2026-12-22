@@ -27,7 +27,7 @@ export function pageFor(d, app, byId, publicPaths, refined) {
   const kind = def && def.engine !== "custom" ? d.KIND_BY_ENGINE[def.engine] ?? info.kind : info.kind;
   const how = d.KIND_TEXT[kind];
   // What the app produces, not only what its category usually produces.
-  const { give, get } = d.giveGetFor(app.category, { kind });
+  const { give, get } = d.giveGetFor(app.category, { kind, id: app.id, toolTypes: app.toolType, calc: def?.engine === "calc" });
   const url = `${SITE}${hrefOf(app)}`;
   const noindex = Boolean(app.dedicatedRoute && publicPaths && !publicPaths.has(app.dedicatedRoute));
 

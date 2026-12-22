@@ -36,6 +36,8 @@ import { slug } from "../lib/files";
 import type { Field, FormValues } from "../types";
 import type { PlanDef } from "../flagship/types";
 import { runFlagship } from "../flagship/api";
+import { LiveMarketData } from "@/components/live/LiveMarketData";
+import type { MarketData } from "@/lib/mindcase";
 import { ResultView, emptyValues, inputsOf, missingFields } from "../flagship/parts";
 import { AmbientGlow, CONTROL, HINT, LABEL, SyncChip, UNBOUNDED, WhatYouGet, WorksWellWith, fieldLabelParts } from "../flagship/studioUi";
 import { OutputChoice } from "../output/OutputChoice";
@@ -51,6 +53,10 @@ const meaninglessFields = (fields: Field[], v: FormValues) =>
     const s = typeof v[f.key] === "string" ? (v[f.key] as string).trim() : "";
     return s.length > 0 && (s.length < 2 || TRIVIAL_TEXT.test(s));
   });
+
+/** Apps with "Fetch live competitor / market data", and the form page (0-based) it sits on: Pitch Deck Builder's
+ *  step 2 ("The business": market and competition), Market Sizing Lab's only page. flagship-app reads it for these only. */
+const LIVE_DATA_PAGE: Record<string, number> = { [PITCH_DECK_APP]: 1, "market-sizing-lab": 0 };
 
 /** Plan builder and pack maker: a few short pages of questions, then one full result. */
 export default function PlanApp({ toolId, def }: { toolId: string; def: PlanDef }) {
@@ -70,6 +76,9 @@ export default function PlanApp({ toolId, def }: { toolId: string; def: PlanDef 
   const [confirmReset, setConfirmReset] = useState(false);
   // Another app's result sent here ("Use in…"): fills this form (see ../lib/handoffPrefill.ts) and says so.
   const [handoff, setHandoff] = useState<{ fromName: string; stillNeeded?: string } | null>(null);
+  // Live competitor / market rows fetched for this form (sent with the request; the server labels them as live data).
+  const [liveData, setLiveData] = useState<MarketData | null>(null);
+  const livePage = LIVE_DATA_PAGE[toolId];
   // Pitch Deck Builder only: the chosen theme, logo and brand colour (remembered on this device).
   const isDeck = toolId === PITCH_DECK_APP;
   const [deckStyle, setDeckStyle] = useDeckStyle();
@@ -113,6 +122,7 @@ export default function PlanApp({ toolId, def }: { toolId: string; def: PlanDef 
     setPage(0);
     setFormError(null);
     setFieldErrors({});
+    setLiveData(null);
     touchedRef.current = false;
     r.reset();
     r.clearDraft();
@@ -233,6 +243,7 @@ export default function PlanApp({ toolId, def }: { toolId: string; def: PlanDef 
         inputs: inputsOf(def.fields, values),
         // One id per submission, so a retried or duplicated request never gets charged twice server-side.
         request_id: r.newId(),
+        ...(liveData && livePage !== undefined ? { live_data: liveData } : {}),
         ...(instruction ? { previous: r.output, instruction } : {}),
       });
       // The server has charged by the time it answers: update the header's credit balance now, before the result is
@@ -403,6 +414,10 @@ export default function PlanApp({ toolId, def }: { toolId: string; def: PlanDef 
                   >
                     <Wand2 className="h-3.5 w-3.5" /> Fill in an example
                   </Button>
+                )}
+
+                {livePage === page && (
+                  <LiveMarketData className="mt-5" value={liveData} onChange={setLiveData} disabled={!!busy} />
                 )}
 
                 {last && isDeck && <DeckStylePicker className="mt-5" style={deckStyle} onChange={changeDeckStyle} startup={str("startup")} oneLiner={str("oneLiner")} />}

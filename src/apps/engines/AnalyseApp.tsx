@@ -29,6 +29,8 @@ import { HandoffBanner } from "../shell/HandoffBanner";
 import { takeHandoff, type Handoff } from "../lib/handoff";
 import { prefillFrom } from "../lib/handoffPrefill";
 import { JobPostMatch } from "../flagship/JobPostMatch";
+import { JobPostImport, ProfileUrlImport } from "../flagship/LinkedInImport";
+import type { ImportedJob, ProfileImport } from "@/lib/mindcase";
 import { keywordMatch } from "../flagship/keywordMatch";
 import { partsFromText, scoreProfile } from "../flagship/profileScore";
 import { profileDetail, profileInputProblem } from "../flagship/linkedinSections";
@@ -57,6 +59,8 @@ const SCANNED_PAGES = 6; // scanned PDFs: pages read as pictures
 const SAVED_INPUT = "__input";
 const SAVED_PASTE_LIMIT = 20_000;
 const EMPTY_POSTS = ["", "", ""];
+/** Apps whose form offers "Import from LinkedIn URL" and "Import job posts" (mindcase-proxy). */
+const JOB_HUNT_APP = "job-hunt-command-centre";
 interface SavedInput {
   pasted?: string;
   files?: string[];
@@ -127,6 +131,8 @@ export default function AnalyseApp({ toolId, def }: { toolId: string; def: Analy
   // "Very little detail" warning, and whether the person chose to continue anyway (asked again if the profile changes).
   const [thinWarn, setThinWarn] = useState(false);
   const [thinOk, setThinOk] = useState(false);
+  // The paste box was filled by "Import from LinkedIn URL" (shows "Imported from LinkedIn ✓" while it has text).
+  const [importedProfile, setImportedProfile] = useState(false);
   const formats = acceptedFormats(kinds);
   // LinkedIn Profile Makeover's page: a stepped form (accordion) with a readiness rail beside it.
   const LI = toolId === LINKEDIN_APP;
@@ -147,6 +153,37 @@ export default function AnalyseApp({ toolId, def }: { toolId: string; def: Analy
   const editPasted = (text: string) => {
     setPasted(text);
     if (text !== def.upload.sample) forgetExample();
+    if (!text.trim()) setImportedProfile(false);
+  };
+  /** "Import from LinkedIn URL": the makeover's paste box becomes the profile; Job Hunt adds it under the job posts
+   *  (its box holds both) and fills an empty Cities field from the profile's city. */
+  const profileImported = ({ text, profile }: ProfileImport) => {
+    if (LI) {
+      forgetExample();
+      setPasted(text);
+      setPasteTouched(true);
+    } else {
+      const block = `My LinkedIn profile\n${text}`;
+      setPasted((p) => (p.includes(text) ? p : [p.trim(), block].filter(Boolean).join("\n\n---\n\n")));
+      if (profile.city && def.fields.some((f) => f.key === "city")) setValues((v) => (typeof v.city === "string" && v.city.trim() ? v : { ...v, city: profile.city }));
+    }
+    setImportedProfile(true);
+  };
+  /** "Import job posts": the makeover fills its empty job post boxes; Job Hunt adds each post to its paste box, one per section. */
+  const jobsImported = (jobs: ImportedJob[]) => {
+    if (LI) {
+      setJobPosts((posts) => {
+        const next = Array.from({ length: EMPTY_POSTS.length }, (_, i) => posts[i] ?? "");
+        for (const j of jobs) {
+          const slot = next.findIndex((x) => !x.trim());
+          if (slot < 0) break;
+          next[slot] = j.text;
+        }
+        return next;
+      });
+    } else {
+      setPasted((p) => [p.trim(), ...jobs.map((j) => j.text).filter((t) => !p.includes(t))].filter(Boolean).join("\n\n---\n\n"));
+    }
   };
 
   const addFiles = async (files: FileList | null) => {
@@ -374,6 +411,7 @@ export default function AnalyseApp({ toolId, def }: { toolId: string; def: Analy
     setPasted(saved?.pasted ?? "");
     setExampleLoaded(false);
     setPasteTouched(false);
+    setImportedProfile(false);
     setJobPosts(saved?.jobPosts ?? EMPTY_POSTS);
     setItems([]);
     if (saved?.files?.length && !quiet) toast.info(`To make a new version, add ${saved.files.join(", ")} again. Files are not stored.`);
@@ -428,12 +466,16 @@ export default function AnalyseApp({ toolId, def }: { toolId: string; def: Analy
     setEditInputs(false);
     setExampleLoaded(false);
     setPasteTouched(false);
+    setImportedProfile(false);
   };
 
   /** "Fill in an example": the goal, target and real numbers, and an example profile in the paste box; opens the steps they go in. */
   const fillExample = () => {
     if (def.sample) setValues((v) => ({ ...v, ...def.sample }));
-    if (def.upload.sample && kinds.includes("text")) setPasted(def.upload.sample);
+    if (def.upload.sample && kinds.includes("text")) {
+      setPasted(def.upload.sample);
+      setImportedProfile(false);
+    }
     setExampleLoaded(!!def.sample);
     setOpen((o) => openForExample(o));
   };
@@ -561,6 +603,10 @@ export default function AnalyseApp({ toolId, def }: { toolId: string; def: Analy
         </p>
       )}
     </div>
+  );
+  const urlImport = (LI || toolId === JOB_HUNT_APP) && kinds.includes("text");
+  const profileImportEl = urlImport && (
+    <ProfileUrlImport idPrefix={toolId} look={LI ? "soft" : "block"} imported={importedProfile && !!pasted.trim()} disabled={!!busy} onImported={profileImported} />
   );
   const longDocEl = totalText > TEXT_BUDGET && <p className="mt-2 rounded-lg border-2 border-ink bg-sun px-2 py-1 text-xs font-semibold text-ink">Long documents: about the first {Math.round(TEXT_BUDGET / 1000)}k characters are read.</p>;
   const thinWarnEl = thinWarn && (
@@ -707,9 +753,10 @@ export default function AnalyseApp({ toolId, def }: { toolId: string; def: Analy
                   {chipsEl}
                   <div className="my-6 flex items-center gap-4 text-[16px] text-black/70 dark:text-[#C9C9D2]" aria-hidden>
                     <span className="h-px flex-1 bg-black/15 dark:bg-[#2A2A31]" />
-                    or paste text
+                    or import your LinkedIn link, or paste text
                     <span className="h-px flex-1 bg-black/15 dark:bg-[#2A2A31]" />
                   </div>
+                  {profileImportEl && <div className="mb-5">{profileImportEl}</div>}
                   {pasteEl}
                   {longDocEl}
                 </Step>
@@ -747,6 +794,9 @@ export default function AnalyseApp({ toolId, def }: { toolId: string; def: Analy
 
                 <Step id={`${toolId}-s4`} n={4} title="Compare with target job posts" info={info.s4} open={open.s4} onToggle={toggle("s4")}>
                   <p className="mb-4 text-[17px] text-black/75 dark:text-[#D4D4DC]">Paste up to 3 job posts you are aiming for. This check is free and runs in your browser.</p>
+                  <div className="mb-5">
+                    <JobPostImport idPrefix={toolId} look="soft" slots={EMPTY_POSTS.length - jobPosts.filter((p) => p.trim()).length} disabled={!!busy} onJobs={jobsImported} />
+                  </div>
                   <JobPostMatch bare posts={jobPosts} onChange={setJobPosts} profileText={profileSourceText} profileLabel="Your profile" />
                 </Step>
 
@@ -805,6 +855,12 @@ export default function AnalyseApp({ toolId, def }: { toolId: string; def: Analy
             {filesControls}
             {readingEl}
             {chipsEl}
+            {urlImport && (
+              <div className="mt-4 space-y-4">
+                {profileImportEl}
+                <JobPostImport idPrefix={toolId} look="block" slots={3} disabled={!!busy} onJobs={jobsImported} />
+              </div>
+            )}
             {pasteEl}
             {longDocEl}
             {mainFields.length > 0 && (

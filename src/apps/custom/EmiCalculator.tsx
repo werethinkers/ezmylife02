@@ -15,6 +15,7 @@ import { usePreparedPdf } from "../output/usePreparedPdf";
 import { saveFile } from "../output/save";
 import { OutputPanel } from "../shell/OutputPanel";
 import { num } from "../shell/Fields";
+import { useReportInvalidInput } from "../shell/UsageGate";
 import { HistoryList, addHistory, type HistoryItem } from "../shell/HistoryList";
 import { useAppStore, uid } from "../lib/store";
 import { runApp, NeedsCredits, errorText } from "../lib/api";
@@ -176,6 +177,7 @@ export default function EmiCalculator({ toolId }: { toolId: string }) {
     }
   }, [values]);
   const ok = !("error" in out);
+  useReportInvalidInput(!ok);
 
   useEffect(() => setExplanation(""), [values]);
 

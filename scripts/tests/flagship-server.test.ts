@@ -268,6 +268,35 @@ I'm a product manager with 5 years in payments. I work with engineering, design 
   check("11c server message kept", callErrorData(429, { error: "Too many pictures…" }).error === "Too many pictures…");
   check("11d bare 500 -> clear, not charged", /our side.*not charged/.test(String(callErrorData(500, null, "x").message)));
 
+  // 12. "Fetch live competitor / market data": reaches the prompt, labelled as live data, for its two apps only.
+  const live = {
+    sector: "Agritech",
+    fetchedAt: new Date().toISOString(),
+    companies: [{ name: "DeHaat", subSector: "Farm inputs", totalRaisedUsd: 194000000, lastRoundStage: "Series E", lastRoundDate: "2025-03", leadInvestors: ["Temasek"], website: "dehaat.com" }],
+    rounds: [],
+    traffic: [],
+  };
+  const promptFor = async (tool: string, extra: Record<string, unknown>) => {
+    calls = [];
+    world = { gateway: [{ status: 200, body: { choices: [{ message: { content: "# Result\n\nDone." } }] } }], gemini: [geminiNoQuota], signedIn: true };
+    await served.handler!(
+      new Request("https://fn.test/flagship-app", {
+        method: "POST",
+        headers: { Authorization: "Bearer user-token", "Content-Type": "application/json" },
+        body: JSON.stringify({ tool_id: tool, action: "final", request_id: `req-live-${tool}`, inputs: { "Product and who pays for it": "Soil tests for farmers" }, ...extra }),
+      }),
+    );
+    return JSON.stringify(calls.filter((c) => c.url.includes("ai.gateway.lovable.dev")).map((c) => c.body));
+  };
+  const sized = await promptFor("market-sizing-lab", { live_data: live });
+  check("12a Market Sizing Lab: live rows in the prompt, with the live-data tag", sized.includes("LIVE DATA, fetched on") && sized.includes("(live data: India Funding,") && sized.includes("DeHaat") && sized.includes("US$194.0M"), sized.slice(0, 300));
+  const deck = await promptFor("pitch-deck-builder", { live_data: live });
+  check("12b Pitch Deck Builder: live rows in the prompt", deck.includes("LIVE DATA, fetched on") && deck.includes("DeHaat"));
+  const other = await promptFor("franchise-readiness-check", { live_data: live });
+  check("12c another app: live_data ignored", other.length > 2 && !other.includes("LIVE DATA") && !other.includes("DeHaat"), other.slice(0, 200));
+  const stale = await promptFor("market-sizing-lab", { live_data: { ...live, fetchedAt: "2020-01-01T00:00:00Z" } });
+  check("12d stale live data ignored", stale.length > 2 && !stale.includes("LIVE DATA"));
+
   console.error = quiet;
   console.log(`\n${passed} passed, ${failed} failed`);
   if (failed) process.exit(1);

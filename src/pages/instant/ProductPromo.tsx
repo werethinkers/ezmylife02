@@ -59,7 +59,10 @@ export default function ProductPromo({ productIdOverride, pathOverride }: { prod
   const row = rows.get(product.id);
   // Inactive products have no row at all for visitors (the table's read rule hides them), so once the
   // list has loaded, a missing row means the product is switched off, not that it is free.
-  if ((row && !row.is_active) || (!productsLoading && rows.size > 0 && !row)) return <Navigate to="/create" replace />;
+  // An owner editing a page they already made (?page=) can still open it: switching a product off stops
+  // new pages, not changes to existing ones.
+  const switchedOff = (row && !row.is_active) || (!productsLoading && rows.size > 0 && !row);
+  if (switchedOff && !searchParams.has("page")) return <Navigate to="/create" replace />;
   // Step 2 — the 7-step form editor + live preview (formerly its own page at /create/:id). Reused
   // as-is: same form state, credit pricing and publish/Supabase calls, just nested in this wizard.
   if (step === 2) return <BuilderInner product={product} onBack={() => setStep(1)} />;

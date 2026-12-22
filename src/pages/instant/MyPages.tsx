@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Eye, Inbox, Pencil, Plus, Share2, Trash2, EyeOff, Globe } from "lucide-react";
 import { Navbar } from "@/components/Navbar";
@@ -7,7 +7,9 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
 import { fallbackTheme, getProduct } from "@/instant/catalog";
-import { deleteDraft, leadCounts, myPages, payPageWithCredits, republish, unpublish, type PageRow } from "@/instant/api";
+import { CheckoutError, deleteDraft, leadCounts, myPages, payPageWithCredits, republish, unpublish, type PageRow } from "@/instant/api";
+import { useProducts } from "@/instant/useProducts";
+import { fmtCredits } from "@/lib/creditRate";
 import { ShareKit } from "@/instant/ShareKit";
 import { pageUrlFor } from "@/instant/util";
 import { useLinkPreview } from "@/instant/linkPreview";
@@ -97,6 +99,26 @@ export default function MyPages() {
   const pages = useQuery({ queryKey: ["ip-my-pages"], queryFn: myPages });
   const counts = useQuery({ queryKey: ["ip-lead-counts"], queryFn: leadCounts });
   const [sharing, setSharing] = useState<PageRow | null>(null);
+  const navigate = useNavigate();
+  const { list: products } = useProducts();
+  const creditsFor = (productId: string) => products.find((l) => l.product.id === productId)?.credits ?? 0;
+  // Renewing an expired page spends credits, so say how many and ask first. Short of credits: buy, then come back.
+  const renew = async (p: PageRow) => {
+    const need = creditsFor(p.product_id);
+    const name = p.title || getProduct(p.product_id)?.name || "this page";
+    if (need > 0 && !window.confirm(`Renew "${name}" for another year? This uses ${fmtCredits(need)}.`)) return;
+    try {
+      const r = await payPageWithCredits(p.id);
+      toast({ title: "Renewed for another year", description: r.charged ? `${fmtCredits(r.charged)} used.` : undefined });
+    } catch (e) {
+      if (e instanceof CheckoutError && e.status === 402) {
+        toast({ title: "Not enough credits", description: e.message });
+        navigate(`/credits?next=${encodeURIComponent("/my-pages")}`);
+        return;
+      }
+      toast({ title: "Couldn't renew", description: e instanceof Error ? e.message : "Please try again.", variant: "destructive" });
+    } finally { refresh(); }
+  };
   const refresh = () => { qc.invalidateQueries({ queryKey: ["ip-my-pages"] }); qc.invalidateQueries({ queryKey: ["ip-lead-counts"] }); };
   // The page RPCs answer { ok: false, reason } instead of throwing, so that counts as a failure too.
   const act = async (fn: () => Promise<unknown>, ok: string) => {
@@ -161,7 +183,7 @@ export default function MyPages() {
                   {p.slug && <Button size="sm" variant="outline" asChild><Link to={`/my-pages/${p.id}`}><Inbox className="h-4 w-4 mr-1.5" /> {prod?.family === "event" ? "RSVPs" : "Leads"}{n ? ` (${n} new)` : ""}</Link></Button>}
                   {p.status === "published" && !expired && <Button size="sm" variant="ghost" onClick={() => act(() => unpublish(p.id), "Page taken offline")}><EyeOff className="h-4 w-4 mr-1.5" /> Take offline</Button>}
                   {p.status === "unpublished" && !expired && <Button size="sm" variant="ghost" onClick={() => act(() => republish(p.id), "Page is live again")}><Globe className="h-4 w-4 mr-1.5" /> Put back online</Button>}
-                  {expired && <Button size="sm" variant="ghost" onClick={() => act(() => payPageWithCredits(p.id), "Renewed for another year")}><Globe className="h-4 w-4 mr-1.5" /> Renew</Button>}
+                  {expired && <Button size="sm" variant="ghost" onClick={() => void renew(p)}><Globe className="h-4 w-4 mr-1.5" /> {creditsFor(p.product_id) > 0 ? `Renew · ${fmtCredits(creditsFor(p.product_id))}` : "Renew free"}</Button>}
                   {(p.status === "draft" || p.status === "pending_payment") && <Button size="sm" variant="ghost" onClick={() => act(() => deleteDraft(p.id), "Draft deleted")}><Trash2 className="h-4 w-4 mr-1.5" /> Delete</Button>}
                 </div>
               </article>

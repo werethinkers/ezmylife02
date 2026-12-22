@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Loader2, Lock } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -56,12 +56,32 @@ function isRealUse(e: React.SyntheticEvent<HTMLDivElement>): boolean {
   return true;
 }
 
+/**
+ * Lets an app inside the gate say its current input only produces an error (FD Calculator with
+ * -1 years). While that is so, typing does not start a paid use: "failed runs are free". The use
+ * starts on the first edit that gives a real answer.
+ */
+const InvalidInputContext = createContext<((invalid: boolean) => void) | null>(null);
+
+/** Call from an app with whether its current input is rejected (shows only an error). */
+export function useReportInvalidInput(invalid: boolean) {
+  const report = useContext(InvalidInputContext);
+  useLayoutEffect(() => {
+    report?.(invalid);
+    return () => report?.(false);
+  }, [report, invalid]);
+}
+
 export function UsageGate({ toolId, children }: { toolId: string; children: ReactNode }) {
   const { user } = useAuth();
   const { creditCost } = useToolPricing(toolId);
   const [state, setState] = useState<"idle" | "charging" | "paid" | "blocked">(() => (stillPaid(toolId, user?.id) ? "paid" : "idle"));
   const [reason, setReason] = useState<"login" | "credits" | "error">("credits");
   const busy = useRef(false);
+  const invalid = useRef(false);
+  const reportInvalid = useCallback((v: boolean) => {
+    invalid.current = v;
+  }, []);
 
   useEffect(() => setState(stillPaid(toolId, user?.id) ? "paid" : "idle"), [toolId, user?.id]);
 
@@ -97,10 +117,16 @@ export function UsageGate({ toolId, children }: { toolId: string; children: Reac
   }, [toolId, user]);
 
   const onWork = (e: React.SyntheticEvent<HTMLDivElement>) => {
-    if (state === "idle" && isRealUse(e)) void charge();
+    if (state !== "idle" || !isRealUse(e)) return;
+    // The app has not seen this edit yet (capture runs first). Wait for it to render, then charge
+    // only if the new input gives an answer rather than an error.
+    setTimeout(() => {
+      if (!invalid.current) void charge();
+    }, 0);
   };
 
   return (
+    <InvalidInputContext.Provider value={reportInvalid}>
     <div className="relative" onChangeCapture={onWork} onInputCapture={onWork} onDropCapture={onWork}>
       {children}
       {(state === "blocked" || state === "charging") && (
@@ -130,5 +156,6 @@ export function UsageGate({ toolId, children }: { toolId: string; children: Reac
         </div>
       )}
     </div>
+    </InvalidInputContext.Provider>
   );
 }

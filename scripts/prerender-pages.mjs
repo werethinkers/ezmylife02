@@ -114,7 +114,7 @@ export async function sitePages({ d } = {}) {
     const def = d.APPS[app.id];
     const info = d.categoryInfo(app.category);
     const kind = def && def.engine !== "custom" ? d.KIND_BY_ENGINE[def.engine] ?? info.kind : info.kind;
-    const { give, get } = d.giveGetFor(app.category, { kind });
+    const { give, get } = d.giveGetFor(app.category, { kind, id: app.id, toolTypes: app.toolType, calc: def?.engine === "calc" });
     const intro = d.seo.sentence(def?.intro ?? app.description);
     const p = `/promo/${slug}`;
     const title = `${app.name}: what it does and how it works`;

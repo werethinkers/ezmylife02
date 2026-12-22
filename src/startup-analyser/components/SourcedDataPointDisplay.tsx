@@ -1,6 +1,7 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 import type { SourcedDataPoint, SourceType } from '../types';
+import { Activity } from 'lucide-react';
 import { DocumentTextIcon, GlobeAltIcon, BrainCircuitIcon } from './icons';
 
 declare global {
@@ -17,6 +18,8 @@ const SourceIcon = ({ sourceType }: { sourceType: SourceType }) => {
             return <GlobeAltIcon className="w-4 h-4 text-blue-600 flex-shrink-0" />;
         case 'model_knowledge':
             return <BrainCircuitIcon className="w-4 h-4 text-green-600 flex-shrink-0" />;
+        case 'live_data':
+            return <Activity className="w-4 h-4 text-emerald-600 flex-shrink-0" aria-label="Live data" />;
         default:
             return null;
     }

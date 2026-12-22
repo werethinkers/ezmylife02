@@ -38,7 +38,8 @@ export interface ChartData {
     }[];
 }
 
-export type SourceType = 'pitch_deck' | 'web_search' | 'model_knowledge';
+// live_data: rows fetched through mindcase-proxy ("Fetch live competitor / market data"), not the model's own estimates.
+export type SourceType = 'pitch_deck' | 'web_search' | 'model_knowledge' | 'live_data';
 
 export interface SourcedDataPoint {
     value: string;

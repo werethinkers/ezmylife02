@@ -34,7 +34,8 @@ const GAP_MS = 150; // between messages, to stay well inside WhatsApp's rate lim
 const price = (mode: string, n: number) => (n <= 0 ? 0 : mode === "auto" ? n * 4 : Math.ceil(n / 10));
 
 const cleanName = (s: unknown) => String(s ?? "").replace(/[<>{}\\]/g, "").replace(/\s+/g, " ").trim().slice(0, 30);
-const nameParam = (n: string) => encodeURIComponent(n.trim().replace(/\s+/g, "-").slice(0, 30));
+// Same as paramFromName in src/instant/festLang.ts: a space becomes "-", a real hyphen "--" (Mary-Jane stays Mary-Jane).
+const nameParam = (n: string) => encodeURIComponent(n.trim().slice(0, 30).split(/\s+/).map((w) => w.replace(/-/g, "--")).join("-"));
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 const admin = () => createClient(SUPABASE_URL, SERVICE_ROLE, { auth: { persistSession: false } });

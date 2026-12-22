@@ -252,7 +252,7 @@ export function SharePitch({ open, onOpenChange, deckRef, title, slides, theme, 
                 {rows.map((r) => (
                   <li key={r.n} className="grid grid-cols-[5.5rem_1fr_auto] items-center gap-2 text-xs">
                     <span className="truncate font-semibold">
-                      {r.n}. {slides[r.n - 1]?.kicker}
+                      {r.n}. {slides.find((x) => x.n === r.n)?.kicker}
                     </span>
                     <span className="h-3 overflow-hidden rounded-full bg-ink/10" aria-hidden>
                       <span className="block h-full rounded-full bg-ink" style={{ width: `${(r.viewers / peak) * 100}%` }} />

@@ -167,7 +167,14 @@ export const inCategory = (t: { category?: string | null; extra_categories?: str
 /** Apps whose category wording would describe them wrongly (Jobs & Careers says "your CV"). */
 export const APP_GIVE_GET: Record<string, { give: string; get: string }> = {
   "linkedin-profile-makeover": { give: "your LinkedIn profile and your goal", get: "a rewritten LinkedIn profile with a score out of 100" },
+  "grade-calculator": { give: "your subjects, marks and credits", get: "your GPA, CGPA and grade, worked out" },
 };
+
+/**
+ * Wording for any calculator, whatever shelf it sits on. Age Calculator lives under For Students,
+ * whose wording ("a study plan or sheet, from your subjects and dates") is wrong for a calculator.
+ */
+export const CALC_GIVE_GET = { give: "the numbers and dates you know", get: "the answer worked out, with the figures shown" };
 
 /** A category's wording with the app's own give / get laid over it, for screens that read categoryInfo directly. */
 export const appInfo = (category: string | null | undefined, id?: string | null): CategoryInfo => ({
@@ -184,10 +191,11 @@ export const appInfo = (category: string | null | undefined, id?: string | null)
  */
 export function giveGetFor(
   category: string | null | undefined,
-  produces: { kind?: AppKind; toolTypes?: string[] | null; id?: string | null } = {},
+  produces: { kind?: AppKind; toolTypes?: string[] | null; id?: string | null; calc?: boolean } = {},
 ): { give: string; get: string } {
   const own = produces.id ? APP_GIVE_GET[produces.id] : undefined;
   if (own) return own;
+  if (produces.calc || (produces.toolTypes?.includes("Calculators") && category !== "Calculators")) return CALC_GIVE_GET;
   const info = categoryInfo(category);
   const kind = produces.kind ?? (produces.toolTypes?.includes("Document Tools") ? "document" : info.kind);
   if (kind === "document" && info.kind === "sheet") {

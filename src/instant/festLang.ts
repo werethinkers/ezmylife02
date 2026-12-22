@@ -33,7 +33,8 @@ export function nameFromParam(raw: string | null | undefined): string {
   let s = raw;
   try { s = decodeURIComponent(raw); } catch { /* keep as typed */ }
   // "-" stands for a space; a real hyphen travels as "--" (Mary-Jane → Mary--Jane), so it comes back intact.
-  return s.replace(/--|[-_+]/g, (m) => (m === "--" ? "-" : " ")).replace(/[<>{}\\]/g, "").replace(/\s+/g, " ").trim().slice(0, 30);
+  // "+" and "_" are kept: they are part of names like "A+ Team" (a "+" meaning space is already decoded).
+  return s.replace(/--|-/g, (m) => (m === "--" ? "-" : " ")).replace(/[<>{}\\]/g, "").replace(/\s+/g, " ").trim().slice(0, 30);
 }
 
 export function paramFromName(name: string): string {

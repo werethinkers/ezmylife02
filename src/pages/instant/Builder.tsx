@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Navigate, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { ArrowLeft, ArrowRight, Check, ChevronDown, Eye, Loader2, PencilLine, RotateCcw, Eraser } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -11,7 +11,7 @@ import { getProduct } from "@/instant/catalog";
 import { ProductRenderer } from "@/instant/renderers";
 import { DesignRail, styleLabel } from "@/instant/DesignPreview";
 import { FieldInput } from "@/instant/builder/FieldInput";
-import { clearDraft, readDraft, readFullDraft, writeDraft, type Draft } from "@/instant/draftStore";
+import { clearDraft, clearPaying, markPaying, readDraft, readFullDraft, wasPaying, writeDraft, type Draft } from "@/instant/draftStore";
 import { FieldMemory } from "@/apps/shell/FieldMemory";
 import { useProducts } from "@/instant/useProducts";
 import { useRefreshWallet, useWallet } from "@/hooks/useWallet";
@@ -23,6 +23,9 @@ import { cn } from "@/lib/utils";
 import { PhoneMockup } from "@/components/ui/phone-mockup";
 import { FlowSteps } from "@/components/brand/FlowSteps";
 import { WEBSITE_CATEGORIES } from "@/components/brand/nav";
+import { FindBusinessOnMaps } from "@/components/live/FindBusinessOnMaps";
+import { placeToBuilderContent } from "@/lib/placeFill";
+import type { ImportedPlace, ImportedReview } from "@/lib/mindcase";
 
 // Field types whose `max` is a number of characters (on others it counts items or photos).
 const TEXT_TYPES: string[] = ["text", "textarea", "phone", "email", "url"];
@@ -74,12 +77,13 @@ export function BuilderInner({ product, onBack }: { product: Product; onBack: ()
   const canPayCredits = !!user && needCredits > 0 && balance >= needCredits;
   // ?design=<theme id> opens a specific design (used by the kit links), unless a saved page is being edited.
   const wantedDesign = params.get("design");
-  const initial = useMemo<Draft>(() => {
+  // The form's starting point for one person: their own draft on this device (drafts are kept per
+  // account, so another account on this browser starts blank), else a guest's draft they sign in from
+  // (the sign-in round trip), else the sample, with any ?sender= / ?shop= prefills laid over it.
+  const startFor = useCallback((owner: string | undefined): Draft => {
     const fresh: Draft = { variantId: product.themes[0].id, content: { ...product.sample } };
-    const saved = readDraft(product.id);
-    // A draft made by someone signed in belongs to them: another account on this browser starts blank
-    // (checked again once sign-in has loaded, below). A guest's draft is kept, for the sign-in round trip.
-    const base = saved && !(saved.ownerId && user && saved.ownerId !== user.id) ? saved : fresh;
+    const saved = editId ? null : readDraft(product.id, owner);
+    const base = saved ?? fresh;
     const withDesign = wantedDesign && !editId && product.themes.some((t) => t.id === wantedDesign) ? { ...base, variantId: wantedDesign } : base;
     if (editId) return withDesign;
     // From a card ("make your own"): ?sender=<their name>. From a shop's QR: ?shop=<shop slug>.
@@ -97,6 +101,9 @@ export function BuilderInner({ product, onBack }: { product: Product; onBack: ()
     return Object.keys(extra).length ? { ...withDesign, content: { ...withDesign.content, ...extra } } : withDesign;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [product]);
+  const initialOwner = useRef(user?.id);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const initial = useMemo<Draft>(() => startFor(user?.id), [startFor]);
   const [variantId, setVariantId] = useState(initial.variantId);
   const [content, setContent] = useState<Content>(initial.content);
   const [pageId, setPageId] = useState<string | undefined>(editId ?? initial.pageId);
@@ -104,7 +111,7 @@ export function BuilderInner({ product, onBack }: { product: Product; onBack: ()
   // An offline page ("Take offline" on My pages) is still paid for: editing it puts it back online for free.
   const [offline, setOffline] = useState(false);
   // A draft with many photos keeps them in IndexedDB; publishing waits until they are back (see below).
-  const [draftReady, setDraftReady] = useState(() => !!editId || !readDraft(product.id)?.idb);
+  const [draftReady, setDraftReady] = useState(() => !!editId || (!authLoading && !initial.idb));
   // -1: every step closed (how the form starts).
   const [step, setStep] = useState(-1);
   // Which step has its "More details" fold open (it closes when another step opens).
@@ -136,14 +143,30 @@ export function BuilderInner({ product, onBack }: { product: Product; onBack: ()
     getShop(shopSlug).then((s) => setShopName(s?.name ?? null), () => setShopName(null));
   }, [shopSlug]);
 
-  // A draft with many photos lives in IndexedDB; bring its photos back once it has loaded.
+  // Once sign-in has loaded, the form shows this person's own draft (the first render may have run
+  // before it knew who is signed in). A draft with many photos lives in IndexedDB: bring its photos
+  // back, and keep publishing and autosave waiting until they are (draftReady).
+  const loadedFor = useRef<string | null | undefined>(undefined);
   useEffect(() => {
-    if (editId || !readDraft(product.id)?.idb) { setDraftReady(true); return; }
-    readFullDraft(product.id).then((d) => {
-      if (d && !(d.ownerId && user && d.ownerId !== user.id)) { setContent(d.content); setVariantId(wantedDesign && product.themes.some((t) => t.id === wantedDesign) ? wantedDesign : d.variantId); }
-    }).finally(() => setDraftReady(true));
+    if (editId) { setDraftReady(true); return; }
+    if (authLoading) return;
+    const owner = user?.id;
+    if (loadedFor.current === (owner ?? null)) return;
+    loadedFor.current = owner ?? null;
+    if (owner !== initialOwner.current) {
+      const start = startFor(owner);
+      setContent(start.content); setVariantId(start.variantId); setPageId(start.pageId);
+      initialOwner.current = owner;
+    }
+    if (!readDraft(product.id, owner)?.idb) { setDraftReady(true); return; }
+    setDraftReady(false);
+    readFullDraft(product.id, owner).then((d) => {
+      if (!d || loadedFor.current !== (owner ?? null)) return; // someone else signed in meanwhile
+      setContent(d.content);
+      setVariantId(wantedDesign && product.themes.some((t) => t.id === wantedDesign) ? wantedDesign : d.variantId);
+    }).finally(() => { if (loadedFor.current === (owner ?? null)) setDraftReady(true); });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [product.id, editId]);
+  }, [authLoading, user?.id, product.id, editId]);
 
   // Editing an existing page: load it from the database.
   useEffect(() => {
@@ -157,16 +180,6 @@ export function BuilderInner({ product, onBack }: { product: Product; onBack: ()
       }
     }).catch(() => toast({ title: "Couldn't open that page", variant: "destructive" }));
   }, [editId, user, product.id, toast]);
-
-  // Once sign-in has loaded: a draft saved by another account on this browser is not shown to this one.
-  useEffect(() => {
-    if (editId || authLoading) return;
-    const saved = readDraft(product.id);
-    if (saved?.ownerId && saved.ownerId !== user?.id) {
-      setContent({ ...product.sample }); setVariantId(product.themes[0].id); setPageId(undefined);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [authLoading, user?.id, product.id, editId]);
 
   useEffect(() => {
     if (!user) return;
@@ -198,8 +211,16 @@ export function BuilderInner({ product, onBack }: { product: Product; onBack: ()
       // Otherwise (deleted, already published, another account's) start a new page, so a new card is never
       // written over a live one and a stale id never blocks publishing.
       if (id && !editId) {
-        const row = await getMyPage(id).catch(() => null);
-        if (!row || row.owner_id !== user.id || row.product_id !== product.id || !["draft", "pending_payment"].includes(row.status)) id = undefined;
+        const row = await getMyPage(id);
+        const mine = row && row.owner_id === user.id && row.product_id === product.id;
+        if (mine && row.status === "published" && wasPaying(id)) {
+          // A payment from this device went through but its answer was lost: the page is already live and
+          // paid for, so finish here instead of making a new page and charging again.
+          clearPaying(id); clearDraft(product.id, user.id); refreshWallet();
+          toast({ title: "Your page is live" });
+          navigate(`/create/done/${id}`); return;
+        }
+        if (!mine || !["draft", "pending_payment"].includes(row.status)) id = undefined;
       }
       const title = titleOf(product, content);
       if (!id) { const row = await createPage(user.id, product.id, variantId, title, {}); id = row.id; setPageId(id); }
@@ -208,14 +229,14 @@ export function BuilderInner({ product, onBack }: { product: Product; onBack: ()
       setContent(uploaded);
       await savePage(id, variantId, title, uploaded);
       // Only a new page's draft lives on this device; editing a saved page never touches it.
-      if (!editId) void writeDraft(product.id, { variantId, content: uploaded, pageId: id, ownerId: user.id });
+      if (!editId) await writeDraft(product.id, { variantId, content: uploaded, pageId: id, ownerId: user.id });
 
       if (published) {
         setBusy(offline ? "Putting your page back online…" : "Updating your live page…");
         const r = await republish(id);
         if (!r.ok) throw new Error(r.reason === "expired" ? "This page's year online has ended. Renew it from My pages." : "Couldn't update the live page.");
         checkout({ action: "updated", page_id: id }).catch(() => undefined); // WhatsApp + email confirmation
-        toast({ title: "Live page updated" });
+        toast({ title: offline ? "Your page is back online" : "Live page updated" });
         navigate(`/create/done/${id}`); return;
       }
 
@@ -224,7 +245,7 @@ export function BuilderInner({ product, onBack }: { product: Product; onBack: ()
       setBusy("Checking your kit…");
       const prepaid = await publishPrepaid(id);
       if (prepaid?.ok) {
-        clearDraft(product.id);
+        clearDraft(product.id, user.id);
         toast({ title: "Published with your kit", description: "This one was already paid for." });
         navigate(`/create/done/${id}`); return;
       }
@@ -240,19 +261,28 @@ export function BuilderInner({ product, onBack }: { product: Product; onBack: ()
         // balance skips straight to buying; otherwise the server decides.
         if (wallet && !canPayCredits) { toCredits(balance); return; }
         setBusy("Paying with credits…");
+        markPaying(id);
         try {
           const paid = await payPageWithCredits(id);
+          clearPaying(id);
           if (paid.published) {
-            clearDraft(product.id);
+            clearDraft(product.id, user.id);
             refreshWallet();
             toast({ title: paid.charged ? `${fmtCredits(paid.charged)} used` : "Your page is live", description: paid.charged ? "Your page is live." : undefined });
             navigate(`/create/done/${id}`); return;
           }
         } catch (e) {
-          if (e instanceof CheckoutError && e.status === 402) { refreshWallet(); toCredits(balance); return; }
+          if (e instanceof CheckoutError && e.status === 402) { clearPaying(id); refreshWallet(); toCredits(balance); return; }
           // Paying with credits is one database transaction (charge, order, publish), so a failure means
-          // nothing was charged. If it did go through and only the answer was lost, a retry sees the page is live.
+          // nothing was charged. If it did go through and only the answer was lost, the page is live: check.
           refreshWallet();
+          const now = await getMyPage(id).catch(() => null);
+          if (now?.status === "published") {
+            clearPaying(id); clearDraft(product.id, user.id);
+            toast({ title: "Your page is live" });
+            navigate(`/create/done/${id}`); return;
+          }
+          // Still unknown (offline): the paying mark stays, so the next Publish checks the page before paying.
           throw e;
         }
       }
@@ -260,7 +290,7 @@ export function BuilderInner({ product, onBack }: { product: Product; onBack: ()
       // Free products, and admins testing with "Publish free".
       setBusy("Publishing…");
       const order = await checkout({ action: "create", page_id: id, free });
-      if (order.published) { clearDraft(product.id); refreshWallet(); navigate(`/create/done/${id}`); return; }
+      if (order.published) { clearDraft(product.id, user.id); refreshWallet(); navigate(`/create/done/${id}`); return; }
       throw new Error("Couldn't publish. Please try again.");
     } catch (e) {
       setBusy(null);
@@ -290,7 +320,7 @@ export function BuilderInner({ product, onBack }: { product: Product; onBack: ()
             <p className="truncate font-bold">{product.glyph} {product.name}</p>
             <p className="truncate text-xs text-muted-foreground">{published ? `Live at ${pageUrlFor(published.slug).replace("https://", "")}` : `${needCredits ? `${fmtCredits(needCredits)}, paid once${user ? ` · you have ${fmtCredits(balance)}` : ""}` : "Free"} · online for a year`}</p>
           </div>
-          <Button className="hidden h-11 md:inline-flex" disabled={!!busy} onClick={() => publish()}>{busy ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Check className="h-4 w-4 mr-2" />}{busy ?? cta}</Button>
+          <Button className="hidden h-11 md:inline-flex" disabled={!!busy || !draftReady} onClick={() => publish()}>{busy ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Check className="h-4 w-4 mr-2" />}{busy ?? cta}</Button>
         </div>
       </header>
       <div className="mx-auto max-w-7xl px-4 pt-5">
@@ -321,6 +351,24 @@ export function BuilderInner({ product, onBack }: { product: Product; onBack: ()
             <p className="text-sm font-bold">Choose a design <span className="font-semibold text-muted-foreground">· {theme.name}, {styleLabel(theme).toLowerCase()} ({product.themes.findIndex((t) => t.id === theme.id) + 1} of {product.themes.length})</span></p>
             <DesignRail product={product} value={theme.id} onChange={setVariantId} />
           </div>
+
+          {/* Local business websites: "Find my business on Google Maps" fills the form's own fields from the listing. */}
+          {product.category === "business" && (
+            <div className="rounded-3xl border-2 border-ink bg-card p-4 shadow-[2px_2px_0_0_hsl(var(--ink))] md:p-5">
+              <FindBusinessOnMaps
+                idPrefix={`make-${product.id}`}
+                look="block"
+                onFound={(place: ImportedPlace, reviews: ImportedReview[]) => {
+                  const ids = new Set(product.steps.flatMap((st) => st.fields.map((f) => f.id)));
+                  setContent((c) => {
+                    const fill = placeToBuilderContent(place, reviews, c, typeof product.sample.whatsapp === "string" ? product.sample.whatsapp : undefined);
+                    return { ...c, ...Object.fromEntries(Object.entries(fill).filter(([k]) => ids.has(k))) };
+                  });
+                  toast({ title: `Filled in from Google Maps: ${place.name}`, description: "Check each step before you publish." });
+                }}
+              />
+            </div>
+          )}
 
           {/* The steps are an accordion: all closed at first so the form never feels long, one open at a time,
               Next opens the following step, and a missing field opens the step it is in. */}
@@ -377,7 +425,7 @@ export function BuilderInner({ product, onBack }: { product: Product; onBack: ()
                         {isLast ? (
                           // On a phone the bottom bar already carries the publish button, so it isn't repeated here.
                           <>
-                            <Button className="hidden h-11 md:inline-flex" disabled={!!busy} onClick={() => publish()}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}{busy ?? cta}</Button>
+                            <Button className="hidden h-11 md:inline-flex" disabled={!!busy || !draftReady} onClick={() => publish()}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}{busy ?? cta}</Button>
                             <p className="min-w-0 text-right text-sm font-semibold text-muted-foreground md:hidden">All set. Check Preview, then publish below.</p>
                           </>
                         ) : (
@@ -394,7 +442,7 @@ export function BuilderInner({ product, onBack }: { product: Product; onBack: ()
           <div className="flex flex-wrap gap-2 text-sm">
             <Button variant="ghost" size="sm" onClick={() => { setContent((c) => ({ ...blank(product), ...(typeof c.shop === "string" && c.shop ? { shop: c.shop } : {}) })); openStep(0); }}><Eraser className="h-4 w-4" /> Clear the example text</Button>
             <Button variant="ghost" size="sm" onClick={() => { setContent({ ...product.sample }); setErrors({}); }}><RotateCcw className="h-4 w-4" /> Bring back the example</Button>
-            {isAdmin && !published && <Button variant="outline" size="sm" disabled={!!busy} onClick={() => publish(true)}>Publish free (admin test)</Button>}
+            {isAdmin && !published && <Button variant="outline" size="sm" disabled={!!busy || !draftReady} onClick={() => publish(true)}>Publish free (admin test)</Button>}
           </div>
         </section>
 
@@ -413,7 +461,7 @@ export function BuilderInner({ product, onBack }: { product: Product; onBack: ()
           <button type="button" onClick={() => setTab("edit")} aria-pressed={tab === "edit"} className={cn("inline-flex h-10 items-center gap-1.5 whitespace-nowrap rounded-lg px-3 text-sm font-bold", tab === "edit" && "bg-ink text-cream")}><PencilLine className="h-4 w-4" /> Edit</button>
           <button type="button" onClick={() => setTab("preview")} aria-pressed={tab === "preview"} className={cn("inline-flex h-10 items-center gap-1.5 whitespace-nowrap rounded-lg px-3 text-sm font-bold", tab === "preview" && "bg-ink text-cream")}><Eye className="h-4 w-4" /> Preview</button>
         </div>
-        <Button className="h-12 min-w-0 flex-1 px-3" disabled={!!busy} onClick={() => publish()}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null}<span className="truncate">{busy ? "Working…" : ctaShort}</span></Button>
+        <Button className="h-12 min-w-0 flex-1 px-3" disabled={!!busy || !draftReady} onClick={() => publish()}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null}<span className="truncate">{busy ? "Working…" : ctaShort}</span></Button>
       </nav>
 
       <LoginPromptDialog open={loginOpen} onOpenChange={setLoginOpen} returnTo={`/make/${product.id}?publish=1`} />

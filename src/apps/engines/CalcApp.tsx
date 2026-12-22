@@ -11,6 +11,7 @@ import { useWorkspace } from "../lib/workspace";
 import { docFromCalc } from "../output/buildDoc";
 import { usePreparedPdf } from "../output/usePreparedPdf";
 import { saveFile } from "../output/save";
+import { useReportInvalidInput } from "../shell/UsageGate";
 import { FieldInput } from "../shell/Fields";
 import { StepLabel } from "../shell/StepLabel";
 import { HistoryList, addHistory, type HistoryItem } from "../shell/HistoryList";
@@ -56,6 +57,7 @@ export default function CalcApp({ toolId, def }: { toolId: string; def: CalcDef 
     }
   }, [def, values]);
   const ok = !("error" in out);
+  useReportInvalidInput(!ok);
 
   // A new answer makes the old explanation stale.
   useEffect(() => setExplanation(""), [values]);

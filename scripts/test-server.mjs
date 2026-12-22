@@ -11,7 +11,7 @@ export default {};
 `;
 
 let failed = 0;
-for (const name of ["flagship-server", "tool-charge-server"]) {
+for (const name of ["flagship-server", "tool-charge-server", "mindcase-proxy"]) {
   const outfile = `node_modules/.cache/${name}-test.mjs`;
   await build({
     entryPoints: [`scripts/tests/${name}.test.ts`],

@@ -7,6 +7,7 @@ import "../pitchdeck/handoffMap.test";
 import "../pitchdeck/placeholders.test";
 import "../pitchdeck/share.test";
 import "../pitchdeck/pptx.test";
+import "../pitchdeck/charts.test";
 import { PITCH_SLIDES, clipWords, parseInvestorQA, parsePitchSlides, pitchDeckProblems, pitchDeckWhatsApp } from "../../../supabase/functions/_shared/pitchDeck";
 
 const slideNames = PITCH_SLIDES;

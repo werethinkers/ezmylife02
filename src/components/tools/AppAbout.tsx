@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { APPS } from "@/apps/registry";
-import { categoryInfo, goalOf, giveGetFor } from "@/data/goals";
-import { appKindOf } from "@/data/appKind";
+import { categoryInfo, goalOf } from "@/data/goals";
+import { appGiveGetOf } from "@/data/appKind";
 import { appDetail } from "@/lib/appDetail";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { cn } from "@/lib/utils";
@@ -33,11 +33,9 @@ export function AppAbout({
 }) {
   const detail = useMemo(() => {
     const info = categoryInfo(category);
-    // A calculator works out numbers whatever shelf it sits on: the category's wording ("a study plan
-    // or sheet, from your subjects and dates" under For Students) described Age Calculator wrongly.
-    const { give, get } = APPS[toolId]?.engine === "calc"
-      ? { give: "the numbers and dates you know", get: "the answer worked out, with the figures shown" }
-      : giveGetFor(category, { kind: appKindOf(toolId, category), id: toolId });
+    // Same wording as the strip at the top of the app page (calculators get calculator wording, not
+    // their category's, so Age Calculator under For Students isn't "a study plan or sheet").
+    const { give, get } = appGiveGetOf(toolId, category);
     return appDetail({ name, description, category }, APPS[toolId], { categoryLine: info.line, give, get, goalName: goalOf(category).name });
   }, [toolId, name, description, category]);
 

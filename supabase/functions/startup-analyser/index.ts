@@ -17,6 +17,7 @@ const serve = (handler: (req: Request) => Promise<Response>) =>
     ),
   );
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
+import { cleanMarketData, fetchedLabel, marketFacts, type MarketData } from "../_shared/mindcase.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -238,7 +239,7 @@ serve(async (req) => {
   }
 
   try {
-    const { companyName, companyWebsite, pitchDeckText, action, reportContext, chatMessages } = await req.json();
+    const { companyName, companyWebsite, pitchDeckText, action, reportContext, chatMessages, liveData } = await req.json();
 
     // Chat action
     if (action === "chat") {
@@ -261,7 +262,9 @@ serve(async (req) => {
     // Main analysis action
     if (!companyName) throw new Error("Company name is required");
 
-    const analysisPrompt = getAnalysisPrompt(String(companyName).slice(0, 200), String(companyWebsite || "").slice(0, 300), String(pitchDeckText || "").slice(0, 30000));
+    // "Fetch live competitor / market data" (mindcase-proxy): checked again here, then labelled as live data in the prompt.
+    const live = cleanMarketData(liveData);
+    const analysisPrompt = getAnalysisPrompt(String(companyName).slice(0, 200), String(companyWebsite || "").slice(0, 300), String(pitchDeckText || "").slice(0, 30000), live);
 
     const response = await callAIWithFallback(
       [
@@ -284,14 +287,17 @@ serve(async (req) => {
   }
 });
 
-function getAnalysisPrompt(companyName: string, companyWebsite: string, pitchDeckText: string): string {
+function getAnalysisPrompt(companyName: string, companyWebsite: string, pitchDeckText: string, live: MarketData | null = null): string {
   const pitchDeckSection = pitchDeckText
     ? `\n\n**PITCH DECK CONTENT (extracted from PDF):**\nUse this as a PRIMARY source of information alongside your web search capabilities. Cross-reference claims made in the pitch deck with publicly available data.\n\n${pitchDeckText.substring(0, 25000)}\n`
+    : '';
+  const liveSection = live
+    ? `\n\n**${marketFacts(live)}**\nPut every company from this live data that fits into the Indian Competitors table (its Funding column from the live data, with its tag), and use the funding rounds and traffic in the Market section.\n`
     : '';
 
   return `You are a world-class venture capital analyst. Your task is to generate an Investment Committee (IC) Note for the startup "${companyName}" (${companyWebsite || "website unknown"}).
 
-**PRIMARY SOURCES**: Rely on your knowledge and web search capabilities to conduct a thorough analysis based on publicly available information.${pitchDeckSection}
+**PRIMARY SOURCES**: Rely on your knowledge and web search capabilities to conduct a thorough analysis based on publicly available information.${pitchDeckSection}${liveSection}
 
 **CRITICAL DIRECTIVE: BE EXHAUSTIVE.** You must generate content for **every single heading** in the markdown report template below. Similarly, you must provide a value for **every single key** in the JSON data structure. If information is not available, you must explicitly state "Information not publicly available" for that section or key. **DO NOT OMIT ANY SECTIONS OR KEYS.**
 
@@ -395,7 +401,7 @@ After the markdown report, include a single JSON object enclosed in \`\`\`json .
 
 **CRITICAL INSTRUCTIONS FOR JSON:**
 1. **MANDATORY FIELDS**: Provide a value for every single key.
-2. **STRUCTURED IC NOTE FIELDS**: Many fields require a \`SourcedDataPoint[]\` array. Each bullet point from the markdown should become a separate \`value\` in a \`SourcedDataPoint\` object.${pitchDeckText ? '\n3. **PITCH DECK SOURCE**: When data comes from the pitch deck, use sourceType "pitch_deck" and sourceDetail should reference the relevant slide/page.' : ''}
+2. **STRUCTURED IC NOTE FIELDS**: Many fields require a \`SourcedDataPoint[]\` array. Each bullet point from the markdown should become a separate \`value\` in a \`SourcedDataPoint\` object.${pitchDeckText ? '\n3. **PITCH DECK SOURCE**: When data comes from the pitch deck, use sourceType "pitch_deck" and sourceDetail should reference the relevant slide/page.' : ''}${live ? `\n3. **LIVE DATA SOURCE**: When a point comes from the LIVE DATA above, use sourceType "live_data" and sourceDetail "India Funding via Mindcase, fetched ${fetchedLabel(live.fetchedAt)}" or "Similarweb via Mindcase, <month>". Never use "live_data" for anything else.` : ''}
 3. **PICTORIAL DEFINITION**: The \`pictorial_technology_definition\` field MUST contain the raw Mermaid.js diagram definition string.
 4. **KEYWORDS**: Identify up to 15 keywords total, split between 'business' and 'technical'.
 5. **COMPETITOR ANALYSIS**: You MUST find and analyze at least 5-7 competitors for both arrays.

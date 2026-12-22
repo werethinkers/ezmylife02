@@ -25,6 +25,9 @@ import { cn } from "@/lib/utils";
 import { gb, getBusiness, saveBusiness, cleanProducts, emptyLocation } from "../lib/business";
 import { matchPreset } from "../lib/industries";
 import { copyTextToClipboard } from "../lib/clipboard";
+import { FindBusinessOnMaps } from "@/components/live/FindBusinessOnMaps";
+import { placeToGbp } from "@/lib/placeFill";
+import type { ImportedPlace as MapsPlace, ImportedReview } from "@/lib/mindcase";
 
 // "google-business-audit" (supabase/functions/_shared/appSpecs/extras.ts) is the richer, JSON-shaped
 // spec meant for this page — but Supabase edge functions don't go live on a push (see
@@ -66,6 +69,8 @@ interface ImportedSignals {
   userRatingCount: number | null;
   reviews: { rating: number | null; text: string; author: string }[];
   editorialSummary: string;
+  /** "Find my business on Google Maps": address, hours and review highlights, labelled for the brief. */
+  facts?: Record<string, string>;
 }
 
 const LOCATION_MODELS: { id: LocationModel; label: string; sub: string }[] = [
@@ -182,6 +187,24 @@ export default function Setup() {
     }
   }
 
+  /** "Find my business on Google Maps": the same fields the Maps-link import fills, plus address, hours and what
+   *  reviewers mention, which go to the audit as facts from Google. */
+  function fillFromPlace(place: MapsPlace, reviews: ImportedReview[]) {
+    const g = placeToGbp(place, reviews);
+    if (g.name) setBusinessName(g.name);
+    if (g.city) setCity(g.city);
+    if (g.area) setServiceAreas((prev) => Array.from(new Set([...prev, g.area])));
+    if (g.phone) setPhone(g.phone);
+    if (g.website) setWebsite(g.website);
+    if (g.primaryCategory) setPrimaryCategory(g.primaryCategory);
+    if (g.secondaryCategories.length) setSecondaryCategories((prev) => Array.from(new Set([...prev, ...g.secondaryCategories])).slice(0, 9));
+    if (Object.keys(place.hours).length) setOpeningStatus("open");
+    setImportedSignals({ rating: g.rating, userRatingCount: g.userRatingCount, reviews: g.reviews, editorialSummary: g.editorialSummary, facts: g.facts });
+    setImportError(null);
+    setMode("manual");
+    toast.success(`Filled in from Google Maps: ${place.name}. Check the details below before generating.`);
+  }
+
   async function generate() {
     if (!canGenerate) {
       toast.error("Add a business name, a primary category and at least one service first.");
@@ -212,6 +235,7 @@ export default function Setup() {
       if (importedSignals.reviews.length) {
         inputs["Sample of existing reviews"] = importedSignals.reviews.map((r) => `"${r.text}"${r.rating != null ? ` (${r.rating}★)` : ""}`).join(" | ");
       }
+      for (const [k, v] of Object.entries(importedSignals.facts ?? {})) if (v) inputs[k] = v;
     }
 
     const out = await run<string>({ inputs, action: "generate" });
@@ -280,9 +304,14 @@ export default function Setup() {
         </div>
 
         {mode === "import" && (
-          <div className={cn("mt-6 flex flex-col gap-4 p-5 shadow-soft-sm md:p-6", CARD)}>
+          <div className={cn("mt-6 p-5 shadow-soft-sm md:p-6", CARD)}>
+            <FindBusinessOnMaps idPrefix="gbp" look="modern" defaultCity={city} onFound={fillFromPlace} onManual={() => setMode("manual")} />
+          </div>
+        )}
+        {mode === "import" && (
+          <div className={cn("mt-4 flex flex-col gap-4 p-5 shadow-soft-sm md:p-6", CARD)}>
             <div>
-              <h2 className="font-display text-lg font-bold">Import from a Google Maps link</h2>
+              <h2 className="font-display text-lg font-bold">Or import from a Google Maps link</h2>
               <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
                 Paste a Google Maps share link (<code className="text-[13px]">maps.app.goo.gl/…</code>) or a full{" "}
                 <code className="text-[13px]">google.com/maps/place/…</code> link.
