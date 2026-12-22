@@ -1086,7 +1086,8 @@ export const flagshipEcommerce: Record<string, AppDef> = {
         "key": "skus",
         "label": "Number of products",
         "type": "number",
-        "half": true
+        "half": true,
+        "min": 1
       },
       {
         "key": "budget",

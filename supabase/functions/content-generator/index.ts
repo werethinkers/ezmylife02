@@ -1,4 +1,5 @@
 import { aiFetch, getAiKey } from "../_shared/ai.ts";
+import { charCount, fitToLimit } from "../_shared/textFit.ts";
 import { serve as stdServe } from "https://deno.land/std@0.168.0/http/server.ts";
 import { billed } from "../_shared/billing.ts";
 
@@ -58,10 +59,10 @@ serve(async (req) => {
 
     switch (type) {
       case "social-post":
-        systemPrompt = `You are a social media expert. Generate engaging posts optimized for the specified platform. Keep within character limits and include relevant emojis.`;
+        systemPrompt = `You are a social media expert. Generate engaging posts optimized for the specified platform. Stay strictly within the character limit, counting every letter, space, emoji and hashtag. Every hashtag starts with #. Return only the post text.`;
         userMessage = `Create a ${params.platform} post about: ${params.topic}
 Tone: ${params.tone}
-Character limit: ${params.charLimit}
+Character limit: ${params.charLimit} characters at most (aim for ${Math.floor(Number(params.charLimit || 0) * 0.9) || params.charLimit}), including spaces, emojis and hashtags.
 Include relevant emojis and make it engaging.`;
         break;
 
@@ -176,6 +177,11 @@ Make it engaging with a strong hook and CTA.`;
     // Ensure correct structure for each type
     if (type === "social-post" && !result.content) {
       result = { content: content.replace(/```[\s\S]*?```/g, "").trim() };
+    }
+    // Over the platform's limit: trimmed here rather than handed back too long to publish (retest B011).
+    const limit = Number(params.charLimit) || 0;
+    if (type === "social-post" && typeof result.content === "string" && limit && charCount(result.content) > limit) {
+      result.content = fitToLimit(result.content, limit);
     }
     if (type === "captions" && !result.captions) {
       result = { captions: content.split("\n").filter((l: string) => l.trim()).slice(0, 5) };

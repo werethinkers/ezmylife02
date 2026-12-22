@@ -8,6 +8,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { AppShell } from "../shell/AppShell";
 import { runApp, NeedsCredits, errorText } from "../lib/api";
+import { cropToAspect } from "@/lib/cropToAspect";
 import { dataUrlToBlob, downloadBlob, imageToDataUrl, slug } from "../lib/files";
 import type { ImageAppDef } from "../types";
 import { cn } from "@/lib/utils";
@@ -49,7 +50,8 @@ export default function ImageGenApp({ toolId, def }: { toolId: string; def: Imag
     setCurrent(null);
     try {
       const fullPrompt = `${def.promptPrefix ? `${def.promptPrefix} ` : ""}${prompt.trim()}`;
-      const url = await runApp<string>(toolId, { prompt: fullPrompt, style, aspect, images: ref ? [ref] : undefined });
+      // Trimmed to the shape chosen when the picture comes back in another shape (retest B030, B038: 4:5 came back square).
+      const url = await cropToAspect(await runApp<string>(toolId, { prompt: fullPrompt, style, aspect, images: ref ? [ref] : undefined }), aspect);
       setCurrent(url);
       if (user) {
         const { data } = await supabase

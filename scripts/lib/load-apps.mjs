@@ -64,6 +64,7 @@ export async function loadApps() {
       categoryInfo: goals.categoryInfo,
       registerCategories: goals.registerCategories,
       giveGetFor: goals.giveGetFor,
+      APP_GIVE_GET: goals.APP_GIVE_GET,
       nativeIds,
       seo,
       appDetail: detail.appDetail,

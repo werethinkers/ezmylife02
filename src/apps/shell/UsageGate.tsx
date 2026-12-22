@@ -128,6 +128,12 @@ export function UsageGate({ toolId, children }: { toolId: string; children: Reac
   return (
     <InvalidInputContext.Provider value={reportInvalid}>
     <div className="relative" onChangeCapture={onWork} onInputCapture={onWork} onDropCapture={onWork}>
+      {/* The price, before anything is added (retest B004, B037): the first sign of cost used to be the toast after it. */}
+      {creditCost > 0 && state !== "paid" && (
+        <p className="mx-auto mt-4 w-fit rounded-full border border-ink/20 bg-sand/70 px-3 py-1 text-center text-xs font-semibold text-ink/80">
+          {creditCost} credit{creditCost === 1 ? "" : "s"} per use · charged when you start, then free for 30 minutes
+        </p>
+      )}
       {children}
       {(state === "blocked" || state === "charging") && (
         <div className="absolute inset-0 z-30 flex items-start justify-center bg-background/80 p-6 pt-24 backdrop-blur-sm">

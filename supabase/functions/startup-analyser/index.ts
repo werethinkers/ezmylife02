@@ -268,7 +268,8 @@ serve(async (req) => {
 
     const response = await callAIWithFallback(
       [
-        { role: "system", content: "You are a world-class venture capital analyst. Generate exhaustive, detailed investment analysis reports. Always respond with the exact structure requested." },
+        // Today's date, so "Date of Review" and exit years are current, not the model's training year (retest B021).
+        { role: "system", content: `You are a world-class venture capital analyst. Generate exhaustive, detailed investment analysis reports. Always respond with the exact structure requested. Today's date is ${new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "long", year: "numeric" }).format(new Date())}: use it as the date of review, and give exit or milestone years from today onwards, never in the past.` },
         { role: "user", content: analysisPrompt },
       ],
       // Gemini 2.5 Flash keeps a full report within the 1–10 credit range.
@@ -506,7 +507,7 @@ After the markdown report, include a single JSON object enclosed in \`\`\`json .
       "investment_committed": [{"value": "...", "sourceType": "web_search", "sourceDetail": "URL"}],
       "investment_remaining": [{"value": "...", "sourceType": "model_knowledge", "sourceDetail": "Calculated"}],
       "stage": [{"value": "...", "sourceType": "web_search", "sourceDetail": "URL"}],
-      "date_of_review": [{"value": "Today's Date", "sourceType": "model_knowledge", "sourceDetail": "N/A"}],
+      "date_of_review": [{"value": "${new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "long", year: "numeric" }).format(new Date())}", "sourceType": "model_knowledge", "sourceDetail": "N/A"}],
       "author_name": [{"value": "AI Analyst", "sourceType": "model_knowledge", "sourceDetail": "N/A"}]
     },
     "product_market_fit": {

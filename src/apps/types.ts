@@ -52,6 +52,12 @@ export interface Field {
   ctxKey?: CtxKey;
   /** Longest text/textarea value accepted (enforced on typing, with a counter near the limit). */
   maxLength?: number;
+  /** Smallest value a "number" or "money" field accepts (default 0: no negatives). */
+  min?: number;
+  /** Largest value a "number" or "money" field accepts. */
+  max?: number;
+  /** A "date" field for something that already happened (an accident, a purchase): no future dates. */
+  notFuture?: boolean;
 }
 
 export type CtxKey = "clientName" | "clientGstin" | "clientAddress" | "service" | "fee" | "invoiceNumber" | "invoiceTotal";

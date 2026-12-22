@@ -111,6 +111,7 @@ export const flagshipEcommerce: Record<string, AppSpec> = {
       "Image specs checklist (tell the seller to confirm current sizes in Seller Central)"
     ],
     "rules": [
+      "The comparison chart uses only details given for each product; mark unknown materials or features as 'to confirm' instead of inventing them.",
       "No prices, discounts, guarantees, or customer reviews inside A+ content, as marketplaces reject them."
     ],
     "imageStyle": "Wide premium e-commerce banner, clean background, product focus, no text."

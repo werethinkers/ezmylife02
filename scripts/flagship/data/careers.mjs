@@ -17,7 +17,7 @@ export const apps = [
     intro: "A sharper resume tailored to the job you want, with every bullet rewritten to show impact.",
     steps: ["Upload your resume", "Paste the job description", "Get the tailored resume and cover letter"],
     related: ["linkedin-profile-makeover", "mock-interview-coach", "job-hunt-command-centre", "ai-headshot-studio"],
-    upload: { kinds: ["pdf", "text", "photo"], label: "Your current resume", hint: RESUME_HINT, required: true },
+    upload: { kinds: ["pdf", "text", "photo"], label: "Your current resume", hint: RESUME_HINT, required: true , sample: "Rohan Mehta\nPune | rohan.mehta@example.com | +91 98200 00000\n\nData Analyst, Finlytics Solutions, Pune (Jun 2023 – Present)\n- Built Power BI dashboards on loan repayments for the collections team\n- Wrote SQL queries to pull weekly default reports from PostgreSQL\n- Ran an A/B test on reminder SMS timing that lifted on-time payments by 6%\n\nAnalyst Intern, Kirana Insights, Pune (Jan 2023 – May 2023)\n- Cleaned sales data for 300 stores in Excel and Python (pandas)\n\nSkills: SQL, Python (pandas), Power BI, Excel, A/B testing\nEducation: B.Tech, Computer Engineering, Pune University (2022)" },
     fields: [
       ta("jd", "Job description you are applying for", { req: 1, rows: 5 }),
       sel("level", "Experience", LEVELS, { half: 1 }),
@@ -29,7 +29,7 @@ export const apps = [
     role: "You are a recruiter and resume writer who has hired for top Indian and global companies.",
     deliverable: "a tailored resume pack",
     sections: ["Match score and missing keywords (table: keyword, in resume?, where to add)", "What works and what does not", "Rewritten resume (complete, ATS-friendly Markdown: name, contact, summary, experience with bullets as action + task + result, skills, education)", "Cover letter", "Gaps to fix before applying"],
-    rules: ["Never invent jobs, degrees, numbers or skills. Where impact is missing, write the bullet with [add number] for the person to fill in."],
+    rules: ["Give an ATS match score as a percentage (keywords from the job description found in the resume ÷ keywords listed) at the top of the match section.", "The rewritten resume and the cover letter use only skills, tools and experience the resume shows; a job-description skill the resume lacks (for example Tableau when only Power BI is listed) goes in Gaps, never in the resume or the letter.", "Work out years of experience from the dates in the resume, not from the experience range chosen in the form.", "Never invent jobs, degrees, numbers or skills. Where impact is missing, write the bullet with [add number] for the person to fill in."],
     refine: ["Make it one page", "More senior tone", "For a career switch", "Fresher format"],
     maxTokens: 10000,
   },
@@ -239,6 +239,7 @@ export const apps = [
     role: "You are a tough but fair corporate recruiter in India during the session, and a negotiation coach in the summary.",
     guide: "Play the recruiter: push back realistically (budget, internal parity, bands, 'we can revisit at appraisal'). Let the candidate practise. Stay in role until the summary.",
     deliverable: "a salary negotiation playbook",
+    rules: ["In the summary's numbers, the anchor is at or above the target, and the walk-away is at or above any competing offer in hand (below it they would take the other offer). Never accept a figure below the competing offer in the confirmation email.", "Use the notice period and terms the customer gave; never invent a buyout or a clause."],
     sections: ["Your numbers (target, anchor, walk-away; show reasoning)", "How the practice went", "Scripts for each pushback", "Other things to ask for (joining bonus, ESOPs, notice buyout, remote days)", "Confirmation email", "Offer letter checklist (fixed vs variable, clawbacks, notice)"],
   },
   {
@@ -252,7 +253,7 @@ export const apps = [
     intro: "Organise your job hunt: which jobs to go after first, what to say to each, and when to follow up.",
     steps: ["Paste job posts and your resume", "Add your preferences", "Get your job hunt plan"],
     related: ["resume-studio", "linkedin-profile-makeover", "mock-interview-coach", "tool-28"],
-    upload: { kinds: ["text", "pdf"], label: "Job posts and your resume", hint: "Paste 3–15 job descriptions (with company names) and your resume. Separate each job with a line.", required: true },
+    upload: { kinds: ["text", "pdf"], label: "Job posts and your resume", hint: "Paste 3–15 job descriptions (with company names) and your resume. Separate each job with a line.", required: true , sample: "JOB 1 – Marketing Manager, BrightNest Home Decor (Mumbai, hybrid). 5+ years in D2C marketing, performance campaigns, team of 3. ₹16–20 lakh. Applied on 5 Dec.\n---\nJOB 2 – Brand Manager, UrbanSip Beverages (Pune, hybrid). Launch plans, agency management, trade marketing. ₹15–18 lakh. Interview on 15 Dec.\n---\nJOB 3 – Growth Marketing Lead, LearnLoop EdTech (Mumbai). Paid social, SEO, CRM journeys. ₹18 lakh. Not applied yet.\n---\nMY RESUME\nAnita Desai, Marketing Manager, 6 years. Senior Marketing Executive at CasaCraft Furnishings, Mumbai (2021–now): ran Meta and Google campaigns with ₹40 lakh a year, grew online sales 2.3x, led 2 executives. Marketing Executive at FreshFold Foods (2018–2021): festive campaigns, influencer collaborations. Skills: performance marketing, brand campaigns, CRM, Excel, team leadership. MBA Marketing, NMIMS Mumbai." },
     fields: [
       t("want", "What you want", { req: 1, half: 1, ph: "e.g. Remote analyst roles, ₹12L+" }),
       t("city", "Cities", { half: 1 }),

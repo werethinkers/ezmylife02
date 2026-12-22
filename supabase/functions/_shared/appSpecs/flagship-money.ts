@@ -346,6 +346,8 @@ export const flagshipMoney: Record<string, AppSpec> = {
       "Collection messages"
     ],
     "rules": [
+      "Start the forecast this week (from today's date) and cover every week in order with no gap. Put each payment or receipt in the week its date falls in, once; repeat monthly items only on their own dates.",
+      "Scenario figures are worked out from the same weekly table and shown with the change.",
       "Build only from the data given; mark assumptions in a table."
     ],
     "notes": [

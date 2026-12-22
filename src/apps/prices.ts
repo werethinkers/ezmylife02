@@ -57,5 +57,7 @@ export const USAGE_GATED = new Set<string>([
   "tool-21", "tool-23", "tool-32", "tool-33", "tool-34", "tool-37", "tool-35", "tool-25", "tool-26", "tool-20", "tool-24", "tool-39",
   // Phase 2: calculators and file converters work in the browser.
   ...Object.keys(calculators), ...Object.keys(converters), ...Object.keys(examPresets),
-  "tool-22", "html-editor", "rich-editor", "book-editor", "book-editor-html", "smart-diagram-ai", "ai-data-analysis", "pdf-metadata-ai-analyst",
+  // Book Editor, Smart Diagram and AI Data Analysis are not here: each AI action is already charged at its price,
+  // so a 30-minute pass on top charged twice (retest B031, B065, B072).
+  "tool-22", "html-editor", "rich-editor", "pdf-metadata-ai-analyst",
 ]);

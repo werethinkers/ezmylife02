@@ -411,7 +411,7 @@ export const apps = [
     related: ["insurance-policy-decoder", "health-claim-helper", "court-case-organiser", "family-emergency-file"],
     fields: [
       sel("role", "You were", ["Driver / owner of the vehicle", "Passenger", "Pedestrian / cyclist", "Family of the injured", "Family of someone who died"], { req: 1, half: 1 }),
-      date("when", "Date of accident", { half: 1 }),
+      date("when", "Date of accident", { half: 1, past: 1 }),
       t("place", "Place and state", { half: 1 }),
       sel("fir", "Police report", ["FIR filed", "Not yet", "Not sure"], { half: 1 }),
       ta("what", "What happened", { req: 1, rows: 3 }),

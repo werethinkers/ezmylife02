@@ -196,6 +196,10 @@ export const flagshipBusiness: Record<string, AppSpec> = {
       "Minutes template",
       "Investor update email"
     ],
+    "rules": [
+      "Items listed under decisions the board must make are still pending: the investor update and next steps describe them as proposed, never as approved.",
+      "The KPI plan column uses only plan figures the customer gave; leave a KPI's plan and variance as 'not set' when no plan was given."
+    ],
     "notes": [
       "legal"
     ]
@@ -300,6 +304,9 @@ export const flagshipBusiness: Record<string, AppSpec> = {
       "Weekly check-in tracker (table)",
       "Quarter-end scoring guide",
       "Common mistakes to avoid"
+    ],
+    "rules": [
+      "Give exactly 3 company objectives, and keep every date inside the quarter named (in the Indian financial year, Q1 is Apr–Jun, Q2 Jul–Sep, Q3 Oct–Dec, Q4 Jan–Mar). The weekly tracker starts empty for weeks not yet reached, never with [Placeholder]."
     ]
   }),
   "business-valuation-estimator": flagship("analyse", {
@@ -316,6 +323,8 @@ export const flagshipBusiness: Record<string, AppSpec> = {
       "One-page memo"
     ],
     "rules": [
+      "Work out the DCF terminal value with the stated growth and discount rates (final-year FCF × (1 + g) ÷ (r − g)), discount it, and add it to the discounted FCF. Show each figure; no placeholder in any calculation cell.",
+      "Address the memo from the business itself, never from the platform.",
       "Show every calculation. Use multiples as clearly labelled assumptions, not as market facts."
     ],
     "notes": [

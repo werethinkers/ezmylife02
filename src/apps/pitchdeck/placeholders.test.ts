@@ -54,3 +54,30 @@ assert.deepEqual(inputKind("phone"), { type: "tel", inputMode: "tel" });
 assert.equal(inputKind("founder email / phone").type, "text");
 assert.equal(inputKind("500").type, "text");
 console.log("placeholder tests ok");
+
+// "Fill N missing details" (retest B001, Dec 22 2026): "[X]" figures are blanks; "- [x]" checkboxes are not.
+{
+  const deck = [
+    "## Slide 9: Go-to-market",
+    "- CAC: ₹[X] per acquisition",
+    "## Slide 11: Financials",
+    "| Year | Revenue | Growth |",
+    "|---|---|---|",
+    "| FY26 | ₹[X] lakh | [X]% |",
+    "## Slide 12: The Ask",
+    "- [x] Pilot done",
+    "- [ ] Series A",
+    "Contact: [founder email / phone]",
+  ].join("\n");
+  const blanks = findPlaceholders(deck);
+  const x = blanks.find((p) => p.key === "x");
+  assert.ok(x, "[X] is listed as a blank");
+  assert.equal(x!.count, 3);
+  assert.equal(x!.where, "Slide 9 · Go-to-market");
+  assert.equal(blanks.length, 2, "checkboxes are not blanks");
+  const filled = fillPlaceholders(deck, { x: "12" });
+  assert.match(filled, /₹12 per acquisition/);
+  assert.match(filled, /₹12 lakh \| 12%/);
+  assert.match(filled, /- \[x\] Pilot done/, "checkbox kept");
+}
+console.log("placeholders [X] tests ok");

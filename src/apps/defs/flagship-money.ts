@@ -1592,7 +1592,8 @@ export const flagshipMoney: Record<string, AppDef> = {
       ],
       "label": "Your numbers",
       "hint": "Bank statement, receivables and payables list, sales report (pasted CSV, PDF or Tally export).",
-      "required": true
+      "required": true,
+      "sample": "Weekly sales collections: about ₹3,00,000 a week\nReceivables:\n- Tata Motors invoice ₹9,50,000, due 21 Jan 2027\n- Kirloskar invoice ₹2,00,000, due 5 Jan 2027\nPayables:\n- Steel supplier ₹6,00,000, due 15 Jan 2027\n- GST payment ₹1,20,000, due 20 Jan 2027\n- Salaries ₹4,20,000 on the 1st of each month\n- Rent ₹80,000 on the 5th of each month"
     },
     "cta": "Make my report"
   },

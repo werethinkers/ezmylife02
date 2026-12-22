@@ -221,17 +221,19 @@ Address the child as ${childAddress} throughout. The tone is intimate, like a lo
 STYLE PREFERENCE: ${styleInstructions[style]}
 ${mediaNote}
 
-STRICT STRUCTURE:
+STRUCTURE:
 1. Title Page (#): "# Virasat${childName ? ` – ${childName} Ke Naam` : " – Mere Bachche Ke Naam"}"
 2. ## Dedication (a short, warm dedication directly to ${childAddress})
-3. Chapters (## each):
+3. Chapters (## each), in this order, but ONLY the chapters that the stories actually shared give material for:
    - ## Bachpan
    - ## Jawaani aur Sapne
    - ## Sangharsh
    - ## Seekh
    - ## Parivaar
    - ## Zindagi ki Sachchaiyaan
-   - ## Mere Bachche Ke Naam
+   - ## Mere Bachche Ke Naam (always kept: a short closing letter, using only what was shared)
+   Leave out every other chapter with nothing in the stories for it. Never write a chapter from imagination: one true story makes a short book, and that is right.
+- Sign off without naming a relation (Papa, Maa, Nana…) unless the storyteller said who they are to the child; otherwise sign with their name if given, or simply "Pyaar se".
 
 WRITING STYLE & FIDELITY:
 - STRICT FIDELITY: don't add facts not mentioned.
@@ -239,7 +241,7 @@ WRITING STYLE & FIDELITY:
 - First-person ("Main", "Maine"). Direct, intimate address.
 - Narrative flow — no bullet points.
 - Preserve the specific stories verbatim where powerful.
-- If a chapter has no relevant content, keep it short and honest — do not invent.
+- Keep each story as it was told: no added scenery, weather, times of day or feelings the storyteller didn't mention.
 - This is private, for family eyes only. Write like a letter, not a book for publication.
 `;
   const contents = [{ role: "user", parts: [{ text: `Conversation History:\n${history.map((m) => `${m.role}: ${m.text}`).join("\n")}\n\nTask: Generate a complete personal keepsake in '${style}' style for ${childAddress}.` }] }];

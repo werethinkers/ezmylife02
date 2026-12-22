@@ -92,7 +92,9 @@ Deno.serve(
         return json({ ok: true, image: url });
       }
 
-      const system = `${spec.system}\n\n${COMMON_RULES}`;
+      // Today's date too: the Bad Debt Recovery reminders dated an invoice to 2022 without it (retest B025).
+      const today = new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "long", year: "numeric" }).format(new Date());
+      const system = `${spec.system}\n\n${COMMON_RULES}\n\nToday's date is ${today} (India time). Use it for any date you work out.`;
       const inputs = renderInputs(body.inputs);
       const context = typeof body.context === "string" ? body.context.slice(0, spec.maxContext ?? MAX_CONTEXT) : "";
 

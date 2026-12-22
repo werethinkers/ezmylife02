@@ -23,8 +23,9 @@ const BRACKETS = /\[([^[\]\n]{1,80})\](?!\()/g;
 const norm = (s: string) => s.replace(/\s+/g, " ").trim().toLowerCase();
 const plain = (line: string) => line.replace(/^\s*(?:[-*+]|\d+[.)])\s+/, "").replace(/^#{1,6}\s*/, "").replace(/\*\*|__/g, "").trim();
 
-/** Checkboxes ("- [ ] item", "[x]") and links are not blanks. */
-const isBlank = (inner: string) => /^\s*[xX]?\s*$/.test(inner);
+/** Checkboxes ("- [ ] item", "- [x] done") and empty brackets are not blanks. "[X]" anywhere else is a figure left
+ *  to fill ("₹[X] lakh", "[X]%"), so it is a blank (retest B001: the Financials table of [X] cells was skipped). */
+const isCheckbox = (inner: string, before: string) => /^\s*$/.test(inner) || (/^\s*[xX]\s*$/.test(inner) && /^\s*(?:[-*+]|\d+[.)])?\s*$/.test(before));
 
 /** Splits text into pieces that may be edited (even index) and pieces left alone: code and images (odd index). */
 const SKIP = /(```[\s\S]*?```|`[^`\n]*`|!\[[^\]\n]*\]\([^)\n]*\))/g;
@@ -56,7 +57,7 @@ export function findPlaceholders(rawMd: string): Placeholder[] {
     }
     const clean = raw.split(SKIP).filter((_, i) => i % 2 === 0).join(" ");
     for (const m of clean.matchAll(BRACKETS)) {
-      if (isBlank(m[1])) continue;
+      if (isCheckbox(m[1], clean.slice(0, m.index))) continue;
       const key = norm(m[1]);
       const hit = found.get(key);
       if (hit) hit.count += 1;
@@ -82,7 +83,10 @@ export function fillPlaceholders(rawMd: string, values: Record<string, string>):
   if (!byKey.size) return md;
   return md
     .split(SKIP)
-    .map((part, i) => (i % 2 ? part : part.replace(BRACKETS, (whole, inner: string) => (isBlank(inner) ? whole : (byKey.get(norm(inner)) ?? whole)))))
+    .map((part, i) => (i % 2 ? part : part.replace(BRACKETS, (whole, inner: string, at: number, str: string) => {
+      const lineStart = str.lastIndexOf("\n", at - 1) + 1;
+      return isCheckbox(inner, str.slice(lineStart, at)) ? whole : (byKey.get(norm(inner)) ?? whole);
+    })))
     .join("");
 }
 

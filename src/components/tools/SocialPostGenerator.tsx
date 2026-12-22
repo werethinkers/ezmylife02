@@ -144,6 +144,8 @@ export const SocialPostGenerator = () => {
               </>
             )}
           </Button>
+          {/* The price before Generate (retest B011). */}
+          <CreditCostBadge toolId="social-post-generator" variant="sentence" className="text-center" />
 
           {generatedPost && (
             <div className="mt-6 space-y-4">

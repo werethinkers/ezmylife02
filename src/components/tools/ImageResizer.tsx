@@ -6,6 +6,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Upload, Download, Image as ImageIcon, Lock, Unlock } from "lucide-react";
 import { toast } from "sonner";
+import { PHOTO_ACCEPT, photoProblem, sizeProblem } from "@/lib/imageOps";
 
 type Unit = "px" | "cm" | "mm" | "inch";
 
@@ -24,12 +25,21 @@ export const ImageResizer = () => {
   const [unit, setUnit] = useState<Unit>("px");
   const [maintainAspectRatio, setMaintainAspectRatio] = useState(true);
   const [aspectRatio, setAspectRatio] = useState(1);
+  // Download only offers a picture that was actually made at a valid size (not a 0 x 0 canvas).
+  const [resized, setResized] = useState(false);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    const problem = file && photoProblem(file);
+    if (problem) {
+      toast.error(problem);
+      e.target.value = "";
+      return;
+    }
     if (file) {
+      setResized(false);
       const reader = new FileReader();
       reader.onload = (event) => {
         const img = new Image();
@@ -49,7 +59,13 @@ export const ImageResizer = () => {
   const handleDrop = useCallback((e: React.DragEvent) => {
     e.preventDefault();
     const file = e.dataTransfer.files[0];
-    if (file && file.type.startsWith('image/')) {
+    const problem = file && photoProblem(file);
+    if (problem) {
+      toast.error(problem);
+      return;
+    }
+    if (file) {
+      setResized(false);
       const reader = new FileReader();
       reader.onload = (event) => {
         const img = new Image();
@@ -113,13 +129,22 @@ export const ImageResizer = () => {
 
     const targetWidth = convertToPixels(width, unit);
     const targetHeight = convertToPixels(height, unit);
+    const problem = sizeProblem(targetWidth, targetHeight);
+    if (problem) {
+      setResized(false);
+      toast.error(problem);
+      return;
+    }
 
     canvas.width = targetWidth;
     canvas.height = targetHeight;
 
     const img = new Image();
     img.onload = () => {
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = "high";
       ctx.drawImage(img, 0, 0, targetWidth, targetHeight);
+      setResized(true);
       toast.success("Image resized successfully!");
     };
     img.src = image;
@@ -127,6 +152,10 @@ export const ImageResizer = () => {
 
   const downloadImage = () => {
     if (!canvasRef.current) return;
+    if (!resized) {
+      toast.error("Press Resize Image first, with a width and height of at least 1 pixel.");
+      return;
+    }
 
     const canvas = canvasRef.current;
     const link = document.createElement('a');
@@ -155,7 +184,7 @@ export const ImageResizer = () => {
               type="file"
               ref={fileInputRef}
               onChange={handleImageUpload}
-              accept="image/*"
+              accept={PHOTO_ACCEPT}
               className="hidden"
             />
             <Upload className="h-12 w-12 mx-auto text-muted-foreground mb-4" />

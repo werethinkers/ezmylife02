@@ -160,8 +160,14 @@ export function forWhatsApp(md: string): string {
     out.push(
       line
         .replace(/^\s*>\s?/, "")
+        // A "* item" or "- item" list marker becomes "• " first: left as "*", it paired with the bold that
+        // followed ("*   *Subject lines:*") and WhatsApp showed "Subject lines:*" (retest B036).
+        .replace(/^(\s*)[*+-]\s+/, "$1• ")
         .replace(/^#{1,6}\s+(.*)$/, "*$1*")
-        .replace(/\*\*(.+?)\*\*/g, "*$1*"),
+        .replace(/\*\*\s*(.+?)\s*\*\*/g, "*$1*")
+        .replace(/__(.+?)__/g, "*$1*")
+        // Empty or broken bold left behind ("****").
+        .replace(/\*{2,}/g, ""),
     );
   }
   return out.join("\n").replace(/\n{3,}/g, "\n\n").trim();

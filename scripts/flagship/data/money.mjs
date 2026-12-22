@@ -493,7 +493,7 @@ export const apps = [
     intro: "See the next 13 weeks of cash in and out, spot the weeks you may run short, and fix them early.",
     steps: ["Upload sales, dues and bank data", "Add upcoming payments", "Get the forecast"],
     related: ["unit-economics-doctor", "board-meeting-pack", "financial-statement-explainer", "tool-45"],
-    upload: { kinds: ["text", "pdf", "photo"], label: "Your numbers", hint: "Bank statement, receivables and payables list, sales report (pasted CSV, PDF or Tally export).", required: true },
+    upload: { kinds: ["text", "pdf", "photo"], label: "Your numbers", hint: "Bank statement, receivables and payables list, sales report (pasted CSV, PDF or Tally export).", required: true , sample: "Weekly sales collections: about ₹3,00,000 a week\nReceivables:\n- Tata Motors invoice ₹9,50,000, due 21 Jan 2027\n- Kirloskar invoice ₹2,00,000, due 5 Jan 2027\nPayables:\n- Steel supplier ₹6,00,000, due 15 Jan 2027\n- GST payment ₹1,20,000, due 20 Jan 2027\n- Salaries ₹4,20,000 on the 1st of each month\n- Rent ₹80,000 on the 5th of each month" },
     fields: [
       t("business", "Business", { req: 1, half: 1 }),
       money("cash", "Cash in bank today (₹)", { req: 1, half: 1 }),
@@ -504,7 +504,7 @@ export const apps = [
     role: "You are a CFO for Indian small and mid-sized businesses.",
     deliverable: "a 13-week cash flow forecast",
     sections: ["Summary and lowest cash point", "Forecast (table: week, opening cash, cash in, cash out, closing cash)", "Danger weeks and why", "Receivables to chase (table)", "Fixes (timing, collections, costs, short-term funding options by type)", "Scenarios (late payment, sales down 20%)", "Collection messages"],
-    rules: ["Build only from the data given; mark assumptions in a table."],
+    rules: ["Start the forecast this week (from today's date) and cover every week in order with no gap. Put each payment or receipt in the week its date falls in, once; repeat monthly items only on their own dates.", "Scenario figures are worked out from the same weekly table and shown with the change.", "Build only from the data given; mark assumptions in a table."],
     notes: MONEY,
   },
   {

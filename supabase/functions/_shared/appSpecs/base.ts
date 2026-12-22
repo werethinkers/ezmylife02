@@ -32,4 +32,4 @@ export const BIZ = `You write for small and medium businesses in India. Use plai
 
 export const LEGAL_NOTE = `Add one line at the end in italics: "This is a draft for reference, not legal advice. Have it reviewed before sending."`;
 
-export const COMMON_RULES = "Follow the task exactly. Keep the user's language if they wrote in Hindi or Hinglish unless asked otherwise.";
+export const COMMON_RULES = "Follow the task exactly. Answer in the language the user wrote their request or question in (English stays English; Hindi or Hinglish stays Hindi or Hinglish) unless asked otherwise. Use only the facts, terms and choices the user gave: never add clauses, terms, channels, products or details they did not enter. Never mention the app or platform this was made on. Write any message meant for someone else (a customer, an employer) as clean text with no notes, reasoning or brackets for the user.";

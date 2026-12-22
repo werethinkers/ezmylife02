@@ -17,6 +17,7 @@ import type { Field, FormValues } from "../types";
 import type { StudioDef } from "../flagship/types";
 import { runFlagship } from "../flagship/api";
 import { emptyValues, inputsOf, missingFields } from "../flagship/parts";
+import { cropToAspect } from "@/lib/cropToAspect";
 import { AmbientGlow, CONTROL, HINT, LABEL, UNBOUNDED, WhatYouGet, WorksWellWith } from "../flagship/studioUi";
 
 const CARD = "rounded-2xl border border-black/10 bg-white p-5 dark:border-white/15 dark:bg-[#16161A]";
@@ -97,8 +98,11 @@ export default function StudioApp({ toolId, def }: { toolId: string; def: Studio
     for (const s of list) {
       setShots((x) => x.map((y) => (y.key === s.key ? { ...y, status: "making" } : y)));
       try {
-        const { output } = await runFlagship<string>(toolId, "variant", { variant: s.key, inputs, images: photo ? [photo] : [] });
-        setShots((x) => x.map((y) => (y.key === s.key ? { ...y, status: "done", url: output } : y)));
+        const { output, aspect } = await runFlagship<string>(toolId, "variant", { variant: s.key, inputs, images: photo ? [photo] : [] });
+        // The server names the shape the option asks for (book cover portrait, wide banner); the picture is trimmed
+        // to it when it comes back in another shape (retest B049).
+        const url = await cropToAspect(output, aspect);
+        setShots((x) => x.map((y) => (y.key === s.key ? { ...y, status: "done", url } : y)));
       } catch (e) {
         setShots((x) => x.map((y) => (y.key === s.key ? { ...y, status: "failed" } : y)));
         if (e instanceof NeedsCredits) break;
@@ -253,7 +257,7 @@ export default function StudioApp({ toolId, def }: { toolId: string; def: Studio
                       <figure key={s.key} className="overflow-hidden rounded-xl border border-black/10 bg-[#F3F4F6] dark:border-white/15 dark:bg-[#1F1F24]">
                         <div className="flex aspect-square items-center justify-center">
                           {s.url ? (
-                            <img src={s.url} alt={s.label} className="h-full w-full object-cover" />
+                            <img src={s.url} alt={s.label} className="h-full w-full object-contain" />
                           ) : s.status === "failed" ? (
                             <p className={cn("p-4 text-center", HINT)}>Not made. You were not charged.</p>
                           ) : (

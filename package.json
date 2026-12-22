@@ -19,7 +19,8 @@
     "test:pitchdeck": "esbuild src/apps/flagship/pitchDeck.test.ts --bundle --platform=node --format=esm --alias:@=./src --log-level=warning --outfile=node_modules/.cache/pitchdeck-test.mjs && node node_modules/.cache/pitchdeck-test.mjs",
     "test:linkedin": "esbuild src/apps/flagship/linkedin.test.ts --bundle --platform=node --format=esm --alias:@=./src --log-level=warning --outfile=node_modules/.cache/linkedin-test.mjs && node node_modules/.cache/linkedin-test.mjs",
     "test:tax": "esbuild src/lib/tax/taxEngine.test.ts --bundle --platform=node --format=esm --alias:@=./src --outfile=node_modules/.cache/tax-test.mjs --log-level=warning && node node_modules/.cache/tax-test.mjs",
-    "test:server": "node scripts/test-server.mjs"
+    "test:server": "node scripts/test-server.mjs",
+    "test:retest": "for t in src/lib/imageOps.test.ts src/lib/contactChecks.test.ts src/apps/lib/files.test.ts src/apps/defs/retestDefs.test.ts; do esbuild $t --bundle --platform=node --format=esm --alias:@=./src --log-level=error --loader:.png=empty --loader:.jpg=empty --loader:.jpeg=empty --loader:.webp=empty --loader:.svg=empty --loader:.css=empty --inject:scripts/tests/browserShim.ts --define:import.meta.env={} --outfile=node_modules/.cache/retest-test.mjs && node node_modules/.cache/retest-test.mjs || exit 1; done"
   },
   "dependencies": {
     "@capacitor/android": "^8.1.0",

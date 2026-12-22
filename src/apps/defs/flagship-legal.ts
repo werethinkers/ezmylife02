@@ -1498,7 +1498,8 @@ export const flagshipLegal: Record<string, AppDef> = {
         "key": "when",
         "label": "Date of accident",
         "type": "date",
-        "half": true
+        "half": true,
+        "notFuture": true
       },
       {
         "key": "place",

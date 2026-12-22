@@ -182,7 +182,8 @@ export function FieldInput({
         inputMode={t === "number" || t === "money" ? "decimal" : undefined}
         // Rupees can have paise: the default step of 1 makes the browser refuse 50000.50 on submit.
         step={t === "money" || t === "number" ? "any" : undefined}
-        min={t === "money" ? 0 : undefined}
+        min={t === "money" || t === "number" ? field.min ?? 0 : undefined}
+        max={t === "money" || t === "number" ? field.max : t === "date" && field.notFuture ? new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date()) : undefined}
         value={str}
         placeholder={field.placeholder}
         maxLength={field.maxLength}

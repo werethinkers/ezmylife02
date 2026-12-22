@@ -38,7 +38,7 @@ export function pageFor(d, app, byId, publicPaths, refined) {
   const steps = def?.steps?.length ? def.steps : [`Open ${app.name} in your browser. Nothing to install.`, `Give ${give}.`, `Get ${get}.`];
   const related = (def?.related ?? []).map((id) => byId.get(id)).filter((t) => t?.isLive);
   const siblings = [...byId.values()].filter((t) => t.isLive && t.category === app.category && t.id !== app.id && !related.includes(t)).slice(0, 12);
-  const detail = d.appDetail(app, def, { categoryLine: info.line, give, get, goalName: goal.name });
+  const detail = d.appDetail(app, def, { categoryLine: d.APP_GIVE_GET?.[app.id]?.line ?? info.line, give, get, goalName: goal.name });
   const detailHtml = detail.sections
     .map((s) => `<h2>${esc(s.heading)}</h2>${(s.paragraphs ?? []).map((p) => `<p>${esc(p)}</p>`).join("")}${s.items?.length ? `<ul>${s.items.map((i) => `<li>${esc(i)}</li>`).join("")}</ul>` : ""}`)
     .join("\n        ");

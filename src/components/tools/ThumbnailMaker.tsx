@@ -13,6 +13,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useCredits } from '@/hooks/useCredits';
 import { callFunction } from '@/lib/credits';
+import { useToolPricing } from '@/hooks/useToolPricing';
 import { BuyCreditsDialog } from '@/components/wallet/BuyCreditsDialog';
 import LoginPromptDialog from '@/components/auth/LoginPromptDialog';
 
@@ -34,6 +35,8 @@ interface ProgressStep {
 }
 
 const ThumbnailMaker = () => {
+  // The price per picture, shown before running (retest B022).
+  const { creditCost: thumbCost } = useToolPricing('thumbnail-maker-img');
   const { user } = useAuth();
   const { charge, dialogProps, loginDialogProps } = useCredits('thumbnail-maker');
   const [prompt, setPrompt] = useState('');
@@ -352,7 +355,7 @@ const ThumbnailMaker = () => {
                 ) : (
                   <>
                     <Sparkles className="mr-2 h-4 w-4" />
-                    Generate Thumbnail
+                    Generate Thumbnail{thumbCost ? ` · ${thumbCost} credits` : ""}
                   </>
                 )}
               </Button>

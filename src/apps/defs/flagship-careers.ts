@@ -88,7 +88,8 @@ export const flagshipCareers: Record<string, AppDef> = {
       ],
       "label": "Your current resume",
       "hint": "Your resume as PDF or pasted text. A LinkedIn profile saved as PDF also works.",
-      "required": true
+      "required": true,
+      "sample": "Rohan Mehta\nPune | rohan.mehta@example.com | +91 98200 00000\n\nData Analyst, Finlytics Solutions, Pune (Jun 2023 – Present)\n- Built Power BI dashboards on loan repayments for the collections team\n- Wrote SQL queries to pull weekly default reports from PostgreSQL\n- Ran an A/B test on reminder SMS timing that lifted on-time payments by 6%\n\nAnalyst Intern, Kirana Insights, Pune (Jan 2023 – May 2023)\n- Cleaned sales data for 300 stores in Excel and Python (pandas)\n\nSkills: SQL, Python (pandas), Power BI, Excel, A/B testing\nEducation: B.Tech, Computer Engineering, Pune University (2022)"
     },
     "cta": "Make my report"
   },
@@ -557,7 +558,8 @@ export const flagshipCareers: Record<string, AppDef> = {
       ],
       "label": "Job posts and your resume",
       "hint": "Paste 3–15 job descriptions (with company names) and your resume. Separate each job with a line.",
-      "required": true
+      "required": true,
+      "sample": "JOB 1 – Marketing Manager, BrightNest Home Decor (Mumbai, hybrid). 5+ years in D2C marketing, performance campaigns, team of 3. ₹16–20 lakh. Applied on 5 Dec.\n---\nJOB 2 – Brand Manager, UrbanSip Beverages (Pune, hybrid). Launch plans, agency management, trade marketing. ₹15–18 lakh. Interview on 15 Dec.\n---\nJOB 3 – Growth Marketing Lead, LearnLoop EdTech (Mumbai). Paid social, SEO, CRM journeys. ₹18 lakh. Not applied yet.\n---\nMY RESUME\nAnita Desai, Marketing Manager, 6 years. Senior Marketing Executive at CasaCraft Furnishings, Mumbai (2021–now): ran Meta and Google campaigns with ₹40 lakh a year, grew online sales 2.3x, led 2 executives. Marketing Executive at FreshFold Foods (2018–2021): festive campaigns, influencer collaborations. Skills: performance marketing, brand campaigns, CRM, Excel, team leadership. MBA Marketing, NMIMS Mumbai."
     },
     "cta": "Make my report"
   },

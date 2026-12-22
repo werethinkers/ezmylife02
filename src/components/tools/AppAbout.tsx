@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { APPS } from "@/apps/registry";
-import { categoryInfo, goalOf } from "@/data/goals";
+import { appInfo, goalOf } from "@/data/goals";
 import { appGiveGetOf } from "@/data/appKind";
 import { appDetail } from "@/lib/appDetail";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
@@ -32,7 +32,8 @@ export function AppAbout({
   accordion?: boolean;
 }) {
   const detail = useMemo(() => {
-    const info = categoryInfo(category);
+    // An app's own line wins over its category's (AI Headshot Studio isn't "product photos"; retest B018).
+    const info = appInfo(category, toolId);
     // Same wording as the strip at the top of the app page (calculators get calculator wording, not
     // their category's, so Age Calculator under For Students isn't "a study plan or sheet").
     const { give, get } = appGiveGetOf(toolId, category);

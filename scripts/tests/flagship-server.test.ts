@@ -9,6 +9,11 @@ import { callErrorData } from "../../src/lib/callErrors";
 import { flagshipCareers } from "../../src/apps/defs/flagship-careers";
 import { scoreDraft } from "../../supabase/functions/_shared/linkedin/score.ts";
 import { readShownScores } from "../../supabase/functions/_shared/linkedin/finalize.ts";
+import { aspectOfLook, looksLikeQuestion, todayLine } from "../../supabase/functions/flagship-app/index.ts";
+import { figurePlaceholders, fixDigitGrouping, resultProblems, tableTotalProblems, tidyResult } from "../../supabase/functions/_shared/outputGuard.ts";
+import { fitToLimit, charCount } from "../../supabase/functions/_shared/textFit.ts";
+import { COMMON_RULES } from "../../supabase/functions/_shared/appSpecs/base.ts";
+import { FLAGSHIP_STYLE } from "../../supabase/functions/_shared/appSpecs/flagship-base.ts";
 
 let failed = 0;
 let passed = 0;
@@ -296,6 +301,79 @@ I'm a product manager with 5 years in payments. I work with engineering, design 
   check("12c another app: live_data ignored", other.length > 2 && !other.includes("LIVE DATA") && !other.includes("DeHaat"), other.slice(0, 200));
   const stale = await promptFor("market-sizing-lab", { live_data: { ...live, fetchedAt: "2020-01-01T00:00:00Z" } });
   check("12d stale live data ignored", stale.length > 2 && !stale.includes("LIVE DATA"));
+
+
+  // 13. Dec 22, 2026 retest fixes, on the real handler with a scripted model.
+  const say = (content: string): Answer => ({ status: 200, body: { choices: [{ message: { content } }] } });
+  const post = async (body: Record<string, unknown>, gateway: Answer[]) => {
+    calls = [];
+    world = { gateway, gemini: [geminiNoQuota], signedIn: true };
+    const res = await served.handler!(
+      new Request("https://fn.test/flagship-app", {
+        method: "POST",
+        headers: { Authorization: "Bearer user-token", "Content-Type": "application/json" },
+        body: JSON.stringify({ request_id: `req-${Math.random()}`, ...body }),
+      }),
+    );
+    const gw = calls.filter((c) => c.url.includes("ai.gateway.lovable.dev")).map((c) => c.body as Record<string, unknown>);
+    return { res, data: await res.json(), gw };
+  };
+  // B060 / B069: interview questions with room to finish, and a cut-off reply asked again.
+  let q = await post({ tool_id: "sales-playbook-builder", action: "next", inputs: { Business: "CloudBooks" }, messages: [] }, [say("Maharashtra and Gujarat CA firms, got it. Who"), say("Got it, CA firms in Maharashtra and Gujarat. Who signs off on buying software at a typical firm?")]);
+  check("13a cut-off question asked again, complete one returned", q.res.status === 200 && q.data.output.endsWith("?") && q.gw.length === 2, { data: q.data, n: q.gw.length });
+  check("13b interview question has room (maxTokens 1500)", q.gw[0]?.max_tokens === 1500, q.gw[0]?.max_tokens);
+  check("13c a bare title is not a question", !looksLikeQuestion("Selling accounting software to CA firms with your team of six") && looksLikeQuestion("Which cities do your six reps cover?"));
+  // B021 / B051 / B053: today's date in the prompt.
+  check("13d today's date line names the year", /Today's date: .*2026/.test(todayLine(new Date("2026-12-22T09:00:00Z"))), todayLine(new Date("2026-12-22T09:00:00Z")));
+  // B042: a result with figure placeholders is rewritten once; the clean one is returned.
+  const dirty = "# Market size\n\n| Layer | Value |\n|---|---|\n| TAM | Rs 2,160 crore |\n| SAM | [Insert SAM Revenue, e.g., Rs 216 crore] |\n| SOM | [Insert SOM Revenue] |";
+  const clean = "# Market size\n\n| Layer | Value |\n|---|---|\n| TAM | Rs 2,160 crore |\n| SAM | Rs 216 crore |\n| SOM | Rs 21.6 crore |";
+  let f = await post({ tool_id: "market-sizing-lab", action: "final", inputs: { "Product and who pays for it": "Billing app for kirana stores" } }, [say(dirty), say(clean)]);
+  check("13e placeholders -> one rewrite, clean result returned", f.res.status === 200 && f.data.output === clean && f.gw.length === 2, { out: f.data.output, n: f.gw.length });
+  check("13f final prompt carries today's date", JSON.stringify(f.gw[0]).includes("Today's date:"));
+  check("13g rewrite request names the placeholders", JSON.stringify(f.gw[1]).includes("[Insert SAM Revenue"));
+  // B034: a budget whose lines don't add up to its Total is rewritten.
+  const badBudget = "# Plan\n\n| Line | Amount (Rs) |\n|---|---|\n| Manufacturing | 5,000,000 |\n| Marketing | 400,000 |\n| Website | 50,000 |\n| Content | 150,000 |\n| Reserve | 300,000 |\n| **Total** | **1,500,000** |";
+  const goodBudget = badBudget.replace("5,000,000", "600,000");
+  f = await post({ tool_id: "d2c-brand-launch-planner", action: "final", inputs: { Brand: "Pahadi Crunch" } }, [say(badBudget), say(goodBudget)]);
+  check("13h wrong Total -> rewrite kept", f.data.output === goodBudget, f.data.output);
+  // A rewrite that is no better is not kept, and the first result still comes back (charged once).
+  f = await post({ tool_id: "d2c-brand-launch-planner", action: "final", inputs: { Brand: "Pahadi Crunch" } }, [say(badBudget), say(badBudget)]);
+  const completes = calls.filter((c) => c.url.includes("complete_tool_run")).map((c) => (c.body as { _success: boolean })._success);
+  check("13i no better rewrite -> first result, charged once", f.res.status === 200 && f.data.output === badBudget && completes.length === 1 && completes[0] === true, { completes });
+  // A clean result costs one model call only.
+  f = await post({ tool_id: "d2c-brand-launch-planner", action: "final", inputs: { Brand: "Pahadi Crunch" } }, [say(goodBudget)]);
+  check("13j clean result -> no extra call", f.gw.length === 1, f.gw.length);
+  // B009 / B076: stray double backticks and broken digit grouping tidied.
+  f = await post({ tool_id: "seo-audit-and-fix-plan", action: "final", inputs: { Website: "sharmadental.in" } }, [say("# SEO\n\nHome ``https://sharmadental.in/`` and EBITDA ₹52,00000.")]);
+  check("13k result tidied", f.data.output === "# SEO\n\nHome `https://sharmadental.in/` and EBITDA ₹52,00,000.", f.data.output);
+  // B049: a book cover option asks for its shape; B063: picture ideas carry the product and the shape.
+  let v = await post({ tool_id: "book-cover-designer", action: "variant", variant: "minimal", inputs: { Title: "The Last Train to Shimla" } }, [okGateway]);
+  check("13l book cover -> 2:3 asked and returned", v.data.aspect === "2:3" && JSON.stringify(v.gw[0]).includes("portrait 2:3 frame"), { aspect: v.data.aspect });
+  v = await post({ tool_id: "book-cover-designer", action: "variant", variant: "banner", inputs: { Title: "The Last Train to Shimla" } }, [okGateway]);
+  check("13m launch banner -> 16:9", v.data.aspect === "16:9", v.data.aspect);
+  v = await post({ tool_id: "a-plus-content-builder", action: "image", prompt: "Wide top banner with the product", subject: "SleepWell memory foam pillow, Rs 999" }, [okGateway]);
+  const imgPrompt = JSON.stringify(v.gw[0]);
+  check("13n picture prompt names the product and a wide frame", imgPrompt.includes("SleepWell memory foam pillow") && imgPrompt.includes("16:9") && v.data.aspect === "16:9", imgPrompt.slice(0, 300));
+  check("13o shape words", aspectOfLook("Vertical 2:3 cover") === "2:3" && aspectOfLook("A wide social media launch banner") === "16:9" && aspectOfLook("A photo of the product") === undefined);
+  // B058: coach opening has room to finish.
+  const coach = await post({ tool_id: "salary-negotiation-coach", action: "start", inputs: { Role: "Senior Data Engineer" } }, [say("Hello! Here is the plan for today. What is your first ask?")]);
+  check("13p coach opening maxTokens 2000", coach.gw[0]?.max_tokens === 2000, coach.gw[0]?.max_tokens);
+  // B039 / B074 / B077 and B005: the platform name and invented terms are ruled out in every prompt.
+  check("13q no platform name as the customer's context", !/customer of EZYOURLIFE/.test(FLAGSHIP_STYLE) && /never mention the app or platform/i.test(FLAGSHIP_STYLE) && /Never mention the app or platform/.test(COMMON_RULES));
+  check("13r placeholders only for what only the customer knows", /never use one for a figure, a date or a computed value/.test(FLAGSHIP_STYLE));
+  // Output guard units.
+  check("13s figure placeholders", figurePlaceholders("[Current Date] [Name] [₹1.38 Cr] [Company Name] - [x] done").join("|") === "[Current Date]|[₹1.38 Cr]");
+  check("13t table totals", tableTotalProblems("| A | B |\n|---|---|\n| x | 10 |\n| y | 20 |\n| Total | 40 |").length === 1 && tableTotalProblems("| A | B |\n|---|---|\n| x | 10 |\n| y | 20 |\n| Total | 30 |").length === 0);
+  check("13u digit grouping", fixDigitGrouping("10,08,16,44 and 11,89,63,40 and 2,160 and 9,517,072") === "1,00,81,644 and 1,18,96,340 and 2,160 and 9,517,072");
+  check("13v tidyResult keeps code blocks", tidyResult("```\n``x``\n```") === "```\n``x``\n```");
+  check("13w resultProblems empty on clean text", resultProblems(clean).length === 0);
+  // B011: social post kept inside its limit, hashtags dropped first, never mid-word.
+  const long = "Sharma Sweets in Indore launches sugar-free kaju katli for Diwali! Rs 450 per 500 g, made with real cashews and no added sugar. Order on WhatsApp today and get it delivered across Indore before the festival rush begins. Taste the tradition, guilt-free. #Diwali #SugarFree #Indore #KajuKatli #mithai";
+  const fit = fitToLimit(long, 280);
+  check("13x post fits 280, last hashtags dropped first, text kept whole", charCount(long) > 280 && charCount(fit) <= 280 && !fit.includes("#mithai") && fit.startsWith(long.split(" #")[0]), { len: charCount(fit), fit });
+  check("13x2 no hashtags to drop -> ends on a whole sentence or word", (() => { const t = fitToLimit("word ".repeat(80).trim(), 50); return charCount(t) <= 50 && /word…$/.test(t); })());
+  check("13y short post unchanged", fitToLimit("Hello Indore! #Diwali", 280) === "Hello Indore! #Diwali");
 
   console.error = quiet;
   console.log(`\n${passed} passed, ${failed} failed`);

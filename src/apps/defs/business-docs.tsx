@@ -6,7 +6,27 @@ import {
   num, inr,
 } from "./shared";
 import { Totals } from "../shell/Totals";
-import type { AppDef } from "../types";
+import type { AppDef, FormValues } from "../types";
+
+/**
+ * Salary slip pay with unpaid leave (retest B010): loss of pay = gross × unpaid days ÷ days in the month,
+ * where the month's days are "Days paid" + "Unpaid leave days". More than 31 in total is flagged, since
+ * the slip would claim more days than the month has.
+ */
+function salarySlipPay(v: FormValues) {
+  const earn = billTotals(rowsOf(v, "Earnings"), { qty: "_none", price: "price" }).total;
+  if (!earn) return null;
+  const ded = billTotals(rowsOf(v, "Deductions"), { qty: "_none", price: "price" }).total;
+  const paidDays = Math.max(0, num(s(v, "Days")));
+  const lopDays = Math.max(0, num(s(v, "LOP days")));
+  const monthDays = paidDays ? paidDays + lopDays : 30;
+  const lop = lopDays ? Math.round(((earn * Math.min(lopDays, monthDays)) / monthDays) * 100) / 100 : 0;
+  const warning =
+    paidDays + lopDays > 31
+      ? `Days paid (${paidDays}) plus unpaid leave (${lopDays}) is ${paidDays + lopDays} days, more than a month. Days paid should not include the unpaid days.`
+      : null;
+  return { earn, ded, lop, lopDays, monthDays, net: earn - lop - ded, warning };
+}
 
 export const businessDocs: Record<string, AppDef> = {
   "tool-10": {
@@ -222,7 +242,16 @@ export const businessDocs: Record<string, AppDef> = {
     },
     compute: (v) => {
       const d = daysFrom(s(v, "Due date"));
-      return Number.isFinite(d) && d < 0 ? { "Days overdue": String(-d) } : {};
+      if (!(Number.isFinite(d) && d < 0)) return {};
+      // Late interest worked out here, not left to the AI ("plus applicable late interest" with no figure; retest B025).
+      const amount = num(s(v, "Amount due (₹)"));
+      const m = s(v, "Interest").match(/(\d+(?:\.\d+)?)\s*%\s*(p\.?\s*m\.?|per month|a month|monthly)?/i);
+      const yearly = m ? (m[2] ? parseFloat(m[1]) * 12 : parseFloat(m[1])) : 0;
+      const interest = amount && yearly ? Math.round(((amount * yearly) / 100) * (-d / 365) * 100) / 100 : 0;
+      return {
+        "Days overdue": String(-d),
+        ...(interest ? { "Late interest to date": `${inr(interest)} (${inr(amount)} × ${yearly}% a year × ${-d} days ÷ 365)`, "Total now due": inr(amount + interest) } : {}),
+      };
     },
     refineChips: LETTER_CHIPS,
   },
@@ -837,14 +866,27 @@ export const businessDocs: Record<string, AppDef> = {
       { key: "Bank", label: "Paid into", half: true, placeholder: "HDFC ••••4321" },
     ],
     compute: (v) => {
-      const earn = billTotals(rowsOf(v, "Earnings"), { qty: "_none", price: "price" }).total;
-      const ded = billTotals(rowsOf(v, "Deductions"), { qty: "_none", price: "price" }).total;
-      return earn ? { "Gross earnings": inr(earn), "Total deductions": inr(ded), "Net pay": inr(earn - ded) } : {};
+      const p = salarySlipPay(v);
+      if (!p) return {};
+      return {
+        "Gross earnings": inr(p.earn),
+        ...(p.lop ? { "Loss of pay": `${inr(p.lop)} (${p.lopDays} unpaid day${p.lopDays === 1 ? "" : "s"} of ${p.monthDays})`, "Earnings after loss of pay": inr(p.earn - p.lop) } : {}),
+        "Total deductions": inr(p.ded),
+        "Net pay": inr(p.net),
+        ...(p.warning ? { "Check the days": p.warning } : {}),
+        "Deduction rows": "Show only the deduction rows entered above (and loss of pay, if any). Do not add TDS or any other row that was not entered.",
+      };
     },
     preview: (v) => {
-      const earn = billTotals(rowsOf(v, "Earnings"), { qty: "_none", price: "price" }).total;
-      const ded = billTotals(rowsOf(v, "Deductions"), { qty: "_none", price: "price" }).total;
-      return earn ? <Totals sub={earn} total={earn - ded} note={`Gross ${inr(earn)} − deductions ${inr(ded)} = net pay`} /> : null;
+      const p = salarySlipPay(v);
+      if (!p) return null;
+      const note = `Gross ${inr(p.earn)}${p.lop ? ` − loss of pay ${inr(p.lop)}` : ""} − deductions ${inr(p.ded)} = net pay`;
+      return (
+        <>
+          <Totals sub={p.earn} total={p.net} note={note} />
+          {p.warning && <p className="mt-2 text-xs font-medium text-amber-700 dark:text-amber-400">{p.warning}</p>}
+        </>
+      );
     },
     refineChips: FORM_CHIPS,
     sample: {
@@ -1303,7 +1345,7 @@ export const businessDocs: Record<string, AppDef> = {
       { key: "Receiving address", label: "Their address", half: true },
       { key: "Purpose", label: "Why you are sharing it", required: true, half: true, placeholder: "Evaluating a software build" },
       { key: "What is confidential", label: "What must stay confidential", type: "chips", options: ["Customer and supplier lists", "Prices and margins", "Financial statements", "Recipes & formulations", "Designs and drawings", "Source code", "Business plans", "Employee details", "Anything marked confidential"] },
-      { key: "Years", label: "Stays confidential for (years)", type: "number", required: true, half: true, default: "3" },
+      { key: "Years", label: "Stays confidential for (years)", type: "number", required: true, half: true, default: "3", min: 1, max: 99 },
       { key: "Can share with", label: "They may show it to", half: true, placeholder: "Their own employees working on this, on the same terms" },
       { key: "On ending", label: "When it ends", type: "select", options: ["Return everything", "Destroy everything and confirm in writing", "Return or destroy, their choice"], half: true },
       { key: "Jurisdiction", label: "Courts of which city", profile: "city", half: true },
@@ -1762,7 +1804,7 @@ export const businessDocs: Record<string, AppDef> = {
       { key: "Working on", label: "What you are working on together", required: true, placeholder: "A co-branded festival gift box for the 2026 season" },
       { key: "A shares", label: "What the first business will share", type: "textarea", rows: 2, placeholder: "Recipes, packaging artwork, dealer pricing." },
       { key: "B shares", label: "What the second business will share", type: "textarea", rows: 2, placeholder: "Retail footfall data, shelf placement costs, customer purchase patterns." },
-      { key: "Years", label: "Stays confidential for (years)", type: "number", required: true, half: true, default: "3" },
+      { key: "Years", label: "Stays confidential for (years)", type: "number", required: true, half: true, default: "3", min: 1, max: 99 },
       { key: "Exceptions", label: "Not covered by the agreement", type: "chips", options: ["Already public", "Already known to the receiver", "Developed independently", "Required by law or a court", "Received from a third party lawfully"] },
       { key: "No poaching", label: "Also agree not to", type: "chips", options: ["Hire each other's staff for 12 months", "Approach each other's customers directly", "Work with a direct competitor on the same idea"] },
       { key: "On ending", label: "When the project ends", type: "select", options: ["Return or destroy everything", "Keep one copy for records only", "Destroy and confirm in writing"], half: true },

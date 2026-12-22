@@ -5,6 +5,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Upload, Download, FileText, Printer, User } from "lucide-react";
 import { toast } from "sonner";
+import { PHOTO_ACCEPT, edgeBackgroundMask, mmToPx, photoProblem, pngWithDpi } from "@/lib/imageOps";
 import { GooglePhotosButton } from "@/components/GooglePhotosPicker";
 import { makePhotoSheetPdf, sheetFit, type Paper } from "@/apps/output/photoSheet";
 import { saveFile } from "@/apps/output/save";
@@ -19,14 +20,69 @@ type PhotoSize = {
 };
 
 const photoSizes: PhotoSize[] = [
-  { name: "Passport (35x45mm)", width: 35, height: 45, unit: "mm", widthPx: 132, heightPx: 170 },
-  { name: "Visa (2x2 inch)", width: 2, height: 2, unit: "inch", widthPx: 192, heightPx: 192 },
-  { name: "ID Card (25x35mm)", width: 25, height: 35, unit: "mm", widthPx: 94, heightPx: 132 },
-  { name: "Aadhaar (35x45mm)", width: 35, height: 45, unit: "mm", widthPx: 132, heightPx: 170 },
-  { name: "PAN Card (25x35mm)", width: 25, height: 35, unit: "mm", widthPx: 94, heightPx: 132 },
-  { name: "SSC/UPSC (35x45mm)", width: 35, height: 45, unit: "mm", widthPx: 132, heightPx: 170 },
-  { name: "Custom 3.5x4.5cm", width: 35, height: 45, unit: "mm", widthPx: 132, heightPx: 170 },
+  { name: "Passport (35x45mm)", width: 35, height: 45, unit: "mm", widthPx: mmToPx(35), heightPx: mmToPx(45) },
+  { name: "Visa (2x2 inch)", width: 2, height: 2, unit: "inch", widthPx: 600, heightPx: 600 },
+  { name: "ID Card (25x35mm)", width: 25, height: 35, unit: "mm", widthPx: mmToPx(25), heightPx: mmToPx(35) },
+  { name: "Aadhaar (35x45mm)", width: 35, height: 45, unit: "mm", widthPx: mmToPx(35), heightPx: mmToPx(45) },
+  { name: "PAN Card (25x35mm)", width: 25, height: 35, unit: "mm", widthPx: mmToPx(25), heightPx: mmToPx(35) },
+  { name: "SSC/UPSC (35x45mm)", width: 35, height: 45, unit: "mm", widthPx: mmToPx(35), heightPx: mmToPx(45) },
+  { name: "Custom 3.5x4.5cm", width: 35, height: 45, unit: "mm", widthPx: mmToPx(35), heightPx: mmToPx(45) },
 ];
+// Pixel sizes are at 300 DPI (35 x 45 mm = 413 x 531 px), and the PNG carries 300 DPI, so it prints at the
+// stated size (retest B044: it was 132 x 170 px at 96 DPI with no DPI in the file).
+const DPI = 300;
+
+/**
+ * The cropped photo at w x h with its plain background (the wall behind the person) changed to `color`
+ * (retest B043: the colour was painted under the photo and fully covered, so Blue or Red did nothing).
+ * replaced is false when no plain background was found, and the photo is then used as it is.
+ */
+function photoOnBackground(img: HTMLImageElement, w: number, h: number, color: string): { canvas: HTMLCanvasElement; replaced: boolean } {
+  const c = document.createElement("canvas");
+  c.width = w;
+  c.height = h;
+  const ctx = c.getContext("2d")!;
+  const target = w / h;
+  let sx = 0, sy = 0, sw = img.width, sh = img.height;
+  if (img.width / img.height > target) {
+    sw = img.height * target;
+    sx = (img.width - sw) / 2;
+  } else {
+    sh = img.width / target;
+    sy = (img.height - sh) / 2;
+  }
+  ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(img, sx, sy, sw, sh, 0, 0, w, h);
+  const data = ctx.getImageData(0, 0, w, h);
+  const mask = edgeBackgroundMask({ data: data.data, width: w, height: h }, 42);
+  let n = 0;
+  for (let i = 0; i < mask.length; i++) n += mask[i];
+  const share = n / mask.length;
+  // Under 3%: no plain background to change; over 85%: the person was not told apart from it.
+  if (share < 0.03 || share > 0.85) return { canvas: c, replaced: false };
+  const r = parseInt(color.slice(1, 3), 16), g = parseInt(color.slice(3, 5), 16), b = parseInt(color.slice(5, 7), 16);
+  for (let i = 0; i < mask.length; i++) {
+    if (!mask[i]) continue;
+    data.data[i * 4] = r;
+    data.data[i * 4 + 1] = g;
+    data.data[i * 4 + 2] = b;
+    data.data[i * 4 + 3] = 255;
+  }
+  ctx.putImageData(data, 0, 0);
+  return { canvas: c, replaced: true };
+}
+
+async function downloadPng(canvas: HTMLCanvasElement, name: string) {
+  const blob = await new Promise<Blob | null>((ok) => canvas.toBlob(ok, "image/png"));
+  if (!blob) throw new Error("png");
+  const bytes = pngWithDpi(new Uint8Array(await blob.arrayBuffer()), DPI);
+  const url = URL.createObjectURL(new Blob([bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer], { type: "image/png" }));
+  const link = document.createElement("a");
+  link.download = name;
+  link.href = url;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 5000);
+}
 
 type BackgroundColor = "white" | "blue" | "red" | "custom";
 
@@ -49,6 +105,12 @@ export const PassportPhotoMaker = () => {
 
   const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    const problem = file && photoProblem(file);
+    if (problem) {
+      toast.error(problem);
+      e.target.value = "";
+      return;
+    }
     if (file) {
       const reader = new FileReader();
       reader.onload = (event) => {
@@ -61,7 +123,12 @@ export const PassportPhotoMaker = () => {
   const handleDrop = useCallback((e: React.DragEvent) => {
     e.preventDefault();
     const file = e.dataTransfer.files[0];
-    if (file && file.type.startsWith('image/')) {
+    const problem = file && photoProblem(file);
+    if (problem) {
+      toast.error(problem);
+      return;
+    }
+    if (file) {
       const reader = new FileReader();
       reader.onload = (event) => {
         setImage(event.target?.result as string);
@@ -81,63 +148,42 @@ export const PassportPhotoMaker = () => {
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    const scale = forPrint ? 3 : 1; // Higher quality for print
-    const photoWidth = selectedSize.widthPx * scale;
-    const photoHeight = selectedSize.heightPx * scale;
-    const padding = 10 * scale;
-    
-    // A4 size at 96 DPI (or scaled for print)
-    const cols = Math.floor((794 * scale) / (photoWidth + padding));
+    // Everything at 300 DPI; "print" lays the copies out on an A4-wide sheet, the other gives the copies in a row.
+    const photoWidth = selectedSize.widthPx;
+    const photoHeight = selectedSize.heightPx;
+    const padding = mmToPx(2);
+    const sheetWidth = forPrint ? mmToPx(210) : copies * (photoWidth + padding) + padding;
+    const cols = Math.max(1, Math.floor((sheetWidth - padding) / (photoWidth + padding)));
     const rows = Math.ceil(copies / cols);
-    
-    canvas.width = cols * (photoWidth + padding) + padding;
+
+    canvas.width = Math.min(sheetWidth, cols * (photoWidth + padding) + padding);
     canvas.height = rows * (photoHeight + padding) + padding;
 
-    // Fill with white background
     ctx.fillStyle = "#FFFFFF";
     ctx.fillRect(0, 0, canvas.width, canvas.height);
 
     const bgColor = backgroundColor === "custom" ? customColor : backgroundColors[backgroundColor];
 
     const img = new Image();
-    img.onload = () => {
+    img.onload = async () => {
+      const { canvas: one, replaced } = photoOnBackground(img, photoWidth, photoHeight, bgColor);
       for (let i = 0; i < copies; i++) {
         const col = i % cols;
         const row = Math.floor(i / cols);
         const x = padding + col * (photoWidth + padding);
         const y = padding + row * (photoHeight + padding);
-
-        // Draw background
-        ctx.fillStyle = bgColor;
-        ctx.fillRect(x, y, photoWidth, photoHeight);
-
-        // Calculate crop to center the image
-        const imgAspect = img.width / img.height;
-        const photoAspect = photoWidth / photoHeight;
-        
-        let sx = 0, sy = 0, sw = img.width, sh = img.height;
-        
-        if (imgAspect > photoAspect) {
-          sw = img.height * photoAspect;
-          sx = (img.width - sw) / 2;
-        } else {
-          sh = img.width / photoAspect;
-          sy = (img.height - sh) / 2;
-        }
-
-        ctx.drawImage(img, sx, sy, sw, sh, x, y, photoWidth, photoHeight);
-
-        // Add border
+        ctx.drawImage(one, x, y);
         ctx.strokeStyle = "#CCCCCC";
-        ctx.lineWidth = 1 * scale;
+        ctx.lineWidth = 2;
         ctx.strokeRect(x, y, photoWidth, photoHeight);
       }
-
-      const link = document.createElement('a');
-      link.download = forPrint ? 'passport-photos-print.png' : 'passport-photos.png';
-      link.href = canvas.toDataURL('image/png', 1.0);
-      link.click();
-      toast.success(forPrint ? "Print-ready photos downloaded!" : "Photos downloaded!");
+      try {
+        await downloadPng(canvas, forPrint ? 'passport-photos-print.png' : 'passport-photos.png');
+        toast.success(`${forPrint ? "Print-ready photos" : "Photos"} downloaded at 300 DPI (${photoWidth} x ${photoHeight} px each)`);
+        if (!replaced) toast.message("The background couldn't be told apart from you, so it was left as it is. A photo against a plain wall works best.");
+      } catch {
+        toast.error("The photo could not be saved on this device.");
+      }
     };
     img.src = image;
   };
@@ -155,18 +201,8 @@ export const PassportPhotoMaker = () => {
     if (!ctx) return;
     const img = new Image();
     img.onload = async () => {
-      ctx.fillStyle = backgroundColor === "custom" ? customColor : backgroundColors[backgroundColor];
-      ctx.fillRect(0, 0, c.width, c.height);
-      const target = c.width / c.height;
-      let sx = 0, sy = 0, sw = img.width, sh = img.height;
-      if (img.width / img.height > target) {
-        sw = img.height * target;
-        sx = (img.width - sw) / 2;
-      } else {
-        sh = img.width / target;
-        sy = (img.height - sh) / 2;
-      }
-      ctx.drawImage(img, sx, sy, sw, sh, 0, 0, c.width, c.height);
+      const { canvas: one } = photoOnBackground(img, c.width, c.height, backgroundColor === "custom" ? customColor : backgroundColors[backgroundColor]);
+      ctx.drawImage(one, 0, 0);
       const t = toast.loading("Making your print sheet…");
       try {
         const fit = sheetFit(paper, wMm, hMm);
@@ -206,7 +242,7 @@ export const PassportPhotoMaker = () => {
               type="file"
               ref={fileInputRef}
               onChange={handleImageUpload}
-              accept="image/*"
+              accept={PHOTO_ACCEPT}
               className="hidden"
             />
             <User className="h-12 w-12 mx-auto text-muted-foreground mb-4" />

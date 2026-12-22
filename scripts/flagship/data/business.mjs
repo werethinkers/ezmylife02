@@ -148,7 +148,7 @@ export const apps = [
     intro: "Paste rival websites, price lists or notes, and get a sharp teardown with the gaps you can win.",
     steps: ["Paste what you know about rivals", "Describe your business", "Get the teardown"],
     related: ["pricing-strategy-lab", "market-sizing-lab", "customer-persona-lab", "90-day-marketing-plan"],
-    upload: { kinds: ["text", "pdf", "photo"], label: "What you know about your competitors", hint: "Paste text from their websites, menus, price lists or reviews, or add PDFs and screenshots. Label each rival.", required: true },
+    upload: { kinds: ["text", "pdf", "photo"], label: "What you know about your competitors", hint: "Paste text from their websites, menus, price lists or reviews, or add PDFs and screenshots. Label each rival.", required: true , sample: "RIVAL 1 – GreenBowl (example notes): salad and grain bowls, ₹4,499 for 22 meals, delivers across Pune, Google rating 4.1. Reviews praise taste, complain about late delivery.\n---\nRIVAL 2 – DabbaFit (example notes): home-style tiffins, ₹3,299 for 22 meals, Hinjewadi only, no calorie counts. Reviews: good value, menu repeats every week.\n---\nRIVAL 3 – ProteinPlate (example notes): high-protein non-veg meals, ₹5,200 for 22 meals, app with macro tracking, rating 4.4." },
     fields: [
       t("business", "Your business", { req: 1, half: 1, ph: "e.g. FitBox meal subscriptions" }),
       t("city", "Where you compete", { half: 1, ph: "e.g. Pune" }),
@@ -349,6 +349,7 @@ export const apps = [
     youGet: ["Board deck outline, slide by slide", "KPI dashboard table with actual vs plan and status", "Commentary on what changed and why", "Decisions needed, written as resolutions", "Draft agenda and minutes template", "Investor update email"],
     role: "You are a company secretary and startup chief of staff in India who prepares crisp board packs.",
     deliverable: "a board meeting pack",
+    rules: ["Items listed under decisions the board must make are still pending: the investor update and next steps describe them as proposed, never as approved.", "The KPI plan column uses only plan figures the customer gave; leave a KPI's plan and variance as 'not set' when no plan was given."],
     sections: ["Agenda", "KPI dashboard (table: metric, plan, actual, variance %, status)", "Deck outline (slide by slide)", "Management commentary", "Decisions needed (as draft board resolutions)", "Minutes template", "Investor update email"],
     notes: ["legal"],
   },
@@ -510,6 +511,7 @@ export const apps = [
     youGet: ["3 company objectives with key results", "OKRs for every team, linked to the company ones", "Owners and baselines", "Weekly check-in tracker", "Quarter-end scoring guide"],
     role: "You are an OKR coach who has rolled out OKRs at Indian startups and SMEs.",
     deliverable: "an OKR plan",
+    rules: ["Give exactly 3 company objectives, and keep every date inside the quarter named (in the Indian financial year, Q1 is Apr–Jun, Q2 Jul–Sep, Q3 Oct–Dec, Q4 Jan–Mar). The weekly tracker starts empty for weeks not yet reached, never with [Placeholder]."],
     sections: ["Company OKRs", "Team OKRs (table per team: objective, key result, baseline, target, owner)", "How they link", "Weekly check-in tracker (table)", "Quarter-end scoring guide", "Common mistakes to avoid"],
   },
   {
@@ -537,7 +539,7 @@ export const apps = [
     role: "You are a valuation analyst for Indian SMEs and startups who explains valuations simply.",
     deliverable: "a valuation estimate",
     sections: ["Valuation range and midpoint", "Method 1: earnings multiple (table)", "Method 2: discounted cash flow (table, with discount rate and growth assumptions)", "Method 3: revenue multiple / comparables", "Assumptions table", "What raises or lowers the value", "One-page memo"],
-    rules: ["Show every calculation. Use multiples as clearly labelled assumptions, not as market facts."],
+    rules: ["Work out the DCF terminal value with the stated growth and discount rates (final-year FCF × (1 + g) ÷ (r − g)), discount it, and add it to the discounted FCF. Show each figure; no placeholder in any calculation cell.", "Address the memo from the business itself, never from the platform.", "Show every calculation. Use multiples as clearly labelled assumptions, not as market facts."],
     notes: ["money"],
   },
   {

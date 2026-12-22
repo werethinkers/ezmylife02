@@ -6,6 +6,7 @@ import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "@/hooks/use-toast";
+import { hostProfileProblems } from "@/lib/contactChecks";
 import { User, Briefcase, Building2, Globe, Linkedin, Mail, Phone, FileText } from "lucide-react";
 
 interface HostProfile {
@@ -42,6 +43,7 @@ export default function HostProfileSetup({ userId, onComplete, existingProfile }
     linkedin_url: "", email: "", phone: "", bio: "",
   });
   const [saving, setSaving] = useState(false);
+  const [errors, setErrors] = useState<Record<string, string>>({});
 
   useEffect(() => {
     if (existingProfile) {
@@ -70,11 +72,20 @@ export default function HostProfileSetup({ userId, onComplete, existingProfile }
       toast({ title: "Name is required", variant: "destructive" });
       return;
     }
+    // Guests see these as links and contact details, so they must work (retest B016).
+    const { errors: bad, fixed } = hostProfileProblems(profile);
+    setErrors(bad);
+    if (Object.keys(bad).length) {
+      toast({ title: "Please fix the details marked in red", description: Object.values(bad)[0], variant: "destructive" });
+      return;
+    }
     setSaving(true);
     try {
+      // The database gives the profile a Nudge ID if it has none (migration 20261222120200, retest B017).
       const { error } = await supabase.from("meet_nudge_profiles").upsert({
         host_id: userId,
         ...profile,
+        ...fixed,
       });
       if (error) throw error;
       toast({ title: "Profile saved! 🎉" });
@@ -114,8 +125,11 @@ export default function HostProfileSetup({ userId, onComplete, existingProfile }
                     value={profile[field.key]}
                     onChange={e => setProfile(p => ({ ...p, [field.key]: e.target.value }))}
                     placeholder={field.placeholder}
+                    aria-invalid={!!errors[field.key]}
+                    className={errors[field.key] ? "border-destructive" : undefined}
                   />
                 )}
+                {errors[field.key] && <p className="text-xs font-medium text-destructive">{errors[field.key]}</p>}
               </div>
             );
           })}

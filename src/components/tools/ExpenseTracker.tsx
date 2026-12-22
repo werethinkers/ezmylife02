@@ -57,13 +57,19 @@ export const ExpenseTracker = () => {
       toast.error("Please fill in all required fields");
       return;
     }
+    // A negative or zero amount would lower the month's costs (retest B037).
+    const value = Number(amount);
+    if (!Number.isFinite(value) || value <= 0) {
+      toast.error("Enter an amount above ₹0.");
+      return;
+    }
 
     const newExpense: Expense = {
       id: Date.now(),
       date,
       description,
       category,
-      amount: parseFloat(amount),
+      amount: Math.round(value * 100) / 100,
       paymentMethod: paymentMethod || "Cash"
     };
 

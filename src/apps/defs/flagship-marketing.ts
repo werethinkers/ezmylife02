@@ -1231,7 +1231,9 @@ export const flagshipMarketing: Record<string, AppDef> = {
         "label": "Number of emails",
         "type": "number",
         "half": true,
-        "default": "6"
+        "default": "6",
+        "min": 1,
+        "max": 20
       },
       {
         "key": "business",
@@ -2083,7 +2085,8 @@ export const flagshipMarketing: Record<string, AppDef> = {
       ],
       "label": "About the target company",
       "hint": "Paste their website About and News pages, LinkedIn posts, press releases or annual report pages.",
-      "required": true
+      "required": true,
+      "sample": "Example notes (made up for this example, replace with what you copy from their pages):\n- News: opening a new frozen-snacks plant in Nagpur next year.\n- LinkedIn post by their supply chain head: cold-chain losses in summer are a top concern.\n- About page: sells packaged snacks, sweets and frozen foods across India and abroad, with plants in several states."
     },
     "cta": "Make my report"
   },

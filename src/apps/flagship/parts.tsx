@@ -12,6 +12,7 @@ import { downloadBlob, dataUrlToBlob } from "../lib/files";
 import type { Field, FormValues } from "../types";
 import type { FlagshipDef } from "./types";
 import { runFlagship } from "./api";
+import { cropToAspect } from "@/lib/cropToAspect";
 import { BrandBoard } from "../output/brandBoard";
 import { BrandMockups } from "../output/brandMockups";
 import { LogoConcepts, type LogoState } from "../output/logoConcepts";
@@ -59,18 +60,33 @@ export const missingFields = (fields: Field[], v: FormValues) =>
 
 export const inputsOf = (fields: Field[], v: FormValues) => serializeValues(fields, v);
 
-/** Money fields holding a negative or non-numeric value, with the message to show under each. Blank is fine. */
+/** Money and number fields holding a value out of range or not a number, with the message to show under each. Blank is fine.
+ *  Money and numbers can't be negative unless the field sets its own `min`; a field may also set `max`. */
 export function moneyErrors(fields: Field[], v: FormValues): Record<string, string> {
   const out: Record<string, string> = {};
   for (const f of fields) {
     const raw = v[f.key];
-    if (f.type !== "money" || typeof raw !== "string" || !raw.trim()) continue;
+    // A date that already happened (an accident) can't be after today (retest B067).
+    if (f.type === "date" && f.notFuture && typeof raw === "string" && /^\d{4}-\d{2}-\d{2}$/.test(raw.trim()) && raw.trim() > todayIso()) {
+      out[f.key] = "Can't be a future date.";
+      continue;
+    }
+    if ((f.type !== "money" && f.type !== "number") || typeof raw !== "string" || !raw.trim()) continue;
     const t = raw.replace(/[\s,₹]/g, "");
-    if (t.startsWith("-")) out[f.key] = "Can't be negative.";
-    else if (!/^\d+(\.\d+)?$|^\.\d+$/.test(t)) out[f.key] = "Enter a number, like 50000 or 50000.50.";
+    const n = Number(t);
+    const min = f.min ?? 0;
+    if (!/^-?\d+(\.\d+)?$|^-?\.\d+$/.test(t) || !Number.isFinite(n)) out[f.key] = f.type === "money" ? "Enter a number, like 50000 or 50000.50." : "Enter a number.";
+    else if (n < min) out[f.key] = min === 0 ? "Can't be negative." : `Must be at least ${min}.`;
+    else if (f.max !== undefined && n > f.max) out[f.key] = `Must be ${f.max} or less.`;
   }
   return out;
 }
+
+/** Today as YYYY-MM-DD in India. */
+const todayIso = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
+
+/** Same check under the name the engines read it by. */
+export const numberErrors = moneyErrors;
 
 /** A grid of form fields, with "Fill in an example". */
 export function FieldGrid({
@@ -248,8 +264,31 @@ function FollowUp({ toolId, result, placeholder = "e.g. Explain the second table
   );
 }
 
+/** The title and opening of a result, as a short note of what pictures made from it should show. */
+export function resultSubject(md: string): string {
+  const plain = md
+    .replace(/```[\s\S]*?```/g, "")
+    .replace(/^\s*\|.*$/gm, "")
+    .replace(/[#*_`>]/g, "")
+    .replace(/\n{2,}/g, "\n")
+    .trim();
+  return plain.slice(0, 600);
+}
+
+/** The shape a picture idea asks for: "wide banner" is 16:9, "story" 9:16, "portrait" / "book cover" 2:3, else none. */
+export function aspectFromIdea(idea: string): string | undefined {
+  const t = idea.toLowerCase();
+  const written = t.match(/\b(1:1|2:3|3:2|3:4|4:3|4:5|5:4|9:16|16:9|21:9)\b/);
+  if (written) return written[1];
+  if (/\b(story|reel|vertical|9:16)\b/.test(t)) return "9:16";
+  if (/\b(wide|banner|landscape|header|cover photo|16:9|youtube)\b/.test(t)) return "16:9";
+  if (/\b(book cover|poster|portrait|4:5|2:3|tall)\b/.test(t)) return "3:4";
+  if (/\b(square|1:1|instagram post|dp|profile)\b/.test(t)) return "1:1";
+  return undefined;
+}
+
 /** AI pictures made from the result, 30 credits each. */
-function Pictures({ toolId, label, ideas }: { toolId: string; label: string; ideas: string[] }) {
+function Pictures({ toolId, label, ideas, result }: { toolId: string; label: string; ideas: string[]; result: string }) {
   const [prompt, setPrompt] = useState("");
   const [busy, setBusy] = useState(false);
   const [pics, setPics] = useState<string[]>([]);
@@ -268,8 +307,12 @@ function Pictures({ toolId, label, ideas }: { toolId: string; label: string; ide
     setBusy(true);
     setFailNote("");
     try {
-      const { output } = await runFlagship<string>(toolId, "image", { prompt });
-      setPics((p) => [output, ...p]);
+      // What the result is about goes with the idea, so "Wide top banner with the product" shows this product
+      // (retest B063: it drew a serum bottle for a pillow brand), and the shape the idea asks for is sent too.
+      const aspect = aspectFromIdea(prompt);
+      const { output } = await runFlagship<string>(toolId, "image", { prompt, subject: resultSubject(result), aspect });
+      const shaped = await cropToAspect(output, aspect);
+      setPics((p) => [shaped, ...p]);
     } catch (e) {
       if (!(e instanceof NeedsCredits)) {
         toast.error(errorText(e));
@@ -481,7 +524,7 @@ export function ResultView({
       />
       {toolId === LINKEDIN_APP && <LinkedInChecklist text={text} resultId={resultId} sourceText={sourceText} />}
       <FollowUp toolId={toolId} result={text} placeholder={toolId === LINKEDIN_APP ? "e.g. Make headline #2 punchier for Series B fintech roles" : undefined} />
-      {def.pictures && <Pictures toolId={toolId} label={def.pictures.label} ideas={def.pictures.ideas} />}
+      {def.pictures && <Pictures toolId={toolId} label={def.pictures.label} ideas={def.pictures.ideas} result={text} />}
     </div>
   );
 }

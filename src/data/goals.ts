@@ -165,9 +165,14 @@ export const inCategory = (t: { category?: string | null; extra_categories?: str
   categoriesOf(t).includes(category);
 
 /** Apps whose category wording would describe them wrongly (Jobs & Careers says "your CV"). */
-export const APP_GIVE_GET: Record<string, { give: string; get: string }> = {
+export const APP_GIVE_GET: Record<string, { give: string; get: string; line?: string }> = {
   "linkedin-profile-makeover": { give: "your LinkedIn profile and your goal", get: "a rewritten LinkedIn profile with a score out of 100" },
   "grade-calculator": { give: "your subjects, marks and credits", get: "your GPA, CGPA and grade, worked out" },
+  // The category's photo wording said "a product photo" on a selfie studio (retest B018).
+  "ai-headshot-studio": { give: "a clear selfie or face photo", get: "professional studio headshots of you", line: "Turn a selfie into professional headshots." },
+  // The category's content wording promised "posts and captions" for a picture maker (retest B022).
+  "thumbnail-maker": { give: "your video topic and title", get: "a thumbnail image ready to upload", line: "Make a thumbnail image for your video." },
+  "ai-thumbnail-generator": { give: "your video topic and title", get: "a thumbnail image ready to upload", line: "Make a thumbnail image for your video." },
 };
 
 /**

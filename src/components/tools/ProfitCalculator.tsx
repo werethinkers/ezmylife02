@@ -9,6 +9,19 @@ import { Calculator, TrendingUp, TrendingDown, DollarSign, Percent, PieChart, Do
 import { usePrefill } from "@/apps/lib/context";
 import { ContextBanner } from "@/apps/shell/ContextBanner";
 
+
+/** Prices, costs and rates can't be negative (retest B054: a -500 price showed a profit). A minus sign
+ *  is refused with a message and the field keeps 0. */
+function nonNegative(raw: string): number {
+  const v = parseFloat(raw);
+  if (!Number.isFinite(v)) return 0;
+  if (v < 0) {
+    toast.error("Enter 0 or more: prices, costs and rates can't be negative.", { id: "profit-negative" });
+    return 0;
+  }
+  return v;
+}
+
 export const ProfitCalculator = () => {
   // Basic Calculator
   const [sellingPrice, setSellingPrice] = useState<number>(0);
@@ -231,8 +244,9 @@ Total Profit (${quantity} units): ₹${(calculateNetProfit() * quantity).toFixed
                   <Label>Selling Price (₹)</Label>
                   <Input
                     type="number"
+                    min="0"
                     value={sellingPrice || ""}
-                    onChange={(e) => setSellingPrice(parseFloat(e.target.value) || 0)}
+                    onChange={(e) => setSellingPrice(nonNegative(e.target.value))}
                     placeholder="0"
                   />
                 </div>
@@ -240,8 +254,9 @@ Total Profit (${quantity} units): ₹${(calculateNetProfit() * quantity).toFixed
                   <Label>Cost Price (₹)</Label>
                   <Input
                     type="number"
+                    min="0"
                     value={costPrice || ""}
-                    onChange={(e) => setCostPrice(parseFloat(e.target.value) || 0)}
+                    onChange={(e) => setCostPrice(nonNegative(e.target.value))}
                     placeholder="0"
                   />
                 </div>
@@ -251,7 +266,7 @@ Total Profit (${quantity} units): ₹${(calculateNetProfit() * quantity).toFixed
                     type="number"
                     min="1"
                     value={quantity}
-                    onChange={(e) => setQuantity(parseInt(e.target.value) || 1)}
+                    onChange={(e) => setQuantity(Math.max(1, parseInt(e.target.value) || 1))}
                   />
                 </div>
               </div>
@@ -317,8 +332,9 @@ Total Profit (${quantity} units): ₹${(calculateNetProfit() * quantity).toFixed
                   <Label>Raw Material (₹)</Label>
                   <Input
                     type="number"
+                    min="0"
                     value={rawMaterial || ""}
-                    onChange={(e) => setRawMaterial(parseFloat(e.target.value) || 0)}
+                    onChange={(e) => setRawMaterial(nonNegative(e.target.value))}
                     placeholder="0"
                   />
                 </div>
@@ -326,8 +342,9 @@ Total Profit (${quantity} units): ₹${(calculateNetProfit() * quantity).toFixed
                   <Label>Labor (₹)</Label>
                   <Input
                     type="number"
+                    min="0"
                     value={labor || ""}
-                    onChange={(e) => setLabor(parseFloat(e.target.value) || 0)}
+                    onChange={(e) => setLabor(nonNegative(e.target.value))}
                     placeholder="0"
                   />
                 </div>
@@ -335,8 +352,9 @@ Total Profit (${quantity} units): ₹${(calculateNetProfit() * quantity).toFixed
                   <Label>Overhead (₹)</Label>
                   <Input
                     type="number"
+                    min="0"
                     value={overhead || ""}
-                    onChange={(e) => setOverhead(parseFloat(e.target.value) || 0)}
+                    onChange={(e) => setOverhead(nonNegative(e.target.value))}
                     placeholder="0"
                   />
                 </div>
@@ -344,8 +362,9 @@ Total Profit (${quantity} units): ₹${(calculateNetProfit() * quantity).toFixed
                   <Label>Packaging (₹)</Label>
                   <Input
                     type="number"
+                    min="0"
                     value={packaging || ""}
-                    onChange={(e) => setPackaging(parseFloat(e.target.value) || 0)}
+                    onChange={(e) => setPackaging(nonNegative(e.target.value))}
                     placeholder="0"
                   />
                 </div>
@@ -353,8 +372,9 @@ Total Profit (${quantity} units): ₹${(calculateNetProfit() * quantity).toFixed
                   <Label>Shipping (₹)</Label>
                   <Input
                     type="number"
+                    min="0"
                     value={shipping || ""}
-                    onChange={(e) => setShipping(parseFloat(e.target.value) || 0)}
+                    onChange={(e) => setShipping(nonNegative(e.target.value))}
                     placeholder="0"
                   />
                 </div>
@@ -362,8 +382,9 @@ Total Profit (${quantity} units): ₹${(calculateNetProfit() * quantity).toFixed
                   <Label>Marketing (₹)</Label>
                   <Input
                     type="number"
+                    min="0"
                     value={marketing || ""}
-                    onChange={(e) => setMarketing(parseFloat(e.target.value) || 0)}
+                    onChange={(e) => setMarketing(nonNegative(e.target.value))}
                     placeholder="0"
                   />
                 </div>
@@ -373,7 +394,7 @@ Total Profit (${quantity} units): ₹${(calculateNetProfit() * quantity).toFixed
                 <Input
                   type="number"
                   value={otherCosts || ""}
-                  onChange={(e) => setOtherCosts(parseFloat(e.target.value) || 0)}
+                  onChange={(e) => setOtherCosts(nonNegative(e.target.value))}
                   placeholder="0"
                 />
               </div>
@@ -391,16 +412,18 @@ Total Profit (${quantity} units): ₹${(calculateNetProfit() * quantity).toFixed
                   <Label>GST Rate (%)</Label>
                   <Input
                     type="number"
+                    min="0"
                     value={gstRate}
-                    onChange={(e) => setGstRate(parseFloat(e.target.value) || 0)}
+                    onChange={(e) => setGstRate(nonNegative(e.target.value))}
                   />
                 </div>
                 <div className="space-y-2">
                   <Label>Platform Fee (%)</Label>
                   <Input
                     type="number"
+                    min="0"
                     value={platformFee || ""}
-                    onChange={(e) => setPlatformFee(parseFloat(e.target.value) || 0)}
+                    onChange={(e) => setPlatformFee(nonNegative(e.target.value))}
                     placeholder="e.g., Amazon 15%"
                   />
                 </div>
@@ -408,8 +431,9 @@ Total Profit (${quantity} units): ₹${(calculateNetProfit() * quantity).toFixed
                   <Label>Payment Gateway (%)</Label>
                   <Input
                     type="number"
+                    min="0"
                     value={paymentGatewayFee}
-                    onChange={(e) => setPaymentGatewayFee(parseFloat(e.target.value) || 0)}
+                    onChange={(e) => setPaymentGatewayFee(nonNegative(e.target.value))}
                   />
                 </div>
               </div>
@@ -419,7 +443,7 @@ Total Profit (${quantity} units): ₹${(calculateNetProfit() * quantity).toFixed
                 <Input
                   type="number"
                   value={targetMargin}
-                  onChange={(e) => setTargetMargin(parseFloat(e.target.value) || 0)}
+                  onChange={(e) => setTargetMargin(nonNegative(e.target.value))}
                 />
               </div>
 

@@ -3,6 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Upload, Download, Loader2, Wand2 } from "lucide-react";
 import { toast } from "sonner";
+import { PHOTO_ACCEPT, photoProblem } from "@/lib/imageOps";
 
 export const BackgroundRemover = () => {
   const [originalImage, setOriginalImage] = useState<string | null>(null);
@@ -13,6 +14,13 @@ export const BackgroundRemover = () => {
 
   const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    // HEIC and PDF can't be opened here: turned away before the paid use starts (retest B002).
+    const problem = file && photoProblem(file);
+    if (problem) {
+      toast.error(problem);
+      e.target.value = "";
+      return;
+    }
     if (file) {
       const reader = new FileReader();
       reader.onload = (event) => {
@@ -26,7 +34,12 @@ export const BackgroundRemover = () => {
   const handleDrop = useCallback((e: React.DragEvent) => {
     e.preventDefault();
     const file = e.dataTransfer.files[0];
-    if (file && file.type.startsWith('image/')) {
+    const problem = file && photoProblem(file);
+    if (problem) {
+      toast.error(problem);
+      return;
+    }
+    if (file) {
       const reader = new FileReader();
       reader.onload = (event) => {
         setOriginalImage(event.target?.result as string);
@@ -147,12 +160,12 @@ export const BackgroundRemover = () => {
               type="file"
               ref={fileInputRef}
               onChange={handleImageUpload}
-              accept="image/*"
+              accept={PHOTO_ACCEPT}
               className="hidden"
             />
             <Upload className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
             <p className="text-lg font-medium text-foreground">Tap here to add a photo, or drop it in</p>
-            <p className="text-sm text-muted-foreground mt-2">Works best with solid color backgrounds</p>
+            <p className="text-sm text-muted-foreground mt-2">JPG, PNG or WebP. Works best with solid color backgrounds</p>
           </Card>
         ) : (
           <div className="space-y-4">

@@ -52,6 +52,8 @@ export const flagshipMarketing: Record<string, AppSpec> = {
       "Day-30 and day-60 reviews: what to change"
     ],
     "rules": [
+      "The week-by-week plan has one row for each of the 13 weeks.",
+      "Funnel numbers follow the plan's own conversion rates (orders = visitors × conversion).",
       "Spend must add up to the budget given. State every conversion-rate assumption as an assumption.",
       "Only use the channels the customer can use; if a key channel is missing, say why it may be worth adding."
     ],
@@ -109,6 +111,7 @@ export const flagshipMarketing: Record<string, AppSpec> = {
       "30-day fix list (table: week, task, effort, impact)"
     ],
     "rules": [
+      "Schema markup uses only facts the customer gave: leave opening hours and geo coordinates out (or as clearly marked fields to fill) unless they were given.",
       "Judge only from the pasted text; you cannot see speed, backlinks or rankings, so say what to check in Google Search Console and PageSpeed Insights.",
       "Never promise rankings."
     ]
@@ -184,6 +187,8 @@ export const flagshipMarketing: Record<string, AppSpec> = {
       "What to do next"
     ],
     "rules": [
+      "Give 3 to 4 personas, each with a real name, city and job (no [City, e.g.] style blanks).",
+      "Evidence quotes only come from reviews, chats or text the customer pasted. With none pasted, say so in that section instead of writing quotes.",
       "Base personas on the pasted evidence first; label anything inferred as 'assumed'.",
       "Persona names and photos are illustrative, never real customers."
     ],

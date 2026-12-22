@@ -22,6 +22,13 @@ const ImageMerger = lazy(() => import("./ImageMerger").then((m) => ({ default: m
 const ImageBlur = lazy(() => import("./ImageBlur").then((m) => ({ default: m.ImageBlur })));
 const ImagePixelate = lazy(() => import("./ImagePixelate").then((m) => ({ default: m.ImagePixelate })));
 const ImageGrayscale = lazy(() => import("./ImageGrayscale").then((m) => ({ default: m.ImageGrayscale })));
+const UnblurImage = lazy(() => import("./PhotoSharpener").then((m) => ({ default: m.UnblurImage })));
+const UnblurFace = lazy(() => import("./PhotoSharpener").then((m) => ({ default: m.UnblurFace })));
+const PhotoEnhancer = lazy(() => import("./PhotoSharpener").then((m) => ({ default: m.PhotoEnhancer })));
+const ImageUpscaler = lazy(() => import("./PhotoSharpener").then((m) => ({ default: m.ImageUpscaler })));
+const ObjectRemover = lazy(() => import("./ObjectRemover").then((m) => ({ default: m.ObjectRemover })));
+const InstagramResize = lazy(() => import("./FitResizer").then((m) => ({ default: m.InstagramResize })));
+const WhatsappDp = lazy(() => import("./FitResizer").then((m) => ({ default: m.WhatsappDp })));
 const ImageBeautify = lazy(() => import("./ImageBeautify").then((m) => ({ default: m.ImageBeautify })));
 const AIFaceGenerator = lazy(() => import("./AIFaceGenerator").then((m) => ({ default: m.AIFaceGenerator })));
 const ImageTextOverlay = lazy(() => import("./ImageTextOverlay").then((m) => ({ default: m.ImageTextOverlay })));
@@ -71,7 +78,7 @@ const nativeTools: Record<string, React.ComponentType> = {
 
   // AI image (mapped to closest native impl until dedicated UIs ship)
   "ai-face-generator": AIFaceGenerator,
-  "remove-object-photo": BackgroundRemover,
+  "remove-object-photo": ObjectRemover,
   "resize-35x45mm": ImageResizer,
   "resize-2x2-inch": ImageResizer,
   "resize-3x4-inch": ImageResizer,
@@ -79,7 +86,7 @@ const nativeTools: Record<string, React.ComponentType> = {
   "resize-600x600": ImageResizer,
   "resize-a4": ImageResizer,
   "bulk-image-resizer": ImageResizer,
-  "upscale-image-ai": ImageResizer,
+  "upscale-image-ai": ImageUpscaler,
   
   // Crop tools
   "freehand-crop": ImageCropper,
@@ -127,8 +134,8 @@ const nativeTools: Record<string, React.ComponentType> = {
   "blur-image": ImageBlur,
   "blur-face": ImageBlur,
   "motion-blur": ImageBlur,
-  "unblur-image": ImageBeautify,
-  "unblur-face": ImageBeautify,
+  "unblur-image": UnblurImage,
+  "unblur-face": UnblurFace,
   
   // Pixelate
   "pixelate-image": ImagePixelate,
@@ -144,8 +151,8 @@ const nativeTools: Record<string, React.ComponentType> = {
   "beautify-image": ImageBeautify,
   "retouch-image": ImageBeautify,
   "blemish-remover": ImageBeautify,
-  "ai-photo-enhancer": ImageBeautify,
-  "super-resolution": ImageBeautify,
+  "ai-photo-enhancer": PhotoEnhancer,
+  "super-resolution": ImageUpscaler,
   
   // Text
   "add-text-image": ImageTextOverlay,
@@ -159,8 +166,8 @@ const nativeTools: Record<string, React.ComponentType> = {
   "remove-metadata": MetadataViewer,
   
   // Social Media
-  "instagram-resize": ImageResizer,
-  "whatsapp-dp": ImageResizer,
+  "instagram-resize": InstagramResize,
+  "whatsapp-dp": WhatsappDp,
   "youtube-banner": ImageResizer,
   "zoom-out-image": ImageResizer,
 

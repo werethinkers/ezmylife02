@@ -1,3 +1,4 @@
+import { useAuth } from "@/contexts/AuthContext";
 import { useEffect, useRef } from "react";
 import { useAppStore } from "./store";
 import { useWorkspace, type WorkspaceProfile } from "./workspace";
@@ -31,7 +32,8 @@ export interface WorkContext {
 
 export function ctxValue(ctx: WorkContext, key: import("../types").CtxKey): string | undefined {
   switch (key) {
-    case "clientName": return ctx.client?.name;
+    // A client name is short; a long sentence saved there by mistake (an audience description) is not used.
+    case "clientName": return ctx.client?.name && ctx.client.name.length <= 80 && !/\b(aged|years old|enthusiasts|professionals,|students)\b/i.test(ctx.client.name) ? ctx.client.name : undefined;
     case "clientGstin": return ctx.client?.gstin;
     case "clientAddress": return ctx.client?.address;
     case "service": return ctx.engagement?.service;
@@ -61,10 +63,14 @@ export function useWorkContext() {
 export function usePrefill(apply: (ctx: WorkContext, profile: WorkspaceProfile) => void) {
   const { ctx, syncState } = useWorkContext();
   const ws = useWorkspace();
+  const { loading: authLoading } = useAuth();
   const done = useRef(false);
   useEffect(() => {
     if (done.current) return;
-    const ready = syncState !== "syncing" && ws.syncState !== "syncing";
+    // Wait for sign-in to be known too: before that the stores read the signed-out copy, so a tool
+    // filled from it stayed empty while the banner (which reads the signed-in copy later) said it
+    // was filled (retest B055, Profit Calculator).
+    const ready = !authLoading && syncState !== "syncing" && ws.syncState !== "syncing";
     const t = setTimeout(() => {
       if (done.current) return;
       done.current = true;
@@ -72,7 +78,7 @@ export function usePrefill(apply: (ctx: WorkContext, profile: WorkspaceProfile) 
     }, ready ? 0 : 1500);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [syncState, ws.syncState]);
+  }, [authLoading, syncState, ws.syncState]);
 }
 
 /** Writes a value back to the shared context after the user stops typing. */

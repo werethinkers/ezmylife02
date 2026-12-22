@@ -508,7 +508,8 @@ export const flagshipBusiness: Record<string, AppDef> = {
       ],
       "label": "What you know about your competitors",
       "hint": "Paste text from their websites, menus, price lists or reviews, or add PDFs and screenshots. Label each rival.",
-      "required": true
+      "required": true,
+      "sample": "RIVAL 1 – GreenBowl (example notes): salad and grain bowls, ₹4,499 for 22 meals, delivers across Pune, Google rating 4.1. Reviews praise taste, complain about late delivery.\n---\nRIVAL 2 – DabbaFit (example notes): home-style tiffins, ₹3,299 for 22 meals, Hinjewadi only, no calorie counts. Reviews: good value, menu repeats every week.\n---\nRIVAL 3 – ProteinPlate (example notes): high-protein non-veg meals, ₹5,200 for 22 meals, app with macro tracking, rating 4.4."
     },
     "cta": "Make my report"
   },

@@ -38,7 +38,7 @@ import type { PlanDef } from "../flagship/types";
 import { runFlagship } from "../flagship/api";
 import { LiveMarketData } from "@/components/live/LiveMarketData";
 import type { MarketData } from "@/lib/mindcase";
-import { ResultView, emptyValues, inputsOf, missingFields } from "../flagship/parts";
+import { ResultView, emptyValues, inputsOf, missingFields, numberErrors } from "../flagship/parts";
 import { AmbientGlow, CONTROL, HINT, LABEL, SyncChip, UNBOUNDED, WhatYouGet, WorksWellWith, fieldLabelParts } from "../flagship/studioUi";
 import { OutputChoice } from "../output/OutputChoice";
 import { useResults } from "../flagship/useResults";
@@ -199,13 +199,21 @@ export default function PlanApp({ toolId, def }: { toolId: string; def: PlanDef 
   const validate = (fields: Field[], allowTrivial: boolean): Field[] => {
     const miss = missingFields(fields, values);
     const trivial = allowTrivial ? [] : meaninglessFields(fields, values);
-    const bad = [...miss, ...trivial.filter((f) => !miss.some((m) => m.key === f.key))];
+    // A count of -3 or a period of 0 years is refused here, before anything is charged.
+    const numErr = numberErrors(fields, values);
+    const badNum = fields.filter((f) => numErr[f.key] && !miss.some((m) => m.key === f.key));
+    const bad = [...miss, ...badNum, ...trivial.filter((f) => !miss.some((m) => m.key === f.key) && !numErr[f.key])];
     if (!bad.length) return bad;
     const errs: Record<string, string> = {};
     for (const f of miss) errs[f.key] = "This is needed.";
+    for (const f of badNum) errs[f.key] = numErr[f.key];
     for (const f of trivial) if (!errs[f.key]) errs[f.key] = "Tell us a bit more here — a few real words.";
     setFieldErrors((e) => ({ ...e, ...errs }));
-    const msg = miss.length ? `Please fill: ${miss.map((f) => fieldLabelParts(f).label).join(", ")}` : "Tell us a bit more about your business.";
+    const msg = miss.length
+      ? `Please fill: ${miss.map((f) => fieldLabelParts(f).label).join(", ")}`
+      : badNum.length
+        ? `Please fix: ${badNum.map((f) => `${fieldLabelParts(f).label} (${numErr[f.key]})`).join(", ")}`
+        : "Tell us a bit more about your business.";
     setFormError(msg);
     toast.error(msg);
     return bad;

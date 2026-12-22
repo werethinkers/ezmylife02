@@ -14,6 +14,7 @@ import { billed } from "../_shared/billing.ts";
 import { json } from "../_shared/http.ts";
 import { chat, image, ModelError, type ChatMessage, type Part } from "../_shared/llm.ts";
 import { APP_SPECS, COMMON_RULES } from "../_shared/appSpecs.ts";
+import { resultProblems, tidyResult } from "../_shared/outputGuard.ts";
 import { FOLLOWUP_ID, IMAGE_ID, LITE, SECTION_ID, type FlagshipSpec } from "../_shared/appSpecs/flagship-base.ts";
 import { TAX_APP, taxFinal, taxSectionRefusal, taxSectionRejection } from "./tax.ts";
 import { LINKEDIN_APP, ZERO_SCORE_ERROR, dateFacts, jobPostKeywordFacts, linkedinFinal, linkedinInputRejection, linkedinSources, numberMapFacts } from "./linkedin.ts";
@@ -119,6 +120,45 @@ function cleanImages(images: unknown, max = MAX_IMAGES): string[] {
 
 const cleanAudio = (a: unknown): string | null =>
   typeof a === "string" && /^data:audio\/[\w.+-]+;base64,/.test(a) && a.length < MAX_AUDIO_CHARS ? a : null;
+
+/** Today's date in India, for every prompt: without it the model dated reports to its training year
+ *  ("Date of Review: October 2023", a due date of 2022-11-26; retest B021, B025, B051, B053). */
+export function todayLine(now = new Date()): string {
+  const d = new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "long", year: "numeric", weekday: "long" }).format(now);
+  return `Today's date: ${d} (India time). Work out every date you write from it (follow-up dates, deadlines, days overdue, quarters); never use an earlier year by mistake and never leave a date as a [placeholder].`;
+}
+
+/** Shape asked for by a photo studio option or picture idea, from its words: book covers and posters are
+ *  portrait, banners wide, stories tall (retest B049). undefined: no particular shape. */
+export function aspectOfLook(text: string): string | undefined {
+  const t = text.toLowerCase();
+  // A ratio written in the option itself ("Vertical 2:3") wins.
+  const written = t.match(/\b(1:1|2:3|3:2|3:4|4:3|4:5|5:4|9:16|16:9|21:9)\b/);
+  if (written) return written[1];
+  if (/\b(story|stories|reel|vertical|9:16|phone wallpaper)\b/.test(t)) return "9:16";
+  if (/\b(wide|banner|landscape|header|16:9|youtube thumbnail|cover photo|social image)\b/.test(t)) return "16:9";
+  if (/\b(book cover|cover design|poster|flyer|portrait orientation|a4|2:3|3:4|4:5)\b/.test(t)) return "3:4";
+  if (/\b(square|1:1|dp|profile picture|instagram post)\b/.test(t)) return "1:1";
+  return undefined;
+}
+/** A finished interview question: ends in a question mark (any script) and is more than a heading. */
+export function looksLikeQuestion(q: string): boolean {
+  const t = q.replace(/[*_#`]/g, "").trim();
+  return t.length >= 12 && /[?？।]\s*["”')]*$/.test(t) && !/^#{1,6}\s/.test(q.trim());
+}
+
+const ASPECT_WORDS: Record<string, string> = {
+  "9:16": "tall vertical 9:16 frame (taller than wide)",
+  "16:9": "wide horizontal 16:9 frame (wider than tall)",
+  "3:4": "portrait 3:4 frame (taller than wide)",
+  "1:1": "square 1:1 frame",
+  "4:5": "portrait 4:5 frame (taller than wide)",
+  "2:3": "portrait 2:3 frame (taller than wide)",
+  "3:2": "landscape 3:2 frame (wider than tall)",
+  "4:3": "landscape 4:3 frame (wider than tall)",
+  "5:4": "landscape 5:4 frame (wider than tall)",
+  "21:9": "very wide 21:9 frame",
+};
 
 /** An unfinished `[Your Business Name]`-style placeholder — not a markdown link, not a `[1]` footnote. */
 function hasPlaceholder(s: string): boolean {
@@ -239,12 +279,18 @@ Deno.serve(
               "Ask exactly one warm, specific question at a time, building on what they just said. Reflect one detail back in a few words before asking, so they feel heard. Keep it under 60 words. Use their language (English, Hindi or Hinglish). Do not write the final result.",
               inputs ? `What they told you before starting:\n${inputs}` : "",
               history.length ? `Interview so far:\n${transcript(history)}` : "This is the first question.",
-              "Reply with only your next question.",
+              "Reply with only your next question: one or two complete sentences ending with a question mark. Never reply with only a heading or a title.",
             ]
               .filter(Boolean)
               .join("\n\n");
-            const q = await chat([{ role: "user", content: prompt }], { model: LITE, maxTokens: 300 });
-            return json({ ok: true, output: q.trim() });
+            // Room to finish: at 300 tokens the questions came back cut off mid-sentence ("... got it. Who") or as a bare
+            // title (retest B060, B069). The prompt still asks for under 60 words.
+            let q = (await chat([{ role: "user", content: prompt }], { model: LITE, maxTokens: 1500 })).trim();
+            if (!looksLikeQuestion(q)) {
+              const again = (await chat([{ role: "user", content: `${prompt}\n\nYour last reply was cut short or had no question in it. Write the whole question again, complete, ending with "?".` }], { model: LITE, maxTokens: 1500 })).trim();
+              if (looksLikeQuestion(again)) q = again;
+            }
+            return json({ ok: true, output: q });
           }
 
           // Paid: the finished result.
@@ -279,6 +325,7 @@ Deno.serve(
             // Live competitor / market rows (checked again here: same caps, fetched in the last 30 days), labelled as live data.
             const live = LIVE_MARKET_APPS.has(toolId) ? marketFacts(cleanMarketData(body.live_data)) : "";
             const text = [
+              todayLine(),
               inputs ? `What the customer told us:\n${inputs}` : "",
               live,
               li ? dateFacts(li.profileText, li.today) : "",
@@ -406,6 +453,32 @@ Deno.serve(
               // Never ship a literal "Key message:" label or "[placeholder: …]" in the deck.
               finalOut = cleanDeckText(finalOut);
             }
+            // Every other result: unfinished figure placeholders ("[Insert SOM]", "[Current Date]", "[₹1.38 Cr]") and
+            // tables whose Total row isn't the sum of the rows above get one rewrite, naming each problem
+            // (retest B034, B042, B047, B048, B051, B053, B056, B070, B075, B079). The rewrite is kept only if it has
+            // fewer problems. Nothing extra is charged: billed() charges this request once, on success.
+            if (!li && toolId !== "brand-identity-studio" && toolId !== PITCH_DECK_APP) {
+              const problems = resultProblems(finalOut);
+              if (problems.length) {
+                try {
+                  const retry = await chat(
+                    [
+                      ...messages,
+                      { role: "assistant", content: finalOut.slice(0, 40_000) },
+                      {
+                        role: "user",
+                        content: `Fix these problems and return the WHOLE result again in the same format:\n- ${problems.join("\n- ")}\n\nWork out every figure and date from the numbers the customer gave and today's date, and write the real value. Make every Total row equal the sum of its rows (change the wrong line, not the stated budget). Keep [brackets] only for a detail only the customer knows (a name, phone, address), never for a figure, a date or a computed value.`,
+                      },
+                    ],
+                    { model: spec.model, maxTokens: spec.maxTokens },
+                  );
+                  if (retry?.trim() && resultProblems(retry).length < problems.length) finalOut = retry;
+                } catch {
+                  // Keep the first result rather than fail the whole request over the retry.
+                }
+              }
+              finalOut = tidyResult(finalOut);
+            }
             if (li) {
               jmT = Date.now();
               const done = await linkedinFinal(finalOut, li, { model: spec.model, images: imgs });
@@ -458,12 +531,20 @@ Deno.serve(
             const look = f.variants?.[String(body.variant ?? "")];
             if (!look) return json({ error: "Pick one of the options." }, 400);
             const photos = cleanImages(body.images, 2);
-            const prompt = [look, inputs ? `Details from the customer:\n${inputs}` : "", spec.task ?? "", "Photorealistic, high quality, no watermark, no text unless asked."]
+            // The option's shape (book cover portrait, wide banner) goes into the prompt and the request (retest B049).
+            const aspect = aspectOfLook(`${String(body.variant ?? "")} ${look}`);
+            const prompt = [
+              look,
+              aspect ? `Frame: ${ASPECT_WORDS[aspect]}.` : "",
+              inputs ? `Details from the customer:\n${inputs}` : "",
+              spec.task ?? "",
+              "High quality, no watermark. Spell any title or name exactly as given.",
+            ]
               .filter(Boolean)
               .join("\n\n")
               .slice(0, 4000);
-            const url = await image(prompt, photos);
-            return json({ ok: true, output: url });
+            const url = await image(prompt, photos, undefined, aspect);
+            return json({ ok: true, output: url, aspect });
           }
 
           // Paid per session: open a coaching session and give the first reply.
@@ -472,9 +553,10 @@ Deno.serve(
             const opening = await chat(
               [
                 { role: "system", content: `${system}\n\n${f.guide ?? ""}` },
-                { role: "user", content: `${inputs ? `About me:\n${inputs}\n\n` : ""}Start the session: greet me in one line, say what we will do, and ask your first question or set the first exercise.` },
+                { role: "user", content: `${todayLine()}\n\n${inputs ? `About me:\n${inputs}\n\n` : ""}Start the session: greet me in one line, then give the plan for this session with the key numbers from what I told you, and end with your first question or the first exercise. Write full sentences under any heading; never reply with only a heading.` },
               ],
-              { model: LITE, maxTokens: 500 },
+              // 500 tokens came back as a bare title (retest B058).
+              { model: LITE, maxTokens: 2000 },
             );
             return json({ ok: true, output: opening, ticket: await makeTicket(userId, toolId) });
           }
@@ -492,8 +574,9 @@ Deno.serve(
             // Counted on the server too: sending only the last few messages must not give endless turns.
             if (sessionId && userId && !(await takeCoachTurn(sessionId, userId, toolId, f.maxTurns ?? 20))) return full();
             const reply = await chat(
-              [{ role: "system", content: `${system}\n\n${f.guide ?? ""}${inputs ? `\n\nAbout the customer:\n${inputs}` : ""}\n\nKeep each reply short (under 150 words) and end with one question or next exercise.` }, ...history],
-              { model: LITE, maxTokens: 600 },
+              [{ role: "system", content: `${system}\n\n${f.guide ?? ""}${inputs ? `\n\nAbout the customer:\n${inputs}` : ""}\n\nKeep each reply short (under 150 words), finish every sentence, and end with one question or next exercise.` }, ...history],
+              // 600 tokens cut replies mid-sentence (retest B058).
+              { model: LITE, maxTokens: 2000 },
             );
             return json({ ok: true, output: reply });
           }
@@ -507,7 +590,7 @@ Deno.serve(
             const out = await chat(
               [
                 { role: "system", content: system },
-                { role: "user", content: `${inputs ? `About the customer:\n${inputs}\n\n` : ""}Session transcript:\n${transcript(history, "Coach", "Customer")}\n\nTask:\n${spec.task}` },
+                { role: "user", content: `${todayLine()}\n\n${inputs ? `About the customer:\n${inputs}\n\n` : ""}Session transcript:\n${transcript(history, "Coach", "Customer")}\n\nTask:\n${spec.task}` },
               ],
               { model: spec.model, maxTokens: 3000 },
             );
@@ -532,8 +615,25 @@ Deno.serve(
             const what = String(body.prompt ?? "").trim().slice(0, 1200);
             if (!what) return json({ error: "Describe the picture first." }, 400);
             const style = f.imageStyle ?? "Clean, professional, warm natural light.";
-            const url = await image(`${what}\n\nStyle: ${style}\nHigh quality, coherent composition, no watermark, no text unless asked.`, cleanImages(body.images, 1));
-            return json({ ok: true, output: url });
+            // What the result is about (brand, product), so the picture shows their product, and the shape asked for (retest B063).
+            const subject = typeof (body as Record<string, unknown>).subject === "string" ? String((body as Record<string, unknown>).subject).slice(0, 800) : "";
+            const asked = String((body as Record<string, unknown>).aspect ?? "");
+            const aspect = ASPECT_WORDS[asked] ? asked : aspectOfLook(what);
+            const url = await image(
+              [
+                what,
+                subject ? `It is for this customer's own product or business. Show exactly this product or business, not anything else:\n${subject}` : "",
+                aspect ? `Frame: ${ASPECT_WORDS[aspect]}.` : "",
+                `Style: ${style}`,
+                "High quality, coherent composition, no watermark, no text unless asked.",
+              ]
+                .filter(Boolean)
+                .join("\n\n"),
+              cleanImages(body.images, 1),
+              undefined,
+              aspect,
+            );
+            return json({ ok: true, output: url, aspect });
           }
 
           default:

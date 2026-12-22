@@ -10,6 +10,7 @@ import { AmbientGlow, SyncChip, UNBOUNDED, WorksWellWith } from "../flagship/stu
 import { OutputPanel } from "../shell/OutputPanel";
 import { OutputChoice } from "../output/OutputChoice";
 import { FieldInput, serializeValues } from "../shell/Fields";
+import { numberErrors } from "../flagship/parts";
 import { WorkspaceCard } from "../shell/WorkspaceCard";
 import { HistoryList, addHistory, type HistoryItem } from "../shell/HistoryList";
 import { useAppStore, uid } from "../lib/store";
@@ -99,6 +100,8 @@ export default function DocApp({ toolId, def }: { toolId: string; def: DocAppDef
 
   const computed = useMemo(() => def.compute?.(values) ?? {}, [def, values]);
   const missing = def.fields.filter((f) => f.required && !(typeof values[f.key] === "string" ? (values[f.key] as string).trim() : (values[f.key] as unknown[])?.length));
+  // Numbers out of range (an NDA for 0 years, a negative count): shown under the field and refused before any charge.
+  const numErr = numberErrors(def.fields, values);
 
   const titleFor = () => {
     const first = def.fields.map((f) => values[f.key]).find((v) => typeof v === "string" && v.trim()) as string | undefined;
@@ -108,6 +111,11 @@ export default function DocApp({ toolId, def }: { toolId: string; def: DocAppDef
   const generate = async () => {
     if (missing.length) {
       toast.error(`Please fill: ${missing.map((f) => f.label).join(", ")}`);
+      return;
+    }
+    const badNum = def.fields.filter((f) => numErr[f.key]);
+    if (badNum.length) {
+      toast.error(`Please fix: ${badNum.map((f) => `${f.label} (${numErr[f.key]})`).join(", ")}`);
       return;
     }
     setBusy("generate");
@@ -200,7 +208,7 @@ export default function DocApp({ toolId, def }: { toolId: string; def: DocAppDef
                 <p className="text-xs font-semibold uppercase tracking-wide text-black/55 dark:text-white/50">Fill in your details</p>
                 <div className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2">
                   {def.fields.map((f) => (
-                    <FieldInput key={f.key} field={f} idPrefix={toolId} value={values[f.key]} onChange={(v) => setValues((prev) => ({ ...prev, [f.key]: v }))} variant="soft" />
+                    <FieldInput key={f.key} field={f} idPrefix={toolId} value={values[f.key]} onChange={(v) => setValues((prev) => ({ ...prev, [f.key]: v }))} variant="soft" error={numErr[f.key]} />
                   ))}
                 </div>
                 {def.preview && <div className="mt-4">{def.preview(values)}</div>}

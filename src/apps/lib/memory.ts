@@ -70,6 +70,10 @@ const CLIENTISH = /client|customer|buyer|bill(ed)? to|party b|consignee|recipien
 /** Maps a field description to a shared kind, so "Client Name" in one app matches "Customer name" in another. */
 export function kindOf(desc: string): string | null {
   if (!desc || SENSITIVE.test(desc) || /\bsearch\b/.test(desc)) return null;
+  // "Target customers" / "Who your customers are" describe an audience, not one client: kept out of client
+  // records, so an audience sentence never fills another app's "Customer / company" box (retest B026).
+  const audience = /target|audience|ideal customer|customers? (are|is)|who (are )?your customers|segment|persona|demographic/.test(desc);
+  if (audience && !/name/.test(desc)) return null;
   const c = CLIENTISH.test(desc);
   if (/gst ?in|gst (no|number)|gst registration/.test(desc) || /\b\d{2}[a-z]{5}\d{4}[a-z]\d[z][a-z0-9]\b/.test(desc)) return c ? "client_gstin" : "gstin";
   if (/e-?mail/.test(desc)) return c ? "client_email" : "email";

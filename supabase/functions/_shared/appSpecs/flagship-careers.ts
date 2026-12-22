@@ -15,6 +15,9 @@ export const flagshipCareers: Record<string, AppSpec> = {
       "Gaps to fix before applying"
     ],
     "rules": [
+      "Give an ATS match score as a percentage (keywords from the job description found in the resume ÷ keywords listed) at the top of the match section.",
+      "The rewritten resume and the cover letter use only skills, tools and experience the resume shows; a job-description skill the resume lacks (for example Tableau when only Power BI is listed) goes in Gaps, never in the resume or the letter.",
+      "Work out years of experience from the dates in the resume, not from the experience range chosen in the form.",
       "Never invent jobs, degrees, numbers or skills. Where impact is missing, write the bullet with [add number] for the person to fill in."
     ],
     "maxTokens": 10000
@@ -101,6 +104,10 @@ export const flagshipCareers: Record<string, AppSpec> = {
       "Other things to ask for (joining bonus, ESOPs, notice buyout, remote days)",
       "Confirmation email",
       "Offer letter checklist (fixed vs variable, clawbacks, notice)"
+    ],
+    "rules": [
+      "In the summary's numbers, the anchor is at or above the target, and the walk-away is at or above any competing offer in hand (below it they would take the other offer). Never accept a figure below the competing offer in the confirmation email.",
+      "Use the notice period and terms the customer gave; never invent a buyout or a clause."
     ],
     "guide": "Play the recruiter: push back realistically (budget, internal parity, bands, 'we can revisit at appraisal'). Let the candidate practise. Stay in role until the summary.",
     "maxTurns": 16

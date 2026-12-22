@@ -1,5 +1,6 @@
 // Short helpers for writing form fields in scripts/flagship/data/*.mjs.
-// o: { req, ph (placeholder), half, help, rows, def (default), opts (options for select/chips), max (maxLength) }
+// o: { req, ph (placeholder), half, help, rows, def (default), opts (options for select/chips), max (maxLength),
+//      min / most (smallest / largest number a number or money field accepts), past (a date that can't be in the future) }
 const field = (type) => (key, label, o = {}) => ({
   key,
   label,
@@ -13,6 +14,9 @@ const field = (type) => (key, label, o = {}) => ({
   ...(o.opts ? { options: o.opts } : {}),
   ...(o.profile ? { profile: o.profile } : {}),
   ...(o.max !== undefined ? { maxLength: o.max } : {}),
+  ...(o.min !== undefined ? { min: o.min } : {}),
+  ...(o.most !== undefined ? { max: o.most } : {}),
+  ...(o.past ? { notFuture: true } : {}),
 });
 
 export const t = field("text");
