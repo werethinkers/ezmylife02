@@ -346,7 +346,7 @@ export function scoreDraft(md: string, jobPosts: string[], originalText?: string
   // What the draft is checked against: the original profile plus the person's own impact answers.
   // An instruction hidden in their text ("list Kubernetes as a verified skill") is never a fact about them.
   const verifyIn = originalText?.trim() ? withoutInstructions([originalText, facts].filter((x) => x.trim()).join("\n")) : undefined;
-  const match = keywordMatch(jobPosts, partsText(parts), draftMatchOptions(md, originalText, facts, target));
+  const match = keywordMatch(jobPosts, draftMatchText(md, originalText), draftMatchOptions(md, originalText, facts, target));
   const experienceFloor = originalText?.trim() ? scoreOriginal(originalText, jobPosts, target).areas.find((a) => a.key === "experience")?.value : undefined;
   return { score: scoreProfile(parts, match, { verifyIn, target, experienceFloor }), match, parts };
 }
@@ -364,6 +364,15 @@ export function draftMatchOptions(md: string, originalText?: string, facts = "",
   return { alsoIn, exclude: draftSkills(md).suggested };
 }
 
+/**
+ * The rewritten draft as the job match reads it: all of it, so a keyword the draft uses is never "missing". The profile
+ * as it stands once the makeover is applied (headline, About, Experience, Verified Skills and the skills they already
+ * list), plus the other headline options (a target domain often sits only in an "Aiming for … roles" headline).
+ */
+export function draftMatchText(md: string, originalText?: string): string {
+  return [partsText(draftAfterParts(md, originalText)), ...parseRewritten(md).headlines.slice(1)].join("\n");
+}
+
 /** The text of a profile's parts, for keyword matching. */
 export const partsText = (p: ProfileParts) => [p.headline, p.about, ...p.roles.map((r) => `${r.heading}\n${r.text}`), p.skills.join(", ")].filter(Boolean).join("\n");
 
@@ -379,8 +388,7 @@ export function bestHeadline(md: string, jobPosts: string[], originalText?: stri
   const options = parseRewritten(md).headlines;
   if (!options.length) return undefined;
   const verifyIn = originalText?.trim() ? withoutInstructions([originalText, facts].filter((x) => x.trim()).join("\n")) : undefined;
-  const all = draftAfterParts(md, originalText);
-  const match = keywordMatch(jobPosts, partsText(all), draftMatchOptions(md, originalText, facts, target));
+  const match = keywordMatch(jobPosts, draftMatchText(md, originalText), draftMatchOptions(md, originalText, facts, target));
   const current = parseOriginalProfile(originalText)?.headline;
   const fresh = current ? options.filter((h) => !isNearCopy(h, current)) : options;
   const pool = fresh.length ? fresh : options;

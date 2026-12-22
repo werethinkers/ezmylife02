@@ -28,7 +28,7 @@ import { asksFor, labelPhrase } from "../../lib/appDetail";
 import { section as sectionOf } from "../../../supabase/functions/_shared/linkedin/text.ts";
 import { GROUNDING_REPAIR_SYSTEM, addFactNumbers, enforceGrounding, evidencedKeywordsMissing, factHomes, numberMapFacts } from "../../../supabase/functions/_shared/linkedin/finalize.ts";
 import { groundingIssues } from "../../../supabase/functions/_shared/linkedin/grounding.ts";
-import { draftMatchOptions, partsText, scoreOriginal, targetTerms } from "./profileScore";
+import { draftMatchOptions, draftMatchText, partsText, scoreOriginal, targetTerms } from "./profileScore";
 import { groundingRepairMessages } from "../../../supabase/functions/_shared/linkedin/finalize.ts";
 import {
   IMPACT_LABELS,
@@ -1816,6 +1816,151 @@ test("23i. scoring: the headline score tells headlines apart, and the same text 
   assert.ok(!/Math\.random|Date\.now|new Date|chat\(|fetch\(/.test(code), "the scorer calls nothing and draws no random numbers");
   // The promised after == Check again, with the target role.
   assert.equal(readShownScores(a.md).after!.total, scoreDraft(a.md, [], NEHA, factsOf(NEHA_SRC_T), NEHA_T).score.total);
+});
+
+// ─── 24. Job match: the rewrite is checked against all their evidence, and the whole draft is read ───
+
+const PM_POST =
+  "Senior Product Manager, Payments. Define product strategy and OKRs, partner with engineering, design and compliance, own KYC and onboarding flows, drive experimentation and A/B testing, analyse funnel data with SQL, manage stakeholders and mentor associate PMs. 5+ years of product management in fintech or payments, experience with UPI, cards or payment gateways, strong analytical skills, PCI DSS and RBI regulation awareness, excellent communication, go-to-market experience.";
+const PM_FACTS = NEHA_ANSWERS.join("\n");
+/** A rewrite of the example that names "fintech" only as the aim, in headline option 2. */
+const PM_DRAFT = `# LinkedIn Profile Makeover: Neha Kulkarni
+## Profile Score
+Strong payments focus.
+## Headlines (5)
+1. Payments Product Manager | Led UPI AutoPay for 1,200 subscription merchants | Failed payouts down 18%
+2. Product Manager, Payments and UPI | Aiming for Senior PM roles in fintech
+3. Payments PM | 2 engineering squads | Product roadmaps, A/B testing, SQL
+4. Product Manager | UPI and merchant payments | Ex-business analyst
+5. Product Manager at Kiranpay | UPI AutoPay | Stakeholder management
+## About section
+I'm a product manager with 5 years in payments. I led the UPI AutoPay launch for 1,200 subscription merchants and run sprint planning with 2 engineering squads (14 people). Working with the risk team, I helped cut failed merchant payouts by 18% in the 6 months after launch.
+## Experience rewrites
+### Product Manager, Kiranpay Technologies, Pune (Apr 2022 – Present)
+- Led the UPI AutoPay launch for 1,200 subscription merchants
+- Ran weekly sprint planning across 2 engineering squads (14 people)
+- Partnered with the risk team to cut failed merchant payouts by 18% in 6 months
+### Business Analyst, Ledgerline Analytics, Pune (Jul 2019 – Mar 2022)
+- Built SQL dashboards on merchant onboarding drop-offs
+- Wrote requirement documents for the lending app
+## Skills
+### Verified Skills (from your profile — ready to add to LinkedIn)
+- UPI
+- Payments
+- SQL
+### Learn, or add only if true
+- KYC
+- PCI DSS
+- OKRs
+`;
+const pmMatch = (md: string, target = NEHA_T, facts = PM_FACTS) => keywordMatch([PM_POST], draftMatchText(md, NEHA), draftMatchOptions(md, NEHA, facts, target))!;
+const pmOriginal = () => keywordMatch([PM_POST], NEHA)!;
+const WITH_FUNNEL = PM_DRAFT.replace("- Built SQL dashboards on merchant onboarding drop-offs", "- Built SQL dashboards for funnel analysis of merchant onboarding drop-offs");
+const WITH_UNSUPPORTED = PM_DRAFT.replace("in the 6 months after launch.", "in the 6 months after launch. I own KYC flows, PCI DSS compliance and team OKRs.");
+
+test("24a. 'Fintech' counts when the draft names it and the target role is '…in fintech' (even only in headline option 2)", () => {
+  const m = pmMatch(PM_DRAFT);
+  assert.ok(names(m.matched).includes("Fintech"), `matched: ${names(m.matched)}`);
+  assert.ok(!names(m.missing).includes("Fintech") && !names(m.unverified).includes("Fintech"));
+  assert.ok(names(scoreDraft(PM_DRAFT, [PM_POST], NEHA, PM_FACTS, NEHA_T).match!.matched).includes("Fintech"), "the score's match agrees");
+  // No target role: nothing they gave says fintech, so it is in the draft but not counted.
+  const noTarget = pmMatch(PM_DRAFT, "");
+  assert.ok(names(noTarget.unverified).includes("Fintech") && !names(noTarget.matched).includes("Fintech"));
+  assert.ok(!names(pmOriginal().matched).includes("Fintech"), "the original profile never says fintech");
+});
+
+test("24b. a draft that adds an evidenced keyword scores higher than the original (funnel analysis ← 'onboarding drop-offs')", () => {
+  const original = pmOriginal().percent!;
+  const before = pmMatch(PM_DRAFT);
+  const after = pmMatch(WITH_FUNNEL);
+  assert.ok(names(after.matched).includes("Funnel analysis"), `matched: ${names(after.matched)}`);
+  assert.ok(after.percent! > before.percent! && after.percent! > original, `original ${original}%, draft ${before.percent}%, with funnel analysis ${after.percent}%`);
+  // Through the whole finalize step too: the bullet that names it is kept (it is grounded), and the report's score agrees.
+  const src = { ...NEHA_SRC_T, jobPosts: [PM_POST] };
+  const done = finalizeDeterministic(WITH_FUNNEL, src).md;
+  assert.ok(/funnel analysis of merchant onboarding drop-offs/.test(done), "the grounded bullet is kept");
+  const finalised = scoreDraft(done, [PM_POST], NEHA, PM_FACTS, NEHA_T).match!;
+  assert.ok(names(finalised.matched).includes("Funnel analysis") && finalised.percent! > original, `finalised ${finalised.percent}% vs original ${original}%`);
+  assert.equal(readShownScores(done).after!.total, scoreDraft(done, [PM_POST], NEHA, PM_FACTS, NEHA_T).score.total, "the report's promised score is Check again's");
+  // A bullet that names a skill nothing they gave shows is still put back to their own words.
+  const kyc = finalizeDeterministic(PM_DRAFT.replace("- Built SQL dashboards on merchant onboarding drop-offs", "- Built SQL dashboards for KYC checks on merchant onboarding"), src).md;
+  assert.ok(!/KYC checks/.test(sectionOf(kyc, "Experience rewrites")), sectionOf(kyc, "Experience rewrites"));
+  // The original isn't credited for "drop-offs": a recruiter searching "funnel analysis" wouldn't find it.
+  assert.ok(names(pmOriginal().missing).includes("Funnel analysis"));
+  // "analytical" in a draft is backed by "business analyst" / "SQL dashboards" even without the company name "Analytics".
+  const noCompany = NEHA.replace(/Ledgerline Analytics/g, "Ledgerline");
+  const analytical = keywordMatch([PM_POST], "I'm an analytical product manager. Skills: SQL", { alsoIn: noCompany })!;
+  assert.ok(names(analytical.matched).includes("Analytical"), `matched: ${names(analytical.matched)}`);
+  assert.ok(!names(keywordMatch([PM_POST], noCompany)!.matched).includes("Analytical"));
+});
+
+test("24c. a draft that adds unsupported keywords (KYC, PCI DSS, OKRs) does not raise the match", () => {
+  const before = pmMatch(PM_DRAFT);
+  const after = pmMatch(WITH_UNSUPPORTED);
+  assert.equal(after.percent, before.percent);
+  for (const k of ["KYC", "PCI DSS", "OKRs"]) {
+    assert.ok(!names(after.matched).includes(k), `${k} must not count`);
+    assert.ok(names(after.unverified).includes(k), `${k} is shown as in the draft, unbacked: ${names(after.unverified)}`);
+  }
+  assert.equal(scoreDraft(WITH_UNSUPPORTED, [PM_POST], NEHA, PM_FACTS, NEHA_T).match!.percent, scoreDraft(PM_DRAFT, [PM_POST], NEHA, PM_FACTS, NEHA_T).match!.percent);
+  const src = { ...NEHA_SRC_T, jobPosts: [PM_POST] };
+  const fin = (md: string) => scoreDraft(finalizeDeterministic(md, src).md, [PM_POST], NEHA, PM_FACTS, NEHA_T).match!.percent!;
+  assert.ok(fin(WITH_UNSUPPORTED) <= fin(PM_DRAFT), "nor once finalised");
+});
+
+test("24d. stemming: 'analyse funnel data' in the post matches 'funnel' and 'analytics' in a profile", () => {
+  const m = keywordMatch([PM_POST], "Product manager. I built funnel reports and own product analytics. Skills: SQL")!;
+  assert.ok(names(m.matched).includes("Funnel analysis") && names(m.matched).includes("Analytical"), `matched: ${names(m.matched)}`);
+  const alone = keywordMatch(["Requirements: analyse funnel data with SQL, drive experimentation"], "Funnels and analytics, SQL, A/B testing")!;
+  assert.ok(["Funnel analysis", "SQL", "A/B testing"].every((n) => names(alone.matched).includes(n)), `matched: ${names(alone.matched)} / missing: ${names(alone.missing)}`);
+});
+
+test("24e. the same match twice gives identical results", () => {
+  for (const md of [PM_DRAFT, WITH_FUNNEL, WITH_UNSUPPORTED]) {
+    assert.deepEqual(pmMatch(md), pmMatch(md));
+    assert.deepEqual(scoreDraft(md, [PM_POST], NEHA, PM_FACTS, NEHA_T), scoreDraft(md, [PM_POST], NEHA, PM_FACTS, NEHA_T));
+  }
+  const src = { ...NEHA_SRC_T, jobPosts: [PM_POST] };
+  assert.equal(finalizeDeterministic(PM_DRAFT, src).md, finalizeDeterministic(PM_DRAFT, src).md);
+});
+
+test("24f. the rewritten draft's match is never lower than the original's", () => {
+  const original = pmOriginal().percent!;
+  const src = { ...NEHA_SRC_T, jobPosts: [PM_POST] };
+  // A rewrite that drops words the original had ("onboarding", "SQL", "A/B testing") gets them back when finalised.
+  const lossy = PM_DRAFT.replace("- Built SQL dashboards on merchant onboarding drop-offs", "- Built dashboards on merchant drop-offs").replace("Product roadmaps, A/B testing, SQL", "Product roadmaps");
+  for (const md of [PM_DRAFT, WITH_FUNNEL, WITH_UNSUPPORTED, lossy]) {
+    const done = finalizeDeterministic(md, src).md;
+    const after = scoreDraft(done, [PM_POST], NEHA, PM_FACTS, NEHA_T).match!.percent!;
+    assert.ok(after >= original, `rewritten ${after}% < original ${original}%`);
+    assert.ok(pmMatch(done).percent! >= original, "the page's job match too");
+  }
+});
+
+test("24g. at the honest maximum the report says so; otherwise it names what could still be added", () => {
+  const full = pmMatch(WITH_FUNNEL);
+  assert.deepEqual(full.addable, [], `addable: ${names(full.addable ?? [])}`);
+  assert.ok(full.missing.length + full.unverified.length > 0);
+  assert.deepEqual(names(pmMatch(PM_DRAFT).addable!), ["Funnel analysis"]);
+  assert.equal(pmOriginal().addable, undefined, "the original alone has no evidence to check against");
+  const jp = readFileSync("src/apps/flagship/JobPostMatch.tsx", "utf8");
+  assert.ok(/match\.addable\?\.length === 0/.test(jp) && /Your profile already uses every job keyword it can support; the remaining \{match\.missing\.length \+ match\.unverified\.length\} need skills you'd have to confirm\./.test(jp));
+  assert.ok(/draftMatchText\(text, scoreSource \?\? sourceText\)/.test(readFileSync("src/apps/flagship/parts.tsx", "utf8")), "the page reads the whole draft, as the score does");
+});
+
+test("24h. generation: evidenced keywords go to the rewrite, unsupported ones only to 'Learn, or add only if true'", () => {
+  const src = { ...NEHA_SRC_T, jobPosts: [PM_POST] };
+  const facts = jobPostKeywordFacts(src);
+  assert.ok(/already show[^\n]*SQL/.test(facts) && /already show[^\n]*Onboarding/.test(facts), facts);
+  assert.ok(/other words[^\n]*Funnel analysis \(their "drop off" work\)/.test(facts), facts);
+  assert.ok(/only their target role names[^\n]*Fintech/.test(facts), facts);
+  for (const k of ["KYC", "PCI DSS", "OKRs"]) assert.ok(new RegExp(`does NOT show[^\\n]*${k}`).test(facts), `${k}: ${facts}`);
+  assert.ok(!/does NOT show[^\n]*(Funnel analysis|Fintech)/.test(facts), facts);
+  // Listed under "Learn" by the model although their work shows it: taken out of Learn; unsupported ones stay.
+  const learnt = PM_DRAFT.replace("### Learn, or add only if true\n", "### Learn, or add only if true\n- Funnel analysis\n");
+  const done = finalizeDeterministic(learnt, src);
+  assert.ok(!done.suggestedSkills.some((x) => x.name === "Funnel analysis"), JSON.stringify(done.suggestedSkills));
+  for (const k of ["KYC", "PCI DSS", "OKRs"]) assert.ok(done.suggestedSkills.some((x) => x.name === k), `${k} stays in Learn`);
 });
 
 (async () => {

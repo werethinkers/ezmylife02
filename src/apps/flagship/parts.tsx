@@ -23,7 +23,7 @@ import { PITCH_DECK_APP, pitchDeckWhatsApp } from "../../../supabase/functions/_
 import { LinkedInChecklist, LinkedInWorkbench } from "./LinkedInWorkbench";
 import { LinkedInScore } from "./LinkedInScore";
 import { JobPostMatch } from "./JobPostMatch";
-import { draftAfterParts, draftMatchOptions, partsText } from "./profileScore";
+import { draftMatchOptions, draftMatchText } from "./profileScore";
 import { markdownToBlocks } from "../output/markdown";
 import { extractPalette, roledSwatches } from "../output/palette";
 import { extractFonts, extractTagline } from "../output/typography";
@@ -408,9 +408,9 @@ export function ResultView({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [toolId, text, scoreSource, postsKey, factsKey, target]);
   const selectedLogo = logoState?.slots[logoState.selected];
-  // The rewritten draft as profile text, for the job-post keyword match (Suggested Additions are not counted).
-  // The person's existing skills stay on LinkedIn, so they count here as they do in the score (see draftAfterParts).
-  const draftText = useMemo(() => (toolId === LINKEDIN_APP ? partsText(draftAfterParts(text, scoreSource ?? sourceText)) : ""), [toolId, text, scoreSource, sourceText]);
+  // The whole rewritten draft, for the job-post keyword match, read exactly as the score reads it (see draftMatchText):
+  // Suggested Additions are not counted; the person's existing skills stay on LinkedIn, so they count.
+  const draftText = useMemo(() => (toolId === LINKEDIN_APP ? draftMatchText(text, scoreSource ?? sourceText) : ""), [toolId, text, scoreSource, sourceText]);
   // Honest: a draft keyword counts only with evidence in their profile, their numbers or their target role (as in the
   // score), and never one of its suggested skills.
   const draftMatch = useMemo(

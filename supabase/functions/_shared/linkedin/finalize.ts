@@ -14,9 +14,9 @@
  *      out by the same checker as "Check again" (./score.ts) and written into the report; any other score the
  *      model wrote ("88/100") is corrected to those numbers.
  */
-import { hasSkill, keywordMatch, normalise, termFor, termsIn } from "./keywords.ts";
+import { hasSkill, keywordMatch, normalise, otherWordsFor, shownInOtherWords, termFor, termsIn } from "./keywords.ts";
 import { HEADLINE_ANGLES, LIMITS, baseSkillName, isSkillName, matchRoles, parseOriginalProfile, profileDetail, profileInputProblem, skillLineParts, skillLineText, splitAngle } from "./profile.ts";
-import { afterDates, bestHeadline, draftAfterParts, isWorkSentence, partsText, scoreDraft, scoreOriginal, type ProfileScore } from "./score.ts";
+import { afterDates, bestHeadline, draftAfterParts, draftMatchText, isWorkSentence, partsText, scoreDraft, scoreOriginal, type ProfileScore } from "./score.ts";
 import { insertSectionBefore, isNearCopy, items, removeSection, replaceSection, section, withoutInstructions } from "./text.ts";
 import { claimText, groundingContext, groundingIssues, lineIssues, sectionLines, type GroundedSection, type GroundingIssue } from "./grounding.ts";
 
@@ -537,10 +537,13 @@ function ownLineKeys(profileText: string): Set<string> {
   return keys;
 }
 
-/** A tool, technology or number that is not in their own words. */
+/** A tool, technology or number that is not in their own words. A skill their words show in other words ("SQL
+ *  dashboards on onboarding drop-offs" → funnel analysis) is theirs to name, as the job match counts it. */
 function addsTermOrNumber(text: string, facts: string): boolean {
   const t = text.replace(GAPS, " ");
-  if (termsIn(t).some((name) => !hasSkill(facts, name))) return true;
+  const factsNorm = normalise(facts);
+  const theirs = (name: string) => hasSkill(facts, name, factsNorm) || shownInOtherWords(termFor(name)?.forms[0] ?? "", factsNorm);
+  if (termsIn(t).some((name) => !theirs(name))) return true;
   const known = new Set(numbersIn(facts));
   return numbersIn(t).some((n) => !known.has(n));
 }
@@ -1296,10 +1299,16 @@ export function jobPostKeywordFacts(src: Pick<MakeoverSources, "profileText" | "
   // Named only by the role they are aiming for: an aim, never experience.
   const aim = src.target?.trim() ? keywordMatch(src.jobPosts, src.target) : null;
   const aimOnly = aim ? m.missing.filter((k) => aim.matched.some((a) => a.id === k.id)) : [];
-  const missing = m.missing.filter((k) => !aimOnly.includes(k));
+  // Shown by their own work in other words ("onboarding drop-offs" → Funnel analysis): theirs to name, where that work is.
+  const ownNorm = normalise(own);
+  const otherWords = m.missing.filter((k) => !aimOnly.includes(k) && shownInOtherWords(k.id, ownNorm));
+  const missing = m.missing.filter((k) => !aimOnly.includes(k) && !otherWords.includes(k));
   return [
     m.matched.length
       ? `Job-post keywords their profile or numbers already show (use the most relevant, as their profile words them, in the Recruiter Search headline, in the About section, in the experience bullets whose own facts show them, and first in Verified Skills): ${m.matched.slice(0, 12).map((k) => k.name).join(", ")}.`
+      : "",
+    otherWords.length
+      ? `Job-post keywords their own work shows in other words (name each in the About section or in the experience bullet that describes that work, in the job post's words; not under "Learn, or add only if true"): ${otherWords.map((k) => `${k.name} (their "${otherWordsFor(k.id, ownNorm)}" work)`).join(", ")}.`
       : "",
     aimOnly.length
       ? `Job-post keywords only their target role names (use them only as the aim, in a headline or the About section, e.g. "Targeting … roles"; never in an experience bullet, as something they have done, or in Verified Skills): ${aimOnly.map((k) => k.name).join(", ")}.`
@@ -1445,6 +1454,15 @@ export function applyGroundingRepair(md: string, src: MakeoverSources, lines: { 
   return out;
 }
 
+/** Ids of the job-post keywords their profile or numbers show only in other words (see shownInOtherWords). */
+export function otherWordsKeywordIds(src: MakeoverSources): string[] {
+  const own = factsText(src);
+  if (!own.trim() || !src.jobPosts.length) return [];
+  const m = keywordMatch(src.jobPosts, own);
+  const ownNorm = normalise(own);
+  return m && !m.tooFew ? m.missing.filter((k) => shownInOtherWords(k.id, ownNorm)).map((k) => k.id) : [];
+}
+
 /** Job-post keywords (known skills only) that their profile or numbers show but the rewritten draft, its Verified
  *  Skills and their existing skills no longer mention anywhere. */
 export function evidencedKeywordsMissing(md: string, src: MakeoverSources, verified: string[]): string[] {
@@ -1452,7 +1470,7 @@ export function evidencedKeywordsMissing(md: string, src: MakeoverSources, verif
   if (!own.trim()) return [];
   const m = keywordMatch(src.jobPosts, own);
   if (!m || m.tooFew) return [];
-  const draft = [partsText(draftAfterParts(md, src.profileText)), ...verified].join("\n");
+  const draft = [draftMatchText(md, src.profileText), ...verified].join("\n");
   return m.matched.filter((k) => termFor(k.name) && hasSkill(own, k.name) && !hasSkill(draft, k.name)).map((k) => k.name);
 }
 
@@ -1497,6 +1515,12 @@ export function finalizeDeterministic(mdIn: string, src: MakeoverSources, factCh
   for (const name of evidencedKeywordsMissing(out, src, verified)) {
     verified.push(name);
     const at = suggested.findIndex((x) => normalise(x.name).trim() === normalise(name).trim());
+    if (at >= 0) suggested.splice(at, 1);
+  }
+  // A job-post keyword their own work shows in other words ("onboarding drop-offs" → Funnel analysis) is something they
+  // have done, not something to learn: never under "Learn, or add only if true".
+  for (const id of otherWordsKeywordIds(src)) {
+    const at = suggested.findIndex((x) => normalise(x.name).trim() === id || termFor(x.name)?.forms[0] === id);
     if (at >= 0) suggested.splice(at, 1);
   }
   const ordered = orderSkills(verified, skillCtx);

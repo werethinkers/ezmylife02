@@ -9,7 +9,8 @@
  * dropped; (3) acronyms and mixed-case tech names (NPCI, gRPC, LiveView); (4) phrases two or more posts
  * share. Matching is by whole words only, so "MySQL" never matches "SQL". Short names that are also
  * English or single letters (Go, C, R) count only when written as a name in a list or as "Golang".
- * A keyword counts as "in the profile" only when the profile's own words contain it.
+ * A keyword counts as "in the profile" only when the profile's own words contain it; a rewritten draft is also checked
+ * against evidence (`alsoIn`), which may show it in other words (see EVIDENCE).
  */
 
 export interface Keyword {
@@ -37,6 +38,10 @@ export interface KeywordMatch {
    *  have (e.g. a domain taken from their target role), or one of the draft's own suggested skills. Never "missing" (it
    *  is in the draft) and never matched (nothing they wrote backs it). Empty without `alsoIn` / `exclude`. */
   unverified: Keyword[];
+  /** With `alsoIn`: keywords the evidence backs that the text doesn't count yet (not in it, or only as a suggested
+   *  skill). Empty: the text already uses every job keyword it can honestly claim, and what is left needs skills the
+   *  person would have to confirm. Undefined without `alsoIn`. */
+  addable?: Keyword[];
   /** Requirements a post lists that can't be read as a keyword ("5+ years of teaching in a CBSE school"): shown as
    *  "check these yourself" and counted as not matched, so the percentage never leaves them out. */
   unread: { text: string; posts: number }[];
@@ -90,6 +95,25 @@ export function normalise(text: string): string {
     .join(" ")} `.replace(TECH_SECTOR, " $1tech");
 }
 const has = (norm: string, phrase: string) => norm.includes(` ${phrase} `);
+
+/**
+ * Words in the person's own text that show a job keyword in other words, by keyword id (normalised phrases): evidence
+ * that lets a rewrite name the keyword ("SQL dashboards on onboarding drop-offs" → Funnel analysis, "ran pricing
+ * experiments" → A/B testing, "business analyst" → Analytical). Never a match on their own: a recruiter searching
+ * "funnel analysis" doesn't find "drop-offs", so the original profile isn't credited until the words are used.
+ */
+const EVIDENCE: Record<string, string[]> = {
+  "funnel analytic": ["drop off", "conversion funnel", "conversion rate"],
+  "a/b testing": ["experiment", "experimented", "split test", "multivariate test"],
+  analytic: ["analyst", "dashboard"],
+  "analytic skill": ["analyst", "dashboard"],
+  "data analytic": ["analyst", "dashboard"],
+};
+
+/** Whether a text (normalised) shows a job keyword in its own other words (see EVIDENCE). */
+export const shownInOtherWords = (id: string, norm: string): boolean => (EVIDENCE[id] ?? []).some((h) => has(norm, h));
+/** The words that do (for the prompt: "Funnel analysis: their "drop off" work"). */
+export const otherWordsFor = (id: string, norm: string): string | undefined => (EVIDENCE[id] ?? []).find((h) => has(norm, h));
 
 /** Skills and terms recruiters search for, each with only the variants that mean exactly the same thing. */
 const DICTIONARY: [string, ...string[]][] = [
@@ -512,21 +536,25 @@ export function keywordMatch(jobPosts: string[], profileText: string, opts: Matc
   }
   const inText = (id: string, k: { name: string; term?: Term }, t: { raw: string; norm: string }) => (k.term ? hasSkill(t.raw, k.name, t.norm) : has(t.norm, id));
   const isExcluded = (id: string, k: { name: string; term?: Term }) => excluded.has(id) || excluded.has(normalise(k.name).trim()) || !!k.term?.forms.some((f) => excluded.has(f));
-  const all: (Keyword & { inText: boolean })[] = [...keywords].map(([id, k]) => {
+  // Evidence for a keyword: the evidence text has it (any case, stem or spelling), or shows it in other words.
+  const backed = (id: string, k: { name: string; term?: Term }, t: { raw: string; norm: string }) => inText(id, k, t) || shownInOtherWords(id, t.norm);
+  const all: (Keyword & { inText: boolean; backed: boolean })[] = [...keywords].map(([id, k]) => {
     const found = inText(id, k, profile);
-    return { id, name: k.name, posts: k.posts, inText: found, inProfile: found && (!also || inText(id, k, also)) && !isExcluded(id, k) };
+    const ok = !also || backed(id, k, also);
+    return { id, name: k.name, posts: k.posts, inText: found, backed: ok, inProfile: found && ok && !isExcluded(id, k) };
   });
   const rank = (a: Keyword, b: Keyword) => b.posts - a.posts || a.name.localeCompare(b.name);
   const weight = (ks: { posts: number }[]) => ks.reduce((n, k) => n + k.posts, 0);
-  const plain = ({ inText: _t, ...k }: Keyword & { inText: boolean }): Keyword => k;
+  const plain = ({ inText: _t, backed: _b, ...k }: Keyword & { inText: boolean; backed: boolean }): Keyword => k;
   const matched = all.filter((k) => k.inProfile).sort(rank).map(plain);
   const missing = all.filter((k) => !k.inText).sort(rank).map(plain);
   const unverified = all.filter((k) => k.inText && !k.inProfile).sort(rank).map(plain);
+  const addable = also ? all.filter((k) => !k.inProfile && k.backed).sort(rank).map(plain) : undefined;
   const unreadList = [...unread.values()];
-  if (all.length < 2) return { posts: posts.length, percent: null, tooFew: true, matched, missing, unverified, unread: unreadList };
+  if (all.length < 2) return { posts: posts.length, percent: null, tooFew: true, matched, missing, unverified, addable, unread: unreadList };
   // Requirements that couldn't be read count as not matched (as do unverified keywords): the percentage never quietly
   // leaves them out.
   const raw = Math.round((weight(matched) / (weight(all) + weight(unreadList))) * 100);
   const gaps = missing.length || unverified.length || unreadList.length;
-  return { posts: posts.length, percent: gaps ? Math.min(raw, 99) : raw, tooFew: false, matched, missing, unverified, unread: unreadList };
+  return { posts: posts.length, percent: gaps ? Math.min(raw, 99) : raw, tooFew: false, matched, missing, unverified, addable, unread: unreadList };
 }

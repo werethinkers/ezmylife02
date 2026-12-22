@@ -94,6 +94,13 @@ export function JobPostMatch({
                 <div className="mt-1.5 h-2.5 overflow-hidden rounded-full border-2 border-ink bg-zinc-200 dark:border-zinc-600 dark:bg-zinc-800" role="progressbar" aria-label="Keyword match" aria-valuemin={0} aria-valuemax={100} aria-valuenow={match.percent}>
                   <div className="h-full bg-[#C6EA5F]" style={{ width: `${match.percent}%` }} />
                 </div>
+                {/* Checked against their evidence (a rewritten draft): when nothing more can honestly be added, say so
+                    rather than leave an equal before → after looking like a rewrite that didn't help. */}
+                {match.addable?.length === 0 && match.missing.length + match.unverified.length > 0 && (
+                  <p className="mt-2 text-sm">
+                    Your profile already uses every job keyword it can support; the remaining {match.missing.length + match.unverified.length} need skills you'd have to confirm.
+                  </p>
+                )}
               </div>
 
               <div>
