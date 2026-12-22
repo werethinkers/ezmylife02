@@ -19,6 +19,8 @@ import { HEADLINE_ANGLES, LIMITS, baseSkillName, isSkillName, matchRoles, parseO
 import { afterDates, bestHeadline, draftAfterParts, draftMatchText, isWorkSentence, partsText, scoreDraft, scoreOriginal, type ProfileScore } from "./score.ts";
 import { insertSectionBefore, isNearCopy, items, removeSection, replaceSection, section, withoutInstructions } from "./text.ts";
 import { claimText, groundingContext, groundingIssues, lineIssues, sectionLines, type GroundedSection, type GroundingIssue } from "./grounding.ts";
+// TEMPORARY job-match diagnostics (logging only; switch: DEBUG_JOBMATCH in jobmatchDebug.ts).
+import { WHERE, jmEnabled, jmLog, jmStep, jmTry, logFallbackCheck } from "./jobmatchDebug.ts";
 
 export { withoutInstructions };
 
@@ -1484,24 +1486,40 @@ export function finalizeDeterministic(mdIn: string, src: MakeoverSources, factCh
   const lines = readSkillLines(md);
   const skillsChecked = !!source.trim();
   const { verified, suggested } = skillsChecked ? verifySkills(lines, source) : { verified: lines.verified.map((s) => s.name), suggested: lines.suggested };
+  const jmT0 = Date.now();
+  jmTry("STAGE validator", () =>
+    jmLog("STAGE validator", {
+      ranIn: WHERE,
+      check: "verifySkills (each listed skill must be in profile + numbers answers, by taxonomy variant or exact words)",
+      skillsChecked,
+      listedAsVerified: lines.verified.map((x) => x.name),
+      listedAsLearn: lines.suggested.map((x) => x.name),
+      keptVerified: [...verified],
+      movedToLearn: lines.verified.map((x) => x.name).filter((n) => !verified.some((v) => normalise(v).trim() === normalise(n).trim())),
+      learnAfter: suggested.map((x) => x.name),
+    }),
+  );
+  const orig = src.profileText;
   let out = md;
   // No work experience in what they gave (no role, dates or Experience heading): whatever the model wrote, no
   // Experience bullets (a short note instead), an About made only of their own facts, and headlines without
   // invented results.
   if (src.profileText.trim()) {
-    out = !profileDetail(src.profileText).hasExperience ? groundWithoutExperience(out, src) : groundExperience(out, src);
-    out = fillSections(out, factsText(src));
-    out = keepNumbersWithTheirFacts(out, src);
-    out = upgradeUnchangedBullets(out, src);
-    out = addFactNumbers(out, src);
-    out = gapEveryBullet(out);
-    out = scrubFiller(out, src);
-    out = enforceGrounding(out, src);
-    out = dropRepeatedSuffixes(out);
-    out = ensureHeadlines(out, src);
-    out = bestHeadlineFirst(out, src);
+    out = !profileDetail(src.profileText).hasExperience
+      ? jmStep("groundWithoutExperience", "no experience in the profile: no bullets, About from their facts only, no invented results", out, orig, (m) => groundWithoutExperience(m, src))
+      : jmStep("groundExperience", "each bullet: no tool/skill or number they never gave, <=2 new content words unless 60% is theirs; else back to their own bullet (or removed)", out, orig, (m) => groundExperience(m, src));
+    out = jmStep("fillSections", "empty sections filled from their own facts", out, orig, (m) => fillSections(m, factsText(src)));
+    out = jmStep("keepNumbersWithTheirFacts", "each real number stays on the bullet it measures", out, orig, (m) => keepNumbersWithTheirFacts(m, src));
+    out = jmStep("upgradeUnchangedBullets", "bullets left in their own words get a stronger verb", out, orig, (m) => upgradeUnchangedBullets(m, src));
+    out = jmStep("addFactNumbers", "their numbers answers added to the bullet they measure if the rewrite left them out", out, orig, (m) => addFactNumbers(m, src));
+    out = jmStep("gapEveryBullet", "a bullet with no number gets an [add number] gap", out, orig, (m) => gapEveryBullet(m));
+    out = jmStep("scrubFiller", "filler phrases removed", out, orig, (m) => scrubFiller(m, src));
+    out = jmStep("enforceGrounding", "titles/employers/degrees/awards/projects/abbreviations/tenure/numbers nobody gave: number -> [add number], else segment/clause/line removed or back to their own bullet", out, orig, (m) => enforceGrounding(m, src));
+    out = jmStep("dropRepeatedSuffixes", "the same suffix repeated across headlines removed", out, orig, (m) => dropRepeatedSuffixes(m));
+    out = jmStep("ensureHeadlines", "five distinct headlines that are not their current one (made from their facts if needed)", out, orig, (m) => ensureHeadlines(m, src));
+    out = jmStep("bestHeadlineFirst", "the best-scoring headline moved to option 1", out, orig, (m) => bestHeadlineFirst(m, src));
   }
-  out = safeFeatured(out);
+  out = jmStep("safeFeatured", "Featured ideas that expose internal documents get a note, credentials removed", out, orig, (m) => safeFeatured(m));
   // The most relevant skills first (the target role, then the job posts, then what the rewrite itself uses), repeats merged.
   const skillCtx = {
     target: src.target,
@@ -1512,6 +1530,14 @@ export function finalizeDeterministic(mdIn: string, src: MakeoverSources, factCh
   };
   // A job-post keyword their own words show is never lost in the rewrite: one the draft no longer has anywhere goes into
   // Verified Skills (and out of "Learn, or add only if true", where it never belonged).
+  jmTry("STAGE validator", () =>
+    jmLog("STAGE validator", {
+      ranIn: WHERE,
+      check: "evidencedKeywordsMissing + otherWordsKeywordIds (job keywords their words show: put back into Verified Skills / taken out of Learn)",
+      addedToVerified: evidencedKeywordsMissing(out, src, verified),
+      takenOutOfLearnIds: otherWordsKeywordIds(src),
+    }),
+  );
   for (const name of evidencedKeywordsMissing(out, src, verified)) {
     verified.push(name);
     const at = suggested.findIndex((x) => normalise(x.name).trim() === normalise(name).trim());
@@ -1529,6 +1555,10 @@ export function finalizeDeterministic(mdIn: string, src: MakeoverSources, factCh
   out = fixSkillCounts(out, verified.length);
   out = labelHeadlines(out, angles);
   const { md: done, before, after } = settleScore(out, src);
+  if (jmEnabled() && src.profileText.trim()) {
+    logFallbackCheck(WHERE, done, src.profileText);
+    jmLog("STAGE validator", { ranIn: WHERE, check: "finalizeDeterministic done", learnOrAddOnlyIfTrue: suggested.map((x) => x.name), verifiedSkills: [...verified], scoreBefore: before?.total ?? null, scoreAfter: after.total, ms: Date.now() - jmT0 });
+  }
   return { md: done, factChecked, skillsChecked, verifiedSkills: verified, suggestedSkills: suggested, before, after };
 }
 
@@ -1666,18 +1696,48 @@ export async function finalizeMakeover(mdIn: string, src: MakeoverSources, deps?
   let draft = md;
   let factChecked: string[] = [];
   if (deps && (src.profileText.trim() || deps.images?.length) && DRAFT_PARTS.some((p) => section(md, p.start).trim())) {
+    const jmT = Date.now();
+    const jmMsgs = factCheckMessages(md, src, deps.images ?? []);
     const reply = await within(
-      deps.chat(factCheckMessages(md, src, deps.images ?? []), { model: deps.model, maxTokens: 4000, temperature: 0 }),
+      deps.chat(jmMsgs, { model: deps.model, maxTokens: 4000, temperature: 0 }),
       deps.timeoutMs ?? 40_000,
     );
     if (reply?.trim()) ({ md: draft, replaced: factChecked } = spliceFactChecked(md, reply, src));
+    jmTry("STAGE validator", () =>
+      jmLog("STAGE validator", {
+        ranIn: WHERE,
+        check: "fact-check pass (model call: rewrite any line that claims what the profile does not show)",
+        settings: { model: deps.model, maxTokens: 4000, temperature: 0, timeoutMs: deps.timeoutMs ?? 40_000 },
+        prompt: jmMsgs.map((m) => ({ role: m.role, content: typeof m.content === "string" ? m.content : m.content })),
+        result: reply?.trim() ? "reply received" : "no reply (timeout, error or empty): draft kept as is",
+        reply: reply ?? null,
+        linesReplaced: factChecked,
+        draftChanged: draft !== md,
+        retries: 0,
+        ms: Date.now() - jmT,
+      }),
+    );
   }
   // Fewer than five different headlines that are not their current one: ask once more, keep only the options that
   // add nothing of their own (the rest are made from their facts in finalizeDeterministic).
   const heads = section(draft, "Headlines");
   if (deps && heads.trim() && src.profileText.trim()) {
     const good = distinctHeadlines(items(heads), src).filter((h) => headlineSafe(h, src));
+    jmTry("STAGE validator", () => {
+      const all = items(heads);
+      jmLog("STAGE validator", {
+        ranIn: WHERE,
+        check: "headlines: distinct, not their current headline, no tool or number they never gave (target role allowed)",
+        headlines: all.map((h) => ({
+          headline: h,
+          pass: good.includes(h),
+          reason: good.includes(h) ? "ok" : !headlineSafe(h, src) ? "adds a tool/skill or number not in profile + numbers + target" : "repeat, their current headline (or near copy), another line of theirs, or too long",
+        })),
+        retryNeeded: good.length < 5,
+      });
+    });
     if (good.length < 5) {
+      const jmT = Date.now();
       const reply = await within(
         deps.chat(headlineRetryMessages(src, good, 5 - good.length), { model: deps.model, maxTokens: 800, temperature: 0.7 }),
         Math.min(deps.timeoutMs ?? 40_000, 20_000),
@@ -1685,15 +1745,44 @@ export async function finalizeMakeover(mdIn: string, src: MakeoverSources, deps?
       const more = items(reply ?? "").filter((h) => headlineSafe(h, src) && (profileDetail(src.profileText).hasExperience || grounded(h, factsText(src))));
       const list = distinctHeadlines([...good, ...more], src).slice(0, 5);
       if (list.length > good.length) draft = replaceSection(draft, "Headlines", list.map((h, i) => `${i + 1}. ${h}`).join("\n"));
+      jmTry("STAGE validator", () =>
+        jmLog("STAGE validator", {
+          ranIn: WHERE,
+          check: "headline retry (model call, once)",
+          settings: { model: deps.model, maxTokens: 800, temperature: 0.7 },
+          prompt: headlineRetryMessages(src, good, 5 - good.length),
+          reply: reply ?? null,
+          rejected: items(reply ?? "").filter((h) => !more.includes(h)),
+          accepted: list.slice(good.length),
+          retries: 1,
+          ms: Date.now() - jmT,
+        }),
+      );
     }
   }
   // Roles that still read like their own wording (the oldest one, usually): one more request each, for just that role.
   if (deps && profileDetail(src.profileText).hasExperience) {
     const weak = weakRoles(draft, src);
+    jmTry("STAGE validator", () => jmLog("STAGE validator", { ranIn: WHERE, check: "weakRoles (roles still in their own wording get one more model request each)", weakRoles: weak }));
     if (weak.length) {
+      const jmT = Date.now();
       const replies = await Promise.all(weak.map((w) => within(deps.chat(deepenMessages(w, src), { model: deps.model, maxTokens: 900, temperature: 0.4 }), Math.min(deps.timeoutMs ?? 40_000, 20_000))));
       weak.forEach((w, i) => {
+        const jmBefore = draft;
         if (replies[i]?.trim()) draft = applyDeepened(draft, w, replies[i]!, src);
+        jmTry("STAGE validator", () =>
+          jmLog("STAGE validator", {
+            ranIn: WHERE,
+            check: "deepen weak role (model call)",
+            settings: { model: deps.model, maxTokens: 900, temperature: 0.4 },
+            role: w,
+            prompt: deepenMessages(w, src),
+            reply: replies[i] ?? null,
+            applied: draft !== jmBefore,
+            result: !replies[i]?.trim() ? "no reply: role kept as is" : draft !== jmBefore ? "applied" : "reply rejected by the checks: role kept as is",
+            ms: Date.now() - jmT,
+          }),
+        );
       });
     }
   }
@@ -1703,11 +1792,25 @@ export async function finalizeMakeover(mdIn: string, src: MakeoverSources, deps?
   if (deps && (src.profileText.trim() || src.impactAnswers.some((a) => a?.trim()))) {
     for (let attempt = 0; attempt < 2; attempt++) {
       const issues = groundingIssues(draft, src);
+      jmTry("STAGE validator", () => jmLog("STAGE validator", { ranIn: WHERE, check: `grounding validator, attempt ${attempt + 1} of 2 (claims nobody gave)`, result: issues.length ? "fail" : "pass", issues }));
       if (!issues.length) break;
       const { messages, lines } = groundingRepairMessages(src, issues);
+      const jmT = Date.now();
       const reply = await within(deps.chat(messages, { model: deps.model, maxTokens: 1500, temperature: 0 }), Math.min(deps.timeoutMs ?? 40_000, 20_000));
+      const jmBefore = draft;
+      if (reply?.trim()) draft = applyGroundingRepair(draft, src, lines, reply);
+      jmTry("STAGE validator", () =>
+        jmLog("STAGE validator", {
+          ranIn: WHERE,
+          check: `grounding repair (model call), attempt ${attempt + 1}`,
+          settings: { model: deps.model, maxTokens: 1500, temperature: 0 },
+          prompt: messages,
+          reply: reply ?? null,
+          draftChanged: draft !== jmBefore,
+          ms: Date.now() - jmT,
+        }),
+      );
       if (!reply?.trim()) break;
-      draft = applyGroundingRepair(draft, src, lines, reply);
     }
   }
   return finalizeDeterministic(draft, src, factChecked, angles);

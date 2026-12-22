@@ -4,6 +4,8 @@
 import { chat, type ChatMessage } from "../_shared/llm.ts";
 import { IMPACT_LABELS, finalizeDeterministic, finalizeMakeover, readShownScores, type MakeoverSources } from "../_shared/linkedin/finalize.ts";
 import { draftSkills } from "../_shared/linkedin/profile.ts";
+// TEMPORARY job-match diagnostics (logging only; switch: DEBUG_JOBMATCH in jobmatchDebug.ts).
+import { jmLog, logDraft } from "../_shared/linkedin/jobmatchDebug.ts";
 
 export { LINKEDIN_APP, ZERO_SCORE_ERROR, dateFacts, jobPostKeywordFacts, linkedinInputRejection, numberMapFacts } from "../_shared/linkedin/finalize.ts";
 
@@ -62,13 +64,16 @@ export async function linkedinFinal(draft: string, src: MakeoverSources, opts: {
         ms: Date.now() - started,
       }),
     );
+    logDraft("server (flagship-app, finished report as sent to the browser)", { md: done.md, posts: src.jobPosts, originalText: src.profileText, facts: src.impactAnswers, target: src.target ?? "" });
     return { md: done.md, verifiedSkills: done.verifiedSkills, suggestedSkills: done.suggestedSkills.map((s) => s.name), afterTotal: done.after.total };
   } catch (e) {
     console.error("linkedin finalize failed, deterministic only:", e);
+    jmLog("STAGE validator", { ranIn: "server (flagship-app)", check: "finalizeMakeover", result: "threw: model passes skipped, deterministic checks only", error: String(e) });
     try {
       const done = finalizeDeterministic(draft, src);
       return { md: done.md, verifiedSkills: done.verifiedSkills, suggestedSkills: done.suggestedSkills.map((s) => s.name), afterTotal: done.after.total };
-    } catch {
+    } catch (e2) {
+      jmLog("STAGE validator", { ranIn: "server (flagship-app)", check: "finalizeDeterministic", result: "threw: the model's raw text is returned unchecked", error: String(e2) });
       const skills = draftSkills(draft);
       return { md: draft, verifiedSkills: skills.verified, suggestedSkills: skills.suggested, afterTotal: readShownScores(draft).after?.total ?? null };
     }

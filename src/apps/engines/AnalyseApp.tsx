@@ -36,6 +36,8 @@ import { partsFromText, scoreProfile } from "../flagship/profileScore";
 import { profileDetail, profileInputProblem } from "../flagship/linkedinSections";
 import { exampleTitle, sameInputRun } from "../flagship/recentRuns";
 import { finalizeDeterministic, readShownScores } from "../../../supabase/functions/_shared/linkedin/finalize.ts";
+// TEMPORARY job-match diagnostics (logging only; switch: DEBUG_JOBMATCH in jobmatchDebug.ts).
+import { jmLog, logRaw } from "../../../supabase/functions/_shared/linkedin/jobmatchDebug.ts";
 
 interface Item {
   name: string;
@@ -327,6 +329,7 @@ export default function AnalyseApp({ toolId, def }: { toolId: string; def: Analy
     try {
       // The tax planner also sends the engine's own reading of the form; the server cross-checks it.
       const taxInput = isTax ? await import("../../../supabase/functions/_shared/taxEngine").then((m) => m.taxInputFromForm(m.readTaxForm(values as Record<string, unknown>).values)) : undefined;
+      const jmT0 = Date.now();
       const { output: reply } = await runFlagship<string>(toolId, "final", {
         inputs: { ...inputsOf(def.fields, values), ...linkedinChecker() },
         ...(taxInput ? { tax_input: taxInput } : {}),
@@ -337,6 +340,8 @@ export default function AnalyseApp({ toolId, def }: { toolId: string; def: Analy
         audio: items.find((i) => i.kind === "audio")?.data,
         ...(instruction ? { previous: r.output, instruction } : {}),
       });
+      if (toolId === LINKEDIN_APP) logRaw("STAGE generation-raw", "browser (the server's finished report as received, before the browser re-runs the checks; the model's own raw text is logged on the server)", reply, { serverRoundTripMs: Date.now() - jmT0 });
+      const jmT1 = Date.now();
       // LinkedIn Profile Makeover: the same checks the server runs after the model answers, run here too on the same
       // inputs (no invented experience, skills verified, the checker's score). Running them twice changes nothing,
       // and this way they hold even while an older version of the server function is live.
@@ -350,6 +355,7 @@ export default function AnalyseApp({ toolId, def }: { toolId: string; def: Analy
               target: typeof values.target === "string" ? values.target : "",
             }).md
           : reply;
+      if (toolId === LINKEDIN_APP) jmLog("STAGE timing", { ranIn: "browser", serverRoundTripMs: jmT1 - jmT0, browserChecksMs: Date.now() - jmT1, browserChecksChangedText: output !== reply });
       const fallbackTitle = (items[0]?.name ?? (Object.values(values).find((v) => typeof v === "string" && v.trim()) as string | undefined) ?? appName).replace(/\.[a-z0-9]+$/i, "");
       const isExample = LI && !items.length && !!def.upload.sample && pasted.trim() === def.upload.sample.trim();
       // LinkedIn makeovers are named after the person and goal ("Neha Kulkarni — Get hired"), not just the goal.

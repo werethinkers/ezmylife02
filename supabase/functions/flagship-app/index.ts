@@ -19,6 +19,8 @@ import { TAX_APP, taxFinal, taxSectionRefusal, taxSectionRejection } from "./tax
 import { LINKEDIN_APP, ZERO_SCORE_ERROR, dateFacts, jobPostKeywordFacts, linkedinFinal, linkedinInputRejection, linkedinSources, numberMapFacts } from "./linkedin.ts";
 import { PITCH_DECK_APP, PITCH_SLIDES, cleanDeckText, pitchDeckProblems } from "../_shared/pitchDeck.ts";
 import { cleanMarketData, marketFacts } from "../_shared/mindcase.ts";
+// TEMPORARY job-match diagnostics for LinkedIn Profile Makeover (logging only; switch: DEBUG_JOBMATCH in jobmatchDebug.ts).
+import { jmLog, jmTry, logInputs, logRaw } from "../_shared/linkedin/jobmatchDebug.ts";
 
 /** Apps whose form has "Fetch live competitor / market data"; only these read `live_data`. */
 export const LIVE_MARKET_APPS = new Set([PITCH_DECK_APP, "market-sizing-lab"]);
@@ -302,7 +304,49 @@ Deno.serve(
               messages.push({ role: "assistant", content: body.previous.slice(0, 40_000) });
               messages.push({ role: "user", content: `Revise the result: ${String(body.instruction).slice(0, 1000)}. Return the full revised result in the same format.` });
             }
+            const jmTimes: Record<string, number> = {};
+            let jmT = Date.now();
+            if (li) {
+              logInputs("server (flagship-app, before generation; used for the prompt's keyword facts)", { posts: li.jobPosts, originalText: li.profileText, facts: li.impactAnswers, target: li.target ?? "" });
+              jmTimes.inputStagesMs = Date.now() - jmT;
+              jmTry("STAGE generation-input", () => {
+                const kwFacts = jobPostKeywordFacts(li);
+                const listAfter = (label: RegExp) => (kwFacts.split("\n").find((l) => label.test(l)) ?? "").replace(/^[^:]*\):\s*|^[^:]*:\s*/, "").replace(/\.$/, "").split(/,\s*(?![^(]*\))/).filter(Boolean);
+                jmLog("STAGE generation-input", {
+                  ranIn: "server (flagship-app)",
+                  model: spec.model,
+                  settings: {
+                    maxTokens: spec.maxTokens,
+                    temperature: "not set (provider default)",
+                    reasoning: /flash/.test(spec.model) && !/image/.test(spec.model) ? 'reasoning_effort "none" on the gateway (sent again without it if rejected)' : "provider default",
+                    provider: "Lovable AI gateway first; our own Gemini keys if it fails (see _shared/llm.ts)",
+                    revision: typeof body.previous === "string" && !!body.instruction,
+                  },
+                  includes: {
+                    jobPostKeywords: !!kwFacts,
+                    keywordsProfileShows: listAfter(/already show/),
+                    keywordsShownInOtherWords: listAfter(/other words/),
+                    keywordsOnlyTargetRoleNames: listAfter(/only their target role names/),
+                    keywordsProfileDoesNotShow: listAfter(/does NOT show/),
+                    targetRole: !!li.target?.trim() && text.includes(li.target.trim()),
+                    targetRoleValue: li.target ?? "",
+                    numbersAnswers: li.impactAnswers.map((a, n) => ({ field: n + 1, given: !!a.trim(), inPrompt: !!a.trim() && text.includes(a.trim()) })),
+                    jobPostTextItself: li.jobPosts.some((p) => p.trim() && text.includes(p.trim().slice(0, 60))),
+                    images: imgs.length,
+                    audio: !!audio,
+                  },
+                  systemPrompt: system,
+                  userPrompt: text,
+                  extraMessages: messages.slice(2),
+                });
+              });
+              jmT = Date.now();
+            }
             const out = await chat(messages, { model: spec.model, maxTokens: spec.maxTokens });
+            if (li) {
+              jmTimes.generationMs = Date.now() - jmT;
+              logRaw("STAGE generation-raw", "server (flagship-app, model reply before any check)", out ?? "", { model: spec.model });
+            }
             // An empty or blank reply is a failure, not a result: answer with an error status so the
             // billing wrapper (billed(), which only charges a 2xx response) never charges for it.
             if (!out || !out.trim()) {
@@ -363,7 +407,10 @@ Deno.serve(
               finalOut = cleanDeckText(finalOut);
             }
             if (li) {
+              jmT = Date.now();
               const done = await linkedinFinal(finalOut, li, { model: spec.model, images: imgs });
+              jmTimes.validatorsAndScoreMs = Date.now() - jmT;
+              jmLog("STAGE timing", { ranIn: "server (flagship-app)", ...jmTimes, note: "validator stages log their own ms too" });
               // A draft that scores 0 / 100 is not a result: answer with an error so billed() charges nothing.
               if (done.afterTotal === 0) return json({ error: ZERO_SCORE_ERROR, code: "zero_score", charged: 0 }, 422);
               // The skills also come back as real arrays (never comma-joined text), so each one stays whole.

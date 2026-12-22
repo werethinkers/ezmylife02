@@ -24,6 +24,8 @@ import { LinkedInChecklist, LinkedInWorkbench } from "./LinkedInWorkbench";
 import { LinkedInScore } from "./LinkedInScore";
 import { JobPostMatch } from "./JobPostMatch";
 import { draftMatchOptions, draftMatchText } from "./profileScore";
+// TEMPORARY job-match diagnostics (logging only; switch: DEBUG_JOBMATCH in jobmatchDebug.ts).
+import { jmEnabled, jmLog, logDraft, logInputs } from "../../../supabase/functions/_shared/linkedin/jobmatchDebug.ts";
 import { markdownToBlocks } from "../output/markdown";
 import { extractPalette, roledSwatches } from "../output/palette";
 import { extractFonts, extractTagline } from "../output/typography";
@@ -418,6 +420,17 @@ export function ResultView({
     [toolId, text, sourceText, scoreSource, factsKey, target],
   );
   const selectedLogoUrl = selectedLogo?.status === "ready" ? selectedLogo.url : undefined;
+  // TEMPORARY job-match diagnostics: the exact inputs the Job match card (JobPostMatch) and the score card use.
+  useEffect(() => {
+    if (toolId !== LINKEDIN_APP || !jmEnabled()) return;
+    const t = Date.now();
+    const where = "browser (result page: Job match card + score card)";
+    const inputs = { posts: jobPosts ?? [], originalText: scoreSource ?? sourceText ?? "", baselineText: sourceText ?? "", facts: impactAnswers, target };
+    logInputs(where, inputs);
+    logDraft(where, { ...inputs, md: text, scoredPosts });
+    jmLog("STAGE timing", { ranIn: where, allStagesMs: Date.now() - t });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [toolId, text, scoreSource, sourceText, postsKey, factsKey, target]);
 
   return (
     <div className="space-y-4">
