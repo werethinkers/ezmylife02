@@ -23,12 +23,14 @@ import { NOT_A_PROFILE, profileInputProblem } from "./linkedinSections";
 import { areaTip, draftAfterParts, type ProfileScore } from "./profileScore";
 import { exampleTitle, inputKey, sameInputRun } from "./recentRuns";
 import { HEADLINE_ANGLES, postIdeas, skillsChange, splitAngle } from "./linkedinSections";
-import { CONFIDENTIAL_NOTE, dropRepeatedSuffixes, gapEveryBullet, jobPostKeywordFacts, keepNumbersWithTheirFacts, labelHeadlines, safeFeatured, scrubFiller, stripHeadlineAngles } from "../../../supabase/functions/_shared/linkedin/finalize.ts";
+import { CLAIM_LABEL, NO_CLAIM_LABEL, CONFIDENTIAL_NOTE, dropRepeatedSuffixes, gapEveryBullet, jobPostKeywordFacts, keepNumbersWithTheirFacts, labelHeadlines, safeFeatured, scrubFiller, stripHeadlineAngles } from "../../../supabase/functions/_shared/linkedin/finalize.ts";
 import { asksFor, labelPhrase } from "../../lib/appDetail";
 import { section as sectionOf } from "../../../supabase/functions/_shared/linkedin/text.ts";
-import { GROUNDING_REPAIR_SYSTEM, addFactNumbers, enforceGrounding, evidencedKeywordsMissing, factHomes, numberMapFacts } from "../../../supabase/functions/_shared/linkedin/finalize.ts";
+import { GROUNDING_REPAIR_SYSTEM, aboutFacts, addFactNumbers, enforceGrounding, evidencedKeywordsMissing, factHomes, keepOwnTenure, numberMapFacts, tidyBulletGaps } from "../../../supabase/functions/_shared/linkedin/finalize.ts";
 import { groundingIssues } from "../../../supabase/functions/_shared/linkedin/grounding.ts";
-import { draftMatchOptions, draftMatchText, partsText, scoreOriginal, targetTerms } from "./profileScore";
+import { draftMatchOptions, draftMatchText, evidenceText, partsText, scoreOriginal, targetTerms } from "./profileScore";
+import { normalise, readPost } from "./keywordMatch";
+import { DEBUG_JOBMATCH } from "../../../supabase/functions/_shared/linkedin/jobmatchDebug.ts";
 import { groundingRepairMessages } from "../../../supabase/functions/_shared/linkedin/finalize.ts";
 import {
   IMPACT_LABELS,
@@ -1051,8 +1053,10 @@ test("19a. an older role still in the person's own words is rewritten with one m
   });
   assert.equal(asked.length, 1, `asked for the older role only: ${asked}`);
   assert.ok(/Business Analyst/.test(asked[0]));
-  assert.ok(done.md.includes("- Built [add number] SQL dashboards that tracked merchant onboarding drop-offs, [add result]"), done.md);
-  assert.ok(done.md.includes("- Authored requirement documents for the lending app, covering [add number] requirements"));
+  // Gaps are tidied to one per bullet, at its end (never "Built [add number] SQL dashboards …, [add result]"); a later
+  // clause that only carries a gap (", covering [add number] requirements") goes whole.
+  assert.ok(done.md.includes("- Built SQL dashboards that tracked merchant onboarding drop-offs ([add number])"), done.md);
+  assert.ok(done.md.includes("- Authored requirement documents for the lending app ([add number])"));
   assert.ok(!/- Built SQL dashboards on merchant onboarding drop-offs\n/.test(done.md), "no longer their own wording");
   assert.ok(done.md.includes("- Spearheaded the UPI AutoPay launch for 1,200 subscription merchants"), "the current role keeps its rewrite");
 });
@@ -1064,7 +1068,7 @@ test("19b. a rewrite that adds a fact is refused (the bullet keeps what it had);
   });
   assert.ok(!/12 analysts|Tableau/.test(invented.md), "invented team and tool are out");
   assert.ok(/- Built SQL dashboards on merchant onboarding drop-offs/.test(invented.md), "that bullet is unchanged");
-  assert.ok(invented.md.includes("covering [add number] requirements"), "the honest one is kept");
+  assert.ok(invented.md.includes("- Authored requirement documents for the lending app ([add number])"), "the honest one is kept (its gap-only clause tidied to one gap at the end)");
   const wrongCount = await finalizeMakeover(BA_WEAK, NEHA_SRC, { chat: async (m) => (isDeepen(m) ? "- Only one bullet" : ""), timeoutMs: 2000 });
   assert.ok(/- Wrote requirement documents for the lending app/.test(wrongCount.md) || /- Authored requirement documents/.test(wrongCount.md), "kept as the deterministic pass left it");
   const failing = await finalizeMakeover(BA_WEAK, NEHA_SRC, { chat: async (m) => { if (isDeepen(m)) throw new Error("gateway 500"); return ""; }, timeoutMs: 2000 });
@@ -1151,7 +1155,8 @@ test("20b. total years are worked out from the role dates (overlaps once) and ha
   assert.equal(overlap.label, "3 years", "Jan 2020 to Dec 2022, the overlap not counted twice");
   assert.equal(totalExperience("Me\nBackend Developer\nSkills: Go", "2026-12-17"), null);
   const spec = readFileSync("supabase/functions/_shared/appSpecs/flagship-careers.ts", "utf8");
-  assert.ok(/Write the opening two or three lines again from scratch as a hook/.test(spec) && /never repeat the original opening/.test(spec) && /never write a number of years that the roles listed in the profile contradict/.test(spec), "About rule");
+  // The total is worked out for checking only: the About may state only a years figure they wrote themselves.
+  assert.ok(/Write the opening two or three lines again from scratch as a hook/.test(spec) && /never repeat the original opening/.test(spec) && /only a figure their own profile or answers state, in their words/.test(spec) && /never the total the app worked out from the role dates/.test(spec), "About rule");
 });
 
 test("20c. five headline angles are asked for, in order, labelled, 150–215 characters, no repeated suffix, the filler named", () => {
@@ -1627,8 +1632,8 @@ test("22k. the FAQ's 'What do I need' sentence reads as English", () => {
 test("22l. matched job-post keywords go to the headline and About; unmatched ones only to 'Learn, or add only if true'", () => {
   const facts = jobPostKeywordFacts({ profileText: NEHA, impactAnswers: NEHA_ANSWERS, jobPosts: ["Requirements\n• SQL\n• A/B testing\n• Kafka\n• Payments\n• Kubernetes"] });
   const [has, lacks] = facts.split("\n");
-  assert.ok(/Recruiter Search headline, in the About section/.test(has) && /SQL/.test(has) && /A\/B testing/.test(has) && !/Kafka/.test(has), has);
-  assert.ok(/Learn, or add only if true/.test(lacks) && /Kafka/.test(lacks) && /Kubernetes/.test(lacks) && !/SQL/.test(lacks), lacks);
+  assert.ok(has.startsWith(CLAIM_LABEL) && /the headlines, the About section/.test(has) && /SQL/.test(has) && /A\/B testing/.test(has) && !/Kafka/.test(has), has);
+  assert.ok(lacks.startsWith(NO_CLAIM_LABEL) && /Learn, or add only if true/.test(lacks) && /Kafka/.test(lacks) && /Kubernetes/.test(lacks) && !/SQL/.test(lacks), lacks);
   assert.equal(jobPostKeywordFacts({ profileText: NEHA, impactAnswers: [], jobPosts: [] }), "");
 });
 
@@ -1682,15 +1687,17 @@ test("23b. job match: the rewrite scores higher than the original when their tar
   assert.equal(kw.percent, 100);
 });
 
-test("23c. a keyword their profile shows is never lost: the draft gets it back in Verified Skills; the prompt names three groups", () => {
+test("23c. a keyword their profile shows is never lost: the draft gets it back in Verified Skills; the prompt has one list to use and one not to", () => {
   const dropped = NEHA_PLAIN.replace(" SQL dashboards", " SQL reports");
   const src = { ...NEHA_SRC_T, jobPosts: [FINTECH_POST] };
   assert.deepEqual(evidencedKeywordsMissing(dropped, src, []), ["Dashboards"]);
   assert.ok(finalizeDeterministic(dropped, src).verifiedSkills.includes("Dashboards"));
   const facts = jobPostKeywordFacts({ ...src });
-  assert.ok(/profile or numbers already show[^\n]*Dashboards/.test(facts) && /experience bullets whose own facts show them/.test(facts), facts);
-  assert.ok(/only their target role names[^\n]*Fintech/.test(facts) && /never in an experience bullet/.test(facts), facts);
-  assert.ok(/does NOT show[^\n]*Kafka/.test(facts) && !/does NOT show[^\n]*Fintech/.test(facts), facts);
+  const claim = new RegExp(`${CLAIM_LABEL}[^\\n]*`), noClaim = new RegExp(`${NO_CLAIM_LABEL}[^\\n]*`);
+  assert.ok(/Dashboards/.test(facts.match(claim)![0]) && /experience bullets whose own facts show it/.test(facts), facts);
+  // Named only by the target role: claimable, as the aim.
+  assert.ok(/Fintech \(from their target role: name it as the aim/.test(facts.match(claim)![0]), facts);
+  assert.ok(/Kafka/.test(facts.match(noClaim)![0]) && !/Fintech/.test(facts.match(noClaim)![0]), facts);
 });
 
 test("23d. grounding: titles, employers, degrees, awards, projects, abbreviations, tenure and numbers nobody gave are caught", () => {
@@ -1707,9 +1714,11 @@ test("23d. grounding: titles, employers, degrees, awards, projects, abbreviation
   assert.deepEqual(groundingIssues(NEHA_PLAIN, NEHA_SRC_T), []);
   const fine = NEHA_PLAIN.replace("I'm a payments product manager.", "I'm a payments PM with an MBA and 5 years in payments, open to Senior Product Manager roles.");
   assert.deepEqual(groundingIssues(fine, NEHA_SRC_T), [], "PM (Product Manager), MBA (in the profile), 5 years, 'open to Senior … roles'");
-  // Jul 2019 to Dec 2026 is 7 whole years: "7 years" is fine, "8 years" or "a decade" is not.
+  // A span of work must be a figure they wrote ("5 years in payments"): dates that add up to 7 years (Jul 2019 to Dec
+  // 2026) no longer back "7 years", and "8 years" or "a decade" never did.
   const years = (n: string) => groundingIssues(NEHA_PLAIN.replace("I'm a payments product manager.", `I'm a payments product manager with ${n} in fintech.`), NEHA_SRC_T).map((i) => i.kind);
-  assert.deepEqual(years("7 years"), []);
+  assert.deepEqual(years("5 years"), []);
+  assert.deepEqual(years("7 years"), ["tenure"]);
   assert.deepEqual(years("8 years"), ["tenure"]);
   assert.deepEqual(years("a decade"), ["tenure"]);
 });
@@ -1945,22 +1954,258 @@ test("24g. at the honest maximum the report says so; otherwise it names what cou
   assert.equal(pmOriginal().addable, undefined, "the original alone has no evidence to check against");
   const jp = readFileSync("src/apps/flagship/JobPostMatch.tsx", "utf8");
   assert.ok(/match\.addable\?\.length === 0/.test(jp) && /Your profile already uses every job keyword it can support; the remaining \{match\.missing\.length \+ match\.unverified\.length\} need skills you'd have to confirm\./.test(jp));
-  assert.ok(/draftMatchText\(text, scoreSource \?\? sourceText\)/.test(readFileSync("src/apps/flagship/parts.tsx", "utf8")), "the page reads the whole draft, as the score does");
+  assert.ok(/draftMatchText\(text, scoreSource \?\? sourceText, factsKey, target\)/.test(readFileSync("src/apps/flagship/parts.tsx", "utf8")), "the page reads the whole draft, as the score does");
 });
 
 test("24h. generation: evidenced keywords go to the rewrite, unsupported ones only to 'Learn, or add only if true'", () => {
   const src = { ...NEHA_SRC_T, jobPosts: [PM_POST] };
   const facts = jobPostKeywordFacts(src);
-  assert.ok(/already show[^\n]*SQL/.test(facts) && /already show[^\n]*Onboarding/.test(facts), facts);
-  assert.ok(/other words[^\n]*Funnel analysis \(their "drop off" work\)/.test(facts), facts);
-  assert.ok(/only their target role names[^\n]*Fintech/.test(facts), facts);
-  for (const k of ["KYC", "PCI DSS", "OKRs"]) assert.ok(new RegExp(`does NOT show[^\\n]*${k}`).test(facts), `${k}: ${facts}`);
-  assert.ok(!/does NOT show[^\n]*(Funnel analysis|Fintech)/.test(facts), facts);
+  const can = facts.match(new RegExp(`${CLAIM_LABEL}[^\\n]*`))![0];
+  const cannot = facts.match(new RegExp(`${NO_CLAIM_LABEL}[^\\n]*`))![0];
+  assert.ok(/SQL/.test(can) && /Onboarding/.test(can), facts);
+  assert.ok(/Funnel analysis \(their "drop off" work\)/.test(can), facts);
+  assert.ok(/Fintech \(from their target role/.test(can), facts);
+  for (const k of ["KYC", "PCI DSS", "OKRs"]) assert.ok(cannot.includes(k), `${k}: ${facts}`);
+  assert.ok(!/Funnel analysis|Fintech/.test(cannot), facts);
   // Listed under "Learn" by the model although their work shows it: taken out of Learn; unsupported ones stay.
   const learnt = PM_DRAFT.replace("### Learn, or add only if true\n", "### Learn, or add only if true\n- Funnel analysis\n");
   const done = finalizeDeterministic(learnt, src);
   assert.ok(!done.suggestedSkills.some((x) => x.name === "Funnel analysis"), JSON.stringify(done.suggestedSkills));
   for (const k of ["KYC", "PCI DSS", "OKRs"]) assert.ok(done.suggestedSkills.some((x) => x.name === k), `${k} stays in Learn`);
+});
+
+// ─── 25. Job match on lemmas and phrases, one evidence everywhere, tenure and gaps (the Priya case) ───
+
+/** The Priya example the job-match logs were taken from (profile rebuilt from the quoted lines). */
+const PRIYA = `Priya Sharma
+Digital Marketing Manager at CloudKart Software
+Mumbai, Maharashtra
+
+About
+Digital marketer with 6 years of experience in B2B software. I plan and run Google Ads, LinkedIn Ads and SEO, and I build HubSpot email nurture campaigns for trial users.
+
+Experience
+Digital Marketing Manager, CloudKart Software, Mumbai (Jan 2021 – Present)
+- Manage Google Ads and LinkedIn Ads budgets
+- Built email nurture campaigns in HubSpot for trial users
+- Improved landing pages by running A/B tests
+- Led a team of 3 marketers and 2 freelance writers
+- Worked with a marketing agency on paid campaigns
+
+Senior Executive, Content and SEO, Pixelwave Agency, Mumbai (Jun 2018 – Dec 2020)
+- Ran content and SEO for 8 client websites
+
+Education
+MBA Marketing, NMIMS, Mumbai (2018)
+
+Skills
+Google Ads, LinkedIn Ads, SEO, HubSpot, A/B testing`;
+const PRIYA_TARGET = "Senior digital marketing manager roles in B2B SaaS";
+const PRIYA_ANSWERS = ["Google Ads and LinkedIn Ads campaigns, and HubSpot email nurture flows for trial users", "Team of 3 marketers and 2 freelance writers; 8 client websites at Pixelwave", ""];
+const PRIYA_FACTS = PRIYA_ANSWERS.join("\n");
+/** The job post as one paragraph, and the same post as bullets (one sentence each). */
+const PRIYA_PARA =
+  "Senior Digital Marketing Manager (B2B SaaS), Mumbai. Plan and run demand generation across SEO, Google Ads, LinkedIn Ads and email. Own the marketing budget and report ROI, cost per lead and pipeline contribution. Run marketing automation and lead nurturing in HubSpot and keep the CRM (Salesforce) in sync with Sales. Use Google Analytics 4 for attribution and improve conversion through A/B testing and landing page optimisation. Develop content marketing strategy with the content team and agencies. Lead and mentor a team of marketers and freelancers. Run account based marketing (ABM) for enterprise accounts. 6+ years of digital marketing experience, ideally in B2B SaaS. Strong SEO, SEM, email marketing and marketing automation. Hands-on HubSpot and Google Analytics. Budget management, team leadership, stakeholder management. Excellent communication skills. APAC experience or similar is a plus. MBA preferred.";
+const PRIYA_BULLETS = PRIYA_PARA.match(/[^.]+\.(?:\s|$)/g)!.map((x) => `- ${x.trim()}`).join("\n");
+/** A model reply rebuilt from the logged defects (the recorded one is not in the repo): a changed tenure, gaps mid-clause
+ *  and on bullets with numbers, supported keywords under Learn and unsupported ones under Verified. */
+const PRIYA_RAW = `# LinkedIn Profile Makeover: Priya Sharma
+## Profile Score
+**Profile Score: 88 / 100**
+## Headlines (5)
+1. Recruiter Search: Senior Digital Marketing Manager | B2B SaaS | Google Ads, LinkedIn Ads, SEO, HubSpot
+2. Impact & Metrics: Digital Marketing Manager | Led a team of 3 marketers | Optimize [add number] campaigns
+3. Domain Specialist: B2B Software Marketer | Demand generation, Marketing automation and CRM
+4. Problem Solver / Value: Helping B2B software teams turn trial users into pipeline with HubSpot nurture campaigns
+5. Personal Brand / Concise: Digital marketer | Google Ads | HubSpot | SEO
+## About section
+I'm a digital marketing manager with 8 years and 6 months of total work experience. I plan and run Google Ads, LinkedIn Ads and SEO for CloudKart Software, and I build HubSpot email nurture campaigns for trial users. I lead a team of 3 marketers and 2 freelance writers.
+## Experience rewrites
+### Digital Marketing Manager, CloudKart Software, Mumbai (Jan 2021 – Present)
+- Managed Google Ads and LinkedIn Ads budgets to optimize [add number] campaigns, cutting cost per lead by [add number]%
+- Built email nurture campaigns in HubSpot for trial users, lifting trial-to-paid conversion by [add result]
+- Improved landing pages by running A/B tests ([add number])
+- Led a team of 3 marketers and 2 freelance writers, delivering [add number] assets a month
+- Worked with a marketing agency on paid campaigns
+### Senior Executive, Content and SEO, Pixelwave Agency, Mumbai (Jun 2018 – Dec 2020)
+- Ran content and SEO for 8 client websites, growing organic traffic by [add number]%
+## Skills
+### Verified Skills (from your profile — ready to add to LinkedIn)
+- Google Ads
+- LinkedIn Ads
+- SEO
+- HubSpot
+- A/B testing
+- CRM
+- Marketing automation
+### Learn, or add only if true
+- SaaS
+- Lead nurturing
+- Landing page optimisation
+- Marketing budget
+- Salesforce
+- ABM
+- Communication
+- Mentoring
+- APAC
+## Quick wins
+- Add a number to each bullet.
+## Next steps
+- Add all 15 skills to LinkedIn.
+`;
+const PRIYA_SRC: MakeoverSources = { profileText: PRIYA, impactAnswers: PRIYA_ANSWERS, jobPosts: [PRIYA_BULLETS], today: "2026-12-23", target: PRIYA_TARGET };
+const PRIYA_SUPPORTED = ["Agencies", "Freelancers", "Landing page optimisation", "Lead nurturing in HubSpot", "Marketing budget", "MBA", "Content marketing", "Email marketing", "Leadership"];
+const PRIYA_UNSUPPORTED = ["Salesforce", "CRM", "ABM", "Marketing automation", "Communication", "Mentoring"];
+const priyaFinal = async () => finalizeDeterministic((await finalizeMakeover(PRIYA_RAW, PRIYA_SRC, { chat: async () => "", timeoutMs: 1000 })).md, PRIYA_SRC);
+const priyaBullets = (md: string) => sectionOf(md, "Experience rewrites").split("\n").filter((l) => /^\s*-\s/.test(l)).map((l) => l.replace(/^\s*-\s+/, ""));
+
+test("25a. one lemma per word family: agency/agencies, freelance/freelancers, nurture, optimise, analyse, lead/led, manage; SaaS never stemmed", () => {
+  const n = (x: string) => normalise(x).trim();
+  assert.equal(n("SaaS"), "saas");
+  assert.equal(n("agencies"), n("agency"));
+  assert.equal(n("freelancers"), n("freelance"));
+  assert.equal(n("freelancer"), n("freelance"));
+  assert.equal(n("nurturing"), n("nurture"));
+  assert.equal(n("enterprise"), "enterprise");
+  assert.equal(n("enterprises"), "enterprise");
+  for (const w of ["optimisation", "optimization", "optimise", "optimised"]) assert.equal(n(w), n("optimize"), w);
+  for (const w of ["analyse", "analysis", "analytics", "analytical", "analysed"]) assert.equal(n(w), n("analytics"), w);
+  assert.equal(n("Google Analytics"), "google analytics", "never 'google analytic'");
+  for (const w of ["led", "leading", "leads"]) assert.equal(n(w), n("lead"), w);
+  assert.equal(n("management"), n("manage"));
+  assert.equal(n("manager"), "manager", "a title is not the activity");
+  assert.notEqual(n("leadership"), n("lead"), "leadership is not a sales lead");
+  // Leadership is leading people: "Led a team of 3 marketers", never "lead generation".
+  assert.ok(hasSkillIn("Led a team of 3 marketers and 2 freelance writers", "Leadership"));
+  assert.ok(!hasSkillIn("Drove lead generation for SaaS", "Leadership"));
+  assert.ok(!hasSkillIn("Led the team that generated the monthly report", "Lead generation"), "'led' is never the sales lead");
+  assert.ok(hasSkillIn("Generated 300 leads a month from webinars", "Lead generation"));
+});
+
+test("25b. phrase keywords by their content words, in one sentence: the Priya profile matches the supported ones, never the unsupported", () => {
+  for (const [post, label] of [[PRIYA_BULLETS, "bullets"], [PRIYA_PARA, "paragraph"]] as const) {
+    const m = keywordMatch([post], PRIYA)!;
+    for (const k of PRIYA_SUPPORTED) assert.ok(names(m.matched).includes(k), `${label}: ${k} matched: ${names(m.matched)}`);
+    for (const k of PRIYA_UNSUPPORTED) assert.ok(names(m.missing).includes(k) && !names(m.matched).includes(k), `${label}: ${k} unmatched: ${names(m.missing)}`);
+    assert.ok(!names([...m.matched, ...m.missing]).includes("APAC"), "a bare region is never a keyword");
+  }
+  // Each from its own sentence or bullet ("Improved landing pages by running A/B tests" → Landing page optimisation).
+  assert.ok(hasSkillIn("- Improved landing pages by running A/B tests", "Landing page optimisation"));
+  assert.ok(hasSkillIn("- Built email nurture campaigns in HubSpot", "Lead nurturing in HubSpot"));
+  assert.ok(hasSkillIn("- Manage Google Ads and LinkedIn Ads budgets", "Marketing budget"));
+  assert.ok(hasSkillIn("Worked with a marketing agency", "Agencies") && hasSkillIn("Pixelwave Agency, Mumbai", "Agencies"));
+  assert.ok(hasSkillIn("Led a team of 3 marketers and 2 freelance writers", "Freelancers"));
+  assert.ok(hasSkillIn("Education\nMBA Marketing, NMIMS", "MBA"));
+  // Not across two sentences, and not from one word alone.
+  assert.ok(!hasSkillIn("- Built landing pages\n- Ran a budget review", "Landing page optimisation"));
+  assert.ok(!hasSkillIn("- Built email campaigns in Mailchimp", "Lead nurturing in HubSpot"));
+  // Mentoring needs mentor or coach words.
+  assert.ok(names(keywordMatch([PRIYA_BULLETS], `${PRIYA}\n- Mentored 2 junior marketers`)!.matched).includes("Mentoring"));
+});
+
+test("25c. the same post as a paragraph or as bullets gives the same keywords, in skill terms (no qualifiers, regions or duplicates)", () => {
+  const para = [...readPost(PRIYA_PARA).keywords.values()].map((k) => k.name).sort();
+  const bullets = [...readPost(PRIYA_BULLETS).keywords.values()].map((k) => k.name).sort();
+  const same = para.filter((k) => bullets.includes(k)).length;
+  assert.ok(same / Math.max(para.length, bullets.length) >= 0.9, `paragraph: ${para}\nbullets: ${bullets}`);
+  for (const list of [para, bullets]) {
+    for (const k of ["MBA", "ROI reporting", "Demand generation", "Email marketing", "SaaS", "B2B"]) assert.ok(list.includes(k), `${k} in ${list}`);
+    for (const k of ["MBA preferred", "Ideally in B2B SaaS", "B2B SaaS", "Report ROI", "Similar", "APAC", "Email", "Demand generation across SEO", "Content team", "ROI"]) assert.ok(!list.includes(k), `${k} not in ${list}`);
+  }
+  // Qualifiers off: "5+ years of hands-on experience with HubSpot" → HubSpot; "Kafka is a plus" → Kafka; "X preferred" → X.
+  const quals = [...readPost("Requirements\n- 5+ years of hands-on experience with Figma\n- Strong knowledge of Jira\n- Webflow preferred\n- Notion is a plus").keywords.values()].map((k) => k.name).sort();
+  assert.deepEqual(quals, ["Figma", "JIRA", "Notion", "Webflow"]);
+});
+
+test("25d. one evidence on both sides: SaaS from the target role counts for the original and the draft, and is never sent to Learn", async () => {
+  const original = keywordMatch([PRIYA_BULLETS], evidenceText(PRIYA, PRIYA_FACTS, PRIYA_TARGET))!;
+  assert.ok(names(original.matched).includes("SaaS"), `original: ${names(original.matched)}`);
+  const done = await priyaFinal();
+  const draft = keywordMatch([PRIYA_BULLETS], draftMatchText(done.md, PRIYA, PRIYA_FACTS, PRIYA_TARGET), draftMatchOptions(done.md, PRIYA, PRIYA_FACTS, PRIYA_TARGET))!;
+  assert.ok(names(draft.matched).includes("SaaS"), `draft: ${names(draft.matched)}`);
+  assert.ok(!done.suggestedSkills.some((x) => x.name === "SaaS") && done.verifiedSkills.includes("SaaS"), JSON.stringify(done.suggestedSkills));
+  // The report's Original % is read from the same evidence.
+  const score = scoreOriginal(PRIYA, [PRIYA_BULLETS], PRIYA_TARGET, PRIYA_FACTS).areas.find((a) => a.key === "skills")!;
+  assert.ok(score.notes.includes(`${original.percent}% job-post keyword match`), JSON.stringify(score.notes));
+});
+
+test("25e. replayed model reply: supported keywords end in Verified Skills, unsupported ones stay in Learn", async () => {
+  const done = await priyaFinal();
+  for (const k of ["SaaS", "Lead nurturing", "Landing page optimisation", "Marketing budget", "HubSpot", "Google Ads"]) assert.ok(done.verifiedSkills.includes(k), `${k} verified: ${done.verifiedSkills}`);
+  const learn = done.suggestedSkills.map((x) => x.name);
+  for (const k of [...PRIYA_UNSUPPORTED, "APAC"]) assert.ok(learn.includes(k) && !done.verifiedSkills.includes(k), `${k} stays in Learn: ${learn}`);
+  assert.equal(finalizeDeterministic(done.md, PRIYA_SRC).md, done.md, "a second pass changes nothing");
+});
+
+test("25f. tenure: '8 years and 6 months of total work experience' goes back to their '6 years of experience in B2B software'", async () => {
+  const about = "I'm a digital marketing manager with 8 years and 6 months of total work experience. I lead a team of 3 marketers.";
+  const md = `## About section\n${about}\n`;
+  assert.equal(sectionOf(keepOwnTenure(md, PRIYA_SRC), "About section").trim(), "I'm a digital marketing manager with 6 years of experience in B2B software. I lead a team of 3 marketers.");
+  // "8 client websites" and dates that add up to 8.5 years never back "8 years".
+  assert.ok(groundingIssues(md, PRIYA_SRC).some((i) => i.kind === "tenure" && i.claim === "8"), JSON.stringify(groundingIssues(md, PRIYA_SRC)));
+  assert.deepEqual(groundingIssues("## About section\nI have 6 years of experience in B2B software.\n", PRIYA_SRC), []);
+  // Through the whole finalize step.
+  const final = sectionOf((await priyaFinal()).md, "About section");
+  assert.ok(final.includes("6 years of experience in B2B software") && !/8 years|6 months|total work experience|\[add number\] (?:years|months)/.test(final), final);
+  // Nothing of their own to go back to: the figure is taken out.
+  const none = keepOwnTenure(md, { ...PRIYA_SRC, profileText: PRIYA.replace("with 6 years of experience in B2B software", "in B2B software") });
+  assert.ok(!/\d+ years/.test(sectionOf(none, "About section")), sectionOf(none, "About section"));
+  // The prompt no longer asks for the computed total.
+  assert.ok(/never write it/.test(dateFacts(PRIYA, "2026-12-23")) && !/must agree with this/.test(dateFacts(PRIYA, "2026-12-23")));
+});
+
+test("25g. placeholders: at most one per bullet, at its end, none where a real number is, never mid-clause", async () => {
+  const bullets = priyaBullets((await priyaFinal()).md);
+  for (const b of bullets) {
+    const gaps = b.match(/\[add [^\]]*\]/g) ?? [];
+    assert.ok(gaps.length <= 1, `one gap at most: ${b}`);
+    if (gaps.length) assert.ok(/\(\[add [^\]]*\]\)$/.test(b), `the gap is at the end: ${b}`);
+  }
+  for (const b of ["Led a team of 3 marketers and 2 freelance writers", "for 8 client websites"]) {
+    const line = bullets.find((x) => x.includes(b))!;
+    assert.ok(line && !/\[add /.test(line), `no gap: ${line}`);
+  }
+  assert.ok(!bullets.some((b) => /optimi[sz]e \[add/i.test(b)), bullets.join("\n"));
+  assert.equal(tidyBulletGaps("Managed budgets to optimize [add number] campaigns"), "Managed budgets to optimize campaigns ([add number])");
+  assert.equal(tidyBulletGaps("Grew traffic by [add number]% in 6 months"), "Grew traffic in 6 months");
+  assert.equal(tidyBulletGaps("Ran B2B campaigns on GA4 data"), "Ran B2B campaigns on GA4 data ([add number])", "B2B and GA4 are not numbers");
+  assert.equal(tidyBulletGaps("Ran B2B campaigns on GA4 data ([add number])"), "Ran B2B campaigns on GA4 data ([add number])", "tidying twice changes nothing");
+});
+
+test("25h. the match only gains for words the draft adds: draft % >= original %, and higher when it names one more supported keyword", async () => {
+  // "Performance marketing" is shown by her Google Ads work in other words: not credited until the draft names it.
+  const post = `${PRIYA_BULLETS}\n- Performance marketing across paid channels.`;
+  const original = keywordMatch([post], evidenceText(PRIYA, PRIYA_FACTS, PRIYA_TARGET))!.percent!;
+  const done = (await priyaFinal()).md;
+  const draft = (md: string) => keywordMatch([post], draftMatchText(md, PRIYA, PRIYA_FACTS, PRIYA_TARGET), draftMatchOptions(md, PRIYA, PRIYA_FACTS, PRIYA_TARGET))!;
+  assert.ok(draft(done).percent! >= original, `draft ${draft(done).percent}% vs original ${original}%`);
+  const named = done.replace("## About section\n", "## About section\nI run performance marketing on Google Ads and LinkedIn Ads. ");
+  assert.ok(draft(named).percent! > original && names(draft(named).matched).includes("Performance marketing"), `with it ${draft(named).percent}% vs original ${original}%`);
+  // A keyword nothing backs (Salesforce) never raises it.
+  const unbacked = done.replace("## About section\n", "## About section\nI keep Salesforce in sync. ");
+  assert.equal(draft(unbacked).percent, draft(done).percent);
+});
+
+test("25i. the same input scored twice gives identical results", async () => {
+  assert.deepEqual(keywordMatch([PRIYA_BULLETS], PRIYA), keywordMatch([PRIYA_BULLETS], PRIYA));
+  const done = (await priyaFinal()).md;
+  assert.deepEqual(scoreDraft(done, [PRIYA_BULLETS], PRIYA, PRIYA_FACTS, PRIYA_TARGET), scoreDraft(done, [PRIYA_BULLETS], PRIYA, PRIYA_FACTS, PRIYA_TARGET));
+  assert.deepEqual(scoreOriginal(PRIYA, [PRIYA_BULLETS], PRIYA_TARGET, PRIYA_FACTS), scoreOriginal(PRIYA, [PRIYA_BULLETS], PRIYA_TARGET, PRIYA_FACTS));
+  assert.equal((await priyaFinal()).md, done);
+});
+
+test("25j. generation: one list to use and one not to; no conflicting page list; the About is long only when the facts allow", () => {
+  const facts = jobPostKeywordFacts(PRIYA_SRC);
+  const can = facts.match(new RegExp(`${CLAIM_LABEL}[^\\n]*`))![0];
+  const cannot = facts.match(new RegExp(`${NO_CLAIM_LABEL}[^\\n]*`))![0];
+  for (const k of ["Agencies", "Freelancers", "Landing page optimisation", "Lead nurturing in HubSpot", "Marketing budget", "MBA", "SaaS"]) assert.ok(can.includes(k), `${k} to use: ${can}`);
+  for (const k of PRIYA_UNSUPPORTED) assert.ok(cannot.includes(k) && !can.includes(`${k},`), `${k} not to claim: ${cannot}`);
+  assert.ok(!/APAC/.test(facts));
+  assert.ok(/at least 600 characters/.test(aboutFacts(PRIYA_SRC)), aboutFacts(PRIYA_SRC));
+  assert.ok(/never pad/.test(aboutFacts({ profileText: "Riya Shah\nDesigner\n\nExperience\nDesigner, Studio, Pune (2024 – Present)\n- Designed app screens", impactAnswers: [] })));
+  assert.ok(!/missing from the profile/.test(readFileSync("src/apps/engines/AnalyseApp.tsx", "utf8")), "the page sends no keyword list of its own");
+  assert.ok(/missing from the profile/i.test(readFileSync("supabase/functions/flagship-app/index.ts", "utf8")) && /aboutFacts\(li\)/.test(readFileSync("supabase/functions/flagship-app/index.ts", "utf8")), "the server drops an older page's list and adds the About line");
+  assert.equal(DEBUG_JOBMATCH, false, "job-match debug logging is off by default");
 });
 
 (async () => {

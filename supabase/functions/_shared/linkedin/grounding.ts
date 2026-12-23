@@ -46,6 +46,8 @@ export interface GroundingContext {
   years: Set<string>;
   /** The most months of work their profile's dates allow. */
   maxMonths: number;
+  /** The spans of work they wrote as figures themselves ("6 years", "18 months"), as "N y" / "N m". */
+  tenure: Set<string>;
   initials: Set<string>;
 }
 
@@ -75,7 +77,9 @@ export function groundingContext(src: GroundingSources): GroundingContext {
     const words = line.split(/\s+/).filter((w) => /^[A-Za-z]/.test(w));
     for (let i = 0; i < words.length; i++) for (let n = 2; n <= 4 && i + n <= words.length; n++) initials.add(words.slice(i, i + n).map((w) => w[0].toUpperCase()).join(""));
   }
-  return { own, ownNorm: normalise(own), aim: src.target ?? "", posts: src.jobPosts.join("\n"), numbers, years, maxMonths, initials };
+  const tenure = new Set<string>();
+  for (const m of own.matchAll(/(\d+(?:\.\d+)?)\s*\+?[\s-]*(years?|yrs?|months?|mos?)\b/gi)) tenure.add(`${Number(m[1])} ${/^y/i.test(m[2]) ? "y" : "m"}`);
+  return { own, ownNorm: normalise(own), aim: src.target ?? "", posts: src.jobPosts.join("\n"), numbers, years, maxMonths, tenure, initials };
 }
 
 /** In their own words, singular or plural ("API" for "APIs", "PRDs" for "PRD"). */
@@ -159,15 +163,20 @@ export function lineIssues(raw: string, sectionName: GroundedSection, ctx: Groun
   // Tenure: a year, a "decade" or a number of years their dates don't allow.
   for (const m of line.matchAll(/\b(?:since|from|in)\s+((?:19|20)\d{2})\b/gi)) if (!ctx.years.has(m[1])) out.push({ kind: "tenure", claim: m[0] });
   if (/\b(?:a|over a|nearly a|almost a)\s+decade\b/i.test(line) && ctx.maxMonths < 120) out.push({ kind: "tenure", claim: "decade" });
-  // Metrics: every number must be one of theirs (a duration within what their dates allow is fine; a post or Featured
-  // idea may count small things, "5 questions I ask", but never claim a result).
+  // Metrics: every number must be one of theirs, and a span of work ("8 years", "6 months of experience") one they
+  // wrote as a figure themselves: "8 years" is never backed by "8 client websites", nor by dates that add up to 8 years
+  // (a post or Featured idea may count small things, "5 questions I ask", but never claim a result).
   for (const m of line.matchAll(NUMBER)) {
     const [whole, digits, unit = "", mark = ""] = m;
     if (/^(?:19|20)\d{2}$/.test(digits) && !unit && !mark) continue;
     const v = numberValue(digits, unit);
-    if (ctx.numbers.has(v)) continue;
     const after = line.slice((m.index ?? 0) + whole.length);
-    if (/^\s*(?:\+\s*)?(?:years?|yrs?|months?)\b/i.test(after) && !unit && !/%|percent/i.test(mark) && (/^\s*\+?\s*months?/i.test(after) ? v <= ctx.maxMonths : v <= Math.floor(ctx.maxMonths / 12))) continue;
+    const span = !unit && !/%|percent/i.test(mark) ? after.match(/^[\s-]*(?:\+\s*)?(years?|yrs?|months?|mos?)\b/i) : null;
+    if (span) {
+      if (!ctx.tenure.has(`${v} ${/^y/i.test(span[1]) ? "y" : "m"}`)) out.push({ kind: "tenure", claim: whole.trim() });
+      continue;
+    }
+    if (ctx.numbers.has(v)) continue;
     if (loose && !unit && !/%|percent/i.test(mark) && v < 100 && !/[₹$]\s*$/.test(line.slice(0, m.index ?? 0))) continue;
     out.push({ kind: /^\s*(?:years?|yrs?|months?)\b/i.test(after) ? "tenure" : "metric", claim: whole.trim() });
   }

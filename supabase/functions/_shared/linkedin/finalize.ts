@@ -16,7 +16,7 @@
  */
 import { hasSkill, keywordMatch, normalise, otherWordsFor, shownInOtherWords, termFor, termsIn } from "./keywords.ts";
 import { HEADLINE_ANGLES, LIMITS, baseSkillName, isSkillName, matchRoles, parseOriginalProfile, profileDetail, profileInputProblem, skillLineParts, skillLineText, splitAngle } from "./profile.ts";
-import { afterDates, bestHeadline, draftAfterParts, draftMatchText, isWorkSentence, partsText, scoreDraft, scoreOriginal, type ProfileScore } from "./score.ts";
+import { afterDates, bestHeadline, draftAfterParts, draftMatchText, evidenceText, isWorkSentence, partsText, scoreDraft, scoreOriginal, type ProfileScore } from "./score.ts";
 import { insertSectionBefore, isNearCopy, items, removeSection, replaceSection, section, withoutInstructions } from "./text.ts";
 import { claimText, groundingContext, groundingIssues, lineIssues, sectionLines, type GroundedSection, type GroundingIssue } from "./grounding.ts";
 // TEMPORARY job-match diagnostics (logging only; switch: DEBUG_JOBMATCH in jobmatchDebug.ts).
@@ -146,8 +146,10 @@ export function dateFacts(profileText: string, today: string): string {
   const total = totalExperience(profileText, today);
   return [
     `Today's date: ${today}. Work out every duration from the role's dates and this date; never write one that contradicts them (a role that started in March 2024 is not "over the past year").`,
-    roles.length ? `Role durations, worked out by the app from the dates in the profile (use these):\n${roles.map((r) => `- ${r}`).join("\n")}` : "",
-    total ? `Total work experience across all the listed roles, overlaps counted once: ${total.label} as of ${today}. A figure such as "N years of experience" in the About must agree with this (never "5 years" above roles that add up to more), unless it names a narrower period the profile itself states, such as "5 years in payments".` : "",
+    roles.length ? `Role durations, worked out by the app from the dates in the profile (to keep the timeline right, e.g. a role from March 2024 is not "over the past year"; never write one as a figure):\n${roles.map((r) => `- ${r}`).join("\n")}` : "",
+    total
+      ? `Total work experience across all the listed roles, overlaps counted once: ${total.label} as of ${today}. This is for checking only: never write it. A number of years or months of experience may appear only exactly as their own profile or answers state it, in their words (for example "6 years of experience in B2B software"); if they state none, write no such figure.`
+      : "",
   ]
     .filter(Boolean)
     .join("\n");
@@ -1079,7 +1081,8 @@ export function numberMapFacts(src: Pick<MakeoverSources, "profileText" | "impac
   ].join("\n");
 }
 
-const numRe = (h: { value: string; pct: boolean }) => `(?<![\\d.,])${h.value.replace(/[.,]/g, (c) => `\\${c}`)}${h.pct ? "\\s?(?:%|percent)" : "(?![\\d])"}`;
+// Never a digit inside a word: the "2" of "B2B" is not their "2 freelance writers".
+const numRe = (h: { value: string; pct: boolean }) => `(?<![\\w.,])${h.value.replace(/[.,]/g, (c) => `\\${c}`)}${h.pct ? "\\s?(?:%|percent)" : "(?![\\w])"}`;
 const hasNum = (s: string, h: { value: string; pct: boolean }) => new RegExp(numRe(h), "i").test(s);
 /** Which of their profile lines a rewritten bullet (or a sentence) comes from: the one its main clause shares most
  *  words with, or -1 when that is unclear. */
@@ -1103,14 +1106,23 @@ export function keepNumbersWithTheirFacts(md: string, src: MakeoverSources): str
   const homes = factHomes(src).filter((h) => h.home >= 0);
   if (!homes.length) return md;
   const identity = identityIn(own);
-  /** The text with each misplaced number's clause taken out (or the number turned into a gap in the main clause). */
-  const place = (text: string): string => {
+  /** A count restated with its own noun ("2 engineering squads", as in their answer) is the fact itself, not a result. */
+  const restated = (text: string, h: FactHome) => {
+    if (h.pct) return false;
+    const at = h.clause.search(new RegExp(numRe(h), "i"));
+    const noun = at < 0 ? undefined : nounPhrase(h.clause.slice(at + h.value.length)).pop();
+    const m = new RegExp(numRe(h), "i").exec(text);
+    return !!noun && !!m && nounPhrase(text.slice(m.index + m[0].length)).includes(noun);
+  };
+  /** The text with each misplaced number's clause taken out (or the number turned into a gap in the main clause). In
+   *  the About (a summary), a count stated with its own noun stays. */
+  const place = (text: string, summary = false): string => {
     const parts = clausesOf(text);
     const mine = identity(text);
     if (mine < 0) return text;
     let kept = parts;
     for (const h of homes) {
-      if (h.home === mine || !kept.some((p) => hasNum(p, h))) continue;
+      if (h.home === mine || !kept.some((p) => hasNum(p, h)) || (summary && restated(text, h))) continue;
       kept = kept.map((p, i) => (i === 0 && hasNum(p, h) ? p.replace(new RegExp(numRe(h), "gi"), (x) => `[add number]${/%|percent/i.test(x) ? "%" : ""}`) : p)).filter((p, i) => i === 0 || !hasNum(p, h));
     }
     return kept === parts ? text : kept.join(", ").replace(/[,;\s]+$/, "");
@@ -1135,7 +1147,7 @@ export function keepNumbersWithTheirFacts(md: string, src: MakeoverSources): str
       const lead = sentence.match(/^\s*/)?.[0] ?? "";
       const body = sentence.trim();
       const end = body.match(/[.!?]$/)?.[0] ?? "";
-      const placed = place(body.replace(/[.!?]$/, ""));
+      const placed = place(body.replace(/[.!?]$/, ""), true);
       return placed === body.replace(/[.!?]$/, "") ? sentence : `${lead}${placed}${end}`;
     });
     if (fixed !== about) out = replaceSection(out, "About section", fixed);
@@ -1217,8 +1229,50 @@ export function addFactNumbers(md: string, src: MakeoverSources): string {
 
 // ─── Every bullet measurable, every word earning its place ───
 
-/** An experience bullet with no number and no [add …] gap gets an explicit "[add number]", in every role (the oldest
- *  too), so a bullet is never just their sentence with a stronger verb. */
+/** A real number in a bullet: digits not inside a word ("B2B", "GA4" and "[add number]" are not numbers). */
+const REAL_NUMBER = /(?<![A-Za-z])\d/;
+const GAP_TOKEN = "\\[add [^\\]\\n]*\\]";
+/** A gap that ends its clause, with the words that only make sense around a figure: "by [add number]%", "to ₹[add
+ *  number] lakh", "([add result])". */
+const GAP_AT_CLAUSE_END = new RegExp(
+  `\\s*\\(?\\s*(?:(?:e\\.g\\.,?|by|of|to|from|over|about|around|up to|than|nearly|almost|roughly)\\s+)?[₹$]?\\s*${GAP_TOKEN}\\s*(?:%|x\\b|k\\b|cr\\b|lakhs?\\b|crores?\\b|million\\b|percent\\b|\\+)?\\s*\\)?(?=\\s*(?:[,.;:)]|$|(?:and|in|with|while|after|across|for|within|over)\\b))`,
+  "gi",
+);
+/** Any other gap, mid-clause ("optimize [add number] campaigns"): only the gap goes ("optimize campaigns"). */
+const GAP_MID = new RegExp(`[₹$]?\\s*${GAP_TOKEN}\\s*(?:%|x\\b|k\\b|cr\\b|lakhs?\\b|crores?\\b|million\\b|percent\\b|\\+)?\\s*`, "gi");
+
+/**
+ * One experience bullet's gaps, tidied: at most one, never on a bullet that already has a real number, and only at the
+ * end, as " ([add number])" (or the kind of the first gap it had, "[add result]"). A later clause that only carries a
+ * gap (", cutting cost per lead by [add number]%", ", lifting conversion by [add result]") is a result nobody gave and
+ * goes whole; a gap mid-clause ("optimize [add number] campaigns") is taken out with the words that only make sense
+ * around a figure ("by … %").
+ */
+export function tidyBulletGaps(text: string): string {
+  const kind = text.match(new RegExp(GAP_TOKEN, "i"))?.[0];
+  let bare = text;
+  if (kind) {
+    const hasGap = new RegExp(GAP_TOKEN, "i");
+    const parts = clausesOf(text);
+    const kept = parts.filter((p, i) => i === 0 || !hasGap.test(p));
+    bare = (kept.length < parts.length ? kept.join(", ") : text)
+      .replace(GAP_AT_CLAUSE_END, " ")
+      .replace(GAP_MID, " ")
+      .replace(/\(\s*\)/g, "")
+      .replace(/\s+([,.;:)])/g, "$1")
+      .replace(/([(])\s+/g, "$1")
+      .replace(/,\s*(?=[,.;]|$)/g, "")
+      .replace(/\s{2,}/g, " ")
+      .trim();
+  }
+  if (REAL_NUMBER.test(bare)) return bare;
+  if (bare.split(/\s+/).length < 3) return text;
+  return `${bare.replace(/[.\s]+$/, "")} (${kind && /result/i.test(kind) ? "[add result]" : "[add number]"})`;
+}
+
+/** Every experience bullet with at most one gap, at its end, and none where it already has a real number; a bullet
+ *  with no number gets one, in every role (the oldest too), so a bullet is never just their sentence with a stronger
+ *  verb. Run before and after the grounding pass (which turns an invented figure into a gap in place). */
 export function gapEveryBullet(md: string): string {
   const exp = section(md, "Experience rewrites");
   if (!exp.trim() || !/^###\s/m.test(exp)) return md;
@@ -1226,11 +1280,64 @@ export function gapEveryBullet(md: string): string {
     .split("\n")
     .map((line) => {
       const m = line.match(BULLET_LINE);
-      if (!m || /\d|\[add\b/i.test(m[3]) || m[3].split(/\s+/).length < 3) return line;
-      return `${m[1]}${m[2]} ${m[3].replace(/[.\s]+$/, "")} ([add number])`;
+      if (!m) return line;
+      const text = tidyBulletGaps(m[3]);
+      return text === m[3] ? line : `${m[1]}${m[2]} ${text}`;
     })
     .join("\n");
   return fixed === exp ? md : replaceSection(md, "Experience rewrites", fixed);
+}
+
+// ─── Tenure only in their own words ───
+
+/** "6 years", "6+ years", "8 years and 6 months", "8-year": a span of work written as a figure. */
+const TENURE = /\b(\d+(?:\.\d+)?)\s*\+?[\s-]*(?:years?|yrs?)(?:\s*(?:,|and)?\s*(\d+)\s*(?:months?|mos?))?/gi;
+/** Their own tenure figures (profile and numbers answers), as "N y" / "N m". */
+export function ownTenure(src: Pick<MakeoverSources, "profileText" | "impactAnswers">): { figures: Set<string>; phrase?: string } {
+  const own = withoutInstructions([src.profileText, ...src.impactAnswers].filter((x) => x?.trim()).join("\n"));
+  const figures = new Set<string>();
+  for (const m of own.matchAll(/(\d+(?:\.\d+)?)\s*\+?[\s-]*(years?|yrs?|months?|mos?)\b/gi)) figures.add(`${Number(m[1])} ${/^y/i.test(m[2]) ? "y" : "m"}`);
+  // Their own phrase, as written: "6 years of experience in B2B software".
+  const phrase = own.match(/\b\d+(?:\.\d+)?\s*\+?\s*(?:years?|yrs?)(?:\s+of\s+(?:total\s+)?(?:work\s+|professional\s+|industry\s+)?experience)?(?:\s+(?:in|across|with)\s+[^.,;\n|()]{2,50})?/i)?.[0]?.trim();
+  return { figures, phrase };
+}
+
+/**
+ * A number of years (and months) of experience in the headlines, the About or an experience bullet that is not one
+ * they wrote themselves goes back to their own wording: "8 years and 6 months of total work experience" → "6 years
+ * of experience in B2B software" (their profile), or is taken out when they wrote none. A duration worked out from
+ * their dates is never written as a figure (see dateFacts).
+ */
+export function keepOwnTenure(md: string, src: MakeoverSources): string {
+  const { figures, phrase } = ownTenure(src);
+  const fix = (line: string): string => {
+    let out = line;
+    for (const m of [...line.matchAll(new RegExp(`${TENURE.source}(?:\\s+of\\s+(?:total\\s+)?(?:work\\s+|professional\\s+|industry\\s+|relevant\\s+)?experience)?(?:\\s+(?:in|across)\\s+[^.,;\\n|()]{2,50}?(?=[.,;|()\\n]|$))?`, "gi"))]) {
+      const years = Number(m[1]);
+      const months = m[2] ? Number(m[2]) : null;
+      if (figures.has(`${years} y`) && (months === null || figures.has(`${months} m`))) continue;
+      const elsewhere = phrase && out.replace(m[0], "").toLowerCase().includes(phrase.toLowerCase());
+      if (phrase && !elsewhere) out = out.replace(m[0], phrase);
+      else
+        out = out
+          .replace(new RegExp(`\\s*,?\\s*(?:with|having|bringing|of)?\\s*(?:over|nearly|almost|more than|about)?\\s*${escRe(m[0])}`), "")
+          .replace(/\s+([,.;])/g, "$1")
+          .replace(/\s{2,}/g, " ")
+          .trim();
+    }
+    return out;
+  };
+  let out = md;
+  for (const name of ["Headlines", "About section", "Experience rewrites"]) {
+    const body = section(out, name);
+    if (!body.trim()) continue;
+    const fixed = body
+      .split("\n")
+      .map((l) => (/^\s*#/.test(l) ? l : fix(l)))
+      .join("\n");
+    if (fixed !== body) out = replaceSection(out, name, fixed);
+  }
+  return out;
 }
 
 /** Praise words with nothing behind them. Taken out unless the person used the word themselves. */
@@ -1290,37 +1397,51 @@ export function safeFeatured(md: string): string {
 
 // ─── Job-post keywords for the prompt ───
 
+/** Labels of the two keyword lists in the prompt (the debug log and the tests read them back). */
+export const CLAIM_LABEL = "Job-post keywords they CAN claim";
+export const NO_CLAIM_LABEL = "Job-post keywords they must NOT claim";
+
 /**
- * For the prompt: which job-post keywords their own profile already shows (to use in the Recruiter Search headline and
- * the About section) and which it doesn't (only for "Learn, or add only if true"). Empty without job posts.
+ * For the prompt: one list of the job-post keywords they can claim (their evidence backs each one, see skillEvidence:
+ * profile, education, numbers answers, target role; or their work shows it in other words) and one list they must not
+ * claim. The single source of keyword instructions: the page no longer sends a list of its own. Empty without job posts.
  */
 export function jobPostKeywordFacts(src: Pick<MakeoverSources, "profileText" | "jobPosts" | "impactAnswers"> & { target?: string }): string {
-  const own = withoutInstructions([src.profileText, ...src.impactAnswers].filter((x) => x?.trim()).join("\n"));
-  const m = keywordMatch(src.jobPosts, own);
+  const evidence = skillEvidence(src);
+  const m = keywordMatch(src.jobPosts, evidence);
   if (!m || m.tooFew) return "";
-  // Named only by the role they are aiming for: an aim, never experience.
-  const aim = src.target?.trim() ? keywordMatch(src.jobPosts, src.target) : null;
-  const aimOnly = aim ? m.missing.filter((k) => aim.matched.some((a) => a.id === k.id)) : [];
+  // Named only by the role they are aiming for: claimable as the aim, never as something they have done.
+  const theirs = src.target?.trim() ? keywordMatch(src.jobPosts, evidenceText(src.profileText, factsOf(src))) : m;
+  const aimOnly = new Set(m.matched.filter((k) => !theirs?.matched.some((x) => x.id === k.id)).map((k) => k.id));
   // Shown by their own work in other words ("onboarding drop-offs" → Funnel analysis): theirs to name, where that work is.
-  const ownNorm = normalise(own);
-  const otherWords = m.missing.filter((k) => !aimOnly.includes(k) && shownInOtherWords(k.id, ownNorm));
-  const missing = m.missing.filter((k) => !aimOnly.includes(k) && !otherWords.includes(k));
+  const norm = normalise(evidence);
+  const otherWords = m.missing.filter((k) => shownInOtherWords(k.id, norm));
+  const claim = [...m.matched, ...otherWords];
+  const notClaim = m.missing.filter((k) => !otherWords.includes(k));
+  const note = (k: (typeof claim)[number]) =>
+    aimOnly.has(k.id) ? `${k.name} (from their target role: name it as the aim, e.g. "Targeting … roles", never as work they have done)` : otherWords.includes(k) ? `${k.name} (their "${otherWordsFor(k.id, norm)}" work)` : k.name;
   return [
-    m.matched.length
-      ? `Job-post keywords their profile or numbers already show (use the most relevant, as their profile words them, in the Recruiter Search headline, in the About section, in the experience bullets whose own facts show them, and first in Verified Skills): ${m.matched.slice(0, 12).map((k) => k.name).join(", ")}.`
+    claim.length
+      ? `${CLAIM_LABEL} (their profile, education, numbers answers or target role back each one). Use every one their facts support, in the job post's words, in the headlines, the About section (woven into what they did, e.g. "worked with a marketing agency" → agencies), the experience bullets whose own facts show it, and Verified Skills: ${claim.slice(0, 20).map(note).join(", ")}.`
       : "",
-    otherWords.length
-      ? `Job-post keywords their own work shows in other words (name each in the About section or in the experience bullet that describes that work, in the job post's words; not under "Learn, or add only if true"): ${otherWords.map((k) => `${k.name} (their "${otherWordsFor(k.id, ownNorm)}" work)`).join(", ")}.`
-      : "",
-    aimOnly.length
-      ? `Job-post keywords only their target role names (use them only as the aim, in a headline or the About section, e.g. "Targeting … roles"; never in an experience bullet, as something they have done, or in Verified Skills): ${aimOnly.map((k) => k.name).join(", ")}.`
-      : "",
-    missing.length
-      ? `Job-post keywords their profile does NOT show (only under "### Learn, or add only if true"; never in a headline, the About section, an experience bullet or Verified Skills): ${missing.slice(0, 15).map((k) => k.name).join(", ")}.`
+    notClaim.length
+      ? `${NO_CLAIM_LABEL} (nothing they gave shows them): list the relevant ones only under "### Learn, or add only if true", each with how many posts ask for it; never in a headline, the About section, an experience bullet or Verified Skills: ${notClaim.slice(0, 15).map((k) => k.name).join(", ")}.`
       : "",
   ]
     .filter(Boolean)
     .join("\n");
+}
+
+/** For the prompt: how long the About can honestly be, from how many facts they gave (About sentences, experience
+ *  lines and numbers answers). A full About only when there is enough to fill it; never padding. */
+export function aboutFacts(src: Pick<MakeoverSources, "profileText" | "impactAnswers">): string {
+  const about = parseOriginalProfile(src.profileText)?.about ?? "";
+  const sentences = (about.match(/[^.!?\n]+[.!?]?/g) ?? []).filter((x) => x.trim().split(/\s+/).length >= 4).length;
+  const n = sentences + ownBullets(src.profileText).length + src.impactAnswers.filter((a) => a?.trim()).length;
+  if (!n) return "";
+  return n >= 6
+    ? `About length: they gave ${n} facts (About sentences, experience lines, numbers answers), enough for a full About of at least 600 characters (at most 2,600), built only from those facts and the keywords they can claim.`
+    : `About length: they gave only ${n} fact${n === 1 ? "" : "s"}: write a short About from those alone (under 600 characters is fine); never pad it with general claims.`;
 }
 
 // ─── Nothing about them that they didn't give ───
@@ -1456,25 +1577,37 @@ export function applyGroundingRepair(md: string, src: MakeoverSources, lines: { 
   return out;
 }
 
-/** Ids of the job-post keywords their profile or numbers show only in other words (see shownInOtherWords). */
+/** Ids of the job-post keywords their evidence shows only in other words (see shownInOtherWords). */
 export function otherWordsKeywordIds(src: MakeoverSources): string[] {
-  const own = factsText(src);
-  if (!own.trim() || !src.jobPosts.length) return [];
+  const own = skillEvidence(src);
+  if (!factsText(src).trim() || !src.jobPosts.length) return [];
   const m = keywordMatch(src.jobPosts, own);
   const ownNorm = normalise(own);
   return m && !m.tooFew ? m.missing.filter((k) => shownInOtherWords(k.id, ownNorm)).map((k) => k.id) : [];
 }
 
-/** Job-post keywords (known skills only) that their profile or numbers show but the rewritten draft, its Verified
- *  Skills and their existing skills no longer mention anywhere. */
+/** Job keywords that are something they work with or hold, not a skill to list: "Agencies", "Freelancers", "MBA". */
+const NOT_A_SKILL = /^(?:agenc(?:y|ies)|freelancers?|vendors?|contractors?|clients?|partners?|startups?|stakeholders?|customers?)$/i;
+const skillLike = (name: string) => !NOT_A_SKILL.test(name.trim()) && !CREDENTIAL.test(name);
+/** A keyword as a skill name: "Lead nurturing in HubSpot" → "Lead nurturing (HubSpot)". */
+const asSkillName = (name: string) => name.replace(/\s+(?:in|with|on|using|via)\s+([A-Z][\w.+#-]*(?:\s+[A-Z][\w.+#-]*)?)$/, " ($1)");
+
+/** Job-post keywords their evidence backs (see skillEvidence; by lemma, phrase content words or taxonomy) that the
+ *  rewritten draft, its Verified Skills and their existing skills no longer mention anywhere, as skill names. People
+ *  and credentials they work with or hold (agencies, freelancers, an MBA) are never listed as skills. */
 export function evidencedKeywordsMissing(md: string, src: MakeoverSources, verified: string[]): string[] {
-  const own = factsText(src);
-  if (!own.trim()) return [];
-  const m = keywordMatch(src.jobPosts, own);
+  if (!factsText(src).trim()) return [];
+  const m = keywordMatch(src.jobPosts, skillEvidence(src));
   if (!m || m.tooFew) return [];
   const draft = [draftMatchText(md, src.profileText), ...verified].join("\n");
-  return m.matched.filter((k) => termFor(k.name) && hasSkill(own, k.name) && !hasSkill(draft, k.name)).map((k) => k.name);
+  return m.matched.filter((k) => skillLike(k.name) && !hasSkill(draft, k.name)).map((k) => asSkillName(k.name));
 }
+
+/**
+ * The one evidence every job-keyword decision here uses, the same as the job match's (evidenceText in score.ts): their
+ * profile (Education included), their three numbers answers and their target role.
+ */
+export const skillEvidence = (src: Pick<MakeoverSources, "profileText" | "impactAnswers"> & { target?: string }): string => evidenceText(src.profileText, factsOf(src), src.target ?? "");
 
 /** Steps 2–4: skills, skill counts and the score. Deterministic: same input, same output. */
 export function finalizeDeterministic(mdIn: string, src: MakeoverSources, factChecked: string[] = [], given: Map<string, string> = new Map()): Finalised {
@@ -1482,15 +1615,16 @@ export function finalizeDeterministic(mdIn: string, src: MakeoverSources, factCh
   // off first (every step below reads plain headlines) and go back on at the end.
   const { md, angles: found } = stripHeadlineAngles(mdIn.replace(/\r\n?/g, "\n"));
   const angles = new Map([...given, ...found]);
-  const source = factsText(src);
   const lines = readSkillLines(md);
-  const skillsChecked = !!source.trim();
-  const { verified, suggested } = skillsChecked ? verifySkills(lines, source) : { verified: lines.verified.map((s) => s.name), suggested: lines.suggested };
+  const skillsChecked = !!factsText(src).trim();
+  // A listed skill is verified by the same evidence the job match uses: profile (Education too), numbers answers and
+  // target role (see skillEvidence).
+  const { verified, suggested } = skillsChecked ? verifySkills(lines, skillEvidence(src)) : { verified: lines.verified.map((s) => s.name), suggested: lines.suggested };
   const jmT0 = Date.now();
   jmTry("STAGE validator", () =>
     jmLog("STAGE validator", {
       ranIn: WHERE,
-      check: "verifySkills (each listed skill must be in profile + numbers answers, by taxonomy variant or exact words)",
+      check: "verifySkills (each listed skill must be in the evidence: profile + education + numbers answers + target role, by lemma, phrase content words or taxonomy variant)",
       skillsChecked,
       listedAsVerified: lines.verified.map((x) => x.name),
       listedAsLearn: lines.suggested.map((x) => x.name),
@@ -1508,6 +1642,8 @@ export function finalizeDeterministic(mdIn: string, src: MakeoverSources, factCh
     out = !profileDetail(src.profileText).hasExperience
       ? jmStep("groundWithoutExperience", "no experience in the profile: no bullets, About from their facts only, no invented results", out, orig, (m) => groundWithoutExperience(m, src))
       : jmStep("groundExperience", "each bullet: no tool/skill or number they never gave, <=2 new content words unless 60% is theirs; else back to their own bullet (or removed)", out, orig, (m) => groundExperience(m, src));
+    // Tenure first: a years figure they never wrote goes back to their own wording before any number is moved or gapped.
+    out = jmStep("keepOwnTenure", "a years/months-of-experience figure they never wrote goes back to their own wording", out, orig, (m) => keepOwnTenure(m, src));
     out = jmStep("fillSections", "empty sections filled from their own facts", out, orig, (m) => fillSections(m, factsText(src)));
     out = jmStep("keepNumbersWithTheirFacts", "each real number stays on the bullet it measures", out, orig, (m) => keepNumbersWithTheirFacts(m, src));
     out = jmStep("upgradeUnchangedBullets", "bullets left in their own words get a stronger verb", out, orig, (m) => upgradeUnchangedBullets(m, src));
@@ -1515,6 +1651,7 @@ export function finalizeDeterministic(mdIn: string, src: MakeoverSources, factCh
     out = jmStep("gapEveryBullet", "a bullet with no number gets an [add number] gap", out, orig, (m) => gapEveryBullet(m));
     out = jmStep("scrubFiller", "filler phrases removed", out, orig, (m) => scrubFiller(m, src));
     out = jmStep("enforceGrounding", "titles/employers/degrees/awards/projects/abbreviations/tenure/numbers nobody gave: number -> [add number], else segment/clause/line removed or back to their own bullet", out, orig, (m) => enforceGrounding(m, src));
+    out = jmStep("gapEveryBullet (after grounding)", "at most one gap per bullet, at its end, none where a real number is", out, orig, (m) => gapEveryBullet(m));
     out = jmStep("dropRepeatedSuffixes", "the same suffix repeated across headlines removed", out, orig, (m) => dropRepeatedSuffixes(m));
     out = jmStep("ensureHeadlines", "five distinct headlines that are not their current one (made from their facts if needed)", out, orig, (m) => ensureHeadlines(m, src));
     out = jmStep("bestHeadlineFirst", "the best-scoring headline moved to option 1", out, orig, (m) => bestHeadlineFirst(m, src));
@@ -1540,8 +1677,8 @@ export function finalizeDeterministic(mdIn: string, src: MakeoverSources, factCh
   );
   for (const name of evidencedKeywordsMissing(out, src, verified)) {
     verified.push(name);
-    const at = suggested.findIndex((x) => normalise(x.name).trim() === normalise(name).trim());
-    if (at >= 0) suggested.splice(at, 1);
+    const key = normalise(baseSkillName(name)).trim();
+    for (let at = suggested.findIndex((x) => normalise(baseSkillName(x.name)).trim() === key); at >= 0; at = suggested.findIndex((x) => normalise(baseSkillName(x.name)).trim() === key)) suggested.splice(at, 1);
   }
   // A job-post keyword their own work shows in other words ("onboarding drop-offs" → Funnel analysis) is something they
   // have done, not something to learn: never under "Learn, or add only if true".

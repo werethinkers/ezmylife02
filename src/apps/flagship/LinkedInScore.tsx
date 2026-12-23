@@ -97,7 +97,7 @@ export function LinkedInScore({
   const postsChanged = scoredPosts !== undefined && scoredPosts.filter((p) => p.trim()).join("\u0001") !== jobPosts.filter((p) => p.trim()).join("\u0001");
   // The original, scored now with the same checker (and the same job posts) as the re-check, so the delta is like for like.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const original = useMemo(() => (originalText?.trim() ? scoreOriginal(originalText, posts, target) : null), [originalText, postsKey, target]);
+  const original = useMemo(() => (originalText?.trim() ? scoreOriginal(originalText, posts, target, facts) : null), [originalText, postsKey, target, facts]);
   const total = report?.total ?? original?.total;
   const parts: Part[] = report?.parts.length ? withTips(report.parts, original) : original ? toParts(original) : [];
   const [showParts, setShowParts] = useState(false);

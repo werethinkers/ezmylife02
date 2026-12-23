@@ -32,7 +32,7 @@ import { JobPostMatch } from "../flagship/JobPostMatch";
 import { JobPostImport, ProfileUrlImport } from "../flagship/LinkedInImport";
 import type { ImportedJob, ProfileImport } from "@/lib/mindcase";
 import { keywordMatch } from "../flagship/keywordMatch";
-import { partsFromText, scoreProfile } from "../flagship/profileScore";
+import { evidenceText, partsFromText, scoreProfile } from "../flagship/profileScore";
 import { profileDetail, profileInputProblem } from "../flagship/linkedinSections";
 import { exampleTitle, sameInputRun } from "../flagship/recentRuns";
 import { finalizeDeterministic, readShownScores } from "../../../supabase/functions/_shared/linkedin/finalize.ts";
@@ -267,6 +267,15 @@ export default function AnalyseApp({ toolId, def }: { toolId: string; def: Analy
   const textItems = items.filter((i) => i.kind === "text");
   // The profile as text (pasted, or read from PDFs / .txt files): what the keyword match and the checker read.
   const profileSourceText = [pasted.trim(), ...textItems.map((i) => i.data)].filter(Boolean).join("\n\n");
+  // LinkedIn Profile Makeover: what a job keyword is checked against (profile, numbers answers, target role), the same
+  // evidence as the server's prompt lists and the report's Original %.
+  const liEvidence = LI
+    ? evidenceText(
+        profileSourceText,
+        ["built", "scale", "result"].map((k) => (typeof values[k] === "string" ? (values[k] as string) : "")).filter((x) => x.trim()).join("\n"),
+        typeof values.target === "string" ? values.target : "",
+      )
+    : profileSourceText;
   // LinkedIn Profile Makeover: text that can't be a profile (too short, a recipe, random text) is never "added" and
   // never sent. Photos or a recording may be the profile, so with any of those the text isn't judged here.
   const hasMedia = items.some((i) => i.kind !== "text");
@@ -292,19 +301,15 @@ export default function AnalyseApp({ toolId, def }: { toolId: string; def: Analy
   const badAmounts = moneyErrors(def.fields, values);
   const hasBadAmounts = Object.keys(badAmounts).length > 0;
 
-  /** LinkedIn Profile Makeover: what the profile checker found in the text being sent (for the quick wins) and the
-   *  job-post keywords it lacks (for the suggested skills). No score: the server works the score out itself, with
-   *  the same checker as "Check again", and writes it into the report. Nothing is sent without text. */
+  /** LinkedIn Profile Makeover: what the profile checker found in the text being sent (for the quick wins). No score:
+   *  the server works the score out itself, with the same checker as "Check again", and writes it into the report. No
+   *  keyword list either: the server sends the model one list of job-post keywords they can claim and one they can't
+   *  (jobPostKeywordFacts), from the same evidence as the score. Nothing is sent without text. */
   const linkedinChecker = (): Record<string, string> => {
     if (toolId !== LINKEDIN_APP || !profileSourceText.trim()) return {};
-    const match = keywordMatch(jobPosts, profileSourceText);
-    const s = scoreProfile(partsFromText(profileSourceText), match, { target: typeof values.target === "string" ? values.target : "" });
-    return {
-      "Profile checker findings": s.areas.map((x) => `${x.label}: ${x.notes.join("; ")}`).join(" | "),
-      ...(match?.missing.length
-        ? { "Keywords from target job posts missing from the profile": match.missing.slice(0, 25).map((m) => `${m.name} (${m.posts}/${match.posts} posts)`).join(", ") }
-        : {}),
-    };
+    const target = typeof values.target === "string" ? values.target : "";
+    const s = scoreProfile(partsFromText(profileSourceText), keywordMatch(jobPosts, liEvidence), { target });
+    return { "Profile checker findings": s.areas.map((x) => `${x.label}: ${x.notes.join("; ")}`).join(" | ") };
   };
 
   const run = async (instruction?: string, thinConfirmed = false) => {
@@ -692,8 +697,9 @@ export default function AnalyseApp({ toolId, def }: { toolId: string; def: Analy
     />
   );
 
-  // What the job posts match, for the line under step 4 (the boxes work out the same thing again for their own display).
-  const postsMatch = useMemo(() => (LI && profileSourceText.trim() && jobPosts.some((p) => p.trim()) ? keywordMatch(jobPosts, profileSourceText) : null), [LI, jobPosts, profileSourceText]);
+  // What the job posts match, for the line under step 4 (the boxes work out the same thing again for their own display):
+  // read from the same evidence as the report's Original % (profile, numbers answers, target role).
+  const postsMatch = useMemo(() => (LI && profileSourceText.trim() && jobPosts.some((p) => p.trim()) ? keywordMatch(jobPosts, liEvidence) : null), [LI, jobPosts, profileSourceText, liEvidence]);
   const toggle = (k: StepKey) => () => setOpen((o) => ({ ...o, [k]: !o[k] }));
   const fileNames = [...new Set(items.filter((i) => i.data).map((i) => i.name.replace(/ p\d+$/, "")))];
   const info = {

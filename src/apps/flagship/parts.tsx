@@ -24,7 +24,7 @@ import { PITCH_DECK_APP, pitchDeckWhatsApp } from "../../../supabase/functions/_
 import { LinkedInChecklist, LinkedInWorkbench } from "./LinkedInWorkbench";
 import { LinkedInScore } from "./LinkedInScore";
 import { JobPostMatch } from "./JobPostMatch";
-import { draftMatchOptions, draftMatchText } from "./profileScore";
+import { draftMatchOptions, draftMatchText, evidenceText } from "./profileScore";
 // TEMPORARY job-match diagnostics (logging only; switch: DEBUG_JOBMATCH in jobmatchDebug.ts).
 import { jmEnabled, jmLog, logDraft, logInputs } from "../../../supabase/functions/_shared/linkedin/jobmatchDebug.ts";
 import { markdownToBlocks } from "../output/markdown";
@@ -454,8 +454,15 @@ export function ResultView({
   }, [toolId, text, scoreSource, postsKey, factsKey, target]);
   const selectedLogo = logoState?.slots[logoState.selected];
   // The whole rewritten draft, for the job-post keyword match, read exactly as the score reads it (see draftMatchText):
-  // Suggested Additions are not counted; the person's existing skills stay on LinkedIn, so they count.
-  const draftText = useMemo(() => (toolId === LINKEDIN_APP ? draftMatchText(text, scoreSource ?? sourceText) : ""), [toolId, text, scoreSource, sourceText]);
+  // Suggested Additions are not counted; the person's existing skills stay on LinkedIn, so they count; and the same
+  // numbers answers and target role as the original's side.
+  const draftText = useMemo(() => (toolId === LINKEDIN_APP ? draftMatchText(text, scoreSource ?? sourceText, factsKey, target) : ""), [toolId, text, scoreSource, sourceText, factsKey, target]);
+  // The original's side of "Original → Rewritten draft": the same evidence (profile, numbers answers, target role) as
+  // the score's original, so a gain comes only from words the draft really adds.
+  const baselineText = useMemo(() => {
+    const original = scoreSource ?? sourceText ?? "";
+    return toolId === LINKEDIN_APP && original.trim() ? evidenceText(original, factsKey, target) : undefined;
+  }, [toolId, scoreSource, sourceText, factsKey, target]);
   // Honest: a draft keyword counts only with evidence in their profile, their numbers or their target role (as in the
   // score), and never one of its suggested skills.
   const draftMatch = useMemo(
@@ -468,7 +475,7 @@ export function ResultView({
     if (toolId !== LINKEDIN_APP || !jmEnabled()) return;
     const t = Date.now();
     const where = "browser (result page: Job match card + score card)";
-    const inputs = { posts: jobPosts ?? [], originalText: scoreSource ?? sourceText ?? "", baselineText: sourceText ?? "", facts: impactAnswers, target };
+    const inputs = { posts: jobPosts ?? [], originalText: scoreSource ?? sourceText ?? "", baselineText: baselineText ?? "", facts: impactAnswers, target };
     logInputs(where, inputs);
     logDraft(where, { ...inputs, md: text, scoredPosts });
     jmLog("STAGE timing", { ranIn: where, allStagesMs: Date.now() - t });
@@ -489,7 +496,7 @@ export function ResultView({
           profileText={draftText}
           matchOptions={draftMatch}
           profileLabel="Rewritten draft"
-          baselineText={sourceText}
+          baselineText={baselineText}
         />
       )}
       {toolId === LINKEDIN_APP && <LinkedInWorkbench text={text} sourceText={sourceText} verifySource={scoreSource ? [scoreSource, ...impactAnswers].join("\n") : undefined} />}

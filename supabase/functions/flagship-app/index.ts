@@ -17,7 +17,7 @@ import { APP_SPECS, COMMON_RULES } from "../_shared/appSpecs.ts";
 import { resultProblems, tidyResult } from "../_shared/outputGuard.ts";
 import { FOLLOWUP_ID, IMAGE_ID, LITE, SECTION_ID, type FlagshipSpec } from "../_shared/appSpecs/flagship-base.ts";
 import { TAX_APP, taxFinal, taxSectionRefusal, taxSectionRejection } from "./tax.ts";
-import { LINKEDIN_APP, ZERO_SCORE_ERROR, dateFacts, jobPostKeywordFacts, linkedinFinal, linkedinInputRejection, linkedinSources, numberMapFacts } from "./linkedin.ts";
+import { CLAIM_LABEL, LINKEDIN_APP, NO_CLAIM_LABEL, ZERO_SCORE_ERROR, aboutFacts, dateFacts, jobPostKeywordFacts, linkedinFinal, linkedinInputRejection, linkedinSources, numberMapFacts } from "./linkedin.ts";
 import { PITCH_DECK_APP, PITCH_SLIDES, cleanDeckText, pitchDeckProblems } from "../_shared/pitchDeck.ts";
 import { cleanMarketData, marketFacts } from "../_shared/mindcase.ts";
 // TEMPORARY job-match diagnostics for LinkedIn Profile Makeover (logging only; switch: DEBUG_JOBMATCH in jobmatchDebug.ts).
@@ -261,7 +261,9 @@ Deno.serve(
       const tooLong = overLimitFields(body.inputs, f.fieldLimits);
       if (tooLong.length) return json({ error: `Too long: ${tooLong.join(", ")}. Please shorten and try again.` }, 400);
       const system = `${spec.system}\n\n${COMMON_RULES}`;
-      const inputs = renderInputs(body.inputs);
+      // LinkedIn Profile Makeover: the job-post keywords reach the model as one pair of lists worked out here
+      // (jobPostKeywordFacts); an older page also sent its own "missing from the profile" list, which contradicted them.
+      const inputs = renderInputs(toolId === LINKEDIN_APP && body.inputs ? Object.fromEntries(Object.entries(body.inputs).filter(([k]) => !/missing from the profile/i.test(k))) : body.inputs);
       // The public API (keyboard, Siri) calls with the service key and names the person it already checked and charged.
       const userId = ctx.caller.internal && typeof (body as Record<string, unknown>).user_id === "string" ? String((body as Record<string, unknown>).user_id) : ctx.caller.userId;
 
@@ -329,8 +331,10 @@ Deno.serve(
               inputs ? `What the customer told us:\n${inputs}` : "",
               live,
               li ? dateFacts(li.profileText, li.today) : "",
-              // Which job-post keywords their own profile shows (for the headline and About) and which it doesn't.
+              // The job-post keywords they can claim (their evidence backs each one) and the ones they must not.
               li ? jobPostKeywordFacts(li) : "",
+              // How long the About can honestly be, from how many facts they gave.
+              li ? aboutFacts(li) : "",
               // Each of their real numbers and the bullet it measures, so every figure lands on its own bullet.
               li ? numberMapFacts(li) : "",
               history.length ? `Interview with the customer (their own words; keep their voice and details):\n${transcript(history)}` : "",
@@ -371,10 +375,8 @@ Deno.serve(
                   },
                   includes: {
                     jobPostKeywords: !!kwFacts,
-                    keywordsProfileShows: listAfter(/already show/),
-                    keywordsShownInOtherWords: listAfter(/other words/),
-                    keywordsOnlyTargetRoleNames: listAfter(/only their target role names/),
-                    keywordsProfileDoesNotShow: listAfter(/does NOT show/),
+                    keywordsTheyCanClaim: listAfter(new RegExp(CLAIM_LABEL)),
+                    keywordsTheyMustNotClaim: listAfter(new RegExp(NO_CLAIM_LABEL)),
                     targetRole: !!li.target?.trim() && text.includes(li.target.trim()),
                     targetRoleValue: li.target ?? "",
                     numbersAnswers: li.impactAnswers.map((a, n) => ({ field: n + 1, given: !!a.trim(), inPrompt: !!a.trim() && text.includes(a.trim()) })),

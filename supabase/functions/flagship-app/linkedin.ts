@@ -7,7 +7,7 @@ import { draftSkills } from "../_shared/linkedin/profile.ts";
 // TEMPORARY job-match diagnostics (logging only; switch: DEBUG_JOBMATCH in jobmatchDebug.ts).
 import { jmLog, logDraft } from "../_shared/linkedin/jobmatchDebug.ts";
 
-export { LINKEDIN_APP, ZERO_SCORE_ERROR, dateFacts, jobPostKeywordFacts, linkedinInputRejection, numberMapFacts } from "../_shared/linkedin/finalize.ts";
+export { CLAIM_LABEL, LINKEDIN_APP, NO_CLAIM_LABEL, ZERO_SCORE_ERROR, aboutFacts, dateFacts, jobPostKeywordFacts, linkedinInputRejection, numberMapFacts } from "../_shared/linkedin/finalize.ts";
 
 const MAX_PROFILE = 120_000;
 const MAX_POST = 8_000;

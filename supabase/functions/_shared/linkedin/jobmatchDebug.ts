@@ -7,10 +7,11 @@
  */
 import { hasSkill, keywordMatch, normalise, otherWordsFor, readPost, shownInOtherWords, termFor, type KeywordMatch } from "./keywords.ts";
 import { draftSkills, parseOriginalProfile, parseRewritten } from "./profile.ts";
-import { draftAfterParts, draftMatchOptions, draftMatchText, scoreDraft, scoreOriginal } from "./score.ts";
-import { isNearCopy, section, withoutInstructions } from "./text.ts";
+import { draftAfterParts, draftMatchOptions, draftMatchText, evidenceText, scoreDraft, scoreOriginal } from "./score.ts";
+import { isNearCopy, section } from "./text.ts";
 
-export const DEBUG_JOBMATCH = true;
+// Off by default: turn on only for an investigation, and never ship it on to main.
+export const DEBUG_JOBMATCH = false;
 
 type Where = "browser" | "server" | "node";
 const g = globalThis as unknown as { Deno?: unknown; window?: unknown; JOBMATCH_DEBUG_NODE?: boolean };
@@ -115,17 +116,17 @@ export function logInputs(where: string, i: { posts: string[]; originalText: str
     });
   });
   jmTry("STAGE evidence", () => {
-    const evidence = i.originalText.trim() ? withoutInstructions([i.originalText, i.facts.join("\n"), i.target].filter((x) => x?.trim()).join("\n")) : "";
+    const evidence = i.originalText.trim() ? evidenceText(i.originalText, i.facts.join("\n"), i.target) : "";
     jmLog("STAGE evidence", {
       ranIn: where,
-      rule: "A draft keyword counts only if this evidence has it (or shows it in other words). Evidence = original profile + the three numbers answers + target role, joined, with instruction-like lines taken out. Built by draftMatchOptions (score.ts).",
+      rule: "One evidence for everything (evidenceText in score.ts): original profile (Education included) + the three numbers answers + target role, with instruction-like lines taken out. The original's match reads it, a draft keyword counts only if it has it (or shows it in other words), and verifySkills / the prompt's keyword lists use it too.",
       sources: [
         src("original profile text", i.originalText, !!i.originalText.trim()),
         src("target role field", i.target, !!i.originalText.trim() && !!i.target.trim()),
         src("numbers: What did you build or own?", i.facts[0], !!i.originalText.trim() && !!i.facts[0]?.trim()),
         src("numbers: How many users / customers / team members?", i.facts[1], !!i.originalText.trim() && !!i.facts[1]?.trim()),
         src("numbers: What measurable result did you get?", i.facts[2], !!i.originalText.trim() && !!i.facts[2]?.trim()),
-        { ...src("education section (inside the original profile text)", educationOf(i.originalText), !!educationOf(i.originalText)), note: "not a separate source: included only because it is part of the profile text" },
+        { ...src("education section (inside the original profile text)", educationOf(i.originalText), !!educationOf(i.originalText)), note: "part of the profile text; also added to the draft's side, since a makeover never rewrites it" },
         { ...src("job post text", i.posts.join("\n\n"), false), note: "never part of the evidence" },
       ],
       baselineTextDiffersFromEvidenceProfile: i.baselineText !== undefined && i.baselineText !== i.originalText,
@@ -136,12 +137,12 @@ export function logInputs(where: string, i: { posts: string[]; originalText: str
   });
   jmTry("STAGE match-original", () => {
     const t = Date.now();
-    const base = i.baselineText ?? i.originalText;
+    const base = i.baselineText ?? evidenceText(i.originalText, i.facts.join("\n"), i.target);
     const m = keywordMatch(i.posts, base);
     const rows = keywordsOf(i.posts).map((k) => ({ keyword: k.name, ...explain(k, base) }));
     jmLog("STAGE match-original", {
       ranIn: where,
-      matchedAgainst: i.baselineText !== undefined ? "baselineText (what the Job match card shows as 'Original profile')" : "original profile text",
+      matchedAgainst: i.baselineText !== undefined ? "baselineText (what the Job match card shows as 'Original profile')" : "the evidence: original profile + numbers answers + target role",
       perKeyword: rows,
       totalMatched: m?.matched.length ?? 0,
       totalKeywords: rows.length,
@@ -159,7 +160,7 @@ export function logDraft(where: string, i: { md: string; posts: string[]; origin
     const t = Date.now();
     const parts = draftAfterParts(i.md, i.originalText);
     const rew = parseRewritten(i.md);
-    const text = draftMatchText(i.md, i.originalText);
+    const text = draftMatchText(i.md, i.originalText, i.facts.join("\n"), i.target);
     const opts = draftMatchOptions(i.md, i.originalText, i.facts.join("\n"), i.target);
     const m = keywordMatch(i.posts, text, opts);
     const excluded = new Set(opts.exclude.map((x) => normalise(x.replace(/\s*\(.*?\)\s*/g, " ")).trim()).filter(Boolean));
@@ -211,10 +212,10 @@ export function logDraft(where: string, i: { md: string; posts: string[]; origin
     });
   });
   jmTry("STAGE final", () => {
-    const base = keywordMatch(i.posts, i.baselineText ?? i.originalText);
-    const m = keywordMatch(i.posts, draftMatchText(i.md, i.originalText), draftMatchOptions(i.md, i.originalText, i.facts.join("\n"), i.target));
+    const base = keywordMatch(i.posts, i.baselineText ?? evidenceText(i.originalText, i.facts.join("\n"), i.target));
+    const m = keywordMatch(i.posts, draftMatchText(i.md, i.originalText, i.facts.join("\n"), i.target), draftMatchOptions(i.md, i.originalText, i.facts.join("\n"), i.target));
     const scorePosts = i.scoredPosts ?? i.posts;
-    const before = i.originalText.trim() ? scoreOriginal(i.originalText, scorePosts, i.target) : null;
+    const before = i.originalText.trim() ? scoreOriginal(i.originalText, scorePosts, i.target, i.facts.join("\n")) : null;
     const after = scoreDraft(i.md, scorePosts, i.originalText, i.facts.join("\n"), i.target);
     jmLog("STAGE final", {
       ranIn: where,

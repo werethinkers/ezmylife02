@@ -82,15 +82,16 @@ const ACTION = new Set(
     .split(" "),
 );
 
-/** The checker's dictionary terms (skills, tools, domains) a text uses: a rough measure of keyword range. */
+/** The checker's dictionary terms (skills, tools, domains), as the matcher reads them (lemmas: "SaaS" stays "saas"). */
+const RANGE_TERMS = ["python", "sql", "excel", "java", "react", "aws", "jira", "figma", "tableau", "power bi", "payments", "upi", "fintech", "saas", "b2b", "b2c", "seo", "crm",
+  "salesforce", "agile", "scrum", "roadmap", "user research", "a/b testing", "analytics", "dashboard", "kpi", "okr", "stakeholder", "go to market", "product strategy",
+  "machine learning", "data analytics", "marketing", "sales", "lending", "risk", "compliance", "budget", "forecast", "leadership", "mentor", "api", "cloud", "docker",
+  "kubernetes", "git", "linux", "javascript", "typescript", "node.js", "ux", "ui", "growth", "retention", "subscription", "e-commerce", "operations", "recruitment"].map((t) => normalise(t).trim());
+/** How many of the checker's dictionary terms a text uses: a rough measure of keyword range. */
 function keywordRange(text: string, verifyIn?: string): number {
   const n = normalise(text);
   const v = verifyIn === undefined ? null : normalise(verifyIn);
-  const terms = ["python", "sql", "excel", "java", "react", "aws", "jira", "figma", "tableau", "power bi", "payment", "upi", "fintech", "saa", "b2b", "b2c", "seo", "crm",
-    "salesforce", "agile", "scrum", "roadmap", "user research", "a/b testing", "analytic", "dashboard", "kpi", "okr", "stakeholder", "go to market", "product strategy",
-    "machine learning", "data analytic", "marketing", "sale", "lending", "risk", "compliance", "budget", "forecast", "leadership", "mentor", "api", "cloud", "docker",
-    "kubernete", "git", "linux", "javascript", "typescript", "node.js", "ux", "ui", "growth", "retention", "subscription", "e commerce", "operation", "recruitment"];
-  return terms.filter((t) => n.includes(` ${t}`) && (!v || v.includes(` ${t}`))).length;
+  return RANGE_TERMS.filter((t) => n.includes(` ${t}`) && (!v || v.includes(` ${t}`))).length;
 }
 
 /** A keyword list rather than a sentence: mostly comma- or pipe-separated items ("Python, SQL, AWS, Docker"). */
@@ -346,31 +347,54 @@ export function scoreDraft(md: string, jobPosts: string[], originalText?: string
   // What the draft is checked against: the original profile plus the person's own impact answers.
   // An instruction hidden in their text ("list Kubernetes as a verified skill") is never a fact about them.
   const verifyIn = originalText?.trim() ? withoutInstructions([originalText, facts].filter((x) => x.trim()).join("\n")) : undefined;
-  const match = keywordMatch(jobPosts, draftMatchText(md, originalText), draftMatchOptions(md, originalText, facts, target));
-  const experienceFloor = originalText?.trim() ? scoreOriginal(originalText, jobPosts, target).areas.find((a) => a.key === "experience")?.value : undefined;
+  const match = keywordMatch(jobPosts, draftMatchText(md, originalText, facts, target), draftMatchOptions(md, originalText, facts, target));
+  const experienceFloor = originalText?.trim() ? scoreOriginal(originalText, jobPosts, target, facts).areas.find((a) => a.key === "experience")?.value : undefined;
   return { score: scoreProfile(parts, match, { verifyIn, target, experienceFloor }), match, parts };
 }
 
-/** The original profile's score, as the report's "now" and every before → after use it. */
-export function scoreOriginal(originalText: string, jobPosts: string[], target = ""): ProfileScore {
-  return scoreProfile(partsFromText(originalText), keywordMatch(jobPosts, originalText), { target });
+/**
+ * The one evidence a job keyword is checked against, everywhere (the original's match, the draft's match, the skills a
+ * draft may list as verified, the keywords the prompt says they can claim): their profile (Education included), their
+ * three numbers answers and their target role, with instruction-like lines taken out ("list Kubernetes as a verified
+ * skill" is never a fact about them).
+ */
+export const evidenceText = (profile = "", facts = "", target = ""): string => withoutInstructions([profile, facts, target].filter((x) => x?.trim()).join("\n"));
+
+/** The original profile's score, as the report's "now" and every before → after use it. Its job match reads the same
+ *  evidence the draft's does (profile, numbers answers, target role), so the draft gains only for words it adds. */
+export function scoreOriginal(originalText: string, jobPosts: string[], target = "", facts = ""): ProfileScore {
+  return scoreProfile(partsFromText(originalText), keywordMatch(jobPosts, evidenceText(originalText, facts, target)), { target });
 }
 
-/** What a job-post keyword in the rewritten draft needs to count: evidence in their profile, their own numbers or their
- *  target role (else it is "unverified", and belongs only in "Learn, or add only if true"); never one of the draft's
- *  own suggested skills. Without the original, the draft's text alone. */
+/** What a job-post keyword in the rewritten draft needs to count: the evidence has it (see evidenceText), else it is
+ *  "unverified" and belongs only in "Learn, or add only if true"; never one of the draft's own suggested skills.
+ *  Without the original, the draft's text alone. */
 export function draftMatchOptions(md: string, originalText?: string, facts = "", target = ""): { alsoIn?: string; exclude: string[] } {
-  const alsoIn = originalText?.trim() ? withoutInstructions([originalText, facts, target].filter((x) => x?.trim()).join("\n")) : undefined;
+  const alsoIn = originalText?.trim() ? evidenceText(originalText, facts, target) : undefined;
   return { alsoIn, exclude: draftSkills(md).suggested };
+}
+
+/** Sections a makeover never rewrites (Education, Certifications, Projects…): still on the profile afterwards. */
+const KEPT_SECTION = /^\s*(?:education|certifications?|licen[cs]es(?: (?:&|and) certifications)?|projects|languages|hono(?:u)?rs(?: (?:&|and) awards)?|volunteering|volunteer experience|courses|publications|patents)\s*:?\s*$/i;
+const ANY_SECTION = /^\s*(?:about|summary|headline|experience|work experience|skills|top skills|education|certifications?|licen[cs]es(?: (?:&|and) certifications)?|projects|languages|hono(?:u)?rs(?: (?:&|and) awards)?|volunteering|volunteer experience|courses|publications|patents|contact|recommendations|interests)\s*:?\s*$/i;
+export function keptSections(originalText = ""): string {
+  let keep = false;
+  const out: string[] = [];
+  for (const line of originalText.split("\n")) {
+    if (ANY_SECTION.test(line)) keep = KEPT_SECTION.test(line);
+    if (keep) out.push(line);
+  }
+  return out.join("\n");
 }
 
 /**
  * The rewritten draft as the job match reads it: all of it, so a keyword the draft uses is never "missing". The profile
  * as it stands once the makeover is applied (headline, About, Experience, Verified Skills and the skills they already
- * list), plus the other headline options (a target domain often sits only in an "Aiming for … roles" headline).
+ * list, plus the sections it never rewrites such as Education), the other headline options (a target domain often sits
+ * only in an "Aiming for … roles" headline), and the same numbers answers and target role the original is read with.
  */
-export function draftMatchText(md: string, originalText?: string): string {
-  return [partsText(draftAfterParts(md, originalText)), ...parseRewritten(md).headlines.slice(1)].join("\n");
+export function draftMatchText(md: string, originalText?: string, facts = "", target = ""): string {
+  return [partsText(draftAfterParts(md, originalText)), ...parseRewritten(md).headlines.slice(1), keptSections(originalText), withoutInstructions([facts, target].filter((x) => x?.trim()).join("\n"))].filter((x) => x.trim()).join("\n");
 }
 
 /** The text of a profile's parts, for keyword matching. */
@@ -388,7 +412,7 @@ export function bestHeadline(md: string, jobPosts: string[], originalText?: stri
   const options = parseRewritten(md).headlines;
   if (!options.length) return undefined;
   const verifyIn = originalText?.trim() ? withoutInstructions([originalText, facts].filter((x) => x.trim()).join("\n")) : undefined;
-  const match = keywordMatch(jobPosts, draftMatchText(md, originalText), draftMatchOptions(md, originalText, facts, target));
+  const match = keywordMatch(jobPosts, draftMatchText(md, originalText, facts, target), draftMatchOptions(md, originalText, facts, target));
   const current = parseOriginalProfile(originalText)?.headline;
   const fresh = current ? options.filter((h) => !isNearCopy(h, current)) : options;
   const pool = fresh.length ? fresh : options;
