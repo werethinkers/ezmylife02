@@ -4,10 +4,12 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { copyTextToClipboard } from "../lib/clipboard";
-import { LIMITS, charCount, draftSkills, matchRoles, parseOriginalProfile, parseRewritten, placeholders, postIdeas, skillsChange } from "./linkedinSections";
+import { LIMITS, charCount, draftSkills, matchRoles, parseOriginalProfile, parseProjects, parseRewritten, placeholders, postIdeas } from "./linkedinSections";
 import { normalise } from "./keywordMatch";
 import { items as listItems, section } from "./linkedin";
 import { readSkillLines, verifySkills } from "../../../supabase/functions/_shared/linkedin/finalize.ts";
+import { readAdvice, readIssues, readProjects } from "../../../supabase/functions/_shared/linkedin/fresher.ts";
+import { checklistSteps } from "./linkedinChecklist";
 
 /*
  * LinkedIn Profile Makeover's paste-ready view: Headline, About and each Experience role as
@@ -176,6 +178,24 @@ function Compare({ title, before, missing, children }: { title: string; before?:
   );
 }
 
+/** A short list from the report (how to get experience, what to fix on LinkedIn): plain lines, nothing to copy. */
+function NoteList({ title, intro, items }: { title: string; intro: string; items: string[] }) {
+  const id = useId();
+  return (
+    <section aria-labelledby={`${id}-t`} className="min-w-0 border-t-2 border-ink/10 pt-4 first:border-t-0 first:pt-0">
+      <h4 id={`${id}-t`} className="text-[15px] font-bold">
+        {title}
+      </h4>
+      <p className="mt-0.5 text-xs text-muted-foreground">{intro}</p>
+      <ul className="mt-2 list-disc space-y-1 pl-5 text-sm leading-relaxed [overflow-wrap:anywhere]">
+        {items.map((t, i) => (
+          <li key={`${i}-${t.slice(0, 24)}`}>{t}</li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 /** Headline, About and each Experience role, Before | After, with Copy and LinkedIn's character limits. */
 export function LinkedInWorkbench({ text, sourceText, verifySource }: { text: string; sourceText?: string; verifySource?: string }) {
   const after = useMemo(() => parseRewritten(text), [text]);
@@ -198,6 +218,16 @@ export function LinkedInWorkbench({ text, sourceText, verifySource }: { text: st
     };
   }, [skills.suggested, sourceText]);
   const featured = useMemo(() => listItems(section(text, "Featured section ideas")), [text]);
+  // Projects, rewritten from their own facts (the whole story for a profile with no work experience), each next to the
+  // project as their profile has it; how to get experience; and what to fix on LinkedIn itself.
+  const projects = useMemo(() => readProjects(text), [text]);
+  const projectsBefore = useMemo(() => parseProjects(sourceText ?? ""), [sourceText]);
+  const projectPairs = useMemo(
+    () => matchRoles(projects.map((p) => ({ heading: p.name, text: p.bullets.join("\n") })), projectsBefore.map((p) => ({ heading: p.name, text: p.text }))),
+    [projects, projectsBefore],
+  );
+  const advice = useMemo(() => readAdvice(text), [text]);
+  const issues = useMemo(() => readIssues(text), [text]);
   // Each post idea: its format as a badge, then the hook and its outline (the part that is copied).
   const posts = useMemo(() => postIdeas(section(text, "First 10 posts")), [text]);
   if (!after.headlines.length && !after.about && !after.roles.length) return null;
@@ -233,6 +263,16 @@ export function LinkedInWorkbench({ text, sourceText, verifySource }: { text: st
             <Rewrite text={r.text} limit={LIMITS.role} what={`description for ${r.heading}`} unverified={unverifiedIn(r.text)} />
           </Compare>
         ))}
+        {projects.map((p, i) => {
+          const copy = [...p.bullets.map((b) => `• ${b}`), ...(p.stack.length ? [`Tech Stack: ${p.stack.join(", ")}`] : [])].join("\n");
+          return (
+            <Compare key={`${p.name}-${i}`} title={`Project · ${p.name}`} before={projectPairs[i] >= 0 ? projectsBefore[projectPairs[i]].text : undefined} missing={missing}>
+              <Rewrite text={copy} limit={LIMITS.role} what={`description for ${p.name}`} unverified={unverifiedIn(copy)} />
+            </Compare>
+          );
+        })}
+        {advice.length > 0 && <NoteList title="Build experience" intro="No work experience in your profile yet. Ways to get some:" items={advice} />}
+        {issues.length > 0 && <NoteList title="Fix on LinkedIn" intro="Things to put right on your profile itself (also in the checklist below)." items={issues} />}
         {(skills.verified.length > 0 || skills.suggested.length > 0) && (
           <Compare title="Skills" before={before?.skills.length ? before.skills.join(", ") : undefined} missing={missing}>
             {skills.verified.length > 0 && <Rewrite text={skills.verified.join(", ")} what="verified skills" />}
@@ -261,40 +301,11 @@ export function LinkedInWorkbench({ text, sourceText, verifySource }: { text: st
   );
 }
 
-interface Step {
-  id: string;
-  title: string;
-  path: string[];
-}
-
 /** Where each part goes on LinkedIn, click by click, ticked off and kept per result on this device. */
 export function LinkedInChecklist({ text, resultId, sourceText }: { text: string; resultId?: string | null; sourceText?: string }) {
-  const roles = useMemo(() => parseRewritten(text).roles, [text]);
-  // The skills step only when there is something to do: a skill their profile doesn't list yet, or a new top 3 to pin.
-  const skillsTodo = useMemo(() => skillsChange(parseOriginalProfile(sourceText)?.skills ?? [], draftSkills(text).verified), [text, sourceText]);
-  const steps: Step[] = useMemo(
-    () => [
-      { id: "headline", title: "Update Headline", path: ["LinkedIn Profile", "Pencil icon (top right of intro card)", "Headline", "Paste & Save"] },
-      { id: "about", title: "Update About", path: ["Profile", "About section", "Pencil icon (or Add profile section → Core → Add about)", "Paste & Save"] },
-      // One per rewritten role; none when the result has no Experience section (a profile with no work experience).
-      ...roles.map((r, i) => ({
-        id: `role-${i}-${r.heading.toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 40)}`,
-        title: `Update Experience: ${r.heading}`,
-        path: ["Profile", "Experience", "Pencil icon on this role", "Description", "Paste & Save"],
-      })),
-      ...(skillsTodo === "add"
-        ? [{ id: "skills", title: "Add Skills", path: ["Profile", "Skills section", "+ icon", "Add each verified skill"] }]
-        : skillsTodo === "pin"
-          ? [{ id: "skills", title: "Update Top Skills: your new top 3", path: ["Profile", "About section", "Pencil icon", "Top skills", "Add the 3 skills to pin", "Save"] }]
-          : []),
-      {
-        id: "url",
-        title: "Verify Custom URL & Contact Info",
-        path: ["Profile", "Public profile & URL (top right)", "Pencil next to your custom URL", "Save", "Back on your profile: Contact info (under your name)", "Pencil", "Check email, phone & website"],
-      },
-    ],
-    [roles, skillsTodo],
-  );
+  // Headline, About, each role (or, with no work experience, each project), skills and the URL; then a "Fix on
+  // LinkedIn" block with every typo, claim with no proof and missing basic the report found.
+  const steps = useMemo(() => checklistSteps(text, sourceText), [text, sourceText]);
   const key = `ez.liChecklist.${resultId ?? "current"}`;
   const [done, setDone] = useState<Record<string, boolean>>({});
   useEffect(() => {
@@ -337,8 +348,9 @@ export function LinkedInChecklist({ text, resultId, sourceText }: { text: string
         <div className="h-full bg-[#C6EA5F] transition-[width]" style={{ width: `${(count / steps.length) * 100}%` }} />
       </div>
       <ul className="mt-4 space-y-3">
-        {steps.map((s) => (
-          <li key={s.id} className="flex items-start gap-3">
+        {steps.map((s, i) => (
+          <li key={s.id} className="flex flex-wrap items-start gap-3">
+            {s.group === "fix" && steps[i - 1]?.group !== "fix" && <p className="w-full border-t-2 border-ink/10 pt-3 text-xs font-bold uppercase tracking-wide text-muted-foreground">Fix on LinkedIn</p>}
             <input
               id={`${id}-${s.id}`}
               type="checkbox"

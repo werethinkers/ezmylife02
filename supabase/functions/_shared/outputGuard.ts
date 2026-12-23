@@ -122,6 +122,7 @@ export function tableTotalProblems(md: string): string[] {
   const flush = () => {
     if (table.length >= 3) {
       const [head, ...rest] = table;
+      if (balanceColumns(head)) { table = []; return; } // checked by runningBalanceProblems
       const body = rest.filter((r) => !r.every((c) => /^:?-{2,}:?$/.test(c.trim())));
       const totalAt = body.findIndex((r) => /^\**\s*(grand\s+)?total\b/i.test((r[0] ?? "").trim()));
       if (totalAt > 0) {
@@ -164,10 +165,29 @@ export function fixDigitGrouping(md: string): string {
   });
 }
 
+/** Blanks written as instructions ("[placeholder: bank name]", "[Insert maintenance amount here]",
+ *  "(placeholder - pet policy)") become plain labels the customer can fill in ("[bank name]"). Fresh run
+ *  Dec 23, 2026, F004 (Rent Agreement). Code blocks are left alone. */
+export function cleanPlaceholders(md: string): string {
+  return md
+    .split(/(```[\s\S]*?```)/g)
+    .map((part, i) =>
+      i % 2
+        ? part
+        : part
+            .replace(/[\[(][ \t]*placeholder[ \t]*[:\-–—][ \t]*([^\])\n]+?)[ \t]*[\])]/gi, "[$1]")
+            .replace(/\[[ \t]*placeholder[ \t]*\]/gi, "[to be filled in]")
+            .replace(/\[[ \t]*(?:please[ \t]+)?(?:insert|enter|add|mention|specify)[ \t]+(?:the[ \t]+)?([^\]\n]+?)(?:[ \t]+here)?[ \t]*\]/gi, "[$1]")
+            // a blank inside a blank: "[Bank: [bank name]]" → "[Bank: bank name]"
+            .replace(/\[([^\[\]\n]*)\[([^\[\]\n]+)\]([^\[\]\n]*)\]/g, "[$1$2$3]"),
+    )
+    .join("");
+}
+
 /** Small clean-ups on a finished result: ``double backtick`` code (shown with a stray backtick in Text and
  *  Word), and digit grouping. Code blocks are left alone. */
 export function tidyResult(md: string): string {
-  return md
+  return cleanPlaceholders(repairRunningBalances(md).md)
     .split(/(```[\s\S]*?```)/g)
     .map((part, i) =>
       i % 2
@@ -177,8 +197,128 @@ export function tidyResult(md: string): string {
     .join("");
 }
 
+// ---- Running-balance tables (cash flow forecasts) ------------------------------------------------
+// Fresh run Dec 23, 2026 (F020, F021): a 13-week forecast whose week 13 closing was ₹7,47,000 when its own
+// row (9,67,000 + 12,40,000 − 6,35,000) gives ₹15,72,000, a Cash In total that didn't add up, a Total row
+// that summed the Opening and Closing columns, and a "lowest cash point" that was not the lowest week.
+
+const fmtIN = (n: number) => {
+  const neg = n < 0;
+  const s = Math.round(Math.abs(n)).toLocaleString("en-IN");
+  return neg ? `-${s}` : s;
+};
+
+interface BalanceCols { open: number; inn: number; out: number; close: number }
+
+function balanceColumns(head: string[]): BalanceCols | null {
+  const h = head.map((c) => c.replace(/\*\*|__/g, "").trim().toLowerCase());
+  const find = (re: RegExp) => h.findIndex((c) => re.test(c));
+  const open = find(/^opening\b|\bopening (cash|balance)\b/);
+  const close = find(/^closing\b|\bclosing (cash|balance)\b/);
+  const inn = find(/\bcash in\b|\binflows?\b|\breceipts?\b|^in\b/);
+  const out = find(/\bcash out\b|\boutflows?\b|\bpayments?\b|^out\b/);
+  if ([open, close, inn, out].some((i) => i < 1) || new Set([open, close, inn, out]).size < 4) return null;
+  return { open, inn, out, close };
+}
+
+type Row = string[];
+const splitRow = (line: string): Row => line.trim().replace(/^\||\|$/g, "").split("|");
+const joinRow = (r: Row) => `| ${r.map((c) => c.trim()).join(" | ")} |`;
+const isRule = (r: Row) => r.every((c) => /^\s*:?-{2,}:?\s*$/.test(c));
+const isTotal = (r: Row) => /^\**\s*(grand\s+)?total\b/i.test((r[0] ?? "").trim());
+const bold = (orig: string, value: string) => (/\*\*/.test(orig) ? `**${value}**` : value);
+
+/** Rows of a running-balance table whose figures don't chain: closing ≠ opening + in − out, or a week's
+ *  opening ≠ the week before's closing, or a Total row that doesn't add up. */
+export function runningBalanceProblems(md: string): string[] {
+  const { problems } = repairRunningBalances(md);
+  return problems;
+}
+
+/** Recomputes running-balance tables from their first opening figure and each row's cash in and out
+ *  (those are the model's inputs; the balances are arithmetic), fixes the Total row (sums for in and out,
+ *  first opening and last closing for the balances), and adds a line naming the lowest closing week when
+ *  the text doesn't already give that figure. Tables without opening/in/out/closing columns are untouched. */
+export function repairRunningBalances(md: string): { md: string; problems: string[] } {
+  const problems: string[] = [];
+  const lines = md.replace(/\r\n?/g, "\n").split("\n");
+  const out: string[] = [];
+  const notes: string[] = [];
+  let i = 0;
+  while (i < lines.length) {
+    if (!/^\s*\|.*\|\s*$/.test(lines[i])) { out.push(lines[i]); i++; continue; }
+    const start = i;
+    while (i < lines.length && /^\s*\|.*\|\s*$/.test(lines[i])) i++;
+    const block = lines.slice(start, i);
+    const rows = block.map(splitRow);
+    const cols = rows.length >= 4 ? balanceColumns(rows[0]) : null;
+    if (!cols) { out.push(...block); continue; }
+    const body = rows.map((r, k) => ({ r, k })).slice(1).filter(({ r }) => !isRule(r));
+    const data = body.filter(({ r }) => !isTotal(r));
+    const total = body.find(({ r }) => isTotal(r));
+    const parsed = data.map(({ r }) => ({ open: num(r[cols.open] ?? ""), inn: num(r[cols.inn] ?? "") ?? 0, out: num(r[cols.out] ?? "") ?? 0, close: num(r[cols.close] ?? "") }));
+    if (parsed.length < 2 || parsed[0].open === null || parsed.some((p) => p.close === null)) { out.push(...block); continue; }
+    const newRows = rows.map((r) => [...r]);
+    let bal = parsed[0].open as number;
+    let low = { v: Infinity, label: "" };
+    let changed = false;
+    parsed.forEach((p, n) => {
+      const r = newRows[data[n].k];
+      if (p.open !== null && Math.abs((p.open as number) - bal) > 1.5) {
+        problems.push(`Row "${r[0].trim()}" opens at ${r[cols.open].trim()} but the row before closes at ${fmtIN(bal)}`);
+        r[cols.open] = bold(r[cols.open], fmtIN(bal));
+        changed = true;
+      }
+      const close = bal + p.inn - p.out;
+      if (Math.abs((p.close as number) - close) > 1.5) {
+        problems.push(`Row "${r[0].trim()}" closes at ${r[cols.close].trim()} but ${fmtIN(bal)} + ${fmtIN(p.inn)} − ${fmtIN(p.out)} = ${fmtIN(close)}`);
+        r[cols.close] = bold(r[cols.close], fmtIN(close));
+        changed = true;
+      }
+      if (close < low.v) low = { v: close, label: `${r[0].trim()}${r[1] && ![cols.open, cols.inn, cols.out, cols.close].includes(1) ? ` (${r[1].trim()})` : ""}` };
+      bal = close;
+    });
+    if (total) {
+      const t = newRows[total.k];
+      const want: Record<number, number> = {
+        [cols.inn]: parsed.reduce((a, p) => a + p.inn, 0),
+        [cols.out]: parsed.reduce((a, p) => a + p.out, 0),
+        [cols.open]: parsed[0].open as number,
+        [cols.close]: bal,
+      };
+      for (const [c, v] of Object.entries(want)) {
+        const ci = Number(c);
+        const have = num(t[ci] ?? "");
+        if (have === null || Math.abs(have - v) > 1.5) {
+          problems.push(`The Total row's ${rows[0][ci].trim()} says ${(t[ci] ?? "").trim() || "nothing"} but should be ${fmtIN(v)}`);
+          t[ci] = bold(t[ci] ?? "", fmtIN(v));
+          changed = true;
+        }
+      }
+    }
+    out.push(...(changed ? newRows.map((r, k) => (isRule(rows[k]) ? block[k] : joinRow(r))) : block));
+    if (Number.isFinite(low.v)) notes.push(`${low.label}|${fmtIN(low.v)}|${out.length}`);
+  }
+  let result = out.join("\n");
+  // Name the true lowest week once, under its table, when the words outside the tables don't give that figure.
+  for (const n of notes.reverse()) {
+    const [label, figure, at] = n.split("|");
+    const prose = result.split("\n").filter((l) => !/^\s*\|/.test(l)).join("\n");
+    if (prose.includes(figure)) continue;
+    if (/(lowest|low point|minimum)/i.test(prose)) problems.push(`The lowest closing cash in the table is ${figure} in ${label}; make the summary and danger weeks say so`);
+    const ls = result.split("\n");
+    ls.splice(Number(at), 0, "", `**Lowest closing cash in this table:** ₹${figure} in ${label}.`);
+    result = ls.join("\n");
+  }
+  return { md: result, problems };
+}
+
 /** Everything about a finished result worth one rewrite: figure placeholders and totals that don't add up. */
 export function resultProblems(md: string): string[] {
   const ph = figurePlaceholders(md);
-  return [...(ph.length ? [`unfinished placeholders where a figure or date should be: ${ph.slice(0, 12).join(", ")}`] : []), ...tableTotalProblems(md)];
+  return [
+    ...(ph.length ? [`unfinished placeholders where a figure or date should be: ${ph.slice(0, 12).join(", ")}`] : []),
+    ...tableTotalProblems(md),
+    ...runningBalanceProblems(md),
+  ];
 }

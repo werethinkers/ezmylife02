@@ -347,6 +347,10 @@ export const flagshipMoney: Record<string, AppSpec> = {
     ],
     "rules": [
       "Start the forecast this week (from today's date) and cover every week in order with no gap. Put each payment or receipt in the week its date falls in, once; repeat monthly items only on their own dates.",
+      "Before the table, list every dated item you will use with its date (each monthly salary, rent, EMI and bill on its day in each of the 13 weeks; each known receipt or payment), then place each in the week that contains that date. A monthly item paid 'on the 1st' or 'on the 5th' appears in every week that holds a 1st or 5th.",
+      "Customer collections follow the payment terms given: a month's sales are collected that many days after that month's invoices, so collections for past months that fall before today are already in the bank and are not counted again. Unless the customer says sales will stop, keep monthly sales at the average of the months given and collect and pay for them on the same terms.",
+      "Each closing cash = that week's opening + cash in − cash out, and the next week opens at that closing. The Total row gives the sum of cash in and cash out, the first opening and the last closing. The lowest cash point is the week with the smallest closing cash in the table; quote that week and figure.",
+      "Never add a receipt, payment, customer or invoice amount the customer did not give; where a figure is needed for a message (such as a reminder), use one from the data or write 'the amount due' in words.",
       "Scenario figures are worked out from the same weekly table and shown with the change.",
       "Build only from the data given; mark assumptions in a table."
     ],

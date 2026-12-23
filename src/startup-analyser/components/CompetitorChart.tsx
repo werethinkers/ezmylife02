@@ -1,6 +1,7 @@
 
 import React, { useEffect, useRef } from 'react';
 import type { ChartData } from '../types';
+import { formatProjectionValue } from '../lib/projectionFormat';
 
 // Let Chart.js be available on the window object
 declare global {
@@ -29,6 +30,7 @@ export const CompetitorChart: React.FC<CompetitorChartProps> = ({ data, title })
         const ctx = canvasRef.current.getContext('2d');
         if (!ctx) return;
 
+        const unitLabel = [title, ...data.datasets.map((d: any) => d?.label ?? '')].join(' ');
         const chartOptions: any = {
             responsive: true,
             maintainAspectRatio: false,
@@ -53,12 +55,8 @@ export const CompetitorChart: React.FC<CompetitorChartProps> = ({ data, title })
                     beginAtZero: true,
                     ticks: {
                         callback: function(value: number | string) {
-                            if (typeof value === 'number') {
-                               if (value >= 1_000_000_000) return '$' + (value / 1_000_000_000) + 'B';
-                               if (value >= 1_000_000) return '$' + (value / 1_000_000) + 'M';
-                               if (value >= 1_000) return '$' + (value / 1_000) + 'K';
-                               return '$' + value;
-                            }
+                            // Keep the unit the chart names (%, users, ₹ crore); it was always shown as $ (F014).
+                            if (typeof value === 'number') return formatProjectionValue(value, unitLabel);
                             return value;
                         }
                     }

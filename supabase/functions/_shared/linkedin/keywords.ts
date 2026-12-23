@@ -92,9 +92,20 @@ const KEEP = new Set(["saas", "paas", "iaas", "daas", "kubernetes", "devops", "m
 const ISE = /^([a-z]{3,})is(e|ed|es|ing|ation|ations|er|ers)$/;
 /** …but not words where "-ise" is part of the word itself ("enterprise", "expertise", "advertising", "franchise"). */
 const ISE_KEEP = /^(?:enterpr|expert|exerc|franch|prem|prom|comprom|surpr|advert|merchand|rev|superv|telev|dev|compr|otherw|likew|clockw|parad|conc|prec|dem|disgu|improv|cru)is/;
-/** A word's lemma: its family's lemma, else singular ("agencies" → "agency", "roadmaps" → "roadmap"). */
+/**
+ * Tool and domain names that are never lemmatised, whatever their spelling looks like ("Node.js" is not a plural, "AWS"
+ * is not "aw"). Lower case, one written word each; multi-word names ("Tailwind CSS", "Google Analytics") by their words.
+ */
+export const PROTECTED = new Set([
+  "saas", "b2b", "b2c", "ci/cd", "node.js", "next.js", "fastapi", "langchain", "langgraph", "crewai", "supabase", "postgresql", "typescript",
+  "tailwind", "css", "faiss", "pypdf", "hubspot", "google", "analytics", "kubernetes", "aws", "gcp",
+]);
+/** A word's lemma: its family's lemma, else singular ("agencies" → "agency", "roadmaps" → "roadmap"). Protected names
+ *  and dotted tech tokens ("react.js", "vue.js") stay as written. */
 export function lemma(word: string): string {
-  if (KEEP.has(word)) return word;
+  if (KEEP.has(word) || PROTECTED.has(word) || /[a-z0-9]\.[a-z]/.test(word)) return word;
+  // Acronym plurals that end in "is" ("APIs", "KPIs") are plurals, unlike "analysis" or "basis".
+  if (/^(?:api|kpi|gui|ui)s$/.test(word)) return word.slice(0, -1);
   const w = ISE_KEEP.test(word) ? word : word.replace(ISE, "$1iz$2");
   if (FAMILY[w]) return FAMILY[w];
   if (w.length >= 5 && w.endsWith("ies")) return `${w.slice(0, -3)}y`;
@@ -111,6 +122,8 @@ const wordsOf = (text: string) =>
   text
     .toLowerCase()
     .replace(/[’']/g, "")
+    // "API(s)", "database(s)": the optional plural is the plural.
+    .replace(/([a-z])\(s\)/g, "$1s")
     .replace(/[^a-z0-9+#./&\s-]/g, " ")
     .replace(/(^|\s)[-–—]+|[-–—]+(\s|$)/g, " ")
     .replace(/-/g, " ")
@@ -120,10 +133,30 @@ const wordsOf = (text: string) =>
     .flatMap((w) => (w.includes("/") && !SLASH_TERMS.test(w) ? w.split("/") : [w]))
     .filter(Boolean);
 
+/**
+ * Phrases that are one term however they are written, applied to the lemmas (so plurals and spellings are already one):
+ * "RESTful APIs" = "REST APIs", "retrieval-augmented generation" = "RAG", "vector DBs" = "vector database".
+ */
+const ALIASES: [RegExp, string][] = [
+  [/ restful api /g, " rest api "],
+  [/ retrieval augmented generate /g, " rag "],
+  [/ vector dbs? /g, " vector database "],
+];
+
 /** Lower case, whole words, each as its lemma (see lemma); keeps tech tokens like node.js, c++, c#, a/b, ci/cd, p&l. */
 export function normalise(text: string): string {
-  return ` ${wordsOf(text).map(lemma).join(" ")} `.replace(TECH_SECTOR, " $1tech");
+  const hit = NORMALISED.get(text);
+  if (hit !== undefined) return hit;
+  let out = ` ${wordsOf(text).map(lemma).join(" ")} `.replace(TECH_SECTOR, " $1tech");
+  for (const [re, to] of ALIASES) out = out.replace(re, to).replace(re, to);
+  // Short texts (skill names, keywords, list items) are normalised over and over: remembered, up to a few thousand.
+  if (text.length <= 200) {
+    if (NORMALISED.size > 4000) NORMALISED.clear();
+    NORMALISED.set(text, out);
+  }
+  return out;
 }
+const NORMALISED = new Map<string, string>();
 const has = (norm: string, phrase: string) => norm.includes(` ${phrase} `);
 
 /**
@@ -205,13 +238,30 @@ export function phraseIn(phrase: string, raw: string): boolean {
   });
 }
 
+/**
+ * A job-post phrase (normalised) in a text by most of its content words: at least 60% of them in one sentence, bullet or
+ * list item, at least one as written ("REST API design" ← "Built REST APIs"; "Computer Science degree" ← "Computer Science
+ * graduate"). Two-word phrases need both words. Single words are matched whole only.
+ */
+export function overlapIn(phrase: string, raw: string): boolean {
+  const words = phrase.split(" ").filter((w) => w && !STOP.has(w));
+  if (words.length < 2) return false;
+  const salesLead = words[0] === "lead";
+  return sentencesOf(raw).some(({ lemmas, written }) => {
+    const have = salesLead && !written.has("lead") && !written.has("leads") ? new Set([...lemmas].filter((w) => w !== "lead")) : lemmas;
+    const implied = new Set([...have].flatMap((w) => IMPLIES[w] ?? []));
+    const ok = words.filter((w) => have.has(w) || implied.has(w) || (DONE_BY[w] ?? []).some((x) => have.has(x)));
+    return ok.some((w) => have.has(w)) && ok.length / words.length >= 0.6;
+  });
+}
+
 /** Whether a text (normalised) shows a job keyword in its own other words (see EVIDENCE). */
 export const shownInOtherWords = (id: string, norm: string): boolean => (EVIDENCE[id] ?? []).some((h) => has(norm, h));
 /** The words that do (for the prompt: "Funnel analysis: their "drop off" work"). */
 export const otherWordsFor = (id: string, norm: string): string | undefined => (EVIDENCE[id] ?? []).find((h) => has(norm, h));
 
 /** Skills and terms recruiters search for, each with only the variants that mean exactly the same thing. */
-const DICTIONARY: [string, ...string[]][] = [
+const TECH_DICTIONARY: [string, ...string[]][] = [
   // Languages and frameworks
   ["Python"], ["SQL"], ["MySQL"], ["PostgreSQL", "postgres"], ["SQL Server", "mssql"], ["NoSQL"], ["Oracle"], ["Java"], ["JavaScript", "js"],
   ["TypeScript", "ts"], ["React", "react.js", "reactjs"], ["Next.js", "nextjs"], ["Vue", "vue.js", "vuejs"], ["Angular"], ["Svelte"], ["Redux"],
@@ -230,7 +280,13 @@ const DICTIONARY: [string, ...string[]][] = [
   ["Generative AI", "genai", "llm", "llms"], ["Data analysis", "data analytics"], ["Data visualisation", "data visualization"],
   ["Statistics", "statistical analysis"], ["Excel", "ms excel", "advanced excel"], ["Power BI", "powerbi"], ["Tableau"], ["Looker"],
   ["Dashboards", "dashboard"], ["Unit testing", "unit test"], ["Test automation", "automation testing"], ["Selenium"], ["Cypress"], ["Jest"],
-  ["Playwright"], ["Postman"], ["System design"], ["Data structures"], ["Algorithms"],
+  ["Playwright"], ["Postman"], ["System design"], ["Data structures"], ["Algorithms"], ["Code review", "code reviews", "review pull request", "pull request review", "review code"],
+  ["Authentication", "user authentication"],
+  // AI engineering
+  ["RAG", "retrieval augmented generation"], ["Vector databases", "vector database", "vector db", "vector store"], ["LangChain"], ["LangGraph"], ["CrewAI"],
+  ["LlamaIndex"], ["Hugging Face", "huggingface"], ["OpenAI API", "openai"], ["Streamlit"], ["Supabase"], ["Firebase"], ["FAISS"], ["Pinecone"], ["Zod"],
+];
+const OTHER_DICTIONARY: [string, ...string[]][] = [
   // Product and design
   ["Product management", "product manager"], ["Product strategy"], ["Product roadmap", "roadmap", "product roadmaps"], ["Product discovery"], ["User research"],
   ["A/B testing", "ab testing", "a/b test", "split testing", "experimentation"], ["Go-to-market", "go to market", "gtm"], ["PRDs", "prd", "product requirement"],
@@ -249,6 +305,13 @@ const DICTIONARY: [string, ...string[]][] = [
   ["Content marketing", "content strategy"], ["Social media", "social media marketing"], ["Email marketing"], ["Google Analytics", "ga4"], ["Brand management", "branding"],
   ["Recruitment", "recruiting", "talent acquisition"], ["Onboarding"], ["Operations", "ops"], ["Supply chain"], ["Vendor management"],
 ];
+const DICTIONARY = [...TECH_DICTIONARY, ...OTHER_DICTIONARY];
+const TECH_NAMES = new Set(TECH_DICTIONARY.map(([name]) => name));
+/** A language, framework, tool, infrastructure, data or AI term (not a domain, business or soft skill). */
+export const isTechTerm = (name: string): boolean => {
+  const t = termFor(name);
+  return !!t && TECH_NAMES.has(t.name);
+};
 
 /** Separators around a short name written as a name: start of line or a list mark before it, and a list mark,
  *  the end, or "and"/"or" + another name after it ("Go, MySQL", "Python or R", "C and C++"). */
@@ -277,7 +340,7 @@ function mentionedByName(raw: string, name: string): boolean {
 const ENGLISH_WORDS = new Set(["excel", "react", "swift", "spark", "spring", "express", "flask", "ruby", "oracle", "rails", "angular", "helm", "jest", "dart", "postman", "hive", "go"]);
 /** Words after a tool's name that show it is the tool ("Excel skills", "React developer", "Spark jobs"). */
 const TOOL_CONTEXT =
-  /^(?:skills?|developers?|development|programming|engineers?|experience|knowledge|proficiency|expertise|apps?|applications?|code|framework|library|libraries|sheets?|spreadsheets?|formulas?|macros|vba|pivot|dashboards?|hooks|components?|models?|reports?|queries|jobs|streaming|data|pipelines?|ui|ios|certification|certified|stack|projects?)\b/i;
+  /^(?:v?\d{1,2}(?:\.\d+)*(?:\.x)?(?![\d.])|skills?|developers?|development|programming|engineers?|experience|knowledge|proficiency|expertise|apps?|applications?|code|framework|library|libraries|sheets?|spreadsheets?|formulas?|macros|vba|pivot|dashboards?|hooks|components?|models?|reports?|queries|jobs|streaming|data|pipelines?|ui|ios|certification|certified|stack|projects?)\b/i;
 
 /**
  * An everyday word that is also a tool ("Excel", "React", "Swift") counts only when written as the tool: with its
@@ -351,8 +414,14 @@ export const TERMS: Term[] = [
 /** The taxonomy term a skill name belongs to, by any of its exact variants ("Postgres" → PostgreSQL). */
 export function termFor(skill: string): Term | undefined {
   const n = normalise(skill.replace(/\s*\(.*?\)\s*/g, " ")).trim();
-  return TERMS.find((t) => t.forms.includes(n) || normalise(t.name).trim() === n);
+  if (!TERM_INDEX) {
+    // Built once: every variant and name, the first term in TERMS order winning (as a search through TERMS would).
+    TERM_INDEX = new Map();
+    for (const t of TERMS) for (const k of [...t.forms, normalise(t.name).trim()]) if (!TERM_INDEX.has(k)) TERM_INDEX.set(k, t);
+  }
+  return TERM_INDEX.get(n);
 }
+let TERM_INDEX: Map<string, Term> | null = null;
 
 /**
  * A taxonomy term that is a skill or concept in plain words ("Content marketing", "Stakeholder management"), matched
@@ -388,7 +457,7 @@ const FILLER = new Set(
 const PLAIN = new Set(
   ("design build ship own lead drive manage work develop deliver create support define run write use plan test maintain improve collaborate communicate ensure " +
     "help learn mentor review analyse analyze partner engineering business customers customer users user data services systems tools product products features " +
-    "feature teams team people clients client stakeholders quality performance security scalability reliability ownership excellence bonus benefits salary " +
+    "feature teams team people clients client stakeholders quality performance service security scalability reliability ownership excellence bonus benefits salary " +
     "insurance leave remote hybrid onsite office location responsibilities requirements qualifications skills experience nice scale must").split(" "),
 );
 /** Places a post may list ("Bengaluru, Pune, Mumbai") that are not keywords. */
@@ -398,10 +467,10 @@ const PLACES = new Set(
 );
 /** Requirement wording in front of a skill in a list item ("Must have Go", "scale REST APIs", "proficient in SQL"). */
 const LEAD_IN =
-  /^(?:(?:must[- ]have|nice[- ]to[- ]have|good[- ]to[- ]have|must|should|will|can|required|preferred|ideally|preferably|similar|bonus|plus|strong|solid|good|great|excellent|deep|proven|demonstrated|hands[- ]on|working|basic|advanced|expert|proficient|proficiency|experience[d]?|knowledge|knowledgeable|expertise|familiarity|familiar|exposure|understanding|ability|able|skilled|comfortable|confident|background|hold|holds|holding|possess|possesses|have|has|having|be|being|scale|scaling|build|building|design|designing|develop|developing|maintain|maintaining|use|using|run|running|write|writing|own|owning|ship|shipping|provide|providing|perform|performing|do|doing|administer|administering|assist|assisting|monitor|monitoring|manage|managing|handle|handling|prepare|preparing|conduct|conducting|support|supporting|coordinate|coordinating|document|documenting|follow|teach|teaching|plan|planning|deliver|delivering|track|tracking|train|training|ensure|ensuring|carry out|take|give|record|keep|define|defining|drive|driving|partner|partnering|collaborate|collaborating|liaise|liaising|with|in|of|on|to|and|at|a|an|the)\s+)+/i;
+  /^(?:(?:must[- ]have|nice[- ]to[- ]have|good[- ]to[- ]have|must|should|will|can|required|preferred|ideally|preferably|similar|bonus|plus|strong|solid|good|great|excellent|deep|proven|demonstrated|hands[- ]on|working|basic|advanced|expert|proficient|proficiency|experience[d]?|knowledge|knowledgeable|expertise|familiarity|familiar|exposure|understanding|ability|able|skilled|comfortable|confident|background|hold|holds|holding|possess|possesses|have|has|having|be|being|scale|scaling|build|building|design|designing|develop|developing|maintain|maintaining|use|using|run|running|write|writing|own|owning|ship|shipping|provide|providing|perform|performing|do|doing|administer|administering|assist|assisting|monitor|monitoring|manage|managing|handle|handling|prepare|preparing|conduct|conducting|support|supporting|coordinate|coordinating|document|documenting|follow|teach|teaching|plan|planning|deliver|delivering|track|tracking|train|training|ensure|ensuring|carry out|take|give|record|keep|define|defining|drive|driving|partner|partnering|collaborate|collaborating|liaise|liaising|related|relevant|well|efficient|efficiently|deploy|deploying|containeri[sz]e|containeri[sz]ing|integrate|integrating|them|it|this|these|those|with|in|of|on|to|and|at|a|an|the)\s+)+/i;
 /** …and after it ("Kafka is a plus", "SQL (must)", "Docker experience", "SQL databases", "KYC flows"). */
 const LEAD_OUT =
-  /\s+(?:is|are)\s+(?:a\s+|an\s+)?(?:plus|preferred|bonus|must|required|essential|advantage|nice to have|good to have)\b.*$|\s+(?:preferred|required|desirable|desired|mandatory|essential|a plus|an advantage|nice to have|good to have|or similar|or equivalent|or related)$|\s*\(.*?\)\s*$|\s+(?:etc|experience|skills?|knowledge|expertise|databases?|tools|systems|frameworks?|platforms?|concepts|fundamentals|basics|principles|guidelines|flows|norms|processes|practices|standards|regulations|workflows)\.?$/i;
+  /\s+(?:is|are)\s+(?:a\s+|an\s+)?(?:plus|preferred|bonus|must|required|essential|advantage|nice to have|good to have)\b.*$|\s+(?:preferred|required|desirable|desired|mandatory|essential|a plus|an advantage|nice to have|good to have|or similar|or equivalent|or related)$|\s*\(.*?\)\s*$|\s+(?:etc|experience|skills?|knowledge|expertise|databases?|tools|systems|frameworks?|platforms?|pipelines?|concepts|fundamentals|basics|principles|guidelines|flows|norms|processes|practices|standards|regulations|workflows)\.?$/i;
 /** A name a recruiter would search for on its own: capitalised, mixed case, an acronym or with tech marks. */
 const looksLikeName = (w: string) => /^[A-Z][A-Za-z0-9.+#-]*$|^[a-z]+[A-Z][A-Za-z0-9]*$|[+#]|^\.[a-z]/.test(w) && !PLAIN.has(w.toLowerCase()) && !FILLER.has(w.toLowerCase()) && !PLACES.has(w.toLowerCase());
 
@@ -462,7 +531,7 @@ const PERKS = /\b(?:salary|benefits?|bonus|insurance|leave|pto|holidays?|perks?|
 /** "6+ years of", "3-5 yrs": how long, never part of the skill. */
 const YEARS_OF = /^\d+\s*(?:\+|-\s*\d+)?\s*\+?\s*(?:years?|yrs?)(?:\s+of)?\s+/i;
 /** A trailing clause that says where or how, never part of the skill ("demand generation | across SEO"). */
-const TRAILING_CLAUSE = /\s+(?:across|within|so that|in order to|such as|including|e\.g\.?|like)\s+.*$/i;
+const TRAILING_CLAUSE = /\s+(?:across|within|so that|in order to|such as|including|e\.g\.?|like|using|via)\s+.*$/i;
 
 /**
  * One list item as a skill term: requirement wording and qualifiers off ("6+ years of", "ideally", "strong knowledge of",
@@ -470,13 +539,33 @@ const TRAILING_CLAUSE = /\s+(?:across|within|so that|in order to|such as|includi
  * reporting" ("Report ROI" → "ROI reporting", "MBA preferred" → "MBA", "ideally in B2B SaaS" → "B2B SaaS").
  */
 const cleanItem = (part: string) => {
-  let item = part.replace(/\u2215/g, "/").replace(/^[\s"'“(*_]+|[\s"'”).!?*_:]+$/g, "");
+  let item = part.replace(/\u2215/g, "/").replace(/^[\s"'“*_]+|[\s"'”.!?*_:]+$/g, "");
+  // A fragment cut out of a bracket ("SQL databases (PostgreSQL", "AWS)") loses its stray bracket; a balanced one
+  // ("Python (3.x)") keeps it for LEAD_OUT to take off.
+  if ((item.match(/\(/g) ?? []).length !== (item.match(/\)/g) ?? []).length) item = item.replace(/[()]/g, " ").replace(/\s+/g, " ").trim();
+  item = item.replace(/^\(([^()]*)\)$/, "$1").trim();
   // "5+ years of teaching in a CBSE-affiliated primary school" is a requirement to check, not a skill: kept whole.
   const rest = item.replace(YEARS_OF, "");
   if (rest !== item && rest.replace(LEAD_OUT, "").split(/\s+/).length > 4) return item;
-  for (let i = 0; i < 2; i++) item = item.replace(YEARS_OF, "").replace(LEAD_IN, "").replace(TRAILING_CLAUSE, "").replace(LEAD_OUT, "").replace(/[\s.]+$/, "").trim();
+  // Wording comes off one piece at a time, and a known skill is kept the moment one shows ("vector databases" stays whole
+  // rather than becoming "vector"; "review pull requests" is Code review).
+  for (let i = 0; i < 2 && !termFor(item); i++) {
+    for (const re of [YEARS_OF, LEAD_IN, TRAILING_CLAUSE, LEAD_OUT]) {
+      if (termFor(item)) break;
+      item = item.replace(re, "").replace(/[\s.]+$/, "").trim();
+    }
+  }
   return item.replace(/^report(?:ing)?\s+(?:on\s+)?(\S.{1,30})$/i, "$1 reporting").trim();
 };
+
+/** Words that never make a keyword on their own: generic nouns ("frameworks", "code", "queries") and qualifiers
+ *  ("clean", "tested", "efficient"). "Clean, tested and well documented code" gives nothing; "database schemas" stays. */
+const GENERIC = new Set(
+  ("code codes field fields queries query pipeline pipelines platform platforms tool tools technology technologies framework frameworks library libraries " +
+    "language languages solution solutions application applications app apps stack area areas domain domains concept concepts thing things " +
+    "clean tested documented efficient scalable robust reliable maintainable secure fast good well high modern related relevant similar equivalent solid " +
+    "them it this these those").split(" "),
+);
 
 /** An item that names a person or a team ("content team", "Senior Digital Marketing Manager"), never a skill. Freelancers
  *  and agencies are things someone works with, so they stay. */
@@ -533,9 +622,9 @@ function requirementItems(post: string): { items: Map<string, string>; unread: s
   const take = (parts: string[], kind: "REQ" | "DUTY" | "NONE") => {
     for (const part of parts) {
       const item = cleanItem(part);
-      if (!item || termFor(item) || ROLE_ITEM.test(item)) continue;
+      if (!item || termFor(item) || ROLE_ITEM.test(item) || /[()]/.test(item.replace(/\([^()]*\)/g, ""))) continue;
       const words = item.split(/\s+/);
-      if (words.every((w) => termFor(w) || FILLER.has(w.toLowerCase()) || PLAIN.has(w.toLowerCase()) || PLACES.has(w.toLowerCase()) || SOFT.has(w.toLowerCase()))) continue;
+      if (words.every((w) => termFor(w) || FILLER.has(w.toLowerCase()) || PLAIN.has(w.toLowerCase()) || PLACES.has(w.toLowerCase()) || SOFT.has(w.toLowerCase()) || GENERIC.has(w.toLowerCase()))) continue;
       const readable = words.length <= 4 && item.length <= 40 && !/^\d/.test(item) && !PRONOUN.test(item) && !VERBISH.test(item) && !/[!?]/.test(item);
       if (readable && !PERKS.test(item) && !words.some((w) => PLACES.has(w.toLowerCase()))) items.set(normalise(item).trim(), item.charAt(0).toUpperCase() + item.slice(1));
       else if (kind === "REQ" && !PERKS.test(item)) unread.push(part.replace(/\u2215/g, "/").trim().replace(/[.;,]+$/, ""));
@@ -670,23 +759,134 @@ function spelledOut(post: string): Map<string, string> {
   return out;
 }
 
+/** A study field's short forms on a profile ("CSE" is Computer Science and Engineering). */
+const FIELD_SHORT: Record<string, string[]> = {
+  "computer science": ["cse", "cs", "computer science and engineering", "computer engineering"],
+  "information technology": ["it"],
+  "electronics and communication": ["ece"],
+};
+/** "Bachelor's degree in Computer Science or a related field": one keyword, "Computer Science degree". */
+const DEGREE_LINE =
+  /\b(?:bachelor(?:['’]?s)?|master(?:['’]?s)?|b\.?\s?tech|m\.?\s?tech|b\.?\s?sc|m\.?\s?sc|b\.?\s?e|bca|mca|degree|graduate)\b[^\n.;]*?\b(?:in|of)\s+([A-Z][A-Za-z&]*(?:\s+(?:and\s+|&\s+)?[A-Z][A-Za-z&]*){0,3})/;
+/** A category with its example in brackets ("SQL databases (PostgreSQL)", "cloud platforms (AWS)"): the example is the
+ *  keyword, the category is not one of its own. */
+const CATEGORY_EXAMPLE = /\b(?:[A-Za-z][\w-]*\s+){0,2}(?:platforms?|databases?|tools?|frameworks?|languages?|services?|systems?|stores?|clouds?|providers?)\s*\(([^()\n]+)\)/gi;
+const COLLAB_NOUN = "(?:engineers?|managers?|teams?|stakeholders?|designers?|analysts?|developers?|departments?|colleagues|peers|leads?|leadership)";
+/** "Collaborate with frontend engineers and product managers", "work with the product and frontend teams": who they
+ *  work with, never a keyword (not "Frontend engineers", not "Product management"). */
+const COLLABORATE = new RegExp(
+  `\\b(?:collaborat\\w*|work(?:s|ing)?|partner(?:s|ing)?|liais\\w*|coordinat\\w*)\\s+(?:closely\\s+)?with\\s+(?:the\\s+|our\\s+|a\\s+)?(?:[\\w/-]+\\s+){0,3}?${COLLAB_NOUN}\\b(?:\\s*(?:,|and|&)\\s*(?:the\\s+)?(?:[\\w/-]+\\s+){0,3}?${COLLAB_NOUN}\\b)*`,
+  "gi",
+);
+
+/** A post with the parts that are never keywords taken out and the ones read a fixed way set aside: the degree line
+ *  (one "<Field> degree" keyword), a category's bracketed example (the example alone) and who they work with. */
+function preparePost(post: string): { text: string; degrees: Map<string, { name: string; alt: string[] }> } {
+  const degrees = new Map<string, { name: string; alt: string[] }>();
+  const lines = post.split("\n").map((line) => {
+    const m = line.match(DEGREE_LINE);
+    if (!m) return line;
+    const field = m[1].replace(/\s+(?:or|and)$/i, "").trim();
+    const key = normalise(field).trim();
+    degrees.set(normalise(`${field} degree`).trim(), { name: `${field} degree`, alt: [key, ...(FIELD_SHORT[key] ?? [])] });
+    return "";
+  });
+  const text = lines
+    .join("\n")
+    .replace(CATEGORY_EXAMPLE, (all, inner: string) => (splitItems(inner).every((x) => termFor(x.trim())) ? inner : all))
+    .replace(COLLABORATE, " ");
+  return { text, degrees };
+}
+
+/** Where in a post a keyword is asked for: requirements weigh more than duties, duties more than anything else. */
+const WEIGHT = { REQ: 3, DUTY: 2, NONE: 1 } as const;
+function blocksOf(post: string): Record<keyof typeof WEIGHT, string> {
+  const out = { REQ: [] as string[], DUTY: [] as string[], NONE: [] as string[] };
+  let block: "REQ" | "DUTY" | "SKIP" | null = null;
+  for (const line of post.split("\n")) {
+    if (!line.trim()) continue;
+    const bare = line.replace(BULLET, "");
+    const heading = !BULLET.test(line) || bare.trim().split(/\s+/).length <= 4 ? headingKind(bare) : null;
+    if (heading && bare.replace(/[\s*_:–—-]+$/, "").trim().split(/\s+/).length <= 5) {
+      block = heading;
+      continue;
+    }
+    const label = !BULLET.test(line) ? line.match(INLINE_LABEL) : null;
+    const kind = label ? (label[1] ? headingKind(label[1]) : "REQ") : BULLET.test(line) ? block : null;
+    if (!BULLET.test(line) && !label) block = null;
+    if (kind !== "SKIP") out[kind ?? "NONE"].push(line);
+  }
+  return { REQ: out.REQ.join("\n"), DUTY: out.DUTY.join("\n"), NONE: out.NONE.join("\n") };
+}
+
+export interface PostKeyword {
+  name: string;
+  term?: Term;
+  alt?: string[];
+  /** 3 when a requirements list asks for it, 2 a duties list, 1 elsewhere in the post. */
+  weight?: number;
+}
+
+/** A keyword's content words as lemmas ("REST API design" → rest, api, design). */
+const lemmasOf = (name: string) => normalise(name).trim().split(" ").filter((w) => w && !STOP.has(w));
+const genericWord = (w: string) => STOP.has(w) || GENERIC.has(w) || FILLER.has(w) || PLAIN.has(w) || PRONOUN.test(w) || LEAD_IN.test(`${w} `);
+
+/**
+ * Two keywords where one's words are all inside the other's and the rest is only wording ("REST API design" and "REST
+ * APIs"; "CI/CD pipelines" and "CI/CD") are one requirement: the one asked for in the weightier part of the post is kept
+ * (requirements over duties), on a tie the shorter. "Lead nurturing in HubSpot" and "HubSpot" are two.
+ */
+function mergeSupersets(keywords: Map<string, PostKeyword>): Map<string, PostKeyword> {
+  const list = [...keywords].map(([id, k]) => [id, new Set(lemmasOf(k.name))] as const);
+  for (const [big, bw] of list) {
+    // Only a phrase read from the post's wording takes in a shorter keyword: a known skill ("Data analysis") never
+    // swallows another ("Analytical").
+    if (!keywords.has(big) || keywords.get(big)!.term) continue;
+    for (const [small, sw] of list) {
+      if (big === small || !keywords.has(small) || !sw.size || sw.size >= bw.size || ![...sw].every((w) => bw.has(w))) continue;
+      const rest = [...bw].filter((w) => !sw.has(w));
+      if (!rest.every(genericWord)) continue;
+      const B = keywords.get(big)!;
+      const S = keywords.get(small)!;
+      const keepBig = (B.weight ?? 1) > (S.weight ?? 1);
+      const [drop, keep] = keepBig ? [small, B] : [big, S];
+      keep.weight = Math.max(B.weight ?? 1, S.weight ?? 1);
+      keywords.delete(drop);
+      if (!keepBig) break;
+    }
+  }
+  return keywords;
+}
+
 /** The keywords one job post asks for, as id → display name, and the requirements it lists that can't be read. */
-export function readPost(post: string): { keywords: Map<string, { name: string; term?: Term; alt?: string[] }>; unread: string[] } {
-  const text = withoutNegated(post);
+export function readPost(post: string): { keywords: Map<string, PostKeyword>; unread: string[]; sectioned: boolean } {
+  const { text, degrees } = preparePost(withoutNegated(post));
   const req = requirementItems(text);
   const long = spelledOut(text);
   // A spelled-out acronym is one keyword (ABM), found in a profile by either form.
   for (const phrase of long.values()) req.items.delete(phrase);
   const claimed = [...req.items.keys(), ...long.values()];
   const terms = taxonomyIn(text, claimed);
-  const keywords = new Map<string, { name: string; term?: Term; alt?: string[] }>();
+  const keywords = new Map<string, PostKeyword>();
   for (const t of terms) keywords.set(t.forms[0], { name: t.name, term: t });
   for (const [id, name] of [...req.items, ...proseListNames(text), ...namedTerms(text, terms, claimed)]) if (!keywords.has(id)) keywords.set(id, { name, ...(long.has(id) ? { alt: [long.get(id)!] } : {}) });
-  return { keywords: withoutContained(keywords), unread: req.unread };
+  // Each part of the post read the same way as the whole (claimed phrases first, longer terms before shorter ones).
+  const blocks = blocksOf(text);
+  const parts = (["REQ", "DUTY", "NONE"] as const).map((b) => ({ b, raw: blocks[b], norm: normalise(blocks[b]), terms: new Set(taxonomyIn(blocks[b], claimed)) }));
+  const inBlock = (id: string, k: PostKeyword, b: keyof typeof WEIGHT) => {
+    const part = parts.find((x) => x.b === b)!;
+    return k.term ? part.terms.has(k.term) : has(part.norm, id) || overlapIn(id, part.raw);
+  };
+  for (const [id, k] of keywords) k.weight = inBlock(id, k, "REQ") ? WEIGHT.REQ : inBlock(id, k, "DUTY") ? WEIGHT.DUTY : WEIGHT.NONE;
+  for (const [id, d] of degrees) keywords.set(id, { name: d.name, alt: d.alt, weight: WEIGHT.REQ });
+  return { keywords: mergeSupersets(withoutContained(keywords)), unread: req.unread, sectioned: !!(blocks.REQ.trim() || blocks.DUTY.trim()) };
 }
 
 /** The keywords one job post asks for, as id → display name. */
 export const postKeywords = (post: string) => readPost(post).keywords;
+
+/** The most job keywords one match reads: past this the list is noise, not requirements. */
+export const MAX_KEYWORDS = 25;
 
 /** The keywords 1–3 job posts ask for, matched against the profile text. Null when no post has text. */
 export function keywordMatch(jobPosts: string[], profileText: string, opts: MatchOptions = {}): KeywordMatch | null {
@@ -695,13 +895,15 @@ export function keywordMatch(jobPosts: string[], profileText: string, opts: Matc
   const profile = { raw: profileText, norm: normalise(profileText) };
   const also = opts.alsoIn !== undefined ? { raw: opts.alsoIn, norm: normalise(opts.alsoIn) } : null;
   const excluded = new Set((opts.exclude ?? []).map((x) => normalise(x.replace(/\s*\(.*?\)\s*/g, " ")).trim()).filter(Boolean));
-  const keywords = new Map<string, { name: string; posts: number; term?: Term; alt?: string[] }>();
+  const keywords = new Map<string, { name: string; posts: number; term?: Term; alt?: string[]; weight: number; order: number }>();
   const unread = new Map<string, { text: string; posts: number }>();
+  let sectioned = false;
   for (const p of posts) {
     const read = readPost(p);
+    sectioned ||= read.sectioned;
     for (const [id, k] of read.keywords) {
       const had = keywords.get(id);
-      keywords.set(id, { name: had?.name ?? k.name, term: k.term, alt: had?.alt ?? k.alt, posts: (had?.posts ?? 0) + 1 });
+      keywords.set(id, { name: had?.name ?? k.name, term: k.term, alt: had?.alt ?? k.alt, posts: (had?.posts ?? 0) + 1, weight: Math.max(had?.weight ?? 0, k.weight ?? 1), order: had?.order ?? keywords.size });
     }
     for (const u of new Set(read.unread)) {
       const key = normalise(u).trim();
@@ -709,8 +911,15 @@ export function keywordMatch(jobPosts: string[], profileText: string, opts: Matc
     }
   }
   withoutContained(keywords);
+  // At most MAX_KEYWORDS, the ones most posts ask for first, then the ones asked for in requirements over duties. Only
+  // when a post has requirements or duties sections to rank by: a post without them would be cut by word order alone.
+  if (sectioned && keywords.size > MAX_KEYWORDS) {
+    const keep = new Set([...keywords].sort(([, a], [, b]) => b.posts - a.posts || b.weight - a.weight || a.order - b.order).slice(0, MAX_KEYWORDS).map(([id]) => id));
+    for (const id of [...keywords.keys()]) if (!keep.has(id)) keywords.delete(id);
+  }
+  // A phrase that is not a known skill counts by most of its content words (see overlapIn), not only as written whole.
   const inText = (id: string, k: { name: string; term?: Term; alt?: string[] }, t: { raw: string; norm: string }) =>
-    k.term ? hasSkill(t.raw, k.name, t.norm) : [id, ...(k.alt ?? [])].some((x) => has(t.norm, x) || phraseIn(x, t.raw));
+    k.term ? hasSkill(t.raw, k.name, t.norm) : [id, ...(k.alt ?? [])].some((x) => has(t.norm, x) || overlapIn(x, t.raw));
   const isExcluded = (id: string, k: { name: string; term?: Term }) => excluded.has(id) || excluded.has(normalise(k.name).trim()) || !!k.term?.forms.some((f) => excluded.has(f));
   // Evidence for a keyword: the evidence text has it (any case, stem or spelling), or shows it in other words.
   const backed = (id: string, k: { name: string; term?: Term }, t: { raw: string; norm: string }) => inText(id, k, t) || shownInOtherWords(id, t.norm);

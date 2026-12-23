@@ -1,0 +1,5 @@
+{
+  "imports": {
+    "fastest-levenshtein": "npm:fastest-levenshtein@1.0.16"
+  }
+}

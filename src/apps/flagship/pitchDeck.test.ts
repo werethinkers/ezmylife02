@@ -71,4 +71,9 @@ for (let max = 12; max < sentence.length; max++) {
   assert.ok(c.length <= max, `${max}: "${c}" is ${c.length}`);
 }
 assert.equal(pitchDeckWhatsApp("just some text"), null);
+// F001 (Dec 23): figure blanks on a slide are a problem; the contact blank on Slide 12 is not.
+const blankFin = sample().replace("### Slide 11: Financials\n**On the slide:**\n- ", "### Slide 11: Financials\n**On the slide:**\n- Year 1 net revenue [X], Year 2 [Y], Year 3 [₹Z lakh]\n- ");
+assert.ok(pitchDeckProblems(blankFin).some((p) => /Slide 11 \(Financials\) has blanks where figures belong \(\[X\], \[Y\], \[₹Z lakh\]\)/.test(p)), pitchDeckProblems(blankFin).join("; "));
+assert.ok(!pitchDeckProblems(sample()).some((p) => /blanks/.test(p)));
+assert.ok(!pitchDeckProblems(sample().replace("Speaker notes for Team.", "See [website] for more.")).some((p) => /blanks/.test(p)));
 console.log("pitchDeck tests ok");

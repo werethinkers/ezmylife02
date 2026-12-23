@@ -294,7 +294,7 @@ export const flagshipMarketing: Record<string, AppSpec> = {
     "sections": [
       "Funnel map (stages and the message at each)",
       "Greeting and away messages",
-      "Quick replies (table: shortcut, message)",
+      "Quick replies (table: shortcut, message; exactly 20 rows, numbered 1 to 20)",
       "Labels and how to use them",
       "Order flow (catalogue, payment link, confirmation)",
       "Follow-ups for silent leads (day 1, 3, 7)",
@@ -304,7 +304,9 @@ export const flagshipMarketing: Record<string, AppSpec> = {
     ],
     "rules": [
       "Only message people who opted in; remind the customer of WhatsApp's commerce and spam policies.",
-      "API template messages must be marked as needing Meta approval."
+      "API template messages must be marked as needing Meta approval.",
+      "Write exactly 20 quick replies, each with its own /shortcut, covering prices, catalogue, payment, delivery, returns, timings, location, offers and the problems the customer listed.",
+      "Match the WhatsApp type chosen: for the WhatsApp Business app, use only what the app offers (greeting and away messages, quick replies, labels, catalogue, broadcast lists) and never mention API templates or Meta approval; template messages and approval apply only to the WhatsApp Business API."
     ]
   }),
   "founder-story-video-studio": flagship("interview", {

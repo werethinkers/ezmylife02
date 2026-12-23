@@ -2,12 +2,12 @@
 // the model answers (fact-check pass, skills, score). The logic itself is shared with the browser
 // (../_shared/linkedin/finalize.ts), so the report and the app's "Check again" use the same code.
 import { chat, type ChatMessage } from "../_shared/llm.ts";
-import { IMPACT_LABELS, finalizeDeterministic, finalizeMakeover, readShownScores, type MakeoverSources } from "../_shared/linkedin/finalize.ts";
+import { IMPACT_LABELS, finalizeDeterministic, finalizeMakeover, readShownScores, type Finalised, type MakeoverSources } from "../_shared/linkedin/finalize.ts";
 import { draftSkills } from "../_shared/linkedin/profile.ts";
 // TEMPORARY job-match diagnostics (logging only; switch: DEBUG_JOBMATCH in jobmatchDebug.ts).
 import { jmLog, logDraft } from "../_shared/linkedin/jobmatchDebug.ts";
 
-export { CLAIM_LABEL, LINKEDIN_APP, NO_CLAIM_LABEL, ZERO_SCORE_ERROR, aboutFacts, dateFacts, jobPostKeywordFacts, linkedinInputRejection, numberMapFacts } from "../_shared/linkedin/finalize.ts";
+export { CLAIM_LABEL, LINKEDIN_APP, NO_CLAIM_LABEL, ZERO_SCORE_ERROR, aboutFacts, dateFacts, jobPostKeywordFacts, linkedinInputRejection, numberMapFacts, projectFacts } from "../_shared/linkedin/finalize.ts";
 
 const MAX_PROFILE = 120_000;
 const MAX_POST = 8_000;
@@ -40,7 +40,26 @@ export interface LinkedinResult {
   suggestedSkills: string[];
   /** The draft's "after these changes" score as written in the report (null when it has none). */
   afterTotal: number | null;
+  /** "none" when the profile has no job, internship, freelance or contract role: no Experience section, Projects instead. */
+  experienceMode?: Finalised["experienceMode"];
+  /** Each project rewritten from its own facts (also in the report as "## Projects rewrites"). */
+  projects?: Finalised["projects"];
+  /** "none" mode: 2–3 lines on how to get experience (also "## Build experience"). */
+  noExperienceAdvice?: string[];
+  /** Typos, claims without proof and missing basics to fix on LinkedIn (also "## Fix on LinkedIn"). */
+  profileIssues?: Finalised["profileIssues"];
+  /** Things the checks could not fix, such as "About barely changed". */
+  warnings?: string[];
 }
+
+/** The report fields beyond the text, the same on every path. */
+const extras = (done: Finalised) => ({
+  experienceMode: done.experienceMode,
+  projects: done.projects,
+  noExperienceAdvice: done.noExperienceAdvice,
+  profileIssues: done.profileIssues,
+  warnings: done.warnings,
+});
 
 /** The finished result after the fact-check pass, the skills check and the score. Never fails the paid run: if
  *  anything here throws, the deterministic steps alone are tried, and failing that the model's text is returned. */
@@ -61,17 +80,21 @@ export async function linkedinFinal(draft: string, src: MakeoverSources, opts: {
         verified: done.verifiedSkills.length,
         movedOrSuggested: done.suggestedSkills.length,
         score: [done.before?.total ?? null, done.after.total],
+        experienceMode: done.experienceMode,
+        projects: done.projects.length,
+        issues: done.profileIssues.length,
+        warnings: done.warnings,
         ms: Date.now() - started,
       }),
     );
     logDraft("server (flagship-app, finished report as sent to the browser)", { md: done.md, posts: src.jobPosts, originalText: src.profileText, facts: src.impactAnswers, target: src.target ?? "" });
-    return { md: done.md, verifiedSkills: done.verifiedSkills, suggestedSkills: done.suggestedSkills.map((s) => s.name), afterTotal: done.after.total };
+    return { md: done.md, verifiedSkills: done.verifiedSkills, suggestedSkills: done.suggestedSkills.map((s) => s.name), afterTotal: done.after.total, ...extras(done) };
   } catch (e) {
     console.error("linkedin finalize failed, deterministic only:", e);
     jmLog("STAGE validator", { ranIn: "server (flagship-app)", check: "finalizeMakeover", result: "threw: model passes skipped, deterministic checks only", error: String(e) });
     try {
       const done = finalizeDeterministic(draft, src);
-      return { md: done.md, verifiedSkills: done.verifiedSkills, suggestedSkills: done.suggestedSkills.map((s) => s.name), afterTotal: done.after.total };
+      return { md: done.md, verifiedSkills: done.verifiedSkills, suggestedSkills: done.suggestedSkills.map((s) => s.name), afterTotal: done.after.total, ...extras(done) };
     } catch (e2) {
       jmLog("STAGE validator", { ranIn: "server (flagship-app)", check: "finalizeDeterministic", result: "threw: the model's raw text is returned unchecked", error: String(e2) });
       const skills = draftSkills(draft);

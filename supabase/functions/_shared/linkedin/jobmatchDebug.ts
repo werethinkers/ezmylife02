@@ -3,42 +3,18 @@
  * result, a score or a charge, and every helper swallows its own errors. Console only (browser console, or the edge
  * function's own log on the server); nothing is sent anywhere.
  *
- * Switch it all off here. Remove this file and its calls once the job-match investigation is done.
+ * The switch is DEBUG_JOBMATCH in ./jmCore.ts (off by default). Remove this file, jmCore.ts and their calls once the
+ * job-match investigation is done.
  */
 import { hasSkill, keywordMatch, normalise, otherWordsFor, readPost, shownInOtherWords, termFor, type KeywordMatch } from "./keywords.ts";
 import { draftSkills, parseOriginalProfile, parseRewritten } from "./profile.ts";
 import { draftAfterParts, draftMatchOptions, draftMatchText, evidenceText, scoreDraft, scoreOriginal } from "./score.ts";
 import { isNearCopy, section } from "./text.ts";
 
-// Off by default: turn on only for an investigation, and never ship it on to main.
-export const DEBUG_JOBMATCH = false;
-
-type Where = "browser" | "server" | "node";
-const g = globalThis as unknown as { Deno?: unknown; window?: unknown; JOBMATCH_DEBUG_NODE?: boolean };
-export const WHERE: Where = g.Deno ? "server" : g.window ? "browser" : "node";
-/** Under Node (the unit tests) only when a script asks for it, so the test output stays readable. */
-const on = () => DEBUG_JOBMATCH && (WHERE !== "node" || !!g.JOBMATCH_DEBUG_NODE);
-
-/** One line: [JOBMATCH-DEBUG] <stage> (<where>) <JSON>. */
-export function jmLog(stage: string, data: unknown): void {
-  if (!on()) return;
-  try {
-    console.log(`[JOBMATCH-DEBUG] ${stage} (${WHERE}) ${typeof data === "string" ? data : JSON.stringify(data, null, 2)}`);
-  } catch (e) {
-    console.log(`[JOBMATCH-DEBUG] ${stage} (${WHERE}) <could not log: ${String(e)}>`);
-  }
-}
-export const jmEnabled = on;
-
-/** Runs a logging block only when logging is on; never throws. */
-export function jmTry(stage: string, fn: () => void): void {
-  if (!on()) return;
-  try {
-    fn();
-  } catch (e) {
-    jmLog(stage, { loggingError: String(e) });
-  }
-}
+// The switch, the runId and the one-line logger live in ./jmCore.ts (no imports, so score.ts and finalize.ts can log).
+import { WHERE, jmEnabled, jmLog, jmTry } from "./jmCore.ts";
+export { DEBUG_JOBMATCH, WHERE, jmEnabled, jmLog, jmRunId, jmRunStart, jmTry } from "./jmCore.ts";
+const on = jmEnabled;
 
 const head = (s: string | undefined, n = 200) => (s ?? "").slice(0, n);
 const src = (label: string, text: string | undefined, included: boolean) => ({ source: label, length: (text ?? "").length, first200: head(text), includedInEvidence: included });

@@ -6,6 +6,7 @@ import { json } from "../_shared/http.ts";
 import { chat, image, parseJson, ModelError, type ChatMessage, type Part } from "../_shared/llm.ts";
 import { APP_SPECS, COMMON_RULES } from "../_shared/appSpecs.ts";
 import { cacheKey, cachedAnswer, saveAnswer } from "../_shared/answerCache.ts";
+import { cleanPlaceholders } from "../_shared/outputGuard.ts";
 
 const FLASH_DEFAULT = "google/gemini-2.5-flash-lite";
 // Every ratio the Gemini image API takes (4:5 is offered by Image Creator and 3D Images).
@@ -155,7 +156,8 @@ Deno.serve(
         maxTokens: spec.maxTokens ?? 8192,
         json: spec.kind === "json",
       });
-      const output = spec.kind === "json" ? parseJson(text) : text;
+      // Instruction-style blanks ("[placeholder: bank name]") become plain labels (fresh run Dec 23, F004).
+      const output = spec.kind === "json" ? parseJson(text) : cleanPlaceholders(text);
       if (key) await saveAnswer(key, toolId, output, userId);
       return json({ ok: true, output });
     } catch (e) {

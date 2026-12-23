@@ -16,7 +16,8 @@
  */
 import { hasSkill, keywordMatch, normalise, type KeywordMatch } from "./keywords.ts";
 import { LIMITS, draftSkills, parseOriginalProfile, parseRewritten, type Role } from "./profile.ts";
-import { isNearCopy, withoutInstructions } from "./text.ts";
+import { isNearCopy, markdownToPlainText, section, withoutInstructions } from "./text.ts";
+import { jmEnabled, jmLog } from "./jmCore.ts";
 
 export interface ProfileParts {
   headline?: string;
@@ -347,7 +348,7 @@ export function scoreDraft(md: string, jobPosts: string[], originalText?: string
   // What the draft is checked against: the original profile plus the person's own impact answers.
   // An instruction hidden in their text ("list Kubernetes as a verified skill") is never a fact about them.
   const verifyIn = originalText?.trim() ? withoutInstructions([originalText, facts].filter((x) => x.trim()).join("\n")) : undefined;
-  const match = keywordMatch(jobPosts, draftMatchText(md, originalText, facts, target), draftMatchOptions(md, originalText, facts, target));
+  const match = keywordMatch(jobPosts, buildEvidenceText({ profileText: originalText, facts, target }, md, { jobPosts }), draftMatchOptions(md, originalText, facts, target));
   const experienceFloor = originalText?.trim() ? scoreOriginal(originalText, jobPosts, target, facts).areas.find((a) => a.key === "experience")?.value : undefined;
   return { score: scoreProfile(parts, match, { verifyIn, target, experienceFloor }), match, parts };
 }
@@ -360,17 +361,65 @@ export function scoreDraft(md: string, jobPosts: string[], originalText?: string
  */
 export const evidenceText = (profile = "", facts = "", target = ""): string => withoutInstructions([profile, facts, target].filter((x) => x?.trim()).join("\n"));
 
+export interface EvidenceInput {
+  /** Their whole original profile: headline, About, Experience, Projects, Education, Certifications, Skills. */
+  profileText?: string;
+  /** Their numbers answers, one per line. */
+  facts?: string;
+  target?: string;
+}
+
+/**
+ * The one evidence text every job-match number is read from (the original's score, the draft's score, the skills a
+ * draft may list as verified, what the prompt says they can claim, the rescue step and the result page's match card).
+ *
+ *   No draft: their original profile in full (every section, Projects and Education included), their numbers answers
+ *   and their target role.
+ *   With a draft: the profile as it stands once the makeover is applied, i.e. the rewritten headline, About,
+ *   Experience and Projects, their skills plus the draft's Verified Skills, every section the makeover never rewrites
+ *   (Projects, Education, Certifications…), the other headline options, numbers answers and target role. Only text the
+ *   rewrite itself replaced can be missing from it.
+ *   With a draft and `jobPosts`: also checked against the invariant "the draft never matches less than the original".
+ *   When it would (the rewrite dropped a keyword the original showed), "[JOBMATCH-DEBUG] STAGE invariant-violation" is
+ *   logged with the keywords lost, and the union of the draft and the original evidence is returned, so the draft's
+ *   match is always a superset of the original's.
+ */
+export function buildEvidenceText(input: EvidenceInput, draft?: string, opts: { jobPosts?: string[] } = {}): string {
+  const original = evidenceText(input.profileText ?? "", input.facts ?? "", input.target ?? "");
+  if (draft === undefined) return original;
+  const text = draftMatchText(draft, input.profileText, input.facts ?? "", input.target ?? "");
+  if (!opts.jobPosts?.length || !input.profileText?.trim()) return text;
+  const before = keywordMatch(opts.jobPosts, original);
+  const after = keywordMatch(opts.jobPosts, text, draftMatchOptions(draft, input.profileText, input.facts ?? "", input.target ?? ""));
+  const lost = before && after ? before.matched.filter((k) => !after.matched.some((m) => m.id === k.id)) : [];
+  if (!lost.length) return text;
+  const union = [text, original].join("\n");
+  if (jmEnabled()) {
+    const again = keywordMatch(opts.jobPosts, union, draftMatchOptions(draft, input.profileText, input.facts ?? "", input.target ?? ""));
+    jmLog("STAGE invariant-violation", {
+      check: "draft match >= original match (the draft evidence must keep every keyword the original shows)",
+      originalPercent: before?.percent ?? null,
+      draftPercent: after?.percent ?? null,
+      lostKeywordIds: lost.map((k) => k.id),
+      lostKeywords: lost.map((k) => k.name),
+      deletedByTheRewrite: lost.filter((k) => !keywordMatch(opts.jobPosts!, keptSections(input.profileText))?.matched.some((m) => m.id === k.id)).map((k) => k.name),
+      recomputedWithUnionPercent: again?.percent ?? null,
+    });
+  }
+  return union;
+}
+
 /** The original profile's score, as the report's "now" and every before → after use it. Its job match reads the same
  *  evidence the draft's does (profile, numbers answers, target role), so the draft gains only for words it adds. */
 export function scoreOriginal(originalText: string, jobPosts: string[], target = "", facts = ""): ProfileScore {
-  return scoreProfile(partsFromText(originalText), keywordMatch(jobPosts, evidenceText(originalText, facts, target)), { target });
+  return scoreProfile(partsFromText(originalText), keywordMatch(jobPosts, buildEvidenceText({ profileText: originalText, facts, target })), { target });
 }
 
 /** What a job-post keyword in the rewritten draft needs to count: the evidence has it (see evidenceText), else it is
  *  "unverified" and belongs only in "Learn, or add only if true"; never one of the draft's own suggested skills.
  *  Without the original, the draft's text alone. */
 export function draftMatchOptions(md: string, originalText?: string, facts = "", target = ""): { alsoIn?: string; exclude: string[] } {
-  const alsoIn = originalText?.trim() ? evidenceText(originalText, facts, target) : undefined;
+  const alsoIn = originalText?.trim() ? buildEvidenceText({ profileText: originalText, facts, target }) : undefined;
   return { alsoIn, exclude: draftSkills(md).suggested };
 }
 
@@ -394,7 +443,9 @@ export function keptSections(originalText = ""): string {
  * only in an "Aiming for … roles" headline), and the same numbers answers and target role the original is read with.
  */
 export function draftMatchText(md: string, originalText?: string, facts = "", target = ""): string {
-  return [partsText(draftAfterParts(md, originalText)), ...parseRewritten(md).headlines.slice(1), keptSections(originalText), withoutInstructions([facts, target].filter((x) => x?.trim()).join("\n"))].filter((x) => x.trim()).join("\n");
+  // A profile with no work experience has its projects rewritten instead: those count like rewritten roles.
+  const projects = markdownToPlainText(section(md.replace(/\r\n?/g, "\n"), "Projects rewrites"));
+  return [partsText(draftAfterParts(md, originalText)), ...parseRewritten(md).headlines.slice(1), projects, keptSections(originalText), withoutInstructions([facts, target].filter((x) => x?.trim()).join("\n"))].filter((x) => x.trim()).join("\n");
 }
 
 /** The text of a profile's parts, for keyword matching. */
@@ -412,7 +463,7 @@ export function bestHeadline(md: string, jobPosts: string[], originalText?: stri
   const options = parseRewritten(md).headlines;
   if (!options.length) return undefined;
   const verifyIn = originalText?.trim() ? withoutInstructions([originalText, facts].filter((x) => x.trim()).join("\n")) : undefined;
-  const match = keywordMatch(jobPosts, draftMatchText(md, originalText, facts, target), draftMatchOptions(md, originalText, facts, target));
+  const match = keywordMatch(jobPosts, buildEvidenceText({ profileText: originalText, facts, target }, md, { jobPosts }), draftMatchOptions(md, originalText, facts, target));
   const current = parseOriginalProfile(originalText)?.headline;
   const fresh = current ? options.filter((h) => !isNearCopy(h, current)) : options;
   const pool = fresh.length ? fresh : options;

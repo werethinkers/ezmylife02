@@ -24,9 +24,9 @@ import { PITCH_DECK_APP, pitchDeckWhatsApp } from "../../../supabase/functions/_
 import { LinkedInChecklist, LinkedInWorkbench } from "./LinkedInWorkbench";
 import { LinkedInScore } from "./LinkedInScore";
 import { JobPostMatch } from "./JobPostMatch";
-import { draftMatchOptions, draftMatchText, evidenceText } from "./profileScore";
+import { buildEvidenceText, draftMatchOptions } from "./profileScore";
 // TEMPORARY job-match diagnostics (logging only; switch: DEBUG_JOBMATCH in jobmatchDebug.ts).
-import { jmEnabled, jmLog, logDraft, logInputs } from "../../../supabase/functions/_shared/linkedin/jobmatchDebug.ts";
+import { jmEnabled, jmLog, jmRunId, logDraft, logInputs } from "../../../supabase/functions/_shared/linkedin/jobmatchDebug.ts";
 import { markdownToBlocks } from "../output/markdown";
 import { extractPalette, roledSwatches } from "../output/palette";
 import { extractFonts, extractTagline } from "../output/typography";
@@ -453,15 +453,19 @@ export function ResultView({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [toolId, text, scoreSource, postsKey, factsKey, target]);
   const selectedLogo = logoState?.slots[logoState.selected];
-  // The whole rewritten draft, for the job-post keyword match, read exactly as the score reads it (see draftMatchText):
-  // Suggested Additions are not counted; the person's existing skills stay on LinkedIn, so they count; and the same
-  // numbers answers and target role as the original's side.
-  const draftText = useMemo(() => (toolId === LINKEDIN_APP ? draftMatchText(text, scoreSource ?? sourceText, factsKey, target) : ""), [toolId, text, scoreSource, sourceText, factsKey, target]);
-  // The original's side of "Original → Rewritten draft": the same evidence (profile, numbers answers, target role) as
-  // the score's original, so a gain comes only from words the draft really adds.
+  // The whole rewritten draft, for the job-post keyword match, from the one evidence function the score uses
+  // (buildEvidenceText): the rewrite plus every original section it keeps (Projects, Education…), the numbers answers
+  // and the target role. Suggested Additions never count. A rewrite never loses a match its original had unless it
+  // deleted that text.
+  const draftText = useMemo(
+    () => (toolId === LINKEDIN_APP ? buildEvidenceText({ profileText: scoreSource ?? sourceText, facts: factsKey, target }, text, { jobPosts: jobPosts ?? [] }) : ""),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [toolId, text, scoreSource, sourceText, factsKey, target, postsKey],
+  );
+  // The original's side of "Original → Rewritten draft": the same evidence as the score's original.
   const baselineText = useMemo(() => {
     const original = scoreSource ?? sourceText ?? "";
-    return toolId === LINKEDIN_APP && original.trim() ? evidenceText(original, factsKey, target) : undefined;
+    return toolId === LINKEDIN_APP && original.trim() ? buildEvidenceText({ profileText: original, facts: factsKey, target }) : undefined;
   }, [toolId, scoreSource, sourceText, factsKey, target]);
   // Honest: a draft keyword counts only with evidence in their profile, their numbers or their target role (as in the
   // score), and never one of its suggested skills.
@@ -473,6 +477,7 @@ export function ResultView({
   // TEMPORARY job-match diagnostics: the exact inputs the Job match card (JobPostMatch) and the score card use.
   useEffect(() => {
     if (toolId !== LINKEDIN_APP || !jmEnabled()) return;
+    jmRunId("result page");
     const t = Date.now();
     const where = "browser (result page: Job match card + score card)";
     const inputs = { posts: jobPosts ?? [], originalText: scoreSource ?? sourceText ?? "", baselineText: baselineText ?? "", facts: impactAnswers, target };

@@ -269,6 +269,17 @@ function datedRoles(lines: string[]): Role[] {
   return roles;
 }
 
+/** A degree, school or grade: education, never a job ("Bachelor of Technology - BTech, CSE, IES IPS Academy Indore"). */
+const EDUCATION = /\b(?:b\.?\s?tech|m\.?\s?tech|b\.?\s?sc|m\.?\s?sc|b\.?\s?com|bachelor(?:['’]?s)?|master(?:['’]?s)?|mba|bba|bca|mca|ph\.?\s?d|university|college|academy|institute|school|diploma|grade|cgpa|gpa|hsc|ssc)\b/i;
+/** Work that is employment even without a job title: an internship, freelance or contract work. */
+const EMPLOYMENT = /\b(?:intern|internship|freelance|freelancer|freelancing|contract|contractor|part[- ]time|full[- ]time|self[- ]employed|employed)\b/i;
+/** Education written where a job would be (under Experience, or a dated line with no heading): not a role, unless it
+ *  also names a job ("Teaching Assistant, IIT Bombay", "Research Intern, IISc"). */
+export function isEducationRole(r: Role): boolean {
+  const head = [r.heading, ...r.text.split("\n").slice(0, 2)].join(" ");
+  return EDUCATION.test(head) && !TITLE.test(r.heading) && !EMPLOYMENT.test(head);
+}
+
 /** The person's own profile, cut into Headline, About and Experience roles. Null when there is no text. */
 export function parseOriginalProfile(text?: string): OriginalProfile | null {
   if (!text?.trim()) return null;
@@ -299,21 +310,121 @@ export function parseOriginalProfile(text?: string): OriginalProfile | null {
   return {
     headline,
     about: about ? tidy(about) || undefined : undefined,
-    roles: exp ? splitRoles(exp) : datedRoles(lines),
+    // Only employment counts as a role: a degree or a school is Education wherever it was written.
+    roles: (exp ? splitRoles(exp) : datedRoles(lines)).filter((r) => !isEducationRole(r)),
     skills: splitSkills([...(block("skills") ?? []), ...(block("top skills") ?? [])].join("\n")),
   };
 }
 
+/** Sections whose dates are never job dates (a project's months, a degree's years, a certificate's issue date). */
+const NOT_WORK = new Set(["education", "projects", "licenses & certifications", "licenses and certifications", "certifications", "courses", "honors & awards", "honors-awards", "honours & awards", "publications", "patents", "test scores", "skills", "top skills", "languages", "volunteer experience", "volunteering", "organizations", "featured", "activity", "recommendations", "interests", "contact"]);
+/** A job's dates outside Education, Projects, Certifications and the like, on a line that is not a degree. */
+function workDates(text: string): boolean {
+  let section: string | null = null;
+  for (const l of splitInline(clean(text)).lines) {
+    const h = headingOf(l);
+    if (h) {
+      section = h;
+      continue;
+    }
+    if (section && NOT_WORK.has(section)) continue;
+    if (DATES.test(l) && !EDUCATION.test(l) && !isBullet(l)) return true;
+  }
+  return false;
+}
+
 /** How much a profile gives to work with. "thin": no About and no work experience (e.g. a name, a title and a skills
- *  line), so the makeover would have little to rewrite: the app warns before charging. "hasExperience": any role,
- *  job dates or an Experience heading; without one the result has no Experience section at all. */
+ *  line), so the makeover would have little to rewrite: the app warns before charging. "hasExperience": a job (title and
+ *  employer, internship, freelance or contract work), job dates outside Education / Projects / Certifications, or an
+ *  Experience heading; a degree or a project is never experience. Without one the result has no Experience section. */
 export function profileDetail(text: string): { hasAbout: boolean; roles: number; hasExperience: boolean; thin: boolean } {
   const p = parseOriginalProfile(text);
   const roles = p?.roles.length ?? 0;
   const hasAbout = !!p?.about && p.about.split(/\s+/).length >= 8;
-  const hasExperience = roles > 0 || DATES.test(text) || /^\s*(?:work\s+)?experience\s*(?::|$)/im.test(text);
+  const hasExperience = roles > 0 || workDates(text) || /^\s*(?:work\s+)?experience\s*(?::|$)/im.test(text);
   return { hasAbout, roles, hasExperience, thin: !!text.trim() && !hasAbout && !hasExperience };
 }
+
+/** "roles": the profile has work experience to rewrite. "none": no job, internship, freelance or contract work at all
+ *  (a student or fresher): no Experience section, its Projects rewritten instead. */
+export type ExperienceMode = "roles" | "none";
+export const experienceMode = (text: string): ExperienceMode => (profileDetail(text).hasExperience ? "roles" : "none");
+
+export interface Project {
+  /** "Smart Bookmark App" */
+  name: string;
+  /** "Feb 2026", "Sep 2025 – Jan 2026" */
+  dates?: string;
+  /** All of its lines as written, the stack line too. */
+  text: string;
+  /** Its own sentences and bullets, without the name and stack lines. */
+  bullets: string[];
+  /** From its "Tech Stack:" line, as written ("React 19" → "React 19"). */
+  stack: string[];
+}
+
+/** "Tech Stack: Python, LangGraph" / "Stack - …" / "Built with: …" / "Technologies used: …". */
+const STACK_LINE = /^\s*(?:[-*•]\s*)?\**\s*(?:tech(?:nology|nical)?\s*stack|stack|tech|tools(?:\s+used)?|technologies(?:\s+used)?|built\s+with|skills\s+used)\s*\**\s*[:–—-]\s*(.+)$/i;
+/** A project's dates at the end of its first line: "Smart Bookmark App (Feb 2026)", "… — Sep 2025 – Jan 2026". */
+const TRAILING_DATES = new RegExp(`\\s*(?:\\(([^()]*(?:${MONTH}|19|20)[^()]*\\d{2}[^()]*)\\)|[—–|·-]\\s*((?:${MONTH})[a-z]*\\.?\\s+(?:19|20)\\d{2}(?:\\s*[-–—]\\s*(?:present|current|(?:${MONTH})[a-z]*\\.?\\s+(?:19|20)\\d{2}|(?:19|20)\\d{2}))?))\\s*$`, "i");
+
+/** One project's lines → its name, dates, own sentences and stack. */
+function projectOf(lines: string[]): Project | null {
+  const body = lines.map((l) => l.trim()).filter(Boolean);
+  if (!body.length) return null;
+  const first = body[0].replace(/^[-*•]\s+/, "");
+  const m = first.match(TRAILING_DATES);
+  const name = (m ? first.slice(0, m.index) : first).replace(/[:\s]+$/, "").trim();
+  const dates = m ? (m[1] ?? m[2] ?? "").trim() : undefined;
+  const stack: string[] = [];
+  const own: string[] = [];
+  for (const l of body.slice(1)) {
+    const st = l.match(STACK_LINE);
+    if (st) stack.push(...splitOutsideParens(st[1], ",;|•·").map((x) => x.trim().replace(/[.]+$/, "")).filter(Boolean));
+    else if (isBullet(l)) own.push(l.replace(/^\s*([-*•▪●◦]|\d+[.)])\s+/, "").trim());
+    // Sentences end at ". " before a capital, so "Next.js App Router" stays whole.
+    else own.push(...l.split(/(?<=[.!?])\s+(?=[A-Z])/).map((x) => x.trim()).filter((x) => x.split(/\s+/).length >= 3));
+  }
+  return name ? { name, dates: dates || undefined, text: body.join("\n"), bullets: own, stack } : null;
+}
+
+/** The Projects section, one entry per project: by blank lines when it has them (a block of only bullets belongs to the
+ *  project above it), else a new project at each dated line that is not a bullet or a stack line. */
+export function parseProjects(text?: string): Project[] {
+  if (!text?.trim()) return [];
+  const { lines } = splitInline(clean(text));
+  const at = lines.findIndex((l) => headingOf(l) === "projects");
+  if (at < 0) return [];
+  const end = lines.findIndex((l, i) => i > at && headingOf(l));
+  const body = lines.slice(at + 1, end < 0 ? undefined : end);
+  const chunks: string[][] = [];
+  if (body.some((l) => !l.trim()) && body.filter((l) => l.trim()).length) {
+    let cur: string[] = [];
+    for (const l of body) {
+      if (l.trim()) cur.push(l);
+      else if (cur.length) {
+        chunks.push(cur);
+        cur = [];
+      }
+    }
+    if (cur.length) chunks.push(cur);
+    for (let i = chunks.length - 1; i > 0; i--) if (isBullet(chunks[i][0]) || STACK_LINE.test(chunks[i][0])) chunks.splice(i - 1, 2, [...chunks[i - 1], ...chunks[i]]);
+  } else {
+    let cur: string[] = [];
+    for (const l of body) {
+      if (l.trim() && !isBullet(l) && !STACK_LINE.test(l) && DATES.test(l) && cur.length) {
+        chunks.push(cur);
+        cur = [];
+      }
+      if (l.trim()) cur.push(l);
+    }
+    if (cur.length) chunks.push(cur);
+  }
+  return chunks.map(projectOf).filter((p): p is Project => !!p);
+}
+
+/** A stack entry as a skill name: a version number off ("React 19" → "React", "Python 3.11" → "Python"). */
+export const stackSkill = (s: string) => s.replace(/\s+v?\d+(?:\.\d+)*(?:\.x)?$/i, "").trim();
 
 /** The shortest text worth making a paid makeover from. */
 export const PROFILE_MIN = { chars: 60, words: 10 } as const;

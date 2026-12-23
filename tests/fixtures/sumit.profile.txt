@@ -1,0 +1,38 @@
+Sumit Solanki
+Backend Engineer (Python | FastAPI) | Turning Ideas into Products
+Greater Indore Area
+
+About
+I’m a 2025 Computer Science graduate who enjoys building backend systems and full-stack web applications. I primarily work with Python and FastAPI, along with HTML, CSS, and JavaScript.
+
+I like turning ideas into working products, focusing on clean code, performance, and practical problem-solving. I’m currently looking for opportunities where I can contribute, learn fast, and grow as a developer.
+
+Projects
+Autonomous Research AI Agent (Jan 2026 – Apr 2026)
+Designed an end-to-end Agentic AI system that autonomously conducts multi-step market research by breaking user prompts into targeted sub-queries, querying live search APIs, and synthesizing structured reports.
+- Implemented multi-agent coordination using LangGraph / CrewAI to assign specialized sub-tasks (searching, summarizing, fact-checking).
+- Integrated web search APIs (Tavily / DuckDuckGo) to fetch real-time information beyond static training data.
+- Formatted research outputs into structured PDF and Markdown summary reports automatically.
+Tech Stack: Python, LangGraph, CrewAI, Tavily API, OpenAI API, Streamlit, Git
+
+Smart Bookmark App (Feb 2026)
+Developed a full-stack Smart Bookmark application that allows users to securely save, manage, and access their important links in one place. Implemented Google Authentication and user-specific bookmark storage with Row Level Security to ensure data privacy. Built a responsive and modern UI using Next.js App Router and Tailwind CSS, and integrated Supabase for authentication and real-time database functionality. This project strengthened my skills in full-stack development, authentication, and secure database design.
+Tech Stack: Next.js, Supabase, Tailwind CSS, TypeScripts, Zod, React 19
+
+Document Q&A Bot – RAG System (Sep 2025 – Jan 2026)
+Architected a Retrieval-Augmented Generation (RAG) system that allows users to upload custom PDF documents and receive real-time, context-aware answers to natural language questions, eliminating manual document search.
+- Built a high-throughput chunking and embedding pipeline using LangChain and OpenAI API / HuggingFace.
+- Configured a vector database using FAISS for fast semantic search and similarity retrieval.
+- Developed an interactive web-based interface using Streamlit for seamless document uploads and chat history tracking.
+Tech Stack: Python, LangChain, FAISS, OpenAI API, Streamlit, PyPDF
+
+Skills
+Streamlit, Vector Databases, Retrieval-Augmented Generation (RAG), LangChain, Natural Language Processing (NLP), LangGraph, Multi-agent Systems, Genrative AI Agent, Genrative AI, Next.js
+
+Education
+Bachelor of Technology - BTech, CSE (Data Science), IES IPS Academy Indore (Oct 2021 – May 2025)
+
+Licenses & Certifications
+Introduction to Generative AI, Google (Issued Jun 2026)
+
+Goal: Get hired. Target role: Backend engineer roles (Python, FastAPI), fresher / junior.

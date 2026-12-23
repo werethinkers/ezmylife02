@@ -17,11 +17,12 @@ import { APP_SPECS, COMMON_RULES } from "../_shared/appSpecs.ts";
 import { resultProblems, tidyResult } from "../_shared/outputGuard.ts";
 import { FOLLOWUP_ID, IMAGE_ID, LITE, SECTION_ID, type FlagshipSpec } from "../_shared/appSpecs/flagship-base.ts";
 import { TAX_APP, taxFinal, taxSectionRefusal, taxSectionRejection } from "./tax.ts";
-import { CLAIM_LABEL, LINKEDIN_APP, NO_CLAIM_LABEL, ZERO_SCORE_ERROR, aboutFacts, dateFacts, jobPostKeywordFacts, linkedinFinal, linkedinInputRejection, linkedinSources, numberMapFacts } from "./linkedin.ts";
+import { CLAIM_LABEL, LINKEDIN_APP, NO_CLAIM_LABEL, ZERO_SCORE_ERROR, aboutFacts, dateFacts, jobPostKeywordFacts, linkedinFinal, linkedinInputRejection, linkedinSources, numberMapFacts, projectFacts } from "./linkedin.ts";
 import { PITCH_DECK_APP, PITCH_SLIDES, cleanDeckText, pitchDeckProblems } from "../_shared/pitchDeck.ts";
 import { cleanMarketData, marketFacts } from "../_shared/mindcase.ts";
+import { resumeExperienceFacts } from "../_shared/resumeFacts.ts";
 // TEMPORARY job-match diagnostics for LinkedIn Profile Makeover (logging only; switch: DEBUG_JOBMATCH in jobmatchDebug.ts).
-import { jmLog, jmTry, logInputs, logRaw } from "../_shared/linkedin/jobmatchDebug.ts";
+import { jmLog, jmRunStart, jmTry, logInputs, logRaw } from "../_shared/linkedin/jobmatchDebug.ts";
 
 /** Apps whose form has "Fetch live competitor / market data"; only these read `live_data`. */
 export const LIVE_MARKET_APPS = new Set([PITCH_DECK_APP, "market-sizing-lab"]);
@@ -321,6 +322,8 @@ Deno.serve(
             // LinkedIn Profile Makeover: today's date and the role durations worked out from the profile go into the
             // prompt; after the model answers, the result is fact-checked, its skills verified and its score computed.
             const li = toolId === LINKEDIN_APP ? linkedinSources(body.linkedin, context, body.inputs) : null;
+            // Every generation logs as its own run, under the browser's runId when the page sent one (logging only).
+            if (li) jmRunStart("server (flagship-app) generation", typeof (body as Record<string, unknown>).debug_run_id === "string" ? String((body as Record<string, unknown>).debug_run_id) : undefined);
             // Not a profile (a 2-character paste, a recipe): refused before the model runs. A 4xx is never charged.
             const notProfile = li && linkedinInputRejection(li, { hasMedia: imgs.length > 0 || !!audio, revision: typeof body.previous === "string" && !!body.instruction });
             if (notProfile) return json({ error: notProfile, code: "not_a_profile", charged: 0 }, 422);
@@ -331,10 +334,14 @@ Deno.serve(
               inputs ? `What the customer told us:\n${inputs}` : "",
               live,
               li ? dateFacts(li.profileText, li.today) : "",
+              // Resume Studio: years of experience worked out from the role dates (fresh run Dec 23, F006).
+              toolId === "resume-studio" ? resumeExperienceFacts(`${inputs}\n${context}`, new Date().toISOString().slice(0, 10)) : "",
               // The job-post keywords they can claim (their evidence backs each one) and the ones they must not.
               li ? jobPostKeywordFacts(li) : "",
               // How long the About can honestly be, from how many facts they gave.
               li ? aboutFacts(li) : "",
+              // Their projects (rewritten under ## Projects rewrites) and, with no job at all, that there is no Experience.
+              li ? projectFacts(li) : "",
               // Each of their real numbers and the bullet it measures, so every figure lands on its own bullet.
               li ? numberMapFacts(li) : "",
               history.length ? `Interview with the customer (their own words; keep their voice and details):\n${transcript(history)}` : "",
@@ -369,7 +376,7 @@ Deno.serve(
                   settings: {
                     maxTokens: spec.maxTokens,
                     temperature: "not set (provider default)",
-                    reasoning: /flash/.test(spec.model) && !/image/.test(spec.model) ? 'reasoning_effort "none" on the gateway (sent again without it if rejected)' : "provider default",
+                    reasoning: /flash/.test(spec.model ?? "") && !/image/.test(spec.model ?? "") ? 'reasoning_effort "none" on the gateway (sent again without it if rejected)' : "provider default",
                     provider: "Lovable AI gateway first; our own Gemini keys if it fails (see _shared/llm.ts)",
                     revision: typeof body.previous === "string" && !!body.instruction,
                   },
@@ -489,7 +496,17 @@ Deno.serve(
               // A draft that scores 0 / 100 is not a result: answer with an error so billed() charges nothing.
               if (done.afterTotal === 0) return json({ error: ZERO_SCORE_ERROR, code: "zero_score", charged: 0 }, 422);
               // The skills also come back as real arrays (never comma-joined text), so each one stays whole.
-              return json({ ok: true, output: done.md, verifiedSkills: done.verifiedSkills, suggestedSkills: done.suggestedSkills });
+              return json({
+                ok: true,
+                output: done.md,
+                verifiedSkills: done.verifiedSkills,
+                suggestedSkills: done.suggestedSkills,
+                experienceMode: done.experienceMode,
+                projects: done.projects,
+                noExperienceAdvice: done.noExperienceAdvice,
+                profileIssues: done.profileIssues,
+                warnings: done.warnings,
+              });
             }
             return json({ ok: true, output: finalOut });
           }

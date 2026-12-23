@@ -15,14 +15,32 @@
  *      model wrote ("88/100") is corrected to those numbers.
  */
 import { hasSkill, keywordMatch, normalise, otherWordsFor, shownInOtherWords, termFor, termsIn } from "./keywords.ts";
-import { HEADLINE_ANGLES, LIMITS, baseSkillName, isSkillName, matchRoles, parseOriginalProfile, profileDetail, profileInputProblem, skillLineParts, skillLineText, splitAngle } from "./profile.ts";
-import { afterDates, bestHeadline, draftAfterParts, draftMatchText, evidenceText, isWorkSentence, partsText, scoreDraft, scoreOriginal, type ProfileScore } from "./score.ts";
+import { HEADLINE_ANGLES, LIMITS, baseSkillName, experienceMode, isSkillName, matchRoles, parseOriginalProfile, parseProjects, profileDetail, profileInputProblem, skillLineParts, skillLineText, splitAngle, stackSkill, type ExperienceMode } from "./profile.ts";
+import { afterDates, bestHeadline, buildEvidenceText, draftAfterParts, draftMatchText, evidenceText, isWorkSentence, partsText, scoreDraft, scoreOriginal, type ProfileScore } from "./score.ts";
+import {
+  ABOUT_SIMILAR,
+  ABOUT_WARNING,
+  MAX_SKILLS,
+  aboutFromReply,
+  aboutRetryMessages,
+  aboutSimilarity,
+  fixTypos,
+  groundProjects,
+  noExperienceAdvice,
+  profileIssues,
+  renderIssues,
+  skillUnion,
+  typoMap,
+  type ProfileIssue,
+  type ProjectRewrite,
+} from "./fresher.ts";
 import { insertSectionBefore, isNearCopy, items, removeSection, replaceSection, section, withoutInstructions } from "./text.ts";
 import { claimText, groundingContext, groundingIssues, lineIssues, sectionLines, type GroundedSection, type GroundingIssue } from "./grounding.ts";
 // TEMPORARY job-match diagnostics (logging only; switch: DEBUG_JOBMATCH in jobmatchDebug.ts).
 import { WHERE, jmEnabled, jmLog, jmStep, jmTry, logFallbackCheck } from "./jobmatchDebug.ts";
 
 export { withoutInstructions };
+export { ABOUT_WARNING, aboutSimilarity, profileIssues, projectFacts, type ProfileIssue, type ProjectRewrite } from "./fresher.ts";
 
 export const LINKEDIN_APP = "linkedin-profile-makeover";
 
@@ -473,6 +491,16 @@ export interface Finalised {
   suggestedSkills: SkillLine[];
   before: ProfileScore | null;
   after: ProfileScore;
+  /** "none": no job, internship, freelance or contract work in the profile (no Experience section; Projects rewritten). */
+  experienceMode: ExperienceMode;
+  /** Their projects rewritten, in their order (the report's "## Projects rewrites"). Empty when the profile lists none. */
+  projects: ProjectRewrite[];
+  /** "none" mode only: 2–3 lines on how to get experience (the report's "## Build experience"). */
+  noExperienceAdvice: string[];
+  /** Typos, claims without proof and missing basics to fix on LinkedIn itself (the report's "## Fix on LinkedIn"). */
+  profileIssues: ProfileIssue[];
+  /** Things the checks could not fix, e.g. "About barely changed". */
+  warnings: string[];
 }
 
 // ─── A profile with no work experience ───
@@ -481,6 +509,9 @@ export const NO_EXPERIENCE_NOTE = "_Add your work experience to get this section
 /** Wording that claims a work history the profile doesn't give. */
 const CAREER =
   /\b(?:throughout my career|over the (?:past |last )?(?:few )?(?:years?|decade)|in my career|my career|career spanning|years of (?:experience|work)|\d+\+?\s*(?:years?|yrs)|i have worked|i['’]ve worked|worked (?:on|with|at|as|for)|my experience|experienced in|track record|proven|seasoned|extensive|i have (?:built|designed|led|delivered|developed|managed|shipped|created))\b/i;
+/** The same without project work ("I have built", "worked on"): what a student with projects may say. */
+const CAREER_WITH_PROJECTS =
+  /\b(?:throughout my career|over the (?:past |last )?(?:few )?(?:years?|decade)|in my career|my career|career spanning|years of (?:experience|work)|\d+\+?\s*(?:years?|yrs)|worked (?:at|as|for)|my experience|experienced in|track record|proven|seasoned|extensive)\b/i;
 const GAPS = /\[add [^\]\n]*\]/gi;
 /** Any ## heading for work history, however the model named it. */
 const EXPERIENCE_SECTION = "(?:work |professional |relevant )?experience";
@@ -489,10 +520,10 @@ const numbersIn = (s: string) => (s.replace(GAPS, "").match(/\d[\d,]*(?:\.\d+)?/
 
 /** Whether a sentence or headline says only what their own words say: no work history, no duties done, no tool and no
  *  number they didn't give. */
-function grounded(raw: string, facts: string): boolean {
+function grounded(raw: string, facts: string, career: RegExp = CAREER): boolean {
   // A "[add …]" gap is a prompt for them, not a claim: it is never checked.
   const text = raw.replace(GAPS, " ").replace(/\s+/g, " ").trim();
-  if (CAREER.test(text)) return false;
+  if (career.test(text)) return false;
   // Work done, or a result delivered, only when their own words say so (an impact answer such as "Led the UPI
   // AutoPay launch" may be used): most of the sentence's content words must be theirs.
   const claims = isWorkSentence(text.replace(GAPS, "x")) || /\b(?:building|scaling|shipping|delivering|driving|growing|launching|helping|cutting|reducing|increasing|improving)\b/i.test(text);
@@ -865,36 +896,46 @@ export function groundWithoutExperience(md: string, src: MakeoverSources): strin
   const p = parseOriginalProfile(src.profileText);
   const title = p?.headline?.trim() ?? "";
   const skills = p?.skills ?? [];
+  // Projects are their work: "I built a RAG system" is a fact of theirs, though "worked at" or "years of" never is.
+  const hasProjects = parseProjects(src.profileText).length > 0;
+  const career = hasProjects ? CAREER_WITH_PROJECTS : CAREER;
   // Whatever the model called it ("Experience rewrites", "Experience", "Work Experience"…), no experience section
-  // survives: one note stands in its place.
+  // survives (never a degree or a project written up as a job). With projects, those are rewritten instead
+  // (groundProjects) and nothing stands in its place; without, one note does.
   let out = md;
   for (let i = 0; i < 10 && EXPERIENCE_H2.test(out); i++) out = removeSection(out, EXPERIENCE_SECTION);
-  out = insertSectionBefore(out, ["Skills", "Featured section ideas", "First 10 posts", "Quick Visual Checks", "Next steps"], "Experience rewrites", NO_EXPERIENCE_NOTE);
+  if (!hasProjects) out = insertSectionBefore(out, ["Build experience", "Skills", "Featured section ideas", "First 10 posts", "Quick Visual Checks", "Next steps"], "Experience rewrites", NO_EXPERIENCE_NOTE);
 
-  // About: their own facts only, at most two gaps.
+  // About: their own facts only, at most two gaps. Its lines, paragraphs and list marks stay as written; only the
+  // sentences that claim what they never gave go. Sentences end at ". " so "Next.js" and "Node.js" stay whole.
   const about = section(out, "About section").trim();
   let gaps = 0;
-  const kept = (about.match(/[^.!?\n]+[.!?]*/g) ?? [])
-    .map((s) => s.trim())
-    .filter((s) => s && grounded(s, facts))
-    .filter((s) => {
-      const n = (s.match(GAPS) ?? []).length;
-      if (gaps + n > 2) return false;
-      gaps += n;
-      return true;
-    });
+  const keep = (s: string) => {
+    if (!s || !grounded(s, facts, career)) return false;
+    const n = (s.match(GAPS) ?? []).length;
+    if (gaps + n > 2) return false;
+    gaps += n;
+    return true;
+  };
+  const lines = about.split("\n").map((line) => {
+    if (!line.trim()) return "";
+    const mark = line.match(/^\s*(?:[-*•]|\d+[.)])\s+/)?.[0] ?? "";
+    const kept = line.slice(mark.length).split(/(?<=[.!?])\s+/).map((s) => s.trim()).filter(keep);
+    return kept.length ? `${mark}${kept.join(" ")}` : null;
+  });
+  const kept = lines.filter((l): l is string => l !== null).join("\n").replace(/\n{3,}/g, "\n\n").trim();
   const fallback = [
     title ? `I'm a ${title.replace(/^(?:a|an)\s+/i, "")}${skills.length ? ` working with ${listOf(skills)}` : ""}.` : skills.length ? `I work with ${listOf(skills)}.` : "",
     "[add one thing you have built or worked on]",
   ]
     .filter(Boolean)
     .join(" ");
-  if (/^##\s+\**About section/im.test(out)) out = replaceSection(out, "About section", kept.length ? kept.join(" ") : fallback);
+  if (/^##\s+\**About section/im.test(out)) out = replaceSection(out, "About section", kept || fallback);
 
   // Headlines: drop the ones that claim what they never said.
   const heads = items(section(out, "Headlines"));
   if (heads.length) {
-    const ok = heads.filter((h) => grounded(h, facts));
+    const ok = heads.filter((h) => grounded(h, facts, career));
     const fallbackHead = [title, skills.slice(0, 3).join(", ")].filter(Boolean).join(" | ");
     const list = ok.length ? ok : fallbackHead ? [fallbackHead] : heads.slice(0, 1);
     out = replaceSection(out, "Headlines", list.map((h, i) => `${i + 1}. ${h}`).join("\n"));
@@ -1433,12 +1474,16 @@ export function jobPostKeywordFacts(src: Pick<MakeoverSources, "profileText" | "
 }
 
 /** For the prompt: how long the About can honestly be, from how many facts they gave (About sentences, experience
- *  lines and numbers answers). A full About only when there is enough to fill it; never padding. */
+ *  and project lines, numbers answers). A full About only when there is enough to fill it; never padding. Someone with
+ *  no work experience but real projects gets 600–1,200 characters with their projects as the proof. */
 export function aboutFacts(src: Pick<MakeoverSources, "profileText" | "impactAnswers">): string {
   const about = parseOriginalProfile(src.profileText)?.about ?? "";
   const sentences = (about.match(/[^.!?\n]+[.!?]?/g) ?? []).filter((x) => x.trim().split(/\s+/).length >= 4).length;
-  const n = sentences + ownBullets(src.profileText).length + src.impactAnswers.filter((a) => a?.trim()).length;
+  const projectLines = parseProjects(src.profileText).reduce((k, p) => k + p.bullets.length, 0);
+  const n = sentences + ownBullets(src.profileText).length + projectLines + src.impactAnswers.filter((a) => a?.trim()).length;
   if (!n) return "";
+  if (n >= 6 && projectLines && experienceMode(src.profileText) === "none")
+    return `About length: they have no work experience but gave ${n} facts (About sentences, project lines, numbers answers): write 600 to 1,200 characters. Open with who they are and the target role, give 2 or 3 of their projects as proof (each with the real tools from its Tech Stack line), then their strengths and stack, and end with a call to action.`;
   return n >= 6
     ? `About length: they gave ${n} facts (About sentences, experience lines, numbers answers), enough for a full About of at least 600 characters (at most 2,600), built only from those facts and the keywords they can claim.`
     : `About length: they gave only ${n} fact${n === 1 ? "" : "s"}: write a short About from those alone (under 600 characters is fine); never pad it with general claims.`;
@@ -1505,7 +1550,7 @@ export function enforceGrounding(md: string, src: MakeoverSources): string {
         if (i.kind === "metric" || (i.kind === "tenure" && /^\d/.test(i.claim))) next = next.replace(new RegExp(`[₹$]?${escRe(i.claim)}`), "[add number]");
         else if (i.kind === "tenure" && /^(?:since|from|in)\s/i.test(i.claim)) next = next.replace(new RegExp(`,?\\s*${escRe(i.claim)}\\b,?`, "i"), " ").replace(/\s{2,}/g, " ").trim();
         else if (name === "Headlines") {
-          const segs = next.split(/\s+[|·]\s+/);
+          const segs: string[] = next.split(/\s+[|·]\s+/);
           const keep = segs.filter((g) => !g.includes(i.claim));
           next = keep.length && keep.length < segs.length && keep.join(" | ").length >= 40 ? keep.join(" | ") : null;
         } else if (name === "Experience rewrites") {
@@ -1607,7 +1652,18 @@ export function evidencedKeywordsMissing(md: string, src: MakeoverSources, verif
  * The one evidence every job-keyword decision here uses, the same as the job match's (evidenceText in score.ts): their
  * profile (Education included), their three numbers answers and their target role.
  */
-export const skillEvidence = (src: Pick<MakeoverSources, "profileText" | "impactAnswers"> & { target?: string }): string => evidenceText(src.profileText, factsOf(src), src.target ?? "");
+export const skillEvidence = (src: Pick<MakeoverSources, "profileText" | "impactAnswers"> & { target?: string; jobPosts?: string[] }): string => {
+  const evidence = buildEvidenceText({ profileText: src.profileText, facts: factsOf(src), target: src.target ?? "" });
+  if (!src.profileText?.trim()) return evidence;
+  // A skill they listed with a typo ("Genrative AI Agent") is theirs in its corrected form too, and a Tech Stack entry
+  // is a skill name as listed ("React 19" → React).
+  const fixes = typoMap(src);
+  const stack = parseProjects(src.profileText).flatMap((p) => p.stack.map((x) => fixTypos(stackSkill(x), fixes)));
+  const own = parseOriginalProfile(src.profileText)?.skills ?? [];
+  const corrected = own.map((e) => fixTypos(e, fixes)).filter((e, i) => e !== own[i]);
+  const extra = [...corrected, ...stack];
+  return extra.length ? `${evidence}\n${extra.join(", ")}` : evidence;
+};
 
 /** Steps 2–4: skills, skill counts and the score. Deterministic: same input, same output. */
 export function finalizeDeterministic(mdIn: string, src: MakeoverSources, factChecked: string[] = [], given: Map<string, string> = new Map()): Finalised {
@@ -1620,6 +1676,7 @@ export function finalizeDeterministic(mdIn: string, src: MakeoverSources, factCh
   // A listed skill is verified by the same evidence the job match uses: profile (Education too), numbers answers and
   // target role (see skillEvidence).
   const { verified, suggested } = skillsChecked ? verifySkills(lines, skillEvidence(src)) : { verified: lines.verified.map((s) => s.name), suggested: lines.suggested };
+  const mode: ExperienceMode = src.profileText.trim() ? experienceMode(src.profileText) : "roles";
   const jmT0 = Date.now();
   jmTry("STAGE validator", () =>
     jmLog("STAGE validator", {
@@ -1656,6 +1713,24 @@ export function finalizeDeterministic(mdIn: string, src: MakeoverSources, factCh
     out = jmStep("ensureHeadlines", "five distinct headlines that are not their current one (made from their facts if needed)", out, orig, (m) => ensureHeadlines(m, src));
     out = jmStep("bestHeadlineFirst", "the best-scoring headline moved to option 1", out, orig, (m) => bestHeadlineFirst(m, src));
   }
+  // Their projects, each rewritten from its own lines only, with its real Tech Stack line (a profile without work
+  // experience gets these instead of an Experience section). No projects: no section.
+  let projects: ProjectRewrite[] = [];
+  if (src.profileText.trim()) {
+    out = jmStep("groundProjects", "each project: verb-led bullets grounded in that project's own text, at most one [add …] where a metric is plausible, its real Tech Stack line", out, orig, (m) => {
+      const r = groundProjects(m, src, bulletGrounded);
+      projects = r.projects;
+      return r.md;
+    });
+  }
+  // What to fix on LinkedIn itself (typos, claims no project shows, missing basics), and for a profile without work
+  // experience, how to get some. Advice only: nothing here is a claim about them.
+  const issues = src.profileText.trim() ? profileIssues(src) : [];
+  const advice = mode === "none" && src.profileText.trim() ? noExperienceAdvice(src, issues) : [];
+  if (issues.length) out = upsertSection(out, "Fix on LinkedIn", renderIssues(issues), ["Headlines", "About section"]);
+  else if (/^##\s+\**Fix on LinkedIn/im.test(out)) out = removeSection(out, "Fix on LinkedIn");
+  if (advice.length) out = upsertSection(out, "Build experience", advice.map((a) => `- ${a}`).join("\n"), ["Skills", "Featured section ideas", "First 10 posts"]);
+  else if (/^##\s+\**Build experience/im.test(out)) out = removeSection(out, "Build experience");
   out = jmStep("safeFeatured", "Featured ideas that expose internal documents get a note, credentials removed", out, orig, (m) => safeFeatured(m));
   // The most relevant skills first (the target role, then the job posts, then what the rewrite itself uses), repeats merged.
   const skillCtx = {
@@ -1686,17 +1761,36 @@ export function finalizeDeterministic(mdIn: string, src: MakeoverSources, factCh
     const at = suggested.findIndex((x) => normalise(x.name).trim() === id || termFor(x.name)?.forms[0] === id);
     if (at >= 0) suggested.splice(at, 1);
   }
-  const ordered = orderSkills(verified, skillCtx);
+  // Never fewer skills than they had: every skill they list (typos fixed), every Tech Stack term and every tool their
+  // own About names stays, unless it is one of the "Learn, or add only if true" ones.
+  if (src.profileText.trim()) {
+    const all = skillUnion(verified, src, suggested.map((x) => x.name));
+    jmTry("STAGE validator", () => jmLog("STAGE validator", { ranIn: WHERE, check: "skillUnion (original skills with typos fixed + Tech Stack terms + About tools; none dropped)", before: [...verified], added: all.filter((x) => !verified.includes(x)) }));
+    verified.splice(0, verified.length, ...all);
+  }
+  const ordered = orderSkills(verified, skillCtx).slice(0, MAX_SKILLS);
   verified.splice(0, verified.length, ...ordered);
   if (section(out, "Skills").trim() || lines.verified.length || lines.suggested.length) out = replaceSection(out, "Skills", renderSkills(verified, suggested, skillPins(verified, skillCtx)));
   out = fixSkillCounts(out, verified.length);
   out = labelHeadlines(out, angles);
   const { md: done, before, after } = settleScore(out, src);
+  // An About that is the original with a few words changed: flagged (finalizeMakeover has already asked once more).
+  const warnings: string[] = [];
+  const origAbout = parseOriginalProfile(src.profileText)?.about ?? "";
+  const newAbout = section(done, "About section").trim();
+  const similarity = origAbout && newAbout ? aboutSimilarity(origAbout, newAbout) : 0;
+  if (similarity > ABOUT_SIMILAR) warnings.push(ABOUT_WARNING);
+  jmTry("STAGE validator", () => jmLog("STAGE validator", { ranIn: WHERE, check: "About really rewritten (similarity to the original, contractions expanded: max of word Jaccard and edit ratio)", similarity, limit: ABOUT_SIMILAR, warning: similarity > ABOUT_SIMILAR ? ABOUT_WARNING : null }));
   if (jmEnabled() && src.profileText.trim()) {
     logFallbackCheck(WHERE, done, src.profileText);
     jmLog("STAGE validator", { ranIn: WHERE, check: "finalizeDeterministic done", learnOrAddOnlyIfTrue: suggested.map((x) => x.name), verifiedSkills: [...verified], scoreBefore: before?.total ?? null, scoreAfter: after.total, ms: Date.now() - jmT0 });
   }
-  return { md: done, factChecked, skillsChecked, verifiedSkills: verified, suggestedSkills: suggested, before, after };
+  return { md: done, factChecked, skillsChecked, verifiedSkills: verified, suggestedSkills: suggested, before, after, experienceMode: mode, projects, noExperienceAdvice: advice, profileIssues: issues, warnings };
+}
+
+/** A ## section's body replaced, or the section added before the first of `before` that exists. */
+function upsertSection(md: string, heading: string, body: string, before: string[]): string {
+  return new RegExp(`^##\\s+\\**${heading}`, "im").test(md) ? replaceSection(md, heading, body) : insertSectionBefore(md, before, heading, body);
 }
 
 const tidyMd = (md: string) => md.replace(/\n{3,}/g, "\n\n").trim() + "\n";
@@ -1921,6 +2015,35 @@ export async function finalizeMakeover(mdIn: string, src: MakeoverSources, deps?
           }),
         );
       });
+    }
+  }
+  // An About that is the original with a few words changed ("I'm" → "I am"): asked for once more, with their own proof
+  // points (projects or roles). The new one is used only when it is really less like the original, adds no tool or
+  // number they never gave and fits LinkedIn's limit; otherwise finalizeDeterministic flags "About barely changed".
+  if (deps && src.profileText.trim()) {
+    const original = parseOriginalProfile(src.profileText)?.about ?? "";
+    const about = section(draft, "About section").trim();
+    const sim = original && about ? aboutSimilarity(original, about) : 0;
+    if (sim > ABOUT_SIMILAR) {
+      const messages = aboutRetryMessages(src, about, original);
+      const jmT = Date.now();
+      const reply = await within(deps.chat(messages, { model: deps.model, maxTokens: 1200, temperature: 0.5 }), Math.min(deps.timeoutMs ?? 40_000, 20_000));
+      const next = aboutFromReply(reply ?? "");
+      const nextSim = next ? aboutSimilarity(original, next) : 1;
+      const adds = !!next && addsTermOrNumber(next, [factsText(src), src.target ?? ""].join("\n"));
+      const used = !!next && nextSim < sim && !adds && Array.from(next).length <= LIMITS.about;
+      if (used) draft = replaceSection(draft, "About section", next);
+      jmTry("STAGE about-retry", () =>
+        jmLog("STAGE about-retry", {
+          ranIn: WHERE,
+          check: `About similarity to the original ${sim} > ${ABOUT_SIMILAR}: asked once more with their proof points`,
+          prompt: messages,
+          reply: reply ?? null,
+          similarityAfter: next ? nextSim : null,
+          result: used ? "used" : !next ? "no reply: kept, will be flagged" : adds ? "rejected: adds a tool or number they never gave" : nextSim >= sim ? "rejected: not less like the original" : "rejected: over LinkedIn's limit",
+          ms: Date.now() - jmT,
+        }),
+      );
     }
   }
   // Anything that still claims a title, employer, degree, award, project, abbreviation, tenure or number they never

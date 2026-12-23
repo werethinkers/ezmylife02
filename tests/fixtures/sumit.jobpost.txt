@@ -1,0 +1,18 @@
+Backend Engineer (Python / FastAPI) - Junior, Bengaluru (Hybrid)
+We are a product startup looking for a Backend Engineer with 0-2 years of experience to build and scale the APIs behind our platform. You will work with the product and frontend teams to ship features end to end.
+Responsibilities
+- Design, build and maintain REST APIs using Python and FastAPI
+- Write clean, tested and well documented code and review pull requests
+- Design database schemas and write efficient queries in PostgreSQL
+- Containerise services with Docker and deploy them on AWS
+- Build and maintain CI/CD pipelines and monitor service performance
+- Integrate third-party APIs and LLM-based features such as retrieval and chat assistants
+- Collaborate with frontend engineers and product managers
+Requirements
+- Bachelor's degree in Computer Science or a related field
+- Strong knowledge of Python and FastAPI or similar frameworks
+- Experience with SQL databases (PostgreSQL), Git and REST API design
+- Familiarity with Docker, cloud platforms (AWS) and unit testing
+- Understanding of authentication, security and data structures
+- Good communication skills and ability to learn fast
+- Experience with LangChain, vector databases or RAG is a plus

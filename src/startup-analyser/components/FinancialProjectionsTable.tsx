@@ -1,6 +1,7 @@
 import React from 'react';
 import type { FinancialProjections } from '../types';
 import { EditableContent, highlightText } from './EditableContent';
+import { formatProjectionValue } from '../lib/projectionFormat';
 
 interface FinancialProjectionsTableProps {
     projections: FinancialProjections;
@@ -8,21 +9,6 @@ interface FinancialProjectionsTableProps {
     keywords: string[];
     highlightEnabled: boolean;
 }
-
-const formatCurrency = (value: number | null) => {
-    if (value === null || value === undefined) return 'N/A';
-    // Format large numbers into millions or billions for readability
-    if (Math.abs(value) >= 1_000_000_000) {
-        return `$${(value / 1_000_000_000).toFixed(2)}B`;
-    }
-    if (Math.abs(value) >= 1_000_000) {
-        return `$${(value / 1_000_000).toFixed(2)}M`;
-    }
-     if (Math.abs(value) >= 1_000) {
-        return `$${(value / 1_000).toFixed(2)}K`;
-    }
-    return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(value);
-};
 
 export const FinancialProjectionsTable: React.FC<FinancialProjectionsTableProps> = ({ projections, onUpdate, keywords, highlightEnabled }) => {
     if (!projections || !projections.headers || projections.headers.length === 0 || !projections.rows || projections.rows.length === 0) {
@@ -72,7 +58,7 @@ export const FinancialProjectionsTable: React.FC<FinancialProjectionsTableProps>
                                 {row.values.map((value, valueIndex) => (
                                     <td key={valueIndex} className="px-6 py-4 whitespace-nowrap text-zinc-600">
                                         <EditableContent
-                                            value={formatCurrency(value)}
+                                            value={formatProjectionValue(value, row.metric, projections.headers)}
                                             onUpdate={(newValue) => handleValueUpdate(rowIndex, valueIndex, newValue)}
                                             keywords={keywords}
                                             highlightEnabled={highlightEnabled}

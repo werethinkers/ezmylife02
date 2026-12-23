@@ -31,6 +31,11 @@ import { groundingIssues } from "../../../supabase/functions/_shared/linkedin/gr
 import { draftMatchOptions, draftMatchText, evidenceText, partsText, scoreOriginal, targetTerms } from "./profileScore";
 import { normalise, readPost } from "./keywordMatch";
 import { DEBUG_JOBMATCH } from "../../../supabase/functions/_shared/linkedin/jobmatchDebug.ts";
+import { createRequire } from "node:module";
+import { buildEvidenceText } from "./profileScore";
+import { experienceMode, isEducationRole } from "./linkedinSections";
+import { ABOUT_WARNING, aboutSimilarity, leadsWithVerb, profileIssues, projectFacts, readAdvice, readProjects } from "../../../supabase/functions/_shared/linkedin/fresher.ts";
+import { checklistSteps } from "./linkedinChecklist";
 import { groundingRepairMessages } from "../../../supabase/functions/_shared/linkedin/finalize.ts";
 import {
   IMPACT_LABELS,
@@ -1099,7 +1104,8 @@ test("19e. Revise bar: dark card, legible disabled button, the exact credit cost
 test("19f. checklist: an empty track is dark, the fill is exactly the done share, titles are cut by CSS and never by code", () => {
   const w = readFileSync("src/apps/flagship/LinkedInWorkbench.tsx", "utf8");
   assert.ok(/bg-zinc-200 dark:border-zinc-600 dark:bg-zinc-800/.test(w) && /bg-\[#C6EA5F\] transition-\[width\]/.test(w) && /width: `\$\{\(count \/ steps\.length\) \* 100\}%`/.test(w), "track and fill");
-  assert.ok(!/const short = /.test(w) && /title: `Update Experience: \$\{r\.heading\}`/.test(w), "no sliced role titles");
+  const steps = readFileSync("src/apps/flagship/linkedinChecklist.ts", "utf8");
+  assert.ok(!/const short = /.test(w + steps) && /title: `Update Experience: \$\{r\.heading\}`/.test(steps), "no sliced role titles");
   assert.ok(/title=\{s\.title\} className=\{cn\("block min-w-0 truncate/.test(w), "CSS truncation with the full title on hover");
   const jp = readFileSync("src/apps/flagship/JobPostMatch.tsx", "utf8");
   assert.ok(/bg-zinc-200 dark:border-zinc-600 dark:bg-zinc-800/.test(jp), "same fix for the keyword-match bar");
@@ -1611,8 +1617,9 @@ test("22j. the 'Add Skills' step shows only when the skills changed: a new skill
   assert.equal(skillsChange(own, ["Payments", "UPI", "Fintech"]), "add");
   assert.equal(skillsChange([], ["Payments"]), "add", "original skills unknown: show it");
   assert.equal(skillsChange(own, []), null);
-  const wb = readFileSync("src/apps/flagship/LinkedInWorkbench.tsx", "utf8");
+  const wb = readFileSync("src/apps/flagship/linkedinChecklist.ts", "utf8");
   assert.ok(/skillsChange\(parseOriginalProfile\(sourceText\)\?\.skills \?\? \[\], draftSkills\(text\)\.verified\)/.test(wb));
+  assert.ok(/checklistSteps\(text, sourceText\)/.test(readFileSync("src/apps/flagship/LinkedInWorkbench.tsx", "utf8")));
   assert.ok(/<LinkedInChecklist[^>]*sourceText=\{sourceText\}/.test(readFileSync("src/apps/flagship/parts.tsx", "utf8")));
 });
 
@@ -1954,7 +1961,9 @@ test("24g. at the honest maximum the report says so; otherwise it names what cou
   assert.equal(pmOriginal().addable, undefined, "the original alone has no evidence to check against");
   const jp = readFileSync("src/apps/flagship/JobPostMatch.tsx", "utf8");
   assert.ok(/match\.addable\?\.length === 0/.test(jp) && /Your profile already uses every job keyword it can support; the remaining \{match\.missing\.length \+ match\.unverified\.length\} need skills you'd have to confirm\./.test(jp));
-  assert.ok(/draftMatchText\(text, scoreSource \?\? sourceText, factsKey, target\)/.test(readFileSync("src/apps/flagship/parts.tsx", "utf8")), "the page reads the whole draft, as the score does");
+  // The page reads the whole draft as the score does: buildEvidenceText(input, draft) is draftMatchText plus the union rule.
+  assert.ok(/buildEvidenceText\(\{ profileText: scoreSource \?\? sourceText, facts: factsKey, target \}, text, \{ jobPosts: jobPosts \?\? \[\] \}\)/.test(readFileSync("src/apps/flagship/parts.tsx", "utf8")), "the page reads the whole draft, as the score does");
+  assert.ok(/const text = draftMatchText\(draft, input\.profileText/.test(readFileSync("supabase/functions/_shared/linkedin/score.ts", "utf8")));
 });
 
 test("24h. generation: evidenced keywords go to the rewrite, unsupported ones only to 'Learn, or add only if true'", () => {
@@ -2206,6 +2215,253 @@ test("25j. generation: one list to use and one not to; no conflicting page list;
   assert.ok(!/missing from the profile/.test(readFileSync("src/apps/engines/AnalyseApp.tsx", "utf8")), "the page sends no keyword list of its own");
   assert.ok(/missing from the profile/i.test(readFileSync("supabase/functions/flagship-app/index.ts", "utf8")) && /aboutFacts\(li\)/.test(readFileSync("supabase/functions/flagship-app/index.ts", "utf8")), "the server drops an older page's list and adds the About line");
   assert.equal(DEBUG_JOBMATCH, false, "job-match debug logging is off by default");
+});
+
+// ─── 26. A fresher with projects and no jobs (the Sumit case): evidence, no-experience mode, About, skills, keywords, issues, logging ───
+
+const FX = "tests/fixtures/";
+const SUMIT = readFileSync(`${FX}sumit.profile.txt`, "utf8");
+const SUMIT_POST = readFileSync(`${FX}sumit.jobpost.txt`, "utf8");
+// A reconstructed model reply (see its first line): education written as a job, an About that only expands
+// contractions, 15 skills without Multi-agent Systems or the project stacks, and no Projects section.
+const SUMIT_RAW = readFileSync(`${FX}sumit.model-output.md`, "utf8");
+const SUMIT_ABOUT_RETRY = readFileSync(`${FX}sumit.about-retry.txt`, "utf8");
+const SUMIT_TARGET = "Backend engineer roles (Python, FastAPI), fresher / junior";
+const SUMIT_SRC: MakeoverSources = { profileText: SUMIT, impactAnswers: ["", "", ""], jobPosts: [SUMIT_POST], today: "2026-12-23", target: SUMIT_TARGET };
+const SUMIT_ABOUT = parseOriginalProfile(SUMIT)!.about;
+const isRetry = (m: unknown) => JSON.stringify(m).includes("almost identical to the original");
+const sumitFinal = async (retry: string = SUMIT_ABOUT_RETRY) => {
+  let calls = 0;
+  const done = await finalizeMakeover(SUMIT_RAW, SUMIT_SRC, { chat: async (m) => (isRetry(m) ? (calls++, retry) : ""), timeoutMs: 2000 });
+  return { done, calls };
+};
+const sameAs = (a: string, b: string) => normalise(a).trim() === normalise(b).trim();
+const sumitKeywords = () => {
+  const m = keywordMatch([SUMIT_POST], "")!;
+  return [...m.matched, ...m.missing].map((k) => k.name);
+};
+
+// 0. The lemmatiser's protected words and aliases, one test each.
+for (const term of ["SaaS", "B2B", "B2C", "CI/CD", "Node.js", "Next.js", "FastAPI", "LangChain", "LangGraph", "CrewAI", "Supabase", "PostgreSQL", "TypeScript", "Tailwind CSS", "FAISS", "PyPDF", "HubSpot", "Google Analytics", "Kubernetes", "AWS", "GCP"]) {
+  test(`26.0 protected: ${term} is never lemmatised`, () => assert.equal(normalise(term).trim(), term.toLowerCase()));
+}
+for (const [a, b] of [
+  ["optimisation", "optimization"], ["optimise", "optimize"], ["optimisation", "optimise"], ["enterprises", "enterprise"], ["freelancer", "freelance"], ["freelancers", "freelance"],
+  ["REST API", "REST APIs"], ["REST APIs", "RESTful APIs"], ["retrieval-augmented generation", "RAG"], ["Retrieval Augmented Generation", "RAG"], ["vector database", "vector DB"], ["vector databases", "vector DB"],
+  ["agencies", "agency"], ["nurturing", "nurture"], ["campaigns", "campaign"],
+]) {
+  test(`26.0 alias: "${a}" reads as "${b}"`, () => assert.equal(normalise(a), normalise(b)));
+}
+test("26.0 alias: enterprise stays enterprise", () => assert.equal(normalise("enterprise").trim(), "enterprise"));
+
+test("26.1a the rewrite keeps every original match: Authentication (from a project) matched before and after", async () => {
+  const orig = keywordMatch([SUMIT_POST], buildEvidenceText({ profileText: SUMIT, facts: "", target: SUMIT_TARGET }))!;
+  const { done } = await sumitFinal();
+  const after = scoreDraft(done.md, [SUMIT_POST], SUMIT, "", SUMIT_TARGET).match!;
+  assert.ok(after.percent >= orig.percent, `${orig.percent}% → ${after.percent}%`);
+  assert.ok(names(orig.matched).includes("Authentication"), names(orig.matched).join(", "));
+  assert.ok(names(after.matched).includes("Authentication"), names(after.matched).join(", "));
+  // Even the model's raw reply, with no project text at all, keeps the projects as evidence.
+  const raw = keywordMatch([SUMIT_POST], buildEvidenceText({ profileText: SUMIT, facts: "", target: SUMIT_TARGET }, SUMIT_RAW, { jobPosts: [SUMIT_POST] }))!;
+  assert.ok(names(raw.matched).includes("Authentication") && raw.percent >= orig.percent, `${raw.percent}%: ${names(raw.matched).join(", ")}`);
+});
+
+test("26.1b the draft's evidence is a superset: a rewrite that drops an original match is read with the union", () => {
+  const profile = "Asha Rao\nBackend developer | Kafka\n\nAbout\nI build event pipelines with Kafka and Python.\n\nSkills\nPython";
+  const draft = "## Headlines (5)\n1. **Recruiter Search:** Backend developer building services in Python\n## About section\nI build backend services in Python.\n";
+  const posts = ["Requirements\n- Kafka\n- Python"];
+  const input = { profileText: profile, facts: "", target: "" };
+  assert.deepEqual(names(keywordMatch(posts, buildEvidenceText(input))!.matched).sort(), ["Kafka", "Python"]);
+  assert.ok(!names(keywordMatch(posts, buildEvidenceText(input, draft))!.matched).includes("Kafka"), "the rewrite alone has lost Kafka");
+  const union = keywordMatch(posts, buildEvidenceText(input, draft, { jobPosts: posts }))!;
+  assert.deepEqual(names(union.matched).sort(), ["Kafka", "Python"], "recomputed with the union");
+  assert.ok(scoreDraft(draft, posts, profile, "", "").match!.percent >= 100, "the draft's score uses the same evidence");
+  assert.ok(/buildEvidenceText\(\{ profileText: scoreSource \?\? sourceText/.test(readFileSync("src/apps/flagship/parts.tsx", "utf8")), "the result page's match card uses it too");
+});
+
+test("26.2a education is never a job: no roles, experienceMode none, a real internship still counts", () => {
+  assert.equal(parseOriginalProfile(SUMIT)!.roles.length, 0);
+  assert.equal(experienceMode(SUMIT), "none");
+  assert.equal(experienceMode(NEHA), "roles");
+  assert.equal(experienceMode(PRIYA), "roles");
+  assert.ok(isEducationRole({ heading: "Bachelor of Technology - BTech, CSE (Data Science), IES IPS Academy Indore (Oct 2021 – May 2025)", text: "" }));
+  assert.ok(isEducationRole({ heading: "MBA, Symbiosis Institute of Business Management, Pune (2019)", text: "Grade: 8.1 CGPA" }));
+  assert.ok(!isEducationRole({ heading: "Research Intern, Indian Institute of Science, Bengaluru (May 2024 – Jul 2024)", text: "- Built a data pipeline" }));
+  assert.ok(!isEducationRole({ heading: "Teaching Assistant, IIT Bombay (Jul 2023 – Dec 2023)", text: "- Ran weekly lab sessions" }));
+});
+
+test("26.2b no-experience mode: no Experience section, 3 rewritten projects, advice, and the checklist says Update Projects", async () => {
+  const { done } = await sumitFinal();
+  assert.equal(done.experienceMode, "none");
+  assert.ok(!/^##\s+Experience rewrites/m.test(done.md), "no Experience section");
+  assert.ok(!/\[add what you did/i.test(done.md) && !/###\s+Bachelor of Technology/.test(done.md), "no education written as a role");
+  assert.deepEqual(done.projects.map((p) => p.name), ["Autonomous Research AI Agent", "Smart Bookmark App", "Document Q&A Bot – RAG System"]);
+  for (const p of done.projects) {
+    assert.ok(p.bullets.length > 0 && p.bullets.every(leadsWithVerb), `${p.name}: ${p.bullets.join(" | ")}`);
+    assert.ok((p.bullets.join(" ").match(/\[add [^\]]*\]/gi) ?? []).length <= 1, `${p.name}: at most one gap`);
+    assert.ok(p.stack.length > 0, `${p.name} keeps its Tech Stack line`);
+  }
+  assert.ok(done.projects[1].stack.includes("TypeScript") && !done.projects[1].stack.includes("TypeScripts"), done.projects[1].stack.join(", "));
+  assert.deepEqual(readProjects(done.md).map((p) => p.name), done.projects.map((p) => p.name), "the report carries the same projects");
+  assert.ok(done.noExperienceAdvice.length >= 2 && done.noExperienceAdvice.length <= 3, done.noExperienceAdvice.join(" | "));
+  assert.ok(done.noExperienceAdvice.every((l) => /^(?:Add|Build|Deploy|Contribute)\b/.test(l)), "advice, never a claim");
+  assert.deepEqual(readAdvice(done.md), done.noExperienceAdvice);
+  const steps = checklistSteps(done.md, SUMIT);
+  assert.ok(!steps.some((s) => /^Update Experience/.test(s.title)), steps.map((s) => s.title).join(" | "));
+  assert.equal(steps.filter((s) => /^Update Projects: /.test(s.title)).length, 3);
+  assert.ok(steps.some((s) => s.group === "fix" && /FastAPI/.test(s.title)), "a Fix on LinkedIn block");
+  const neha = checklistSteps(NEHA_DRAFT, NEHA);
+  assert.equal(neha.filter((s) => /^Update Experience: /.test(s.title)).length, 2);
+  assert.ok(!neha.some((s) => /^Update Projects/.test(s.title) || s.group === "fix"), neha.map((s) => s.title).join(" | "));
+  // The prompt: the projects and the no-experience rule reach the model, and the page renders the new sections.
+  assert.ok(/Experience mode: none/.test(projectFacts(SUMIT_SRC)) && /1\. Autonomous Research AI Agent/.test(projectFacts(SUMIT_SRC)), projectFacts(SUMIT_SRC));
+  assert.equal(projectFacts(NEHA_SRC), "");
+  assert.ok(/projectFacts\(li\)/.test(readFileSync("supabase/functions/flagship-app/index.ts", "utf8")));
+  const spec = readFileSync("supabase/functions/_shared/appSpecs/flagship-careers.ts", "utf8");
+  assert.ok(spec.includes('"Projects rewrites"') && /Education \(a BTech, a degree, a college\) is never a job/.test(spec));
+  const page = readFileSync("src/apps/flagship/LinkedInWorkbench.tsx", "utf8");
+  assert.ok(/readProjects\(text\)/.test(page) && /readAdvice\(text\)/.test(page) && /readIssues\(text\)/.test(page) && /checklistSteps\(/.test(page));
+});
+
+test("26.2c a recorded Projects rewrite with an invented number, an invented tool and extra gaps is grounded", async () => {
+  const recorded = SUMIT_RAW.replace(
+    "## Skills",
+    `## Projects rewrites
+### Smart Bookmark App (Feb 2026)
+- Built a full-stack bookmark manager used by 5,000 users with Next.js and Supabase.
+- Implemented Google Authentication and Row Level Security on Supabase for [add number] users across [add number] bookmarks.
+- Designed a responsive UI with Next.js App Router and Tailwind CSS for [add number] users.
+- Deployed the app on Kubernetes with zero downtime.
+### Document Q&A Bot – RAG System (Sep 2025 – Jan 2026)
+- Architected a RAG system that answers questions over uploaded PDF documents with LangChain and FAISS.
+
+## Skills`,
+  );
+  const done = finalizeDeterministic(recorded, SUMIT_SRC);
+  const body = sectionOf(done.md, "Projects rewrites");
+  assert.ok(!/5,000|Kubernetes|zero downtime/.test(body), body);
+  for (const p of done.projects) assert.ok((p.bullets.join(" ").match(/\[add [^\]]*\]/gi) ?? []).length <= 1, `${p.name}: ${p.bullets.join(" | ")}`);
+  assert.ok(done.projects.find((p) => p.name === "Smart Bookmark App")!.bullets.some((b) => /Row Level Security/.test(b)));
+  assert.ok(/Architected a RAG system that answers questions over uploaded PDF documents/.test(body), "a grounded rewrite is kept");
+});
+
+test("26.3 the About is really rewritten: a contraction-only About triggers one retry; a second copy ships with a warning", async () => {
+  const contractionOnly = sectionOf(SUMIT_RAW, "About section");
+  assert.ok(aboutSimilarity(SUMIT_ABOUT, contractionOnly) > 0.85, `${aboutSimilarity(SUMIT_ABOUT, contractionOnly)}`);
+  const good = await sumitFinal();
+  assert.equal(good.calls, 1, "exactly one retry");
+  const about = sectionOf(good.done.md, "About section");
+  assert.ok(aboutSimilarity(SUMIT_ABOUT, about) <= 0.85, `${aboutSimilarity(SUMIT_ABOUT, about)}`);
+  assert.ok(about.length >= 600 && about.length <= 1300, `${about.length} chars`);
+  assert.ok(/\n- Document Q&A Bot/.test(about), "paragraphs and the list survive the checks");
+  assert.deepEqual(good.done.warnings, []);
+  const bad = await sumitFinal(contractionOnly);
+  assert.equal(bad.calls, 1, "still only one retry");
+  assert.deepEqual(bad.done.warnings, [ABOUT_WARNING]);
+  assert.deepEqual(finalizeDeterministic(SUMIT_RAW, SUMIT_SRC).warnings, [ABOUT_WARNING], "the deterministic checks flag it too");
+  assert.ok(/600 to 1,200 characters/.test(aboutFacts(SUMIT_SRC)), aboutFacts(SUMIT_SRC));
+  assert.ok(/at least 600 characters/.test(aboutFacts(PRIYA_SRC)));
+});
+
+test("26.4 skills keep every original skill (typos fixed) and add the projects' Tech Stack terms, at most 50", async () => {
+  const { done } = await sumitFinal();
+  const v = done.verifiedSkills;
+  for (const want of ["Multi-agent Systems", "Supabase", "TypeScript", "Tailwind CSS", "FAISS", "CrewAI", "Generative AI Agents", "Zod", "React", "PyPDF", "OpenAI API", "Tavily API"]) {
+    assert.ok(v.some((x) => sameAs(x, want)), `${want} in ${v.join(", ")}`);
+  }
+  for (const own of parseOriginalProfile(SUMIT)!.skills) {
+    const fixed = own.replace(/Genrative/g, "Generative").replace(/\s*\([^)]*\)\s*$/, "");
+    assert.ok(v.some((x) => sameAs(x, fixed) || sameAs(x, own)), `${own} kept as ${fixed}: ${v.join(", ")}`);
+  }
+  assert.ok(!v.some((x) => /Genrative|TypeScripts/.test(x)), "typos are not shipped");
+  assert.ok(v.length <= 50);
+  assert.ok(!v.some((x) => done.suggestedSkills.some((s) => sameAs(s.name, x))), "nothing in both lists");
+  for (const n of ["Docker", "AWS", "PostgreSQL"]) assert.ok(!v.some((x) => sameAs(x, n)), `${n} is not theirs`);
+  // Stable: the browser's second pass leaves it as it is.
+  assert.equal(finalizeDeterministic(done.md, SUMIT_SRC).md, done.md);
+});
+
+test("26.5 keywords: no fragments, no people nouns, no qualifiers; each tool once; at most 25", () => {
+  const ks = sumitKeywords();
+  assert.ok(ks.length <= 25, `${ks.length}: ${ks.join(", ")}`);
+  for (const k of ks) {
+    assert.equal((k.match(/\(/g) ?? []).length, (k.match(/\)/g) ?? []).length, `unbalanced: ${k}`);
+    assert.ok(!/\bsimilar\b|related field|^tested$|well documented|frontend engineers|product manage/i.test(k), `noise: ${k}`);
+  }
+  for (const want of ["Docker", "AWS", "PostgreSQL", "CI/CD", "REST API design", "unit testing", "Git", "FastAPI", "Python", "LangChain", "RAG", "vector database", "authentication", "data structures"]) {
+    assert.equal(ks.filter((k) => sameAs(k, want)).length, 1, `${want} once in ${ks.join(", ")}`);
+  }
+  assert.ok(ks.includes("Computer Science degree"), "the degree line is one keyword");
+  const priya = keywordMatch(PRIYA_SRC.jobPosts, "")!;
+  const pk = [...priya.matched, ...priya.missing].map((k) => k.name);
+  assert.ok(!pk.some((k) => /preferred|ideally|^apac$|^report roi$/i.test(k)), pk.join(", "));
+  assert.ok(!(pk.some((k) => /^email$/i.test(k)) && pk.some((k) => /^email marketing$/i.test(k))), "Email and Email marketing are one keyword");
+});
+
+test("26.6 profileIssues: the three typos and the FastAPI claim with no proof; nothing for Priya or Neha", () => {
+  const issues = profileIssues(SUMIT_SRC);
+  assert.deepEqual(
+    issues.filter((i) => i.type === "typo").map((i) => `${i.from} → ${i.to}`).sort(),
+    ["Genrative AI Agent → Generative AI Agent", "Genrative AI → Generative AI", "TypeScripts → TypeScript"],
+  );
+  assert.deepEqual(issues.filter((i) => i.type === "claim-without-proof").map((i) => i.text), ["FastAPI is in your headline but no project shows it."]);
+  assert.ok(issues.find((i) => i.type === "claim-without-proof")!.fix.includes("Add a project or stack line that uses it, or remove it."));
+  assert.ok(issues.some((i) => i.type === "missing-basics" && /No Experience entries/.test(i.text)));
+  assert.deepEqual(profileIssues(PRIYA_SRC), []);
+  assert.deepEqual(profileIssues(NEHA_SRC), []);
+});
+
+test("26.7 logging: every generation starts its own run with a runId, the server under the browser's id", async () => {
+  // jmCore with the switch on, compiled here (the shipped file stays off).
+  const req = createRequire(import.meta.url);
+  const { transformSync } = req("esbuild") as typeof import("esbuild");
+  const src = readFileSync("supabase/functions/_shared/linkedin/jmCore.ts", "utf8").replace("export const DEBUG_JOBMATCH = false;", "export const DEBUG_JOBMATCH = true;");
+  const js = transformSync(src, { loader: "ts", format: "esm" }).code;
+  const jm = (await import(`data:text/javascript;base64,${Buffer.from(js).toString("base64")}`)) as typeof import("../../../supabase/functions/_shared/linkedin/jmCore.ts");
+  const lines: string[] = [];
+  const log = console.log;
+  (globalThis as { JOBMATCH_DEBUG_NODE?: boolean }).JOBMATCH_DEBUG_NODE = true;
+  console.log = (x: string) => lines.push(String(x));
+  try {
+    const a = jm.jmRunStart("browser generation")!;
+    jm.jmLog("STAGE generation-input", { n: 1 });
+    const b = jm.jmRunStart("browser generation")!;
+    jm.jmLog("STAGE timing", { n: 2 });
+    jm.jmRunStart("server (flagship-app) generation", a);
+    assert.notEqual(a, b, "a second generation in the same tab gets its own run");
+    assert.ok(/^\[JOBMATCH-DEBUG\] DEBUG_JOBMATCH on, runId=\S+ \(node\) browser generation at \d{4}-\d\d-\d\dT/.test(lines[0]), lines[0]);
+    assert.ok(lines[1].includes(`STAGE generation-input (node) runId=${a} at=`), lines[1]);
+    assert.ok(lines[3].includes(`STAGE timing (node) runId=${b} at=`), lines[3]);
+    assert.ok(lines[4].includes(`runId=${a}`), "the server logs under the browser's runId");
+  } finally {
+    console.log = log;
+    (globalThis as { JOBMATCH_DEBUG_NODE?: boolean }).JOBMATCH_DEBUG_NODE = false;
+  }
+  assert.equal(DEBUG_JOBMATCH, false, "off in the shipped code");
+  const page = readFileSync("src/apps/engines/AnalyseApp.tsx", "utf8");
+  assert.ok(/jmRunStart\(`browser generation/.test(page) && /debug_run_id: jmId/.test(page), "the page starts a run per generation and sends its id");
+  assert.ok(/jmRunStart\("server \(flagship-app\) generation", typeof \(body as Record<string, unknown>\)\.debug_run_id/.test(readFileSync("supabase/functions/flagship-app/index.ts", "utf8")));
+});
+
+test("26.8 Priya and Neha: no change in score, match or gaps (at most one per bullet, none on a bullet with a number)", async () => {
+  const check = (md: string, src: MakeoverSources, score: [number, number], pct: number) => {
+    const d = scoreDraft(md, src.jobPosts, src.profileText, src.impactAnswers.filter(Boolean).join("\n"), src.target);
+    assert.equal(scoreOriginal(src.profileText, src.jobPosts, src.target).total, score[0]);
+    assert.equal(d.score.total, score[1]);
+    assert.equal(d.match?.percent ?? 0, pct);
+    for (const b of sectionOf(md, "Experience rewrites").split("\n").filter((l) => /^\s*-\s/.test(l))) {
+      const gaps = (b.match(/\[add [^\]]*\]/gi) ?? []).length;
+      assert.ok(gaps <= 1, b);
+      if (/\d/.test(b.replace(/\[add [^\]]*\]/gi, "").replace(/\(\w{3} \d{4}[^)]*\)/g, ""))) assert.equal(gaps, 0, b);
+    }
+  };
+  const priya = (await priyaFinal()).md;
+  check(priya, PRIYA_SRC, [64, 69], 56);
+  const neha = finalizeDeterministic((await finalizeMakeover(NEHA_DRAFT, NEHA_SRC, { chat: async () => "", timeoutMs: 1000 })).md, NEHA_SRC);
+  check(neha.md, NEHA_SRC, [52, 59], 0);
+  assert.equal(neha.experienceMode, "roles");
+  assert.deepEqual(neha.projects, []);
+  assert.ok(!/^## (?:Projects rewrites|Build experience|Fix on LinkedIn)/m.test(neha.md + priya));
 });
 
 (async () => {

@@ -20,6 +20,7 @@ import { ICNote } from './components/ICNote';
 import { EditableContent, highlightText } from './components/EditableContent';
 import { FinancialProjectionsTable } from './components/FinancialProjectionsTable';
 import { MermaidDiagram } from './components/MermaidDiagram';
+import { readableAmount } from './lib/projectionFormat';
 import { FileUploader } from './components/FileUploader';
 import { Navbar } from '@/components/Navbar';
 import { useAuth } from '@/contexts/AuthContext';
@@ -98,7 +99,7 @@ const CompetitorCard = ({ competitor, path, onUpdate, keywords, highlightEnabled
       <span className="font-semibold text-zinc-600 col-span-1 pt-2">{label}:</span>
       <div className="col-span-2">
         <EditableContent
-          value={competitor[field] as string}
+          value={Array.isArray(competitor[field]) ? (competitor[field] as unknown as string[]).join(', ') : (competitor[field] as string)}
           onUpdate={(val) => onUpdate([...path, field], field === 'key_investors' ? (val as string).split(',').map(s => s.trim()) : val)}
           keywords={keywords}
           highlightEnabled={highlightEnabled}
@@ -122,7 +123,7 @@ const CompetitorCard = ({ competitor, path, onUpdate, keywords, highlightEnabled
             <CurrencyDollarIcon className="w-5 h-5 text-green-500" /><span>Funding</span>
           </div>
           <div className="text-lg font-semibold text-zinc-800">
-            <EditableContent value={competitor.funding} onUpdate={(val) => onUpdate([...path, 'funding'], val)} keywords={keywords} highlightEnabled={highlightEnabled} placeholder="e.g., $50M" />
+            <EditableContent value={readableAmount(competitor.funding)} onUpdate={(val) => onUpdate([...path, 'funding'], val)} keywords={keywords} highlightEnabled={highlightEnabled} placeholder="e.g., $50M" />
           </div>
         </div>
         <div className="text-center">
@@ -130,7 +131,7 @@ const CompetitorCard = ({ competitor, path, onUpdate, keywords, highlightEnabled
             <ScaleIcon className="w-5 h-5 text-indigo-500" /><span>Valuation</span>
           </div>
           <div className="text-lg font-semibold text-zinc-800">
-            <EditableContent value={competitor.valuation} onUpdate={(val) => onUpdate([...path, 'valuation'], val)} keywords={keywords} highlightEnabled={highlightEnabled} placeholder="e.g., $500M" />
+            <EditableContent value={readableAmount(competitor.valuation)} onUpdate={(val) => onUpdate([...path, 'valuation'], val)} keywords={keywords} highlightEnabled={highlightEnabled} placeholder="e.g., $500M" />
           </div>
         </div>
       </div>

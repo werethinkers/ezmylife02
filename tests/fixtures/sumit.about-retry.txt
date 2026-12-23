@@ -1,0 +1,10 @@
+I'm a 2025 Computer Science graduate aiming for junior Backend Engineer roles in Python and FastAPI. I build backend systems and AI applications end to end, from the data pipeline to the interface.
+
+What I have built:
+- Document Q&A Bot – RAG System: a Retrieval-Augmented Generation (RAG) system that lets users upload PDF documents and ask questions in natural language, with a LangChain chunking and embedding pipeline, a FAISS vector database and a Streamlit interface.
+- Autonomous Research AI Agent: an agentic AI system that breaks a prompt into sub-queries, coordinates multiple agents with LangGraph and CrewAI, and pulls live results from the Tavily search API into PDF and Markdown reports.
+- Smart Bookmark App: a full-stack Next.js and Tailwind CSS app with Google Authentication and Row Level Security on Supabase.
+
+I work with Python, FastAPI, LangChain, LangGraph, HTML, CSS and JavaScript, and I care about clean code, performance and practical problem-solving.
+
+I'm open to junior backend engineering roles and internships. Message me here on LinkedIn to talk about a role or a project.

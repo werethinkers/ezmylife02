@@ -221,6 +221,17 @@ export function parseInvestorQA(md: string): PitchQA[] {
  * What is wrong with a finished deck, in plain words (empty when it is fine): all 12 slides present once, in
  * order, with Go-to-Market as Slide 9, The Ask & Contact as Slide 12 (with a contact line), and 10 investor questions.
  */
+/** Bracketed blanks standing for a number: single letters ([X], [Y], [Z], [N]), anything with a digit, ₹, % or a
+ *  money/size word. A blank for a name, website or contact detail is not a figure blank. */
+export function figureBlanks(text: string): string[] {
+  const out = new Set<string>();
+  for (const m of text.matchAll(/\[([^\]\n]{1,60})\](?!\()/g)) {
+    const inner = m[1].trim();
+    if (/^[A-Za-z]$/.test(inner) || /[\d₹%$]/.test(inner) || /\b(revenue|gmv|margin|cost|price|amount|figure|number|lakh|crore|cr|users|customers|growth|cac|ltv|burn|runway|ebitda|profit|valuation|raise|tam|sam|som|insert|tbd)\b/i.test(inner)) out.add(m[0]);
+  }
+  return [...out];
+}
+
 export function pitchDeckProblems(md: string): string[] {
   const problems: string[] = [];
   const slides = parsePitchSlides(md);
@@ -243,6 +254,13 @@ export function pitchDeckProblems(md: string): string[] {
     if (!/^\W*contacts?\b[ \t]*[:\-–—]/im.test(s12.body)) problems.push(`Slide 12 needs a "Contact:" line`);
   }
   if (slides.length && parseInvestorQA(md).length < 10) problems.push("The investor questions must be exactly 10, each numbered Q1 to Q10 with its answer");
+  // Blanks where a figure belongs ("[X]", "[Y]%", "[₹X lakh]", "[Year 2 revenue]") on Slides 1 to 11 (fresh run
+  // Dec 23, 2026, F001: every Financials cell was [X]/[Y]/[Z] although the inputs gave price, volume and growth).
+  for (const s of slides) {
+    if (s.n >= 12) continue;
+    const blanks = figureBlanks(s.body);
+    if (blanks.length) problems.push(`Slide ${s.n} (${s.title}) has blanks where figures belong (${blanks.slice(0, 6).join(", ")}): work each one out from the founder's inputs, or drop that line`);
+  }
   return problems;
 }
 

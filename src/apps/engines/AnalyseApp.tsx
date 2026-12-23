@@ -37,7 +37,7 @@ import { profileDetail, profileInputProblem } from "../flagship/linkedinSections
 import { exampleTitle, sameInputRun } from "../flagship/recentRuns";
 import { finalizeDeterministic, readShownScores } from "../../../supabase/functions/_shared/linkedin/finalize.ts";
 // TEMPORARY job-match diagnostics (logging only; switch: DEBUG_JOBMATCH in jobmatchDebug.ts).
-import { jmLog, logRaw } from "../../../supabase/functions/_shared/linkedin/jobmatchDebug.ts";
+import { jmLog, jmRunStart, logRaw } from "../../../supabase/functions/_shared/linkedin/jobmatchDebug.ts";
 
 interface Item {
   name: string;
@@ -334,6 +334,8 @@ export default function AnalyseApp({ toolId, def }: { toolId: string; def: Analy
     try {
       // The tax planner also sends the engine's own reading of the form; the server cross-checks it.
       const taxInput = isTax ? await import("../../../supabase/functions/_shared/taxEngine").then((m) => m.taxInputFromForm(m.readTaxForm(values as Record<string, unknown>).values)) : undefined;
+      // Every generation is its own logged run (only while DEBUG_JOBMATCH is on); the server logs under the same runId.
+      const jmId = toolId === LINKEDIN_APP ? jmRunStart(`browser generation${instruction ? " (revision)" : ""}`) : undefined;
       const jmT0 = Date.now();
       const { output: reply } = await runFlagship<string>(toolId, "final", {
         inputs: { ...inputsOf(def.fields, values), ...linkedinChecker() },
@@ -344,6 +346,7 @@ export default function AnalyseApp({ toolId, def }: { toolId: string; def: Analy
         images: items.filter((i) => i.kind === "image" && i.data).map((i) => i.data),
         audio: items.find((i) => i.kind === "audio")?.data,
         ...(instruction ? { previous: r.output, instruction } : {}),
+        ...(jmId ? { debug_run_id: jmId } : {}),
       });
       if (toolId === LINKEDIN_APP) logRaw("STAGE generation-raw", "browser (the server's finished report as received, before the browser re-runs the checks; the model's own raw text is logged on the server)", reply, { serverRoundTripMs: Date.now() - jmT0 });
       const jmT1 = Date.now();
