@@ -80,3 +80,13 @@ const when = field(flagshipLegal, "accident-claim-helper", "when");
 assert.ok(numberErrors([when], { when: "2099-03-15" }).when, "future date refused");
 assert.equal(numberErrors([when], { when: "2026-12-01" }).when, undefined, "past date fine");
 console.log("future date test ok");
+
+// Live retest Dec 24, 2026 (R1): Rent Agreement showed "End Date: [End Date]" for a start of 1 Jan 2027 and 11 months.
+const lease = doc("tool-60");
+assert.equal(lease.compute!({ ...lease.sample!, Start: "2027-01-01", Months: "11" })["Lease ends on"], "30 November 2027");
+assert.equal(lease.compute!({ ...lease.sample!, Start: "2027-01-31", Months: "1" })["Lease ends on"], "28 February 2027", "no 31 Feb: last day of Feb");
+assert.equal(lease.compute!({ ...lease.sample!, Start: "2027-03-15", Months: "12" })["Lease ends on"], "14 March 2028");
+for (const bad of [{ Start: "", Months: "11" }, { Start: "2027-02-30", Months: "11" }, { Start: "2027-01-01", Months: "" }, { Start: "2027-01-01", Months: "0" }, { Start: "2027-01-01", Months: "2.5" }]) {
+  assert.equal(lease.compute!({ ...lease.sample!, ...bad })["Lease ends on"], undefined, JSON.stringify(bad));
+}
+console.log("lease end date tests ok");

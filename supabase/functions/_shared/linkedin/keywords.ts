@@ -13,6 +13,7 @@
  * against evidence (`alsoIn`), which may show it in other words (see EVIDENCE).
  */
 
+import { tidyPost } from "./jobpost.ts";
 import { cleanPaste } from "./text.ts";
 
 export interface Keyword {
@@ -284,6 +285,10 @@ const TECH_DICTIONARY: [string, ...string[]][] = [
   ["Dashboards", "dashboard"], ["Unit testing", "unit test"], ["Test automation", "automation testing"], ["Selenium"], ["Cypress"], ["Jest"],
   ["Playwright"], ["Postman"], ["System design"], ["Data structures"], ["Algorithms"], ["Code review", "code reviews", "review pull request", "pull request review", "review code"],
   ["Authentication", "user authentication"],
+  ["Splunk"], ["CloudFormation", "aws cloudformation"], ["Infrastructure as code", "iac"], ["Distributed systems", "distributed system"],
+  ["Root cause analysis", "rca"], ["Incident management", "incident response", "incident resolution"], ["Load testing", "load test"], ["Integration testing", "integration test"],
+  ["Functional testing"], ["Capacity planning"], ["Secure coding"], ["Data migration"], ["Data modelling", "data modeling", "data model"], ["Azure DevOps"],
+  ["Dynamics 365", "d365", "microsoft dynamics 365", "dynamics 365 finance and operations", "d365 f&o"], ["X++"], ["Power Platform"], ["Power Apps", "powerapps"], ["Power Automate"],
   // AI engineering
   ["RAG", "retrieval augmented generation"], ["Vector databases", "vector database", "vector db", "vector store"], ["LangChain"], ["LangGraph"], ["CrewAI"],
   ["LlamaIndex"], ["Hugging Face", "huggingface"], ["OpenAI API", "openai"], ["Streamlit"], ["Supabase"], ["Firebase"], ["FAISS"], ["Pinecone"], ["Zod"],
@@ -292,7 +297,7 @@ const OTHER_DICTIONARY: [string, ...string[]][] = [
   // Product and design
   ["Product management", "product manager"], ["Product strategy"], ["Product roadmap", "roadmap", "product roadmaps"], ["Product discovery"], ["User research"],
   ["A/B testing", "ab testing", "a/b test", "split testing", "experimentation"], ["Go-to-market", "go to market", "gtm"], ["PRDs", "prd", "product requirement"],
-  ["Requirements gathering", "requirement document"], ["Agile", "agile methodology"], ["Scrum"], ["Kanban"], ["Sprint planning", "sprint"],
+  ["Requirements gathering", "requirement document"], ["Agile", "agile methodology"], ["Waterfall"], ["ERP"], ["Scrum"], ["Kanban"], ["Sprint planning", "sprint"],
   ["JIRA"], ["Confluence"], ["Figma"], ["UX", "user experience"], ["UI", "user interface"], ["Wireframing", "wireframe"], ["Prototyping", "prototype"],
   ["Design systems", "design system"], ["OKRs", "okr"], ["KPIs", "kpi", "metrics"], ["Funnel analysis", "funnel"], ["Retention"], ["Growth marketing", "growth hacking"],
   // Domain
@@ -302,7 +307,7 @@ const OTHER_DICTIONARY: [string, ...string[]][] = [
   ["Stakeholder management", "stakeholder", "stakeholders"], ["Cross-functional collaboration", "cross functional", "cross-functional"],
   ["Mentoring", "mentor", "coaching"], ["Communication", "communication skills"], ["Problem solving"], ["Project management"], ["Program management"],
   ["Budgeting", "budget"], ["Forecasting", "forecast"], ["P&L", "p and l", "profit and loss"], ["Financial modelling", "financial modeling"], ["Accounting"],
-  ["GST"], ["Taxation", "tax"], ["Audit"], ["Tally"], ["SAP"], ["Salesforce"], ["HubSpot"], ["CRM"], ["Lead generation"], ["B2B sales", "enterprise sales"],
+  ["GST"], ["TDS"], ["Bank reconciliation", "bank reconciliations"], ["Accounts payable"], ["Accounts receivable"], ["Cash flow"], ["MIS reporting", "mis report", "mis"], ["Taxation", "tax"], ["Audit"], ["Tally"], ["SAP"], ["Salesforce"], ["HubSpot"], ["CRM"], ["Lead generation"], ["B2B sales", "enterprise sales"],
   ["Account management"], ["Negotiation"], ["Customer success"], ["Customer support"], ["SEO"], ["SEM", "google ads"], ["Performance marketing"],
   ["Content marketing", "content strategy"], ["Social media", "social media marketing"], ["Email marketing"], ["Google Analytics", "ga4"], ["Brand management", "branding"],
   ["Recruitment", "recruiting", "talent acquisition"], ["Onboarding"], ["Operations", "ops"], ["Supply chain"], ["Vendor management"],
@@ -576,7 +581,7 @@ const GENERIC = new Set(
   ("code codes field fields queries query pipeline pipelines platform platforms tool tools technology technologies framework frameworks library libraries " +
     "language languages solution solutions application applications app apps stack area areas domain domains concept concepts thing things " +
     "clean tested testable readable documented efficient scalable robust reliable maintainable secure fast good well high modern related relevant similar equivalent solid " +
-    "stream streams discipline disciplines branch branches institute college university web project projects task tasks daily weekly standup standups stand-up stand-ups meeting meetings " +
+    "stream streams discipline disciplines branch branches institute college university web project projects task tasks daily weekly standup standups stand-up stand-ups meeting meetings adapt urgency " +
     "them it this these those").split(" "),
 );
 
@@ -1006,10 +1011,18 @@ function mergeSupersets(keywords: Map<string, PostKeyword>): Map<string, PostKey
   return keywords;
 }
 
+/** Fewer keywords than this from a long post, and its duties are read for more. */
+const FEW_KEYWORDS = 12;
+/** Written like a tool or a standard, not like a word: an acronym, mixed case, a digit or a tech mark ("gRPC", "D365"). */
+const TOOL_NAME = /^\S*(?:[A-Z][A-Z\d&]|[a-z][A-Z]|[A-Za-z]\d|\+\+|#)\S*$/;
+
 /** The keywords one job post asks for, as id → display name, and the requirements it lists that can't be read. */
-export function readPost(post: string): { keywords: Map<string, PostKeyword>; unread: string[]; sectioned: boolean } {
-  const { text, degrees } = preparePost(withoutNegated(post));
+export function readPost(post: string): { keywords: Map<string, PostKeyword>; unread: string[]; sectioned: boolean; strict: boolean } {
+  const tidy = tidyPost(post);
+  const { text, degrees } = preparePost(withoutNegated(tidy.text));
   const req = requirementItems(text);
+  // In a long post a phrase around a known skill ("lead rigorous code reviews") is that skill, not a keyword of its own.
+  if (tidy.strict) for (const [id, name] of [...req.items]) if (taxonomyIn(name).length) req.items.delete(id);
   const long = spelledOut(text);
   // A spelled-out acronym is one keyword (ABM), found in a profile by either form.
   for (const phrase of long.values()) req.items.delete(phrase);
@@ -1026,8 +1039,17 @@ export function readPost(post: string): { keywords: Map<string, PostKeyword>; un
     return k.term ? part.terms.has(k.term) : has(part.norm, id) || overlapIn(id, part.raw);
   };
   for (const [id, k] of keywords) k.weight = inBlock(id, k, "REQ") ? WEIGHT.REQ : inBlock(id, k, "DUTY") ? WEIGHT.DUTY : WEIGHT.NONE;
+  // A long post is mostly prose about the company and the work: outside its requirements only known skills count, and
+  // names of tools where the duties mention them. When that leaves few (a profession the skill list knows little about),
+  // what the duties name counts too ("Handle bank reconciliation"), but never the duty itself ("Demonstrates care").
+  if (tidy.strict && (blocks.REQ.trim() || blocks.DUTY.trim())) {
+    const wording = [...keywords].filter(([, k]) => !k.term && k.weight !== WEIGHT.REQ && !(k.weight === WEIGHT.DUTY && TOOL_NAME.test(k.name)));
+    const few = keywords.size - wording.length < FEW_KEYWORDS;
+    const verbs = new Set(blocks.DUTY.split("\n").map((l) => l.replace(BULLET, "").trim().split(/\s+/)[0]?.toLowerCase()));
+    for (const [id, k] of wording) if (!few || k.weight !== WEIGHT.DUTY || !/\s/.test(k.name) || verbs.has(k.name.split(/\s+/)[0].toLowerCase())) keywords.delete(id);
+  }
   for (const [id, d] of degrees) keywords.set(id, { name: d.name, alt: d.alt, level: d.level, degree: true, weight: WEIGHT.REQ });
-  return { keywords: mergeSupersets(withoutContained(keywords)), unread: req.unread, sectioned: !!(blocks.REQ.trim() || blocks.DUTY.trim()) };
+  return { keywords: mergeSupersets(withoutContained(keywords)), unread: req.unread, sectioned: !!(blocks.REQ.trim() || blocks.DUTY.trim()), strict: tidy.strict };
 }
 
 /** The keywords one job post asks for, as id → display name. */
@@ -1045,13 +1067,14 @@ export function keywordMatch(jobPosts: string[], profileText: string, opts: Matc
   const excluded = new Set((opts.exclude ?? []).map((x) => normalise(x.replace(/\s*\(.*?\)\s*/g, " ")).trim()).filter(Boolean));
   const keywords = new Map<string, PostKeyword & { posts: number; weight: number; order: number }>();
   const unread = new Map<string, { text: string; posts: number }>();
-  let sectioned = false;
+  let limit = false;
   for (const p of posts) {
     const read = readPost(p);
-    sectioned ||= read.sectioned;
+    limit ||= read.sectioned || read.strict;
+    let place = 0;
     for (const [id, k] of read.keywords) {
       const had = keywords.get(id);
-      keywords.set(id, { name: had?.name ?? k.name, term: k.term, alt: had?.alt ?? k.alt, degree: k.degree, level: k.level, posts: (had?.posts ?? 0) + 1, weight: Math.max(had?.weight ?? 0, k.weight ?? 1), order: had?.order ?? keywords.size });
+      keywords.set(id, { name: had?.name ?? k.name, term: k.term, alt: had?.alt ?? k.alt, degree: k.degree, level: k.level, posts: (had?.posts ?? 0) + 1, weight: Math.max(had?.weight ?? 0, k.weight ?? 1), order: Math.min(had?.order ?? Infinity, place++) });
     }
     for (const u of new Set(read.unread)) {
       const key = normalise(u).trim();
@@ -1059,10 +1082,12 @@ export function keywordMatch(jobPosts: string[], profileText: string, opts: Matc
     }
   }
   withoutContained(keywords);
-  // At most MAX_KEYWORDS, the ones most posts ask for first, then the ones asked for in requirements over duties. Only
-  // when a post has requirements or duties sections to rank by: a post without them would be cut by word order alone.
-  if (sectioned && keywords.size > MAX_KEYWORDS) {
-    const keep = new Set([...keywords].sort(([, a], [, b]) => b.posts - a.posts || b.weight - a.weight || a.order - b.order).slice(0, MAX_KEYWORDS).map(([id]) => id));
+  // At most MAX_KEYWORDS: the ones most posts ask for first, then requirements over duties, then known skills over
+  // phrases, then by their place in their own post (so the first post never crowds out the others). Only a short post
+  // with no sections is left whole: every phrase in it was written as a requirement.
+  if (limit && keywords.size > MAX_KEYWORDS) {
+    const known = (k: PostKeyword) => (k.term || k.degree ? 1 : 0);
+    const keep = new Set([...keywords].sort(([, a], [, b]) => b.posts - a.posts || b.weight - a.weight || known(b) - known(a) || a.order - b.order).slice(0, MAX_KEYWORDS).map(([id]) => id));
     for (const id of [...keywords.keys()]) if (!keep.has(id)) keywords.delete(id);
   }
   // A phrase that is not a known skill counts by most of its content words (see overlapIn), not only as written whole.

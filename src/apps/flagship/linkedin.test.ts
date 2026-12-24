@@ -30,6 +30,8 @@ import { GROUNDING_REPAIR_SYSTEM, aboutFacts, addFactNumbers, enforceGrounding, 
 import { groundingIssues } from "../../../supabase/functions/_shared/linkedin/grounding.ts";
 import { draftMatchOptions, draftMatchText, evidenceText, partsText, scoreOriginal, targetTerms } from "./profileScore";
 import { normalise, readPost, termsIn } from "./keywordMatch";
+import { tidyPost } from "../../../supabase/functions/_shared/linkedin/jobpost.ts";
+import { DEVELOPER, MESSY_POSTS } from "../../../tests/fixtures/linkedin-messy-posts.ts";
 import { DEBUG_JOBMATCH } from "../../../supabase/functions/_shared/linkedin/jobmatchDebug.ts";
 import { createRequire } from "node:module";
 import { buildEvidenceText } from "./profileScore";
@@ -2815,6 +2817,47 @@ test("28.13 job titles, labels and part of a phrase are not what they seem", () 
   assert.deepEqual(words("Engineer\nRequirements:\n- Observability: Prometheus, Grafana").sort(), ["Grafana", "Prometheus"]);
   const m = keywordMatch(["Sales Manager\nRequirements:\n- Forecast monthly sales\n- Negotiation"], "Grew monthly sales by 32%\nNegotiation")!;
   assert.deepEqual(names(m.matched), ["Negotiation"], "growing sales is not forecasting them");
+});
+
+// ─── 29. Imported job posts: one long block, company text and notices around the job (24 Dec 2026) ───
+
+const keywordsIn = (post: string) => [...postKeywords(post).values()].map((k) => k.name);
+const idOf = (name: string) => normalise(name).trim();
+
+for (const p of MESSY_POSTS) {
+  test(`29.1 ${p.id}: every keyword is a skill the post asks for, and no main one is lost`, () => {
+    const got = keywordsIn(p.text);
+    const real = new Set(p.skills.map(idOf));
+    assert.deepEqual(got.filter((k) => !real.has(idOf(k))), [], "not a skill");
+    const found = new Set(got.map(idOf));
+    const lost = p.skills.filter((k) => !found.has(idOf(k)));
+    assert.ok(lost.length <= p.skills.length * 0.15, `lost: ${lost}`);
+  });
+}
+
+test("29.2 three imported posts give at most 25 keywords, all of them skills, and each post keeps a share", () => {
+  const three = MESSY_POSTS.slice(0, 3);
+  const m = keywordMatch(three.map((p) => p.text), DEVELOPER)!;
+  const all = [...m.matched, ...m.missing, ...m.unverified];
+  assert.ok(all.length <= 25, `${all.length}`);
+  assert.deepEqual(m.unread, []);
+  const real = new Set(three.flatMap((p) => p.skills.map(idOf)));
+  assert.deepEqual(all.filter((k) => !real.has(idOf(k.name))).map((k) => k.name), []);
+  for (const p of three) assert.ok(all.filter((k) => p.skills.some((x) => idOf(x) === idOf(k.name))).length >= 5, p.id);
+});
+
+test("29.3 the import's facts line, notices and company text never become keywords", () => {
+  const about = `We are a friendly company with a long history of helping customers. ${"Our people care about the work and about each other. ".repeat(30)}`;
+  const post = `Developer — Acme\nPune, Maharashtra, India · Hybrid · Full time · Associate\n\n${about}\nRequirements:\n- Python\n- Docker\nAcme is an equal opportunity employer. We do not consider age, colour, religion, sex or veteran status. Apply at www.acme.example.com`;
+  assert.deepEqual(keywordsIn(post).sort(), ["Docker", "Python"]);
+});
+
+test("29.4 a short post written by hand is read exactly as it is", () => {
+  for (const text of ["Requirements: Go, MySQL, gRPC", "We need a nurse with patient care, IV cannulation and record keeping.", "Backend Engineer\nRequirements:\n- Node.js\n- AWS\nBenefits:\n- Insurance"]) assert.deepEqual(tidyPost(text), { text, strict: false });
+  // A name with a full stop in it is never cut, even in a long run-together post.
+  const long = `Requirements: ${"Good habits and care.".repeat(30)}Work in Node.js and ASP.NET Core.Know Vue.js, Socket.IO and B.Tech basics.`;
+  const lines = tidyPost(long).text;
+  for (const name of ["Node.js", "ASP.NET Core", "Vue.js", "Socket.IO", "B.Tech"]) assert.ok(lines.includes(name), name);
 });
 
 (async () => {

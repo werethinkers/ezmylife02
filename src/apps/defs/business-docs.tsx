@@ -28,6 +28,23 @@ function salarySlipPay(v: FormValues) {
   return { earn, ded, lop, lopDays, monthDays, net: earn - lop - ded, warning };
 }
 
+/**
+ * Rent Agreement: the last day of the lease, Start + Months - 1 day, as "30 November 2027" (live retest Dec 24,
+ * 2026: start 1 Jan 2027 for 11 months came out as "End Date: [End Date]"). A start day the end month doesn't
+ * have (31 Jan for 1 month) ends on that month's last day (28 Feb), not in the month after. Null unless the
+ * start is a real date and the months a whole number from 1 to 1200.
+ */
+export function leaseEndDate(start: string, months: number): string | null {
+  const m = start.trim().match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!m || !Number.isInteger(months) || months < 1 || months > 1200) return null;
+  const [y, mo, d] = [+m[1], +m[2] - 1, +m[3]];
+  const begin = new Date(Date.UTC(y, mo, d));
+  if (begin.getUTCFullYear() !== y || begin.getUTCMonth() !== mo || begin.getUTCDate() !== d) return null;
+  const lastOfEndMonth = new Date(Date.UTC(y, mo + months + 1, 0)).getUTCDate();
+  const end = d > lastOfEndMonth ? new Date(Date.UTC(y, mo + months, lastOfEndMonth)) : new Date(Date.UTC(y, mo + months, d - 1));
+  return end.toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+}
+
 export const businessDocs: Record<string, AppDef> = {
   "tool-10": {
     engine: "doc", credits: p("tool-10"), fileName: "safety-protocol", cta: "Create safety protocol",
@@ -1278,6 +1295,8 @@ export const businessDocs: Record<string, AppDef> = {
       const out: Record<string, string> = {};
       if (rent && months) out["Total rent over the term"] = inr(rent * months);
       if (rent && dep) out["Deposit equals"] = `${(dep / rent).toFixed(1)} months' rent`;
+      const ends = leaseEndDate(s(v, "Start"), months);
+      if (ends) out["Lease ends on"] = ends;
       return out;
     },
     preview: (v) => {
