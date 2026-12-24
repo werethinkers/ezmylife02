@@ -13,6 +13,8 @@
  * against evidence (`alsoIn`), which may show it in other words (see EVIDENCE).
  */
 
+import { cleanPaste } from "./text.ts";
+
 export interface Keyword {
   /** Normalised form, used as the id. */
   id: string;
@@ -399,7 +401,10 @@ const LEADS = new RegExp(
   `\\bleadership\\b|\\bteam[ -]lead(?:er)?s?\\b|\\b(?:led|leading|leads?|headed|heading|heads?|managed|managing|manages?)(?:\\s+and\\s+(?:mentor(?:ed)?|coach(?:ed)?|grow|grew|managed?|develop(?:ed)?))?\\s+(?:a\\s+|an\\s+|the\\s+|my\\s+|our\\s+)?(?:(?:small\\s+|cross[- ]functional\\s+)?(?:team|group)\\s+of\\s+)?(?:\\d+\\s+|two\\s+|three\\s+|four\\s+|five\\s+|six\\s+|several\\s+)?(?:[a-z-]+\\s+)?(?:${PEOPLE})\\b`,
   "i",
 );
-const LEADERSHIP: Term = { name: "Leadership", forms: ["leadership", "team lead", "team leader"], inPost: (raw) => LEADS.test(raw), inProfile: (raw) => LEADS.test(raw) };
+/** "Lead Platform Engineer", "Head Nurse": a job title, not leading people. */
+const LEAD_TITLE = /\b(?:Lead|LEAD|Head)\s+(?:[A-Z][\w/&-]*\s+){0,2}(?:Engineer|Developer|Designer|Writer|Analyst|Marketer|Consultant|Editor|Associate|Agent|Nurse|Teacher|Executive|Architect|Scientist)\b(?!s)/g;
+const leadsPeople = (raw: string) => LEADS.test(raw.replace(LEAD_TITLE, " "));
+const LEADERSHIP: Term = { name: "Leadership", forms: ["leadership", "team lead", "team leader"], inPost: leadsPeople, inProfile: leadsPeople };
 
 /** The taxonomy, longest form first: a longer term ("REST APIs", "SQL Server") claims its words before a shorter one
  *  inside it ("APIs", "SQL") can. */
@@ -539,7 +544,7 @@ const TRAILING_CLAUSE = /\s+(?:across|within|so that|in order to|such as|includi
  * reporting" ("Report ROI" → "ROI reporting", "MBA preferred" → "MBA", "ideally in B2B SaaS" → "B2B SaaS").
  */
 const cleanItem = (part: string) => {
-  let item = part.replace(/\u2215/g, "/").replace(/^[\s"'“*_]+|[\s"'”.!?*_:]+$/g, "");
+  let item = part.replace(/\u2215/g, "/").replace(/^[\s"'“*_]+|[\s"'”.!?*_:]+$/g, "").replace(ITEM_LEAD, "");
   // A fragment cut out of a bracket ("SQL databases (PostgreSQL", "AWS)") loses its stray bracket; a balanced one
   // ("Python (3.x)") keeps it for LEAD_OUT to take off.
   if ((item.match(/\(/g) ?? []).length !== (item.match(/\)/g) ?? []).length) item = item.replace(/[()]/g, " ").replace(/\s+/g, " ").trim();
@@ -547,6 +552,8 @@ const cleanItem = (part: string) => {
   // "5+ years of teaching in a CBSE-affiliated primary school" is a requirement to check, not a skill: kept whole.
   const rest = item.replace(YEARS_OF, "");
   if (rest !== item && rest.replace(LEAD_OUT, "").split(/\s+/).length > 4) return item;
+  // "Brand guidelines", "safety standards": without the second word nothing useful is left.
+  if (/^[a-z]+\s+(?:guidelines|standards|regulations|principles|norms)$/i.test(item)) return item;
   // Wording comes off one piece at a time, and a known skill is kept the moment one shows ("vector databases" stays whole
   // rather than becoming "vector"; "review pull requests" is Code review).
   for (let i = 0; i < 2 && !termFor(item); i++) {
@@ -555,15 +562,21 @@ const cleanItem = (part: string) => {
       item = item.replace(re, "").replace(/[\s.]+$/, "").trim();
     }
   }
-  return item.replace(/^report(?:ing)?\s+(?:on\s+)?(\S.{1,30})$/i, "$1 reporting").trim();
+  return item.replace(/^report(?:ing)?\s+(?:on\s+)?(?!writing\b)(\S.{1,30})$/i, "$1 reporting").trim();
 };
+
+/** The start of an item that says how much or how they join in, never part of the skill: "at least one web framework",
+ *  "any project", "take part in code reviews", "debug production issues". */
+const ITEM_LEAD =
+  /^(?:(?:(?:at\s+)?least\s+)?(?:one|two|three)\s+(?:or\s+more\s+)?(?:of\s+(?:the\s+)?)?|(?:at\s+)?least\s+|any\s+(?:of\s+(?:the\s+)?)?|some\s+|(?:take\s+|taking\s+)?part\s+in\s+|participat(?:e|es|ing)\s+in\s+|(?:debug|debugging|troubleshoot|troubleshooting|fix|fixing|resolve|resolving)\s+)+/i;
 
 /** Words that never make a keyword on their own: generic nouns ("frameworks", "code", "queries") and qualifiers
  *  ("clean", "tested", "efficient"). "Clean, tested and well documented code" gives nothing; "database schemas" stays. */
 const GENERIC = new Set(
   ("code codes field fields queries query pipeline pipelines platform platforms tool tools technology technologies framework frameworks library libraries " +
     "language languages solution solutions application applications app apps stack area areas domain domains concept concepts thing things " +
-    "clean tested documented efficient scalable robust reliable maintainable secure fast good well high modern related relevant similar equivalent solid " +
+    "clean tested testable readable documented efficient scalable robust reliable maintainable secure fast good well high modern related relevant similar equivalent solid " +
+    "stream streams discipline disciplines branch branches institute college university web project projects task tasks daily weekly standup standups stand-up stand-ups meeting meetings " +
     "them it this these those").split(" "),
 );
 
@@ -605,6 +618,12 @@ function sentenceList(sentence: string): string[] {
   return parts;
 }
 
+/** Two or more known skills joined by a preposition ("REST APIs in Python"): the taxonomy counts each on its own. */
+const onlyKnownSkills = (item: string) => {
+  const parts = item.split(/\s+(?:in|with|on|using|via)\s+/i);
+  return parts.length > 1 && parts.every((x) => !!termFor(x));
+};
+
 /**
  * What a post asks for, in any profession, read from:
  *   - lists after a label, with or without a colon ("Requirements: a, b, c", "Must have Go, …"),
@@ -624,6 +643,8 @@ function requirementItems(post: string): { items: Map<string, string>; unread: s
       const item = cleanItem(part);
       if (!item || termFor(item) || ROLE_ITEM.test(item) || /[()]/.test(item.replace(/\([^()]*\)/g, ""))) continue;
       const words = item.split(/\s+/);
+      // Things to deal with ("production issues", "bugs") are duties, not skills.
+      if (onlyKnownSkills(item) || /\b(?:issues?|bugs?|problems?)$/i.test(item)) continue;
       if (words.every((w) => termFor(w) || FILLER.has(w.toLowerCase()) || PLAIN.has(w.toLowerCase()) || PLACES.has(w.toLowerCase()) || SOFT.has(w.toLowerCase()) || GENERIC.has(w.toLowerCase()))) continue;
       const readable = words.length <= 4 && item.length <= 40 && !/^\d/.test(item) && !PRONOUN.test(item) && !VERBISH.test(item) && !/[!?]/.test(item);
       if (readable && !PERKS.test(item) && !words.some((w) => PLACES.has(w.toLowerCase()))) items.set(normalise(item).trim(), item.charAt(0).toUpperCase() + item.slice(1));
@@ -644,7 +665,9 @@ function requirementItems(post: string): { items: Map<string, string>; unread: s
     }
     if (BULLET.test(line)) {
       if (block === "SKIP") continue;
-      for (const sentence of bare.match(/(?:[^.!?]|[.!?](?![\s]|$))+(?:[.!?]+|$)/g) ?? [bare]) take(sentenceList(sentence), block === "REQ" ? "REQ" : block === "DUTY" ? "DUTY" : "NONE");
+      // "Observability: Prometheus, Grafana": the label is not part of the first item.
+      const listed = bare.replace(/^\**[A-Za-z][\w &/'’-]{1,40}?\**\s*:\**\s+(?=\S)/, "");
+      for (const sentence of listed.match(/(?:[^.!?]|[.!?](?![\s]|$))+(?:[.!?]+|$)/g) ?? [listed]) take(sentenceList(sentence), block === "REQ" ? "REQ" : block === "DUTY" ? "DUTY" : "NONE");
       continue;
     }
     // A paragraph ends a bullet list. A skipped section (benefits, about us) stays skipped until a line with its own
@@ -694,7 +717,8 @@ function taxonomyIn(raw: string, claimed: string[] = []): Term[] {
       if (t.inPost(masked)) terms.push(t);
       continue;
     }
-    const hit = t.forms.filter((f) => has(norm, f));
+    // Longest variant first: "tailwind css" is claimed whole, so its "css" is never left behind as a CSS skill.
+    const hit = t.forms.filter((f) => has(norm, f)).sort((a, b) => b.length - a.length);
     if (!hit.length) continue;
     terms.push(t);
     for (const f of hit) norm = norm.split(` ${f} `).join(" \u0000 ");
@@ -762,12 +786,111 @@ function spelledOut(post: string): Map<string, string> {
 /** A study field's short forms on a profile ("CSE" is Computer Science and Engineering). */
 const FIELD_SHORT: Record<string, string[]> = {
   "computer science": ["cse", "cs", "computer science and engineering", "computer engineering"],
-  "information technology": ["it"],
+  "information technology": ["information systems", "b.tech it", "btech it"],
   "electronics and communication": ["ece"],
+  hr: ["human resource", "human resources", "human resource management"],
+  "human resource": ["hr"],
+  "human resources": ["hr", "human resource"],
 };
-/** "Bachelor's degree in Computer Science or a related field": one keyword, "Computer Science degree". */
-const DEGREE_LINE =
-  /\b(?:bachelor(?:['’]?s)?|master(?:['’]?s)?|b\.?\s?tech|m\.?\s?tech|b\.?\s?sc|m\.?\s?sc|b\.?\s?e|bca|mca|degree|graduate)\b[^\n.;]*?\b(?:in|of)\s+([A-Z][A-Za-z&]*(?:\s+(?:and\s+|&\s+)?[A-Z][A-Za-z&]*){0,3})/;
+/** Degree names as job posts write them, and the other ways a profile writes the same one. Short forms that are English
+ *  words ("BE", "BEd") count only with their dots. */
+const DEGREE_NAMES: [RegExp, string[]][] = [
+  [/^b\.?\s?tech$/i, ["b.tech", "btech", "b tech", "bachelor of technology"]],
+  [/^m\.?\s?tech$/i, ["m.tech", "mtech", "m tech", "master of technology"]],
+  [/^b\.\s?e\.?$|^BE$/, ["b.e", "bachelor of engineering"]],
+  [/^m\.\s?e\.?$|^ME$/, ["m.e", "master of engineering"]],
+  [/^b\.?\s?com$/i, ["b.com", "bcom", "bachelor of commerce"]],
+  [/^m\.?\s?com$/i, ["m.com", "mcom", "master of commerce"]],
+  [/^b\.?\s?sc$/i, ["b.sc", "bsc", "bachelor of science"]],
+  [/^m\.?\s?sc$/i, ["m.sc", "msc", "master of science"]],
+  [/^b\.?\s?ed$/i, ["b.ed", "bachelor of education"]],
+  [/^m\.?\s?ed$/i, ["m.ed", "master of education"]],
+  [/^bca$/i, ["bca", "bachelor of computer application"]],
+  [/^mca$/i, ["mca", "master of computer application"]],
+  [/^bba$/i, ["bba", "bachelor of business administration"]],
+  [/^mba$/i, ["mba", "master of business administration"]],
+  [/^pgdm$/i, ["pgdm", "post graduate diploma in management"]],
+];
+const ABBR = "(?:[BM]\\.?\\s?[Tt]ech|[BM]\\.\\s?E\\.?|[BM]\\.?\\s?Com|[BM]\\.?\\s?Sc|[BM]\\.?\\s?Ed|BE|ME|BCA|MCA|BBA|MBA|PGDM)(?![A-Za-z])";
+const OR = "\\s*(?:,\\s*or\\b|,|/|\\bor\\b)\\s*";
+const FIELD = "[A-Z][A-Za-z&]*(?:\\s+(?:and\\s+|&\\s+)?[A-Z][A-Za-z&]*){0,3}";
+/** "or a related field", "or equivalent": how a post ends such a line. */
+const OR_SIMILAR = `(?:${OR}(?:an?\\s+|any\\s+)?(?:other\\s+)?(?:related|relevant|equivalent|similar)(?:\\s+(?:field|discipline|stream|degree|qualification|subject|branch)s?)?)?`;
+/** "Bachelor's degree in", "B.E./B.Tech in", "Graduate of", up to the first field. Never across "with 2 years of …". */
+const DEGREE_START = new RegExp(
+  `(?:${ABBR}${OR}){0,3}(?<![A-Za-z.])(?:[Bb]achelor(?:['’]?s)?|[Mm]aster(?:['’]?s)?|b\\.?\\s?tech|m\\.?\\s?tech|b\\.?\\s?sc|m\\.?\\s?sc|bca|mca|mba|${ABBR}|[Dd]egree|[Gg]raduate|DEGREE)(?![A-Za-z])(?:(?!\\b(?:with|and|experience|years?)\\b|\\d)[^\\n;,]){0,30}?\\b(?:in|of)\\s+(?=[A-Z])`,
+);
+const FIELD_AT = new RegExp(`^${FIELD}`);
+const NEXT_FIELD = new RegExp(`^(${OR})(?!${ABBR})(${FIELD})`);
+const SIMILAR_AT = new RegExp(`^${OR_SIMILAR}`);
+/** A broad faculty that the real field follows: "Bachelor of Technology in Computer Science". */
+const FACULTY = /^(?:Technology|Engineering|Science|Arts|Commerce|Philosophy|Business Administration)$/;
+/** A known tool or language, never a field of study ("Accounting" and "Statistics" are known skills people also study). */
+const isTool = (x: string) => !!termFor(x) && isTechTerm(termFor(x)!.name) && !/^(?:statistics|machine learning|data analy)/i.test(x);
+/** The degree a line asks for: any of its fields ("Computer Science, Information Technology or a related field"), and the
+ *  level when it names one that matters (an MBA). `text` is only the words that say so. */
+function degreeAsked(line: string): { text: string; fields: string[]; level?: string } | null {
+  const m = line.match(DEGREE_START);
+  if (!m) return null;
+  const from = m.index ?? 0;
+  let at = from + m[0].length;
+  const first = line.slice(at).match(FIELD_AT)?.[0];
+  if (!first || isTool(first) || FILLER.has(first.toLowerCase())) return null;
+  at += first.length;
+  let field = first;
+  const inField = FACULTY.test(first) ? line.slice(at).match(new RegExp(`^\\s+in\\s+(${FIELD})`)) : null;
+  if (inField) {
+    field = inField[1];
+    at += inField[0].length;
+  }
+  const fields = [field];
+  for (let n = line.slice(at).match(NEXT_FIELD); n && fields.length < 6; n = line.slice(at).match(NEXT_FIELD)) {
+    // After a comma, another field only when the list goes on to an "or": "…Computer Science, Python, AWS" is a skills list.
+    if (isTool(n[2]) || (!/or|\//.test(n[1]) && !/^[^.;\n]*\bor\b/.test(line.slice(at + n[0].length)))) break;
+    fields.push(n[2]);
+    at += n[0].length;
+  }
+  at += line.slice(at).match(SIMILAR_AT)?.[0].length ?? 0;
+  return { text: line.slice(from, at), fields: fields.map((f) => f.replace(/\s+(?:or|and)$/i, "").trim()), level: /\bMBA\b/i.test(m[0]) ? "MBA" : /\bPGDM\b/.test(m[0]) ? "PGDM" : undefined };
+}
+/** "B.Com or M.Com", "BCA, B.Tech or equivalent", "MBA/PGDM": one requirement, met by any of them. */
+const DEGREE_CHOICE = new RegExp(`(?<![A-Za-z.])${ABBR}(?:${OR}${ABBR})+${OR_SIMILAR}`);
+const degreeForms = (name: string): string[] => DEGREE_NAMES.find(([re]) => re.test(name.trim()))?.[1] ?? [name];
+
+const STUDY = /\b(?:[bm]\.?\s?tech|[bm]\.\s?e\b|[bm]\.?\s?sc|[bm]\.?\s?com|[bm]\.?\s?ed|bachelor(?:['’]?s)?|master(?:['’]?s)?|mba|pgdm|bba|bca|mca|ph\.?\s?d|diploma|degree|graduate|graduation|graduated|student|studying|studied|university|college|institute|academy)\b/i;
+const STUDY_HEADING = /^\s*(?:[#*]+\s*)?education\s*:?\s*\**\s*$/i;
+const OTHER_HEADING = /^\s*(?:[#*]+\s*)?(?:about|summary|headline|experience|work experience|skills|top skills|certifications?|licen[cs]es.*|projects|languages|hono(?:u)?rs.*|volunteer.*|courses|publications|patents|contact|recommendations|interests)\s*:?\s*\**\s*$/i;
+const STUDIES = new Map<string, string>();
+/** The lines of a text that are about studies, normalised: its Education section, and any line that names a degree or a
+ *  college. */
+function studiesIn(raw: string): string {
+  const hit = STUDIES.get(raw);
+  if (hit !== undefined) return hit;
+  let inside = false;
+  const out: string[] = [];
+  for (const line of cleanPaste(raw).split("\n")) {
+    if (STUDY_HEADING.test(line)) inside = true;
+    else if (OTHER_HEADING.test(line)) inside = false;
+    else if (inside || STUDY.test(line)) out.push(line);
+  }
+  if (STUDIES.size > 64) STUDIES.clear();
+  const norm = normalise(out.join("\n"));
+  STUDIES.set(raw, norm);
+  return norm;
+}
+const fieldForms = (field: string): string[] => {
+  const key = normalise(field === "IT" ? "Information Technology" : field).trim();
+  return [key, ...(FIELD_SHORT[key] ?? []).map((x) => normalise(x).trim())];
+};
+/** Whether a text (their profile) holds a degree a line names: "B.Com degree", "Information Technology degree". Only its
+ *  studies count: "marketing" in a job is not a marketing degree. */
+export function holdsDegree(name: string, raw: string): boolean {
+  if (!/\b(?:degree|graduate|graduation|bachelor|master)/i.test(name) && !new RegExp(`^${ABBR}$`).test(name.trim())) return false;
+  const field = name.replace(/\b(?:a|an|the|degree|graduate|graduation|bachelor(?:['’]?s)?|master(?:['’]?s)?|in|of|or|related|field|equivalent)\b/gi, " ").replace(/\s+/g, " ").trim();
+  if (!field) return false;
+  const studies = studiesIn(raw);
+  return [...degreeForms(field).map((x) => normalise(x).trim()), ...fieldForms(field)].some((x) => has(studies, x));
+}
 /** A category with its example in brackets ("SQL databases (PostgreSQL)", "cloud platforms (AWS)"): the example is the
  *  keyword, the category is not one of its own. */
 const CATEGORY_EXAMPLE = /\b(?:[A-Za-z][\w-]*\s+){0,2}(?:platforms?|databases?|tools?|frameworks?|languages?|services?|systems?|stores?|clouds?|providers?)\s*\(([^()\n]+)\)/gi;
@@ -779,17 +902,39 @@ const COLLABORATE = new RegExp(
   "gi",
 );
 
-/** A post with the parts that are never keywords taken out and the ones read a fixed way set aside: the degree line
- *  (one "<Field> degree" keyword), a category's bracketed example (the example alone) and who they work with. */
-function preparePost(post: string): { text: string; degrees: Map<string, { name: string; alt: string[] }> } {
-  const degrees = new Map<string, { name: string; alt: string[] }>();
+interface DegreeAsked {
+  name: string;
+  /** Its fields, or the degrees that will do. */
+  alt: string[];
+  /** An MBA asked for by name: the profile must hold one, in the field. */
+  level?: string[];
+}
+/** A post with the parts that are never keywords taken out and the ones read a fixed way set aside: the degree it asks
+ *  for (one keyword, met by any of its fields or levels), a category's bracketed example (the example alone) and who they
+ *  work with. */
+function preparePost(post: string): { text: string; degrees: Map<string, DegreeAsked> } {
+  const degrees = new Map<string, DegreeAsked>();
+  const norm = (x: string) => normalise(x).trim();
+  // Only the degree leaves the line: "B.Tech in Computer Science with Python and AWS" still asks for Python and AWS.
   const lines = post.split("\n").map((line) => {
-    const m = line.match(DEGREE_LINE);
-    if (!m) return line;
-    const field = m[1].replace(/\s+(?:or|and)$/i, "").trim();
-    const key = normalise(field).trim();
-    degrees.set(normalise(`${field} degree`).trim(), { name: `${field} degree`, alt: [key, ...(FIELD_SHORT[key] ?? [])] });
-    return "";
+    let left = line;
+    const asked = degreeAsked(left);
+    if (asked) {
+      const name = asked.level ? `${asked.level} in ${asked.fields[0]}` : `${asked.fields[0]} degree`;
+      degrees.set(norm(name), { name, alt: asked.fields.flatMap(fieldForms), level: asked.level ? degreeForms(asked.level).map(norm) : undefined });
+      left = left.replace(asked.text, " ");
+    }
+    const choice = left.match(DEGREE_CHOICE);
+    if (choice) {
+      const names = choice[0].match(new RegExp(ABBR, "g")) ?? [];
+      const name = names.map((x) => x.trim()).join(" or ");
+      degrees.set(norm(name), { name, alt: names.flatMap(degreeForms).map(norm) });
+      left = left.replace(choice[0], " ");
+    }
+    if (left === line) return line;
+    // What is left of a line that was only about the degree ("from a good institute", "required") is not a keyword.
+    const rest = left.replace(/\b(?:from|a|an|the|any|good|reputed|recogni[sz]ed|institutes?|university|college|is|are|must|required|preferred|mandatory|with|and|or|full[- ]?time|regular)\b/gi, "");
+    return /[A-Za-z]{2,}/.test(rest) ? left.replace(/^(\s*[-*•]\s*)[\s,;:]*(?:with|and|plus)?\s+/i, "$1") : "";
   });
   const text = lines
     .join("\n")
@@ -823,6 +968,9 @@ export interface PostKeyword {
   name: string;
   term?: Term;
   alt?: string[];
+  /** A degree: met only by what their profile says they studied (and by an MBA only when it names one). */
+  degree?: boolean;
+  level?: string[];
   /** 3 when a requirements list asks for it, 2 a duties list, 1 elsewhere in the post. */
   weight?: number;
 }
@@ -878,7 +1026,7 @@ export function readPost(post: string): { keywords: Map<string, PostKeyword>; un
     return k.term ? part.terms.has(k.term) : has(part.norm, id) || overlapIn(id, part.raw);
   };
   for (const [id, k] of keywords) k.weight = inBlock(id, k, "REQ") ? WEIGHT.REQ : inBlock(id, k, "DUTY") ? WEIGHT.DUTY : WEIGHT.NONE;
-  for (const [id, d] of degrees) keywords.set(id, { name: d.name, alt: d.alt, weight: WEIGHT.REQ });
+  for (const [id, d] of degrees) keywords.set(id, { name: d.name, alt: d.alt, level: d.level, degree: true, weight: WEIGHT.REQ });
   return { keywords: mergeSupersets(withoutContained(keywords)), unread: req.unread, sectioned: !!(blocks.REQ.trim() || blocks.DUTY.trim()) };
 }
 
@@ -895,7 +1043,7 @@ export function keywordMatch(jobPosts: string[], profileText: string, opts: Matc
   const profile = { raw: profileText, norm: normalise(profileText) };
   const also = opts.alsoIn !== undefined ? { raw: opts.alsoIn, norm: normalise(opts.alsoIn) } : null;
   const excluded = new Set((opts.exclude ?? []).map((x) => normalise(x.replace(/\s*\(.*?\)\s*/g, " ")).trim()).filter(Boolean));
-  const keywords = new Map<string, { name: string; posts: number; term?: Term; alt?: string[]; weight: number; order: number }>();
+  const keywords = new Map<string, PostKeyword & { posts: number; weight: number; order: number }>();
   const unread = new Map<string, { text: string; posts: number }>();
   let sectioned = false;
   for (const p of posts) {
@@ -903,7 +1051,7 @@ export function keywordMatch(jobPosts: string[], profileText: string, opts: Matc
     sectioned ||= read.sectioned;
     for (const [id, k] of read.keywords) {
       const had = keywords.get(id);
-      keywords.set(id, { name: had?.name ?? k.name, term: k.term, alt: had?.alt ?? k.alt, posts: (had?.posts ?? 0) + 1, weight: Math.max(had?.weight ?? 0, k.weight ?? 1), order: had?.order ?? keywords.size });
+      keywords.set(id, { name: had?.name ?? k.name, term: k.term, alt: had?.alt ?? k.alt, degree: k.degree, level: k.level, posts: (had?.posts ?? 0) + 1, weight: Math.max(had?.weight ?? 0, k.weight ?? 1), order: had?.order ?? keywords.size });
     }
     for (const u of new Set(read.unread)) {
       const key = normalise(u).trim();
@@ -918,15 +1066,19 @@ export function keywordMatch(jobPosts: string[], profileText: string, opts: Matc
     for (const id of [...keywords.keys()]) if (!keep.has(id)) keywords.delete(id);
   }
   // A phrase that is not a known skill counts by most of its content words (see overlapIn), not only as written whole.
-  const inText = (id: string, k: { name: string; term?: Term; alt?: string[] }, t: { raw: string; norm: string }) =>
-    k.term ? hasSkill(t.raw, k.name, t.norm) : [id, ...(k.alt ?? [])].some((x) => has(t.norm, x) || overlapIn(x, t.raw));
-  const isExcluded = (id: string, k: { name: string; term?: Term }) => excluded.has(id) || excluded.has(normalise(k.name).trim()) || !!k.term?.forms.some((f) => excluded.has(f));
+  const inText = (id: string, k: PostKeyword, t: { raw: string; norm: string }) =>
+    k.degree ? (k.alt ?? []).some((x) => has(studiesIn(t.raw), x)) && (!k.level || k.level.some((x) => has(studiesIn(t.raw), x))) : k.term ? hasSkill(t.raw, k.name, t.norm) : [id, ...(k.alt ?? [])].some((x) => has(t.norm, x) || overlapIn(x, t.raw)) &&
+    // "Forecast monthly sales" is not shown by "Grew monthly sales": the skill it names (forecasting) must be there.
+    (has(t.norm, id) || !!k.alt || termsIn(k.name).every((n) => hasSkill(t.raw, n, t.norm)));
+  const isExcluded = (id: string, k: PostKeyword) => excluded.has(id) || excluded.has(normalise(k.name).trim()) || !!k.term?.forms.some((f) => excluded.has(f));
   // Evidence for a keyword: the evidence text has it (any case, stem or spelling), or shows it in other words.
-  const backed = (id: string, k: { name: string; term?: Term }, t: { raw: string; norm: string }) => inText(id, k, t) || shownInOtherWords(id, t.norm);
+  const backed = (id: string, k: PostKeyword, t: { raw: string; norm: string }) => inText(id, k, t) || shownInOtherWords(id, t.norm);
   const all: (Keyword & { inText: boolean; backed: boolean })[] = [...keywords].map(([id, k]) => {
     const found = inText(id, k, profile);
     const ok = !also || backed(id, k, also);
-    return { id, name: k.name, posts: k.posts, inText: found, backed: ok, inProfile: found && ok && !isExcluded(id, k) };
+    // The draft's own "Learn" list never overrules the original profile: a keyword the evidence shows ("Computer Science
+    // degree" ← BTech in CSE) counts even when the draft lists it as something to learn.
+    return { id, name: k.name, posts: k.posts, inText: found, backed: ok, inProfile: found && ok && (!!also || !isExcluded(id, k)) };
   });
   const rank = (a: Keyword, b: Keyword) => b.posts - a.posts || a.name.localeCompare(b.name);
   const weight = (ks: { posts: number }[]) => ks.reduce((n, k) => n + k.posts, 0);

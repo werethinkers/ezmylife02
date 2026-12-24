@@ -11,9 +11,11 @@
  */
 import { distance } from "fastest-levenshtein";
 import { PROTECTED, TERMS, hasSkill, isTechTerm, keywordMatch, lemma, normalise, termFor, termsIn } from "./keywords.ts";
-import { experienceMode, isSkillName, matchRoles, parseOriginalProfile, parseProjects, stackSkill, type ExperienceMode, type Project } from "./profile.ts";
+import { experienceMode, isSkillName, matchRoles, parseOriginalProfile, parseProjects, readProjects, stackSkill, type ExperienceMode, type Project, type ProjectRewrite } from "./profile.ts";
 import { buildEvidenceText } from "./score.ts";
 import { insertSectionBefore, items, removeSection, replaceSection, section } from "./text.ts";
+
+export { readProjects, type ProjectRewrite };
 
 export interface FresherSources {
   profileText: string;
@@ -150,6 +152,32 @@ export interface ProfileIssue {
 
 /** Real names that look like typos of other words and must never be "corrected". */
 const ALLOW = ["FastAPI", "LangGraph", "LangChain", "Supabase", "Zod", "FAISS", "PyPDF", "CrewAI", "Streamlit", "Tavily", "HuggingFace", "DuckDuckGo", "Next.js", "Node.js", "PostgreSQL", "TypeScript", "JavaScript"];
+/** Real names one or two letters away from a word the vocabulary knows ("Unity" / "unit", "Preact" / "React"): never a typo. */
+const REAL_WORDS = new Set((
+  "analytic baking openapi postgres unity preact pytest scipy sympy numba julia keras celery scrapy angularjs vuex nuxt " +
+  "gatsby remix astro deno drupal joomla magento shopify prisma kysely sequelize mongoose mariadb sqlite firestore " +
+  "cockroachdb neo4j weaviate milvus qdrant chroma chromadb langfuse langsmith langflow llama gemini mistral claude " +
+  "cohere ollama gradio pydantic poetry conda jupyter kaggle kubeflow mlflow dagster prefect airbyte fivetran splunk " +
+  "kibana logstash grafana consul nomad packer pulumi vagrant ansible podman rancher istio traefik caddy apache tomcat " +
+  "jboss gradle maven groovy clojure erlang fortran cobol solidity matlab simulink labview arduino canva notion sketch " +
+  "invision framer webflow wordpress blender maya houdini unreal godot cocos phaser three.js swiftui jetpack xcode ionic " +
+  "cordova capacitor electron tauri vercel netlify heroku render railway cloudflare fastly akamai twilio stripe razorpay " +
+  "paytm segment mixpanel amplitude hotjar marketo pardot zoho odoo netsuite workday docusign trello asana monday slack " +
+  "teams miro lucid visio opencv spacy gensim xgboost lightgbm catboost seaborn matplotlib plotly bokeh dash quarkus " +
+  "micronaut hibernate junit mockito testng appium cucumber gherkin karate locust gatling jmeter sonarqube nexus " +
+  "artifactory zookeeper flink storm samza druid presto trino athena glue lambda redshift aurora cobalt sprinklr buffer"
+).split(" "));
+
+/** Whether a word is written right in its own way, however close it sits to a known one: a real name; a variant the
+ *  taxonomy lists ("Postgres", "NextJS"); or a known name with "JS" on it ("AngularJS", "ExpressJS"). The American or British
+ *  spelling of a known word is handled in nearest(). */
+function spelledRight(w: string, base: Map<string, string>): boolean {
+  // Read as written: a plural ("TypeScripts") is not the taxonomy's own spelling of the tool.
+  if (REAL_WORDS.has(w) || (lemma(w) === w && termFor(w))) return true;
+  const js = w.match(/^(.{3,}?)\.?js$/)?.[1];
+  return !!js && (base.has(js) || base.has(`${js}.js`) || !!termFor(js));
+}
+const oneL = (w: string) => w.replace(/ll(?=(?:ing|ed|er|ers|or|ors)$)/, "l");
 
 /** Every word of every known name, lower case → as written. `base`: the taxonomy, the allow-list and the job posts'
  *  keywords; `stack`: the words of their own Tech Stack lines, known only once they are not a typo of a base word
@@ -179,7 +207,7 @@ const properName = (display: string) => /[a-z][A-Z]|\.[a-z]|^[A-Z]{2,}$/.test(di
  *  not a real word itself, and not just a plural of an ordinary word ("Databases"). Base words first, then their stack's. */
 function typoOf(word: string, vocab: { base: Map<string, string>; stack: Map<string, string> }): string | undefined {
   const w = word.toLowerCase();
-  if (vocab.base.has(w) || ALLOW.some((a) => a.toLowerCase() === w)) return undefined;
+  if (vocab.base.has(w) || ALLOW.some((a) => a.toLowerCase() === w) || spelledRight(w, vocab.base)) return undefined;
   const fromBase = nearest(w, vocab.base);
   if (fromBase || vocab.stack.has(w)) return fromBase;
   return nearest(w, vocab.stack);
@@ -195,7 +223,9 @@ function nearest(word: string, vocab: Map<string, string>): string | undefined {
     const d = distance(w, k);
     if (d < 1 || d > max || (best && best.d <= d)) continue;
     const display = vocab.get(k)!;
-    if (lemma(w) === lemma(k) && !properName(display)) continue;
+    // Next to an ordinary word ("unit", "modelling", "lending"), only a letter missing or added inside the word is a typo:
+    // a plural, the other spelling ("Modeling"), another ending ("Unity") or another letter ("Leading") is a word of its own.
+    if (!properName(display) && (lemma(w) === lemma(k) || oneL(w) === oneL(k) || w.startsWith(k) || k.startsWith(w) || d !== Math.abs(k.length - w.length))) continue;
     best = { k, d };
   }
   return best ? vocab.get(best.k) : undefined;
@@ -240,6 +270,11 @@ const NOT_A_TOOL = /^(?:communication|problem solving|leadership|mentoring|stake
 /** Named business tools outside the tech list that a headline or About can claim. */
 const BUSINESS_TOOLS = new Set(["JIRA", "Confluence", "Figma", "Tally", "SAP", "Salesforce", "HubSpot", "Google Analytics"]);
 
+/** A tool or technology by name (never a soft skill, a domain or a business word): something a line can falsely claim. */
+export const isNamedTool = (name: string): boolean => !NOT_A_TOOL.test(name) && (isTechTerm(name) || BUSINESS_TOOLS.has(name));
+/** Whether a text shows a tool, by name or by another that proves it (React → JavaScript). */
+export const toolProvenBy = (text: string, name: string): boolean => hasSkill(text, name) || (IMPLIED_BY[normalise(name).trim()] ?? []).some((x) => hasSkill(text, x));
+
 /** The issues to fix on LinkedIn itself, worked out from their own text (see the file comment). */
 export function profileIssues(src: Pick<FresherSources, "profileText"> & { jobPosts?: string[] }): ProfileIssue[] {
   const text = src.profileText ?? "";
@@ -265,14 +300,13 @@ export function profileIssues(src: Pick<FresherSources, "profileText"> & { jobPo
     // The certificates: the lines under their heading, up to a blank line or the next heading.
     const certs = (text.split(/^\s*(?:licen[cs]es\s*(?:&|and)\s*certifications|certifications?)\s*:?\s*$/im)[1] ?? "").replace(/^\s*\n/, "").split(/\n\s*\n/)[0];
     const proof = fixTypos([...projects.map((x) => x.text), ...roles.map((r) => `${r.heading}\n${r.text}`), certs].join("\n"), fixes);
-    const proven = (name: string) => hasSkill(proof, name) || (IMPLIED_BY[normalise(name).trim()] ?? []).some((x) => hasSkill(proof, x));
     const claimed = new Map<string, string>();
     for (const n of termsIn(p?.headline ?? "")) claimed.set(n, "headline");
     for (const n of termsIn(p?.about ?? "")) if (!claimed.has(n)) claimed.set(n, "About");
     const shows = projects.length && roles.length ? "no project or role shows it" : projects.length ? "no project shows it" : "no role shows it";
     for (const [name, at] of claimed) {
       // Tools only: a domain or business word ("Payments", "B2B") is what they work in, not a claim a stack line proves.
-      if (NOT_A_TOOL.test(name) || !(isTechTerm(name) || BUSINESS_TOOLS.has(name)) || proven(name)) continue;
+      if (!isNamedTool(name) || toolProvenBy(proof, name)) continue;
       const fix = projects.length ? "Add a project or stack line that uses it, or remove it." : "Name it in the role where you used it, or remove it.";
       out.push({ type: "claim-without-proof", text: `${name} is in your ${at} but ${shows}.`, fix });
     }
@@ -295,14 +329,6 @@ export function readIssues(md: string): string[] {
 
 // ─── Projects ───
 
-export interface ProjectRewrite {
-  name: string;
-  dates?: string;
-  bullets: string[];
-  /** Their Tech Stack line, typos fixed. */
-  stack: string[];
-}
-
 const GAP = /\[add [^\]\n]*\]/i;
 /** A metric a project can honestly have: users, documents, queries, latency, accuracy and the like. */
 const METRIC = /\b(?:users?|documents?|queries|requests|latency|accuracy|answers?|links|bookmarks|reports?|searches|records|sources|pages|customers|people|downloads|uploads|messages|sessions|stars|visitors)\b/i;
@@ -310,36 +336,24 @@ const METRIC = /\b(?:users?|documents?|queries|requests|latency|accuracy|answers
 const IRREGULAR = /^(?:built|wrote|led|ran|made|set|won|grew|took|drew|shipped|kept|began|chose|found|got|gave|put|read|sent|spent|taught|thought|understood|rewrote|rebuilt|undertook)\b/i;
 export const leadsWithVerb = (b: string) => /^[A-Z]?[a-z]+ed\b/i.test(b.trim()) || IRREGULAR.test(b.trim());
 
+/** What only carries a gap: the preposition before it ("for", "serving") and the unit after it ("users", "%"), when the
+ *  phrase ends there. "for [add number] users" goes whole; in "from [add number] uploaded PDFs" only the gap does. */
+const GAP_LEAD = "(?:by|to|for|of|with|across|from|at|in|on|over|reaching|serving|handling|cutting|saving|improving|reducing|increasing|growing|up to|about|around|nearly|almost)";
+const GAP_UNIT = "(?:users|documents|queries|requests|links|bookmarks|people|customers|reports|ms|seconds|minutes|hours|percent|times)";
+const GAP_END = "(?=\\s*(?:$|[,.;:)]|(?:and|or|but|in|on|at|while|when|with|by|to|for|from|across|over|within|after|before|during|per|using|via|through|so|that|which)\\b))";
+const GAP_PHRASE = new RegExp(`(?:[,;]\\s*(?:${GAP_LEAD}\\s+)?|\\s*\\b${GAP_LEAD}\\s+)\\[add [^\\]\\n]*\\](?:\\s*%(?:\\s+of\\s+[^,.;:()]+?${GAP_END})?|\\+?(?:\\s+${GAP_UNIT}\\b)?${GAP_END})`, "gi");
+
 /** A bullet without its "[add …]" gaps and the words that only carry them (" for [add number] users"). */
 export function withoutGaps(b: string): string {
   return b
     .replace(/\s*\(\s*\[add [^\]\n]*\]\s*\)/gi, "")
-    .replace(/[,;]?\s*(?:\b(?:by|to|for|of|with|across|from|at|in|on|over|reaching|serving|handling|cutting|saving|improving|reducing|increasing|growing|up to|about|around|nearly|almost)\s+)?\[add [^\]\n]*\]\s*%?(?:\s+(?:users|documents|queries|requests|links|bookmarks|people|customers|reports|ms|seconds|minutes|hours|percent|times))?/gi, "")
+    .replace(GAP_PHRASE, "")
+    // A gap in front of words that stay ("from [add number] uploaded PDFs", "Created [add number] embeddings"): only the gap goes.
+    .replace(/\s*\[add [^\]\n]*\](?:\s*%|\+)?/gi, "")
     .replace(/\s+([,.;])/g, "$1")
     .replace(/\s{2,}/g, " ")
     .replace(/[,;\s]+$/, "")
     .trim();
-}
-
-/** Each project's rewrite out of the report's "## Projects rewrites" section. */
-export function readProjects(md: string): ProjectRewrite[] {
-  const body = section(md.replace(/\r\n?/g, "\n"), "Projects rewrites");
-  return body
-    .split(/^(?=###\s)/m)
-    .filter((p) => /^###\s/.test(p))
-    .map((p) => {
-      const [head, ...rest] = p.split("\n");
-      const h = head.replace(/^###\s+/, "").replace(/\*\*/g, "").trim();
-      const m = h.match(/^(.*?)\s*\(([^()]*\d{4}[^()]*)\)\s*$/);
-      const stackLine = rest.find((l) => /^\s*(?:\*\*)?tech\s*stack(?:\*\*)?\s*:/i.test(l));
-      return {
-        name: (m ? m[1] : h).trim(),
-        dates: m?.[2].trim(),
-        bullets: rest.map((l) => l.match(/^\s*[-*•]\s+(.*)$/)?.[1]?.trim() ?? "").filter(Boolean),
-        stack: stackLine ? stackLine.replace(/^\s*(?:\*\*)?tech\s*stack(?:\*\*)?\s*:\s*/i, "").split(/\s*,\s*/).filter(Boolean) : [],
-      };
-    })
-    .filter((p) => p.name);
 }
 
 /**
@@ -371,9 +385,11 @@ export function groundProjects(md: string, src: FresherSources, grounded: (bulle
       const keep = !gapUsed && METRIC.test(b) && !/(?<![A-Za-z])\d/.test(b.replace(/\[add [^\]\n]*\]/gi, ""));
       if (!keep) return withoutGaps(b);
       gapUsed = true;
-      // The first gap stays; any other in the same bullet goes.
-      let first = true;
-      return b.replace(/\[add [^\]\n]*\]/gi, (g) => (first ? ((first = false), g) : "")).replace(/\s{2,}/g, " ").trim();
+      // The first gap stays; any other in the same bullet goes, with the words that only carry it.
+      const m = b.match(GAP)!;
+      const end = (m.index ?? 0) + m[0].length;
+      const rest = b.slice(end);
+      return `${b.slice(0, end)}${GAP.test(rest) ? withoutGaps(`\u0001${rest}`).replace("\u0001", "") : rest}`.replace(/\s{2,}/g, " ").trim();
     });
     return { name: p.name, dates: p.dates, bullets: bullets.filter(Boolean), stack: p.stack.map((s) => fixTypos(s, fixes)) };
   });
@@ -449,15 +465,17 @@ export function skillUnion(verified: string[], src: Pick<FresherSources, "profil
   const own = (p?.skills ?? []).filter(isSkillName).map((s) => fixTypos(s, fixes));
   const stack = parseProjects(src.profileText).flatMap((x) => x.stack.map((s) => fixTypos(stackSkill(s), fixes))).filter(isSkillName);
   const about = termsIn(p?.about ?? "").filter(isTechTerm);
+  // "React 19" beside "React" is one skill: a known tool is listed without its version. "Office 365" stays as written.
+  const unversioned = (s: string) => (stackSkill(s) !== s && termFor(stackSkill(s)) ? stackSkill(s) : s);
   const key = (s: string) => {
     const t = termFor(s);
     return t ? `t:${t.name}` : normalise(s).replace(/\s+/g, "");
   };
-  const blocked = new Set(notEvidenced.map(key));
+  const blocked = new Set(notEvidenced.map((x) => key(unversioned(x))));
   const seen = new Set<string>();
   const out: string[] = [];
   for (const raw of [...verified.map((s) => fixTypos(s, fixes)), ...own, ...stack, ...about]) {
-    const s = raw.trim();
+    const s = unversioned(raw.trim());
     const k = key(s);
     if (!s || !k || seen.has(k) || blocked.has(k)) continue;
     seen.add(k);

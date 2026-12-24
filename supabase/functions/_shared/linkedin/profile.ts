@@ -4,7 +4,7 @@
  * Headline, About and each Experience role — so the result view can show Before | After, a Copy button
  * and LinkedIn's own character limits for each (see ./LinkedInWorkbench.tsx).
  */
-import { items, looksLikeName, markdownToPlainText, section, splitOutsideParens, tidySkillName } from "./text.ts";
+import { cleanPaste, items, looksLikeName, markdownToPlainText, section, splitOutsideParens, tidySkillName } from "./text.ts";
 
 /** LinkedIn's limits, in characters (spaces included). */
 export const LIMITS = { headline: 220, about: 2600, role: 2000 } as const;
@@ -151,8 +151,7 @@ const isBullet = (l: string) => /^\s*([-*•▪●◦]|\d+[.)])\s+/.test(l);
 
 /** Our own markers and PDF page furniture, which are not part of the profile. */
 const clean = (text: string) =>
-  text
-    .replace(/\r\n?/g, "\n")
+  cleanPaste(text)
     .split("\n")
     .filter((l) => !/^\s*--- Page \d+ ---\s*$/.test(l) && !/^\s*Page \d+ of \d+\s*$/i.test(l))
     .map((l) => l.replace(/\s+$/, ""));
@@ -260,7 +259,7 @@ function datedRoles(lines: string[]): Role[] {
       continue;
     }
     if (skip) continue;
-    if (!isBullet(l) && DATES.test(l) && TITLE.test(l)) {
+    if (!isBullet(l) && DATES.test(l) && (TITLE.test(l) || CAMPUS_JOB.test(l))) {
       close();
       cur = [l];
     } else if (cur) cur.push(l);
@@ -271,13 +270,22 @@ function datedRoles(lines: string[]): Role[] {
 
 /** A degree, school or grade: education, never a job ("Bachelor of Technology - BTech, CSE, IES IPS Academy Indore"). */
 const EDUCATION = /\b(?:b\.?\s?tech|m\.?\s?tech|b\.?\s?sc|m\.?\s?sc|b\.?\s?com|bachelor(?:['’]?s)?|master(?:['’]?s)?|mba|bba|bca|mca|ph\.?\s?d|university|college|academy|institute|school|diploma|grade|cgpa|gpa|hsc|ssc)\b/i;
+/** A place people study, but also work: a teacher's employer is a school. */
+const PLACE_OF_STUDY = /\b(?:university|college|academy|institute|school)\b/gi;
+/** Jobs in a school, college or hospital that TITLE doesn't list. "Faculty of Engineering" is a department, not a job. */
+const CAMPUS_JOB = /\b(?:pgt|tgt|prt|ntt|professor|principal|vice[- ]principal|headmaster|headmistress|tutor|faculty(?!\s+of)|librarian|warden|registrar|dean|counsell?or|instructor|trainer|educator|coach|technician|nurse|clerk|receptionist|invigilator)\b/i;
+/** Lines that say what they did there as a job, not what they studied. */
+const didWork = (text: string) =>
+  text.split("\n").slice(1).some((l) => /^\s*(?:[-*•▪●◦]\s+)?(?:taught|teach(?:es|ing)?|ran|led|built|drew|sold|kept|held|wrote|made|managed?|handled?|[a-z]{3,}ed)\b/i.test(l) && !/^\s*(?:[-*•▪●◦]\s+)?(?:studied|learne?d|completed|graduated|secured|scored|passed|cleared|speciali[sz]ed|majored)\b/i.test(l));
 /** Work that is employment even without a job title: an internship, freelance or contract work. */
 const EMPLOYMENT = /\b(?:intern|internship|freelance|freelancer|freelancing|contract|contractor|part[- ]time|full[- ]time|self[- ]employed|employed)\b/i;
 /** Education written where a job would be (under Experience, or a dated line with no heading): not a role, unless it
  *  also names a job ("Teaching Assistant, IIT Bombay", "Research Intern, IISc"). */
 export function isEducationRole(r: Role): boolean {
   const head = [r.heading, ...r.text.split("\n").slice(0, 2)].join(" ");
-  return EDUCATION.test(head) && !TITLE.test(r.heading) && !EMPLOYMENT.test(head);
+  if (!EDUCATION.test(head) || TITLE.test(r.heading) || CAMPUS_JOB.test(r.heading) || EMPLOYMENT.test(head)) return false;
+  // Only the place reads as education ("Sunrise Public School"), and the lines under it say what they did there: a job.
+  return EDUCATION.test(head.replace(PLACE_OF_STUDY, " ")) || !didWork(r.text);
 }
 
 /** The person's own profile, cut into Headline, About and Experience roles. Null when there is no text. */
@@ -328,7 +336,7 @@ function workDates(text: string): boolean {
       continue;
     }
     if (section && NOT_WORK.has(section)) continue;
-    if (DATES.test(l) && !EDUCATION.test(l) && !isBullet(l)) return true;
+    if (DATES.test(l) && (!EDUCATION.test(l) || CAMPUS_JOB.test(l)) && !isBullet(l)) return true;
   }
   return false;
 }
@@ -411,8 +419,16 @@ export function parseProjects(text?: string): Project[] {
     for (let i = chunks.length - 1; i > 0; i--) if (isBullet(chunks[i][0]) || STACK_LINE.test(chunks[i][0])) chunks.splice(i - 1, 2, [...chunks[i - 1], ...chunks[i]]);
   } else {
     let cur: string[] = [];
-    for (const l of body) {
-      if (l.trim() && !isBullet(l) && !STACK_LINE.test(l) && DATES.test(l) && cur.length) {
+    // Without dates or blank lines, a short title starts the next project once the one above has ended: after its stack
+    // line, or between two bullets. A sentence never does (it may be a bullet's second line).
+    const titled = (l: string, i: number) => {
+      const before = body[i - 1] ?? "";
+      const after = body[i + 1] ?? "";
+      if (!/^[A-Z]/.test(l.trim()) || /[.,;:]$/.test(l.trim()) || l.trim().split(/\s+/).length > 8) return false;
+      return STACK_LINE.test(before) || (isBullet(before) && isBullet(after));
+    };
+    for (const [i, l] of body.entries()) {
+      if (l.trim() && !isBullet(l) && !STACK_LINE.test(l) && (DATES.test(l) || titled(l, i)) && cur.length) {
         chunks.push(cur);
         cur = [];
       }
@@ -421,6 +437,36 @@ export function parseProjects(text?: string): Project[] {
     if (cur.length) chunks.push(cur);
   }
   return chunks.map(projectOf).filter((p): p is Project => !!p);
+}
+
+/** A project as the makeover rewrites it. */
+export interface ProjectRewrite {
+  name: string;
+  dates?: string;
+  bullets: string[];
+  /** Their Tech Stack line, typos fixed. */
+  stack: string[];
+}
+
+/** Each project's rewrite out of the report's "## Projects rewrites" section. */
+export function readProjects(md: string): ProjectRewrite[] {
+  const body = section(md.replace(/\r\n?/g, "\n"), "Projects rewrites");
+  return body
+    .split(/^(?=###\s)/m)
+    .filter((p) => /^###\s/.test(p))
+    .map((p) => {
+      const [head, ...rest] = p.split("\n");
+      const h = head.replace(/^###\s+/, "").replace(/\*\*/g, "").trim();
+      const m = h.match(/^(.*?)\s*\(([^()]*\d{4}[^()]*)\)\s*$/);
+      const stackLine = rest.find((l) => /^\s*(?:\*\*)?tech\s*stack(?:\*\*)?\s*:/i.test(l));
+      return {
+        name: (m ? m[1] : h).trim(),
+        dates: m?.[2].trim(),
+        bullets: rest.map((l) => l.match(/^\s*[-*•]\s+(.*)$/)?.[1]?.trim() ?? "").filter(Boolean),
+        stack: stackLine ? stackLine.replace(/^\s*(?:\*\*)?tech\s*stack(?:\*\*)?\s*:\s*/i, "").split(/\s*,\s*/).filter(Boolean) : [],
+      };
+    })
+    .filter((p) => p.name);
 }
 
 /** A stack entry as a skill name: a version number off ("React 19" → "React", "Python 3.11" → "Python"). */

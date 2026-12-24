@@ -15,6 +15,35 @@ export function looksLikeName(line: string): boolean {
   return words.length >= 2 && words.length <= 4 && words.every((w) => /^\p{Lu}[\p{L}.'-]*$/u.test(w));
 }
 
+/**
+ * A profile as copied from a web page or a PDF, made plain: invisible characters out, hard spaces to spaces, Windows line
+ * endings to "\n", an emoji in front of a heading off, and a copy with a blank line after every line put back together
+ * (a wider gap still separates two entries).
+ */
+export function cleanPaste(text: string): string {
+  const lines = text
+    .replace(/\r\n?/g, "\n")
+    .replace(/[\u200b\u2060\ufeff]/g, "")
+    .replace(/[\u00a0\u202f]/g, " ")
+    .split("\n")
+    .map((l) => l.replace(/\s+$/, "").replace(/^\s*(?:\p{Extended_Pictographic}\ufe0f?\s*)+(?=[\p{L}*#])/u, ""));
+  const full = lines.map((l, i) => (l.trim() ? i : -1)).filter((i) => i >= 0);
+  const gaps = full.slice(1).map((at, k) => at - full[k] - 1);
+  if (full.length < 8 || gaps.some((g) => g === 0)) return lines.join("\n");
+  const out: string[] = [];
+  full.forEach((at, k) => {
+    if (k && gaps[k - 1] > 1) out.push("");
+    out.push(lines[at]);
+  });
+  return out.join("\n");
+}
+
+/** A sentence, for `match` and `replace`: it ends at ". ", "! ", "? " or the end of a line, never inside "₹2.5 crore",
+ *  "B.Com", "8.7" or "Next.js". */
+export const SENTENCE = /(?:[^.!?\n]|[.!?]+(?=[^\s.!?]))+[.!?]*/g;
+/** A text's sentences, as written. */
+export const sentencesIn = (text: string): string[] => text.match(SENTENCE) ?? [];
+
 /** The text of one ## section (by the start of its heading), without the heading. */
 export function section(md: string, start: string): string {
   const lines = md.split("\n");
@@ -150,7 +179,7 @@ const INSTRUCTION = [
 export function withoutInstructions(text: string): string {
   return text
     .split("\n")
-    .map((line) => (INSTRUCTION.some((re) => re.test(line)) ? (line.match(/[^.!?]+[.!?]*/g) ?? []).filter((x) => !INSTRUCTION.some((re) => re.test(x))).join("").trim() : line))
+    .map((line) => (INSTRUCTION.some((re) => re.test(line)) ? sentencesIn(line).filter((x) => !INSTRUCTION.some((re) => re.test(x))).join("").trim() : line))
     .join("\n");
 }
 

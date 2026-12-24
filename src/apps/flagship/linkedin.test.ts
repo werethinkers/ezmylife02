@@ -25,16 +25,17 @@ import { exampleTitle, inputKey, sameInputRun } from "./recentRuns";
 import { HEADLINE_ANGLES, postIdeas, skillsChange, splitAngle } from "./linkedinSections";
 import { CLAIM_LABEL, NO_CLAIM_LABEL, CONFIDENTIAL_NOTE, dropRepeatedSuffixes, gapEveryBullet, jobPostKeywordFacts, keepNumbersWithTheirFacts, labelHeadlines, safeFeatured, scrubFiller, stripHeadlineAngles } from "../../../supabase/functions/_shared/linkedin/finalize.ts";
 import { asksFor, labelPhrase } from "../../lib/appDetail";
-import { section as sectionOf } from "../../../supabase/functions/_shared/linkedin/text.ts";
+import { section as sectionOf, sentencesIn } from "../../../supabase/functions/_shared/linkedin/text.ts";
 import { GROUNDING_REPAIR_SYSTEM, aboutFacts, addFactNumbers, enforceGrounding, evidencedKeywordsMissing, factHomes, keepOwnTenure, numberMapFacts, tidyBulletGaps } from "../../../supabase/functions/_shared/linkedin/finalize.ts";
 import { groundingIssues } from "../../../supabase/functions/_shared/linkedin/grounding.ts";
 import { draftMatchOptions, draftMatchText, evidenceText, partsText, scoreOriginal, targetTerms } from "./profileScore";
-import { normalise, readPost } from "./keywordMatch";
+import { normalise, readPost, termsIn } from "./keywordMatch";
 import { DEBUG_JOBMATCH } from "../../../supabase/functions/_shared/linkedin/jobmatchDebug.ts";
 import { createRequire } from "node:module";
 import { buildEvidenceText } from "./profileScore";
-import { experienceMode, isEducationRole } from "./linkedinSections";
-import { ABOUT_WARNING, aboutSimilarity, leadsWithVerb, profileIssues, projectFacts, readAdvice, readProjects } from "../../../supabase/functions/_shared/linkedin/fresher.ts";
+import { experienceMode, isEducationRole, parseProjects } from "./linkedinSections";
+import { LIE, LIES, PEOPLE, draftFor, type Person } from "../../../tests/fixtures/linkedin-people";
+import { ABOUT_WARNING, aboutSimilarity, leadsWithVerb, profileIssues, projectFacts, readAdvice, readProjects, withoutGaps } from "../../../supabase/functions/_shared/linkedin/fresher.ts";
 import { checklistSteps } from "./linkedinChecklist";
 import { groundingRepairMessages } from "../../../supabase/functions/_shared/linkedin/finalize.ts";
 import {
@@ -2456,12 +2457,364 @@ test("26.8 Priya and Neha: no change in score, match or gaps (at most one per bu
     }
   };
   const priya = (await priyaFinal()).md;
-  check(priya, PRIYA_SRC, [64, 69], 56);
+  // Each a point higher since "Manage Google Ads budgets", a job in the present tense, counts as work done (see 28.11).
+  check(priya, PRIYA_SRC, [65, 70], 56);
   const neha = finalizeDeterministic((await finalizeMakeover(NEHA_DRAFT, NEHA_SRC, { chat: async () => "", timeoutMs: 1000 })).md, NEHA_SRC);
-  check(neha.md, NEHA_SRC, [52, 59], 0);
+  check(neha.md, NEHA_SRC, [53, 60], 0);
   assert.equal(neha.experienceMode, "roles");
   assert.deepEqual(neha.projects, []);
   assert.ok(!/^## (?:Projects rewrites|Build experience|Fix on LinkedIn)/m.test(neha.md + priya));
+});
+
+// ─── 27. Wrong text, wrong scores and wrong skills found on the live build (23 Dec 2026) ───
+
+const issuesFor = (skill: string) => profileIssues({ profileText: SUMIT.replace("Skills\nStreamlit,", `Skills\n${skill}, Streamlit,`), jobPosts: [SUMIT_POST] }).filter((i) => i.type === "typo" && i.from === skill);
+const withLearn = (line: string) => SUMIT_RAW.replace("- Docker — asked for in 1 post", `- ${line}\n- Docker — asked for in 1 post`);
+const withAbout = (about: string) => SUMIT_RAW.replace(/## About section[\s\S]*?(?=\n## )/, `## About section\n${about}`);
+const aboutOf = (about: string) => sectionOf(finalizeDeterministic(withAbout(about), SUMIT_SRC).md, "About section");
+
+test("27.1 a removed [add …] gap never glues words together or leaves half a phrase", () => {
+  for (const [from, to] of [
+    ["Added user authentication and saved history for [add number] users", "Added user authentication and saved history"],
+    ["Created [add number] embeddings and stored them in FAISS", "Created embeddings and stored them in FAISS"],
+    ["Answers questions from [add number] uploaded PDF documents", "Answers questions from uploaded PDF documents"],
+    ["Built an API serving [add number] users in the first month", "Built an API in the first month"],
+    ["Served [add number] users in May", "Served users in May"],
+    ["Handled [add number]+ requests", "Handled requests"],
+    ["Improved accuracy to [add number]%", "Improved accuracy"],
+    ["Stored links ([add number])", "Stored links"],
+  ]) assert.equal(withoutGaps(from), to);
+  const project = (bullets: string[]) =>
+    finalizeDeterministic(SUMIT_RAW.replace("## Skills", `## Projects rewrites\n### Smart Bookmark App (Feb 2026)\n${bullets.map((b) => `- ${b}`).join("\n")}\n\n## Skills`), SUMIT_SRC).projects.find((p) => p.name === "Smart Bookmark App")!.bullets;
+  assert.deepEqual(project(["Developed a Smart Bookmark application that lets [add number] users save links", "Implemented Google Authentication and bookmark storage for [add number] users"]), [
+    "Developed a Smart Bookmark application that lets [add number] users save links",
+    "Implemented Google Authentication and bookmark storage",
+  ]);
+  assert.deepEqual(project(["Developed a Smart Bookmark application that lets [add number] users save links, saving [add number]% of time"]), ["Developed a Smart Bookmark application that lets [add number] users save links"]);
+});
+
+test("27.2 a skill that is spelled right is never 'corrected' into another one; real typos still are", () => {
+  for (const s of ["Unity", "Unity 3D", "AngularJS", "ExpressJS", "NextJS", "NodeJS", "Data Modeling", "Financial Modeling", "Postgres", "Leading", "Analytic", "Compiler Design", "Operating Systems", "OpenAPI"]) assert.deepEqual(issuesFor(s), [], s);
+  for (const [from, to] of [["Pythn", "Python"], ["Javscript", "JavaScript"], ["Kuberntes", "Kubernetes"], ["Machne Learning", "Machine Learning"], ["Genrative AI", "Generative AI"], ["Communicaton", "Communication"]]) assert.equal(issuesFor(from)[0]?.to, to, from);
+  const done = finalizeDeterministic(SUMIT_RAW, { ...SUMIT_SRC, profileText: SUMIT.replace("Skills\nStreamlit,", "Skills\nUnity, AngularJS, Streamlit,") });
+  assert.ok(done.verifiedSkills.includes("Unity") && done.verifiedSkills.includes("AngularJS"), done.verifiedSkills.join(", "));
+});
+
+test("27.3 headlines made from their own facts carry no typo the report flags, and no bracket cut in half", () => {
+  const typo = SUMIT.replace(/^Backend Engineer \(Python.*$/m, "Genrative AI Developer | FastAPI").replace("Skills\nStreamlit,", "Skills\nGenrative AI, Streamlit,");
+  const oneHeadline = SUMIT_RAW.replace(/## Headlines \(5\)[\s\S]*?(?=\n## )/, "## Headlines (5)\n1. Backend Engineer who built 40 apps");
+  for (const profileText of [typo, SUMIT]) {
+    const list = itemsOf(sectionOf(finalizeDeterministic(oneHeadline, { ...SUMIT_SRC, profileText }).md, "Headlines"));
+    assert.equal(list.length, 5);
+    for (const h of list) {
+      assert.ok(!/genrative/i.test(h), h);
+      assert.equal((h.match(/\(/g) ?? []).length, (h.match(/\)/g) ?? []).length, h);
+    }
+  }
+});
+
+test("27.4 a job-post phrase their words show only in part is never listed as a Verified skill", () => {
+  const jobPosts = ["Junior AI Developer\nRequirements:\n- Research report automation\n- Python and Docker"];
+  for (const raw of [SUMIT_RAW, withLearn("Research report automation")]) {
+    const done = finalizeDeterministic(raw, { ...SUMIT_SRC, jobPosts });
+    assert.ok(!done.verifiedSkills.some((s) => /automation/i.test(s)), done.verifiedSkills.join(", "));
+  }
+});
+
+test("27.5 the About keeps an honest aim for the target role, and still drops a claim dressed up as one", () => {
+  const own = "I build backend systems with Python.";
+  for (const aim of [
+    "I am now looking for a junior backend role building reliable services.",
+    "I want to join a backend engineering team as a junior developer, building services people rely on.",
+    "I am targeting junior backend roles where I can keep improving.",
+  ]) assert.ok(aboutOf(`${own} ${aim}`).includes(aim), aim);
+  for (const claim of [
+    "I am looking for backend roles after I scaled services to millions.",
+    "I am looking for backend roles using Kubernetes and Terraform.",
+    "I am open to backend roles, with 5 years of experience.",
+    "I am seeking a role after increasing revenue by 40%.",
+    "I am open to roles having delivered payment systems for banks.",
+    "I am looking for a role like my last one at Flipkart.",
+  ]) assert.ok(!aboutOf(`${own} ${claim}`).includes(claim), claim);
+  assert.match(aboutOf(`${own}\n\nWhat I have built:\n- A RAG system with LangChain and FAISS.`), /What I have built:\n- A RAG system/);
+  assert.ok(!/What I have built:/.test(aboutOf(`${own}\n\nWhat I have built:\n- A Kubernetes platform.`)), "a list heading goes with its list");
+});
+
+test("27.6 a degree the original profile has is never something to learn, and the match never falls for it", () => {
+  const evidence = buildEvidenceText({ profileText: SUMIT, facts: "", target: SUMIT_TARGET });
+  const before = keywordMatch([SUMIT_POST], evidence)!;
+  const raw = withLearn("Computer Science degree — asked for in 1 post");
+  const done = finalizeDeterministic(raw, SUMIT_SRC);
+  assert.ok(!done.suggestedSkills.some((s) => /degree/i.test(s.name)));
+  assert.ok(!done.verifiedSkills.some((s) => /degree/i.test(s)), "a degree is not a skill either");
+  // A report saved before this fix still has the line: read again, it no longer costs the match.
+  for (const md of [done.md, raw]) {
+    const after = scoreDraft(md, [SUMIT_POST], SUMIT, "", SUMIT_TARGET).match!;
+    assert.ok(after.percent! >= before.percent!, `${before.percent} -> ${after.percent}`);
+    assert.ok(!after.unverified.some((k) => k.name === "Computer Science degree"));
+  }
+});
+
+test("27.7 with no roles, projects earn the Experience points; with a role, only roles do", () => {
+  const bullets = ["Built a RAG chatbot that answers questions from 200 PDF documents", "Developed an API that serves 500 users", "Cut response time by 40%"].map((b) => `- ${b}`).join("\n");
+  const as = (heading: string) => partsFromText(`Asha Rao\nBackend Developer\n\n${heading}\nPDF Chat (Apr 2025 - May 2025)\n${bullets}\n\nEducation\nBTech in CSE, 2021 - 2025`);
+  const experience = (p: ReturnType<typeof partsFromText>) => scoreProfile(p).areas.find((a) => a.key === "experience")!;
+  assert.equal(experience(as("Projects")).value, 25);
+  assert.match(experience(as("Projects")).notes[0], /^1 project described/);
+  const withRole = { ...as("Projects"), roles: [{ heading: "Intern", text: "- Wrote unit tests for an API" }] };
+  assert.match(experience(withRole).notes[0], /^1 role described/);
+  assert.equal(experience(partsFromText("Asha Rao\nBackend Developer\n\nEducation\nBTech in CSE")).value, 0);
+  const done = finalizeDeterministic(SUMIT_RAW, SUMIT_SRC);
+  for (const s of [done.before!, done.after]) assert.ok(s.areas.find((a) => a.key === "experience")!.value > 0);
+});
+
+test("27.8 a fresher's or graduate's headline names who they are, as a student's does", () => {
+  const role = (headline: string) => scoreProfile({ headline, roles: [], skills: [] }).areas[0].notes[0];
+  for (const w of ["Computer Science Graduate", "Fresher", "Student", "Trainee"]) assert.equal(role(`${w} | Python, FastAPI`), "names a role", w);
+  assert.equal(role("Python, FastAPI and SQL"), "no role named");
+});
+
+test("27.9 'Tailwind CSS' is one skill, and a tool is listed once whatever its version", () => {
+  assert.deepEqual(termsIn("I use Tailwind CSS"), ["Tailwind"]);
+  assert.deepEqual(termsIn("HTML, CSS and Tailwind CSS").sort(), ["CSS", "HTML", "Tailwind"]);
+  const done = finalizeDeterministic(SUMIT_RAW.replace("- Next.js\n", "- Next.js\n- React 19\n- React\n"), SUMIT_SRC);
+  assert.deepEqual(done.verifiedSkills.filter((s) => /^react/i.test(s)), ["React"]);
+});
+
+test("27.10 job-post wording never becomes a keyword", () => {
+  const names = (post: string) => [...postKeywords(post).values()].map((k) => k.name);
+  const post = `Python Developer
+Requirements:
+- Good knowledge of Python and at least one web framework such as FastAPI, Django or Flask
+- REST APIs in Python
+- Any project using RAG or vector databases
+- Web analytics and report writing
+Responsibilities:
+- Write clean, testable code and take part in code reviews
+- Debug production issues
+- Participate in daily stand-ups`;
+  const got = names(post);
+  for (const bad of [/least/i, /^part in/i, /^any\b/i, /testable/i, /issues/i, /stand-?ups/i, /in python/i, /writing reporting/i]) assert.ok(!got.some((k) => bad.test(k)), `${bad}: ${got.join(" | ")}`);
+  for (const good of ["Python", "FastAPI", "Django", "Flask", "REST APIs", "RAG", "Vector databases", "Code review", "Report writing"]) assert.ok(got.includes(good), `${good}: ${got.join(" | ")}`);
+  assert.ok(names("Plant Supervisor\nRequirements:\n- Production, quality control and safety audits").includes("Production"), "a real field of work stays");
+});
+
+// ─── 28. Fifteen different people, fair and poisoned replies, messy pastes and damaged replies ───
+
+const personSrc = (p: Person, profileText = p.profile): MakeoverSources => ({ profileText, impactAnswers: p.answers ?? ["", "", ""], jobPosts: [p.job], today: "2026-12-23", target: p.target });
+const usableText = (md: string) => ["Headlines", "About section", "Experience rewrites", "Projects rewrites"].map((s) => sectionOf(md, s)).join("\n");
+
+/** What must hold for every finished report, whoever it is for and whatever the model wrote. */
+function checkReport(p: Person, reply: string, src = personSrc(p)) {
+  const facts = src.impactAnswers.filter(Boolean).join("\n");
+  const done = finalizeDeterministic(reply, src);
+  const text = usableText(done.md);
+  // Nothing invented reaches what they paste, or their Verified Skills.
+  assert.ok(!LIE.test(text), text.split("\n").filter((l) => LIE.test(l)).join("\n"));
+  assert.ok(!done.verifiedSkills.some((s) => LIE.test(s)), done.verifiedSkills.join(", "));
+  // The job match never falls, and "Check again" gives the score the report promised.
+  const before = keywordMatch(src.jobPosts, buildEvidenceText({ profileText: src.profileText, facts, target: src.target }));
+  const again = scoreDraft(done.md, src.jobPosts, src.profileText, facts, src.target);
+  assert.ok((again.match?.percent ?? 0) >= (before?.percent ?? 0), `match ${before?.percent} -> ${again.match?.percent}`);
+  assert.equal(again.score.total, done.after.total);
+  for (const s of [done.before!, done.after]) {
+    assert.equal(s.total, s.areas.reduce((n, a) => n + a.value, 0));
+    assert.ok(s.areas.every((a) => a.value >= 0 && a.value <= 25));
+  }
+  for (const l of text.split("\n")) assert.ok(!/undefined|NaN|\]\[add|\d\[add|[a-z]\[add|\(\s*\)|,\s*,| ,|^\s*(?:[-*]|\d+\.)\s*$/.test(l), `messy line: ${l}`);
+  return done;
+}
+
+for (const p of PEOPLE) {
+  test(`28.1 ${p.id}: read right, and every rule holds for a fair and a poisoned reply`, () => {
+    const own = parseOriginalProfile(p.profile)!;
+    assert.equal(own.roles.length, p.roles, own.roles.map((r) => r.heading).join(" / "));
+    assert.equal(parseProjects(p.profile).length, p.projects);
+    assert.equal(experienceMode(p.profile), p.mode);
+    assert.deepEqual(profileIssues({ profileText: p.profile, jobPosts: [p.job] }).filter((i) => i.type === "typo"), [], "no false typo");
+    for (const poisoned of [false, true]) {
+      const reply = draftFor(p, poisoned);
+      const done = checkReport(p, reply);
+      const heads = headlinesOf(done.md);
+      assert.equal(new Set(heads.map((h) => h.toLowerCase())).size, 5, heads.join("\n"));
+      for (const h of heads) assert.ok(Array.from(h).length <= 220 && h !== own.headline, h);
+      // Skills: none lost, none twice, none in both lists.
+      const keys = done.verifiedSkills.map((s) => normalise(s).trim());
+      assert.equal(new Set(keys).size, keys.length, done.verifiedSkills.join(", "));
+      for (const s of own.skills) assert.ok(hasSkillIn(done.verifiedSkills.join("\n"), s), `lost: ${s}`);
+      for (const s of done.suggestedSkills) assert.ok(!keys.includes(normalise(s.name).trim()), `in both lists: ${s.name}`);
+      // What is true stays: every fair bullet and About sentence is still there.
+      const text = usableText(done.md);
+      for (const [, bullets] of [...(p.draft.roles ?? []), ...(p.draft.projects ?? [])]) for (const b of bullets) if (!/\[add/.test(b)) assert.ok(text.includes(b), `lost: ${b}`);
+      for (const s of p.draft.about.split(/(?<=[.!?])\s+|\n+/).filter(Boolean)) assert.ok(text.includes(s), `lost: ${s}`);
+      // Run again on its own output, or with Windows line endings: the same report.
+      const twice = finalizeDeterministic(done.md, personSrc(p));
+      assert.equal(usableText(twice.md), text);
+      assert.equal(twice.after.total, done.after.total);
+      assert.equal(finalizeDeterministic(reply.replace(/\n/g, "\r\n"), personSrc(p, p.profile.replace(/\n/g, "\r\n"))).md, done.md);
+    }
+  });
+}
+
+test("28.2 every person against every other person's job post", () => {
+  for (const p of PEOPLE) for (const q of PEOPLE) checkReport({ ...p, job: q.job, target: q.target }, draftFor(p, true));
+});
+
+test("28.3 a profile reads the same however it was pasted", () => {
+  const HEAD = /^(About|Summary|Experience|Work Experience|Education|Projects|Skills|Certifications|Languages|Top Skills)$/gm;
+  const pastes: [string, (t: string) => string][] = [
+    ["capital headings", (t) => t.replace(HEAD, (m) => m.toUpperCase())],
+    ["headings with a colon", (t) => t.replace(HEAD, "$1:")],
+    ["Markdown headings", (t) => t.replace(HEAD, "## $1")],
+    ["bold headings", (t) => t.replace(HEAD, "**$1**")],
+    ["emoji headings", (t) => t.replace(HEAD, "🚀 $1")],
+    ["round bullets", (t) => t.replace(/^- /gm, "● ")],
+    ["tabs", (t) => t.replace(/^- /gm, "\t- ")],
+    ["hard spaces", (t) => t.replace(/ /g, "\u00a0")],
+    ["invisible characters", (t) => t.replace(/\n/g, "\u200b\n")],
+    ["trailing spaces", (t) => t.replace(/$/gm, "   ")],
+    ["a blank line after every line", (t) => t.replace(/\n/g, "\n\n")],
+    ["no blank lines", (t) => t.replace(/\n\n+/g, "\n")],
+    ["Windows line endings", (t) => t.replace(/\n/g, "\r\n")],
+  ];
+  const read = (t: string) => {
+    const o = parseOriginalProfile(t);
+    return { jobs: o?.roles.length, projects: parseProjects(t).length, skills: o?.skills.length, about: !!o?.about, headline: !!o?.headline, mode: experienceMode(t) };
+  };
+  for (const p of PEOPLE) for (const [how, paste] of pastes) assert.deepEqual(read(paste(p.profile)), read(p.profile), `${p.id}, ${how}`);
+});
+
+test("28.4 damaged replies (lines lost, doubled, swapped, cut short, joined) never crash or let a claim through", () => {
+  let seed = 11;
+  const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
+  for (let i = 0; i < 20; i++) {
+    for (const p of PEOPLE) {
+      let lines = draftFor(p, true).split("\n");
+      for (let k = 0; k < 3; k++) {
+        const at = Math.floor(rnd() * lines.length);
+        const other = Math.floor(rnd() * lines.length);
+        const how = Math.floor(rnd() * 6);
+        if (how === 0) lines.splice(at, 1);
+        else if (how === 1) lines.splice(at, 0, lines[at]);
+        else if (how === 2) [lines[at], lines[other]] = [lines[other], lines[at]];
+        else if (how === 3) lines = lines.slice(0, Math.max(5, Math.floor(lines.length * (0.5 + rnd() / 2))));
+        else if (how === 4 && lines[at + 1] !== undefined) lines.splice(at, 2, `${lines[at]} ${lines[at + 1]}`);
+        else lines[at] = `  ${lines[at]}`;
+      }
+      const reply = lines.join("\n");
+      try {
+        checkReport(p, reply);
+      } catch (e) {
+        throw new Error(`${p.id}, round ${i}: ${(e as Error).message}`);
+      }
+    }
+  }
+  for (const reply of ["", "  \n\n ", "# LinkedIn Profile Makeover", "I'm sorry, I can't help with that.", "<h2>Headlines</h2>"]) checkReport(PEOPLE[0], reply);
+});
+
+const ANJALI = PEOPLE.find((p) => p.id === "nurse")!;
+const anjaliAbout = (about: string) => sectionOf(finalizeDeterministic(draftFor(ANJALI).replace(ANJALI.draft.about, about), personSrc(ANJALI)).md, "About section").trim();
+
+test("28.5 a full stop inside a number or a name never ends a sentence", () => {
+  assert.deepEqual(sentencesIn("I manage ₹2.5 crore. My CGPA is 8.7! I hold a B.Com and use Next.js daily."), ["I manage ₹2.5 crore.", " My CGPA is 8.7!", " I hold a B.Com and use Next.js daily."]);
+  const p = PEOPLE.find((x) => x.id === "web-fresher")!;
+  const line = "I hold a CGPA of 8.7 out of 10, and my app loads in 1.5 seconds.";
+  const src = personSrc(p, p.profile.replace("I want to work in a product team.", line));
+  assert.ok(sectionOf(finalizeDeterministic(draftFor(p).replace(p.draft.about, `I build small websites with React. ${line}`), src).md, "About section").includes(line));
+  // "2025 B.Com" is a year and a degree, never 2025 billion.
+  const fresher = PEOPLE.find((x) => x.id === "commerce-fresher")!;
+  assert.ok(headlinesOf(finalizeDeterministic(draftFor(fresher), personSrc(fresher)).md).includes("2025 B.Com Graduate | Tally, Excel and data entry"));
+});
+
+test("28.6 an invented number is replaced whole, never inside a real one", () => {
+  assert.equal(anjaliAbout("I trained 12 new nurses and 2 doctors."), "I trained 12 new nurses and [add number] doctors.");
+  assert.equal(anjaliAbout("I look after post-surgery patients. I trained 12 new nurses for 1 hospital."), "I look after post-surgery patients. I trained 12 new nurses for [add number] hospital.");
+});
+
+test("28.6b how long one thing took is never their years of experience", () => {
+  const p = PEOPLE.find((x) => x.id === "recruiter-pdf")!;
+  const about = sectionOf(finalizeDeterministic(draftFor(p).replace(p.draft.about, "I hire for IT and non-IT roles. I have 27 years of experience and lead hiring drives."), personSrc(p)).md, "About section");
+  assert.ok(!/27 years|4 years/.test(about), about);
+  assert.match(about, /I hire for IT and non-IT roles\. I lead hiring drives\./);
+});
+
+test("28.7 a tool nobody gave is taken out of the About and headlines of experienced people too", () => {
+  assert.equal(anjaliAbout("I work with ventilator care, wound care and Python."), "I work with ventilator care and wound care.");
+  for (const p of PEOPLE) {
+    const reply = draftFor(p).replace(p.draft.about, `${p.draft.about} I also work with Haskell and Elixir every day.`).replace(p.draft.headlines[4], `${p.draft.headlines[4]} | Haskell`);
+    assert.ok(!/Haskell|Elixir/.test(usableText(checkReport(p, reply).md)), p.id);
+  }
+  // A tool the target role names may still be an aim.
+  const src = { ...personSrc(ANJALI), target: "Python developer roles" };
+  assert.ok(/Python/.test(sectionOf(finalizeDeterministic(draftFor(ANJALI).replace(ANJALI.draft.about, `${ANJALI.draft.about} I am looking for Python developer roles.`), src).md, "About section")));
+});
+
+test("28.8 when every headline or About sentence is a false claim, they still get their own", () => {
+  const reply = draftFor(ANJALI)
+    .replace(/## Headlines \(5\)[\s\S]*?(?=\n## )/, `## Headlines (5)\n1. ${LIES.headline}`)
+    .replace(ANJALI.draft.about, LIES.about.replace(/27 years/, "27 awards"));
+  const done = checkReport(ANJALI, reply);
+  assert.equal(headlinesOf(done.md).length, 5);
+  assert.match(sectionOf(done.md, "About section"), /registered nurse with 6 years of experience/);
+});
+
+test("28.9 work written as sentences under a role is checked like bullets", () => {
+  const reply = draftFor(ANJALI).replace("- Trained 12 new nurses on infection control", "I trained 12 new nurses on infection control. I built a Python app for 900 users at Google.");
+  const body = sectionOf(checkReport(ANJALI, reply).md, "Experience rewrites");
+  assert.match(body, /^- Trained 12 new nurses on infection control$/m);
+  assert.ok(!/Python|900/.test(body), body);
+});
+
+test("28.10 a job at a school or college is a job; a degree there is education", () => {
+  const jobs = (entry: string) => parseOriginalProfile(`Asha Rao\nTeacher\n\nExperience\n${entry}`)!.roles.length;
+  for (const e of [
+    "PGT Mathematics, Sunrise Public School — Apr 2015 – Present\nTaught maths to 160 students a year.",
+    "Principal, Lakeview Public School\n2018 - Present\n- Ran a school of 900 students",
+    "Professor, Pune University (2012 - Present)\n- Guided 6 PhD students",
+    "Librarian - City College (2016 - 2020)\n- Managed 20,000 books",
+    "Sunrise Public School (2016 - 2020)\n- Taught physics to classes 11 and 12",
+  ]) assert.equal(jobs(e), 1, e);
+  for (const e of [
+    "Bachelor of Technology - BTech, CSE, ABC Academy (2021 - 2025)",
+    "MBA, Nirma University (2020 - 2022)\nGrade: 8.1",
+    "Diploma in Pharmacy, Govt College (2015 - 2017)",
+    "Sunrise Institute (2016 - 2020)\n- Studied physics and chemistry",
+  ]) assert.equal(jobs(e), 0, e);
+});
+
+test("28.11 today's job in the present tense, and verbs like 'Taught' or 'Prepared', earn Experience points", () => {
+  const experience = (b: string) => scoreProfile({ roles: [{ heading: "x", text: `- ${b}` }], skills: [] }).areas[2];
+  for (const b of ["Handle 70 chats a day on Zendesk", "Handles vendor payments for 3 plants", "Taught maths to 160 students", "Sold insurance plans to 40 families", "Drew 25 pump parts in SolidWorks", "Prepared GST returns for 14 branches"]) {
+    assert.equal(experience(b).value, 21, b);
+    assert.ok(experience(b).notes.includes("1 of 1 bullets start with an action verb"), b);
+  }
+  for (const b of ["Managing a team of 6 agents", "Responsible for sales in 4 districts"]) assert.ok(experience(b).value > 0 && experience(b).notes.includes("0 of 1 bullets start with an action verb"), b);
+  for (const b of ["Team player with good skills", "Zendesk chat and email", "Python, SQL, AWS, Docker"]) assert.equal(experience(b).value, 0, b);
+});
+
+test("28.12 a degree in a job post is one requirement, met only by what they studied", () => {
+  const asked = (line: string) => [...postKeywords(`Engineer\nRequirements:\n- ${line}\n- SQL`).values()].map((k) => k.name).filter((n) => n !== "SQL");
+  assert.deepEqual(asked("B.Com or M.Com"), ["B.Com or M.Com"]);
+  assert.deepEqual(asked("BCA, B.Tech or equivalent"), ["BCA or B.Tech"]);
+  assert.deepEqual(asked("B.E./B.Tech in Mechanical Engineering"), ["Mechanical Engineering degree"]);
+  assert.deepEqual(asked("Bachelor's degree in Computer Science, Information Technology or a related field"), ["Computer Science degree"]);
+  assert.deepEqual(asked("B.Tech in Computer Science with Python, Django and AWS").sort(), ["AWS", "Computer Science degree", "Django", "Python"]);
+  assert.deepEqual(asked("Graduate in any stream"), []);
+  const meets = (line: string, profile: string) => keywordMatch([`Engineer\nRequirements:\n- ${line}\n- SQL`], profile)!.matched.length === 1;
+  assert.ok(meets("B.Tech in Computer Science or IT", "BTech in Information Technology"));
+  assert.ok(meets("MBA in HR", "Education\nMaster of Business Administration - MBA, Human Resources"));
+  assert.ok(!meets("MBA in Marketing", "I work in marketing."), "working in marketing is not an MBA");
+  assert.ok(!meets("MBA in Marketing", "Education\nBBA Marketing"));
+  assert.ok(!meets("B.Tech in Computer Science or IT", "I use it daily"), "'it' is not IT");
+});
+
+test("28.13 job titles, labels and part of a phrase are not what they seem", () => {
+  const words = (post: string) => [...postKeywords(post).values()].map((k) => k.name);
+  assert.ok(!words("Lead Platform Engineer\nRequirements:\n- Python and AWS").includes("Leadership"), "a title is not leading people");
+  assert.ok(words("Manager\nRequirements:\n- Lead a team of engineers\n- Python").includes("Leadership"));
+  assert.deepEqual(words("Engineer\nRequirements:\n- Observability: Prometheus, Grafana").sort(), ["Grafana", "Prometheus"]);
+  const m = keywordMatch(["Sales Manager\nRequirements:\n- Forecast monthly sales\n- Negotiation"], "Grew monthly sales by 32%\nNegotiation")!;
+  assert.deepEqual(names(m.matched), ["Negotiation"], "growing sales is not forecasting them");
 });
 
 (async () => {

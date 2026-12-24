@@ -1,14 +1,15 @@
 /*
  * The grounding check for LinkedIn Profile Makeover: every headline option, About sentence, experience bullet, post
  * idea and Featured idea is read for claims about the person (a current title or seniority, an employer, a degree or
- * credential, an award, a named project, an abbreviation, a tenure or a metric) that nothing they gave backs up.
+ * credential, an award, a named project, an abbreviation, a tool, a tenure or a metric) that nothing they gave backs up.
  * What counts as theirs: the profile text and their "real numbers" answers. Their target role may be named only as an
  * aim ("Targeting Senior Product Manager roles"), never as what they are now. A job post may supply topics for post
  * ideas, never facts about them. Deterministic and local: the same text always gives the same issues.
  */
-import { normalise } from "./keywords.ts";
+import { hasSkill, normalise, shownInOtherWords, termFor, termsIn } from "./keywords.ts";
+import { fixTypos, isNamedTool, toolProvenBy, typoMap } from "./fresher.ts";
 import { parseOriginalProfile } from "./profile.ts";
-import { items, section, withoutInstructions } from "./text.ts";
+import { items, section, sentencesIn, withoutInstructions } from "./text.ts";
 
 export interface GroundingSources {
   profileText: string;
@@ -19,7 +20,7 @@ export interface GroundingSources {
   target?: string;
 }
 
-export type ClaimKind = "title" | "employer" | "degree" | "award" | "project" | "abbreviation" | "tenure" | "metric";
+export type ClaimKind = "title" | "employer" | "degree" | "award" | "project" | "abbreviation" | "tool" | "tenure" | "metric";
 
 export const GROUNDED_SECTIONS = ["Headlines", "About section", "Experience rewrites", "First 10 posts", "Featured section ideas"] as const;
 export type GroundedSection = (typeof GROUNDED_SECTIONS)[number];
@@ -39,6 +40,8 @@ const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 /** What may be said about them, read once per draft. */
 export interface GroundingContext {
   own: string;
+  /** The same with the typos in their skills corrected ("Genrative AI" also reads as Generative AI). */
+  ownTools: string;
   ownNorm: string;
   aim: string;
   posts: string;
@@ -59,7 +62,7 @@ const numberValue = (digits: string, unit = ""): number => {
 };
 /** Numbers as written in running text ("1,200", "18%", "2M", "₹5 lakh"), not inside a word or token ("B2B", "24/7",
  *  "Web3") and not years. */
-const NUMBER = /(?<![\w./-])(\d[\d,]*(?:\.\d+)?)(?:\s?(k|m|mn|bn|b|cr|crores?|l|lakhs?)\b)?(\s?%|\s?percent\b|\+|x(?![\w])|×)?(?![\w/])/gi;
+const NUMBER = /(?<![\w./-])(\d[\d,]*(?:\.\d+)?)(?:\s?(k|m|mn|bn|b|cr|crores?|l|lakhs?)\b(?!\.?[A-Za-z]))?(\s?%|\s?percent\b|\+|x(?![\w])|×)?(?![\w/])/gi;
 
 export function groundingContext(src: GroundingSources): GroundingContext {
   const own = withoutInstructions([src.profileText, ...src.impactAnswers].filter((x) => x?.trim()).join("\n"));
@@ -79,7 +82,7 @@ export function groundingContext(src: GroundingSources): GroundingContext {
   }
   const tenure = new Set<string>();
   for (const m of own.matchAll(/(\d+(?:\.\d+)?)\s*\+?[\s-]*(years?|yrs?|months?|mos?)\b/gi)) tenure.add(`${Number(m[1])} ${/^y/i.test(m[2]) ? "y" : "m"}`);
-  return { own, ownNorm: normalise(own), aim: src.target ?? "", posts: src.jobPosts.join("\n"), numbers, years, maxMonths, tenure, initials };
+  return { own, ownTools: `${own}\n${fixTypos(own, typoMap(src))}`, ownNorm: normalise(own), aim: src.target ?? "", posts: src.jobPosts.join("\n"), numbers, years, maxMonths, tenure, initials };
 }
 
 /** In their own words, singular or plural ("API" for "APIs", "PRDs" for "PRD"). */
@@ -90,6 +93,13 @@ const inOwn = (ctx: GroundingContext, phrase: string) => {
 
 /** Words that make what follows a goal, not a fact: "Targeting Senior PM roles", "Open to Head of Product roles". */
 const AIM_BEFORE = /\b(?:target(?:ing|s)?|aspir(?:ing|e|es)|aim(?:ing|s)?(?:\s+for)?|seeking|open to|looking for|towards?|next|pursuing|transition(?:ing)? (?:in)?to|growing into|ready for|preparing for|goal)\b[^|·;]*$/i;
+const AIM_WORDS = /\b(?:target(?:ing|s)?|aspir(?:ing|e|es)|aim(?:ing|s)?|seeking|open to|looking for|interested in|pursuing|goal|roles?|positions?|opportunit(?:y|ies))\b/i;
+/** A known tool as a line writes it ("next.js" for Next.js): the shortest run of words that reads as it. */
+const writtenAs = (text: string, name: string): string => {
+  const words = text.split(/\s+/).map((w) => w.replace(/^[("'“]+|[)"'”,;:!?]+$|\.$/g, "")).filter(Boolean);
+  for (let n = 1; n <= 4; n++) for (let i = 0; i + n <= words.length; i++) if (termsIn(words.slice(i, i + n).join(" ")).includes(name)) return words.slice(i, i + n).join(" ");
+  return name;
+};
 const AIM_AFTER = /^[^|·;.]{0,30}?\b(?:roles?|positions?|opportunit(?:y|ies)|openings?)\b/i;
 
 const SENIORITY = /\b(Senior|Sr\.?|Lead|Principal|Staff|Head of|Director|Vice President|VP|Chief|Group|Associate Director|Founder|Co-?founder|CEO|CTO|CPO|COO|CFO)\b/g;
@@ -160,6 +170,16 @@ export function lineIssues(raw: string, sectionName: GroundedSection, ctx: Groun
     if (/^[A-Z][a-z]+[A-Z]/.test(w) && sectionName !== "Experience rewrites" && sectionName !== "Headlines") continue;
     out.push({ kind: "abbreviation", claim: w });
   }
+  // A tool or technology nothing of theirs shows, in a headline or the About ("I also work with Haskell"). One the target
+  // role names may be named as an aim. Experience bullets are checked against their own bullet (see bulletGrounded).
+  if (sectionName === "Headlines" || sectionName === "About section") {
+    for (const name of termsIn(line)) {
+      if (!isNamedTool(name) || toolProvenBy(ctx.ownTools, name) || shownInOtherWords(termFor(name)?.forms[0] ?? "", ctx.ownNorm)) continue;
+      const seg = line.split(/\s+[|·]\s+|;\s+/).find((x) => termsIn(x).includes(name)) ?? line;
+      if (hasSkill(ctx.aim, name) && (AIM_WORDS.test(seg) || AIM_AFTER.test(seg))) continue;
+      out.push({ kind: "tool", claim: writtenAs(seg, name) });
+    }
+  }
   // Tenure: a year, a "decade" or a number of years their dates don't allow.
   for (const m of line.matchAll(/\b(?:since|from|in)\s+((?:19|20)\d{2})\b/gi)) if (!ctx.years.has(m[1])) out.push({ kind: "tenure", claim: m[0] });
   if (/\b(?:a|over a|nearly a|almost a)\s+decade\b/i.test(line) && ctx.maxMonths < 120) out.push({ kind: "tenure", claim: "decade" });
@@ -188,7 +208,7 @@ export function sectionLines(md: string, name: GroundedSection): string[] {
   const body = section(md, name);
   if (!body.trim()) return [];
   if (name === "Headlines" || name === "Featured section ideas") return items(body);
-  if (name === "About section") return (body.match(/[^.!?\n]+[.!?]?/g) ?? []).map((s) => s.trim()).filter((s) => s.split(/\s+/).length >= 2);
+  if (name === "About section") return sentencesIn(body).map((s) => s.trim()).filter((s) => s.split(/\s+/).length >= 2);
   return body
     .split("\n")
     .filter((l) => /^\s*(?:[-*•]|\d+[.)])\s+\S/.test(l))
@@ -220,6 +240,7 @@ const KIND_TEXT: Record<ClaimKind, string> = {
   award: "an award or ranking their profile doesn't mention",
   project: "a project their profile doesn't name",
   abbreviation: "an abbreviation nothing they wrote gives",
+  tool: "a tool or technology their profile doesn't mention",
   tenure: "a tenure or date their profile's dates don't support",
   metric: "a number they never gave (use [add number])",
 };

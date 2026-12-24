@@ -5,7 +5,8 @@
  *   Headline        a role, the target role's words, skill/domain keywords, proof (a real number) and value, job-post
  *                   keywords (else keyword breadth), and how well it uses LinkedIn's 220 characters
  *   About           present, length within LinkedIn's 2,600, first person, readable, a real number
- *   Experience      roles, detail per role, bullets with numbers, bullets that start with an action verb
+ *   Experience      roles, detail per role, bullets with numbers, bullets that start with an action verb; for a profile
+ *                   with no roles at all (a fresher), its projects by the same four checks
  *   Skills/Keywords skills listed, plus job-post keyword match when posts are given (else keyword range)
  * Each check that misses points becomes a quick win worth those points. "[add number]" gaps never count as numbers,
  * and in a rewritten draft they never cost points either: its Experience never scores below the original's, and the
@@ -15,8 +16,8 @@
  * LinkedIn Profile Makeover prompt in scripts/flagship/data/careers.mjs).
  */
 import { hasSkill, keywordMatch, normalise, type KeywordMatch } from "./keywords.ts";
-import { LIMITS, draftSkills, parseOriginalProfile, parseRewritten, type Role } from "./profile.ts";
-import { isNearCopy, markdownToPlainText, section, withoutInstructions } from "./text.ts";
+import { LIMITS, draftSkills, parseOriginalProfile, parseProjects, parseRewritten, readProjects, type Role } from "./profile.ts";
+import { cleanPaste, isNearCopy, markdownToPlainText, section, sentencesIn, withoutInstructions } from "./text.ts";
 import { jmEnabled, jmLog } from "./jmCore.ts";
 
 export interface ProfileParts {
@@ -24,6 +25,8 @@ export interface ProfileParts {
   about?: string;
   roles: Role[];
   skills: string[];
+  /** Their projects, as roles: the Experience area scores these when there are no roles (a student or fresher). */
+  projects?: Role[];
 }
 
 export type AreaKey = "headline" | "about" | "experience" | "skills";
@@ -73,7 +76,7 @@ function deliversIn(head: string, verifyIn?: string): boolean {
   const after = head.slice((m.index ?? 0) + m[0].length).split(/[\s|,·]+/).map((w) => normalise(w).trim()).filter((w) => w.length > 3);
   return after.slice(0, 3).some((w) => known.includes(` ${w} `));
 }
-const ROLE = /\b(manager|engineer|developer|analyst|designer|consultant|lead|head|director|founder|co-founder|specialist|scientist|architect|marketer|accountant|teacher|professor|doctor|lawyer|advocate|writer|officer|executive|associate|intern|student|recruiter|strategist|owner|partner|ca|cfo|ceo|cto|coo|pm|sde|qa)\b/i;
+const ROLE = /\b(manager|engineer|developer|analyst|designer|consultant|lead|head|director|founder|co-founder|specialist|scientist|architect|marketer|accountant|teacher|professor|doctor|lawyer|advocate|writer|officer|executive|associate|intern|trainee|apprentice|student|undergraduate|graduate|fresher|recruiter|strategist|owner|partner|ca|cfo|ceo|cto|coo|pm|sde|qa)\b/i;
 const VALUE = /\b(help|helping|build|building|drive|driving|grow|growing|scale|scaling|launch|launching|ship|shipping|deliver|delivering|turn|turning|cut|reduce|increase|improve|improving)\w*/i;
 const ACTION = new Set(
   ("led lead built build launched launch drove drive grew grow increased increase reduced reduce cut managed manage designed design developed develop created create " +
@@ -82,6 +85,32 @@ const ACTION = new Set(
     "streamlined redesigned rebuilt migrated introduced partnered collaborated coordinated planned organised organized resolved closed generated secured")
     .split(" "),
 );
+
+/** Past forms a work bullet starts with that don't end in -ed ("Taught maths", "Sold plans", "Drew 25 parts"). */
+const IRREGULAR = "taught drew sold kept held met brought gave took spoke oversaw undertook rewrote made found chose began bought dealt fed sent spent understood swept wove rode flew";
+/** What people write for a job they still do ("Handle 70 chats a day", "Handles…", "Handling…"). Only as a bullet's first
+ *  word, where it is a verb and not a noun ("Support tickets" inside a sentence is not work done). */
+const PRESENT =
+  "handle keep help manage support resolve maintain prepare teach plan train sell monitor conduct coordinate oversee review analyse analyze process provide assist perform " +
+  "create design develop build lead run write drive deliver own negotiate organise organize schedule track audit reconcile recruit screen interview onboard counsel treat care " +
+  "administer document inspect operate repair install supervise mentor coach guide pitch generate grow increase reduce improve automate deploy configure migrate integrate optimise " +
+  "optimize implement launch ship publish edit draft translate illustrate serve greet answer respond dispatch purchase procure forecast collect calculate verify validate ensure " +
+  "collaborate partner liaise communicate facilitate execute evaluate assess identify establish cook bake assemble weld paint stitch clean nurse diagnose prescribe dispense";
+const stemForms = (v: string) => {
+  const y = /[^aeiou]y$/.test(v);
+  return [v, y ? `${v.slice(0, -1)}ies` : /(?:s|sh|ch|x|z)$/.test(v) ? `${v}es` : `${v}s`];
+};
+const gerund = (v: string) => (v.endsWith("ee") ? `${v}ing` : v.endsWith("e") ? `${v.slice(0, -1)}ing` : /^(?:run|ship|plan|begin|get|set|cut)$/.test(v) ? `${v}${v.slice(-1)}ing` : `${v}ing`);
+const LEAD_VERBS = new Set([...IRREGULAR.split(" "), ...PRESENT.split(" ").flatMap(stemForms)]);
+const LEAD_GERUNDS = new Set([...PRESENT.split(" "), "work", "report"].map(gerund));
+const firstWord = (s: string) => (s.trim().replace(/^I\s+/, "").match(/^[a-z]+/i)?.[0] ?? "").toLowerCase();
+/** Past participles that describe a person or a thing, not work done ("Experienced in…", "Certified in…"). */
+const NOT_DONE = /^(?:experienced|skilled|certified|qualified|motivated|dedicated|interested|focused|based|need|speed|indeed|talented|advanced)$/;
+/** Whether a bullet leads with what they did or do: "Led", "Prepared", "Taught", "Handle". */
+const leadsWithAction = (s: string) => {
+  const w = firstWord(s);
+  return ACTION.has(w) || LEAD_VERBS.has(w) || (/^[a-z]{3,}ed$/.test(w) && !NOT_DONE.test(w));
+};
 
 /** The checker's dictionary terms (skills, tools, domains), as the matcher reads them (lemmas: "SaaS" stays "saas"). */
 const RANGE_TERMS = ["python", "sql", "excel", "java", "react", "aws", "jira", "figma", "tableau", "power bi", "payments", "upi", "fintech", "saas", "b2b", "b2c", "seo", "crm",
@@ -107,6 +136,8 @@ const listy = (s: string) => {
 export function isWorkSentence(s: string): boolean {
   const words = s.replace(GAP, "x").split(/\s+/).filter(Boolean);
   if (words.length < 3 || listy(s)) return false;
+  // A current job in the present tense, or described as a duty, is work too.
+  if (leadsWithAction(s) || (LEAD_GERUNDS.has(firstWord(s)) && !/^\S+\s+(?:and|&)\s/i.test(s.trim())) || /^responsible for\b/i.test(s.trim())) return true;
   return words.some((w) => {
     const word = w.toLowerCase().replace(/[^a-z]/g, "");
     return ACTION.has(word) || /^[a-z]{3,}ed$/.test(word);
@@ -115,7 +146,7 @@ export function isWorkSentence(s: string): boolean {
 
 /** The real sentences of a text (keyword lists left out), joined. */
 const proseOf = (s: string) =>
-  (s.match(/[^.!?\n]+[.!?]*/g) ?? [])
+  sentencesIn(s)
     .map((x) => x.trim())
     .filter((x) => x.split(/\s+/).length >= 4 && !listy(x))
     .join(" ");
@@ -128,7 +159,7 @@ function bulletsOf(role: Role): string[] {
   // A title or dates line carries no work, but a one-line entry has its work after the dates:
   // "Backend Developer, Demo Ledger Labs (Mar 2024 - Present): Built an invoice API in Go."
   const body = lines.map((l, i) => (i < 3 && (role.heading.includes(l) || /\b(19|20)\d{2}\b/.test(l)) ? afterDates(l) : l)).filter(Boolean);
-  return (body.join(" ").match(/[^.!?]+[.!?]*/g) ?? []).map((s) => s.trim()).filter((s) => s.split(/\s+/).length >= 4);
+  return sentencesIn(body.join(" ")).map((s) => s.trim()).filter((s) => s.split(/\s+/).length >= 4);
 }
 
 /** What follows a role's dates on the same line ("…(Mar 2024 - Present): Built an invoice API" → "Built an invoice
@@ -258,18 +289,21 @@ export function scoreProfile(p: ProfileParts, matchIn?: KeywordMatch | null, opt
   // Experience (25)
   const ex = area("experience", "Experience");
   // Only real sentences about work done count; a role described with keywords alone earns nothing.
-  const roleWork = p.roles.filter((r) => r.text.trim()).map((r) => bulletsOf(r).filter(isWorkSentence));
+  // With no roles at all, their projects are their work: the same checks, on the projects.
+  const byProject = !p.roles.length && !!p.projects?.length;
+  const unit = byProject ? "project" : "role";
+  const roleWork = (byProject ? p.projects! : p.roles).filter((r) => r.text.trim()).map((r) => bulletsOf(r).filter(isWorkSentence));
   const realRoles = roleWork.filter((b) => b.length).length;
-  ex.add(realRoles ? 5 : 0, 5, `${realRoles} role${realRoles === 1 ? "" : "s"} described in sentences`, "Add your roles to Experience, each with a few sentences on what you did.");
+  ex.add(realRoles ? 5 : 0, 5, `${realRoles} ${unit}${realRoles === 1 ? "" : "s"} described in sentences`, byProject ? "Describe each project in a few sentences on what you did." : "Add your roles to Experience, each with a few sentences on what you did.");
   const bullets = roleWork.flat();
   const perRole = realRoles ? bullets.length / realRoles : 0;
-  ex.add(perRole >= 3 ? 5 : perRole >= 2 ? 3 : perRole >= 1 ? 1 : 0, 5, `~${perRole.toFixed(1)} points per role`, "Give each role 3–5 bullet points.");
+  ex.add(perRole >= 3 ? 5 : perRole >= 2 ? 3 : perRole >= 1 ? 1 : 0, 5, `~${perRole.toFixed(1)} points per ${unit}`, `Give each ${unit} 3–5 bullet points.`);
   const withNumbers = bullets.filter((b) => hasNumberIn(b, opts.verifyIn)).length;
   // A bullet with an [add number] gap and no real number yet: neutral now, a number once they fill it.
   const gaps = bullets.filter((b) => HAS_GAP.test(b) && !hasNumberIn(b, opts.verifyIn)).length;
   const qPts = bullets.length ? Math.round((8 * withNumbers) / bullets.length) : 0;
   const filledQ = bullets.length ? Math.round((8 * (withNumbers + gaps)) / bullets.length) : 0;
-  const verbs = bullets.filter((b) => ACTION.has((b.match(/^[a-z]+/i)?.[0] ?? "").toLowerCase())).length;
+  const verbs = bullets.filter(leadsWithAction).length;
   const vPts = bullets.length ? Math.round((7 * verbs) / bullets.length) : 0;
   const before = ex.value + qPts + vPts;
   const floor = gaps && opts.experienceFloor !== undefined ? Math.min(25, opts.experienceFloor) : 0;
@@ -278,10 +312,10 @@ export function scoreProfile(p: ProfileParts, matchIn?: KeywordMatch | null, opt
     qPts,
     8,
     `${withNumbers} of ${bullets.length} bullets have a number`,
-    gaps ? `Fill the [add number] gaps in your experience bullets (${gaps} bullet${gaps === 1 ? "" : "s"})${once > 0 ? `: +${once} point${once === 1 ? "" : "s"} once filled` : ""}.` : "Add a number to more experience bullets (users, %, ₹, time saved).",
+    gaps ? `Fill the [add number] gaps in your ${byProject ? "project" : "experience"} bullets (${gaps} bullet${gaps === 1 ? "" : "s"})${once > 0 ? `: +${once} point${once === 1 ? "" : "s"} once filled` : ""}.` : `Add a number to more ${byProject ? "project" : "experience"} bullets (users, %, ₹, time saved).`,
     gaps ? once : undefined,
   );
-  ex.add(vPts, 7, `${verbs} of ${bullets.length} bullets start with an action verb`, "Start each experience bullet with an action verb (Led, Built, Cut…).");
+  ex.add(vPts, 7, `${verbs} of ${bullets.length} bullets start with an action verb`, `Start each ${byProject ? "project" : "experience"} bullet with an action verb (Led, Built, Cut…).`);
   if (floor) ex.floor(floor, "[add number] gaps scored neutrally");
 
   // Skills / Keywords (25)
@@ -307,17 +341,20 @@ export function scoreProfile(p: ProfileParts, matchIn?: KeywordMatch | null, opt
   };
 }
 
+/** Projects in the shape the Experience checks read: the name, and its own sentences as bullets. */
+const asRoles = (projects: { name: string; bullets: string[] }[]): Role[] => projects.map((x) => ({ heading: x.name, text: x.bullets.map((b) => `- ${b}`).join("\n") }));
+
 /** A profile as pasted (or read from a PDF / .txt), ready to score. */
 export function partsFromText(text: string): ProfileParts {
   const o = parseOriginalProfile(text);
-  return { headline: o?.headline, about: o?.about, roles: o?.roles ?? [], skills: o?.skills ?? [] };
+  return { headline: o?.headline, about: o?.about, roles: o?.roles ?? [], skills: o?.skills ?? [], projects: asRoles(parseProjects(text)) };
 }
 
 /** The rewritten draft in a makeover result: the first headline option, About, Experience, and only the
  *  "Verified Skills" (never the "Missing / Suggested Skills"). */
 export function partsFromDraft(md: string): ProfileParts {
   const r = parseRewritten(md);
-  return { headline: r.headlines[0], about: r.about, roles: r.roles, skills: draftSkills(md).verified };
+  return { headline: r.headlines[0], about: r.about, roles: r.roles, skills: draftSkills(md).verified, projects: asRoles(readProjects(md)) };
 }
 
 /**
@@ -429,7 +466,7 @@ const ANY_SECTION = /^\s*(?:about|summary|headline|experience|work experience|sk
 export function keptSections(originalText = ""): string {
   let keep = false;
   const out: string[] = [];
-  for (const line of originalText.split("\n")) {
+  for (const line of cleanPaste(originalText).split("\n")) {
     if (ANY_SECTION.test(line)) keep = KEPT_SECTION.test(line);
     if (keep) out.push(line);
   }
