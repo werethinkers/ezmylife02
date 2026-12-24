@@ -87,17 +87,40 @@ export const ImageSplitter = () => {
         }
       }
 
-      // Download all pieces
-      for (let i = 0; i < pieces.length; i++) {
-        const piece = pieces[i];
+      // Browsers let a page start only one download by itself, so the
+      // pieces go out together in one ZIP file (one piece downloads as is).
+      const save = (href: string, name: string) => {
         const link = document.createElement('a');
-        link.download = `piece_${piece.row + 1}_${piece.col + 1}.png`;
-        link.href = piece.dataUrl;
+        link.download = name;
+        link.href = href;
+        document.body.appendChild(link);
         link.click();
-        await new Promise(resolve => setTimeout(resolve, 100)); // Small delay between downloads
-      }
+        link.remove();
+      };
+      const name = (piece: { row: number; col: number }) => `piece_${piece.row + 1}_${piece.col + 1}.png`;
 
-      toast.success(`Image split into ${rows * cols} pieces and downloaded!`);
+      try {
+        if (pieces.length === 1) {
+          save(pieces[0].dataUrl, name(pieces[0]));
+        } else {
+          const { default: JSZip } = await import('jszip');
+          const zip = new JSZip();
+          for (const piece of pieces) {
+            zip.file(name(piece), piece.dataUrl.split(',')[1], { base64: true });
+          }
+          const blob = await zip.generateAsync({ type: 'blob' });
+          const url = URL.createObjectURL(blob);
+          save(url, `grid_${rows}x${cols}_pieces.zip`);
+          setTimeout(() => URL.revokeObjectURL(url), 60_000);
+        }
+        toast.success(
+          pieces.length === 1
+            ? 'Your photo is downloaded.'
+            : `Image split into ${pieces.length} pieces. They are in one ZIP file in your downloads.`,
+        );
+      } catch {
+        toast.error('The pieces could not be saved. Please try again.');
+      }
     };
     img.src = image;
   };

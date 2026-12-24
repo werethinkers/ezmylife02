@@ -30,7 +30,7 @@ serve(async (req) => {
     }));
 
     const response = await aiFetch({
-        model: "google/gemini-2.5-flash-lite",
+        model: "google/gemini-3.5-flash-lite",
         messages: [
           {
             role: "system",

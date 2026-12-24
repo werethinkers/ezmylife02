@@ -28,6 +28,8 @@ export function ContextBanner({
   if (show.includes("money") && (ctx.money?.monthlyRevenue || ctx.money?.monthlyExpenses)) bits.push(`This month: sales ${inr(ctx.money?.monthlyRevenue) || "—"}, costs ${inr(ctx.money?.monthlyExpenses) || "—"}`);
   return (
     <div
+      // A note about where the form's values came from: never part of the document (fresh run Dec 23, 2026).
+      data-pdf-skip
       className={cn(
         "mb-4 flex flex-wrap items-center gap-2 px-3 py-2 text-xs",
         soft

@@ -97,7 +97,10 @@ export const flagshipBusiness: Record<string, AppSpec> = {
       "Slide-ready summary (3 lines)"
     ],
     "rules": [
-      "Never present a statistic as sourced fact unless the customer gave it; label your own estimates as estimates and say where to verify (e.g. Census, MSME ministry reports, industry bodies)."
+      "Never present a statistic as sourced fact unless the customer gave it; label your own estimates as estimates and say where to verify (e.g. Census, MSME ministry reports, industry bodies).",
+      "TAM = all possible buyers × price per year; SAM = buyers in the area served now × price. Work every figure out once and write the same rupee value everywhere it appears (Summary, Top-down, Slide-ready summary); 1 crore = 1,00,00,000, so 2,50,000 × ₹6,000 = ₹1,50,00,00,000 = ₹150 crore.",
+      "Every 'A × B' you write must equal the figure beside it; when a percentage is a share of a share, write both steps (e.g. 30,000 × 30% = 9,000; 9,000 × 37.5% = 3,375).",
+      "Read survey answers against the customer's own price before using them: if the price per year divided by 12 is within what a group said it would pay per month, that group is willing to pay, not a price objection (₹6,000 a year is ₹500 a month, which is under ₹600 a month)."
     ],
     "notes": [
       "official"
@@ -308,7 +311,8 @@ export const flagshipBusiness: Record<string, AppSpec> = {
       "Common mistakes to avoid"
     ],
     "rules": [
-      "Give exactly 3 company objectives, and keep every date inside the quarter named (in the Indian financial year, Q1 is Apr–Jun, Q2 Jul–Sep, Q3 Oct–Dec, Q4 Jan–Mar). The weekly tracker starts empty for weeks not yet reached, never with [Placeholder]."
+      "Give exactly 3 company objectives, and keep every date inside the quarter named (in the Indian financial year, Q1 is Apr–Jun, Q2 Jul–Sep, Q3 Oct–Dec, Q4 Jan–Mar). The weekly tracker starts empty for weeks not yet reached, never with [Placeholder].",
+      "The tracker is for results the team will record later: put the starting numbers in a first row labelled Baseline (today's figures as the customer gave them) and leave every dated week's result cells as \"-\", including the first week; never invent actual results for a week that has not happened. Use the same check-in weekday everywhere (the week-ending dates in the tracker fall on the day the check-in advice names)."
     ]
   }),
   "business-valuation-estimator": flagship("analyse", {

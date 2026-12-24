@@ -131,8 +131,16 @@ export const flagshipMarketing: Record<string, AppSpec> = {
       "Targets and weekly activity numbers",
       "First 30 days for a new rep"
     ],
-    "guide": "Learn who buys, who decides, how leads arrive, each stage of the sale, what top reps say, the 8 most common objections and the best answers, pricing and discount authority, average deal size and cycle, and what a good week looks like. Ask for real examples of won and lost deals.",
-    "maxTurns": 20
+    "guide": "Learn who buys, who decides, how leads arrive, each stage of the sale, what top reps say, the most common objections (up to 8; once they say that is all, move on) and the best answers, pricing and discount authority, average deal size and cycle, and what a good week looks like. Ask for real examples of won and lost deals.",
+    "maxTurns": 20,
+    "rules": [
+      "Every product fact, warranty, method, offer and number comes from the interview. Never add one they did not give (an installation method, a cleaning schedule, a quota, a stock limit); where a script needs one, write a short blank such as [mounting method].",
+      "Say about competitors only what the customer said about them. Never claim a rival uses worse parts or degrades faster unless they told you so; compare on what they named about their own offer.",
+      "No made-up urgency: never say a subsidy, price or quota runs out this month or that a slot must be locked unless they said so.",
+      "Never assign concerns or roles by gender (the husband cares about money, the wife about the roof). Describe what each decision maker asks about only as the customer described it.",
+      "In templates, write meeting dates, times and names as blanks such as [visit date] and [day and time], never today's date or an invented slot.",
+      "In activity tables, never add different activities (visits, quotes, orders) into one total, and give weekly figures for monthly targets in words (3 a month is about 1 every 10 days), not as fractions like 0.75."
+    ]
   }),
   "sales-call-coach": flagship("analyse", {
     "credits": 30,
@@ -187,7 +195,8 @@ export const flagshipMarketing: Record<string, AppSpec> = {
       "What to do next"
     ],
     "rules": [
-      "Give 3 to 4 personas, each with a real name, city and job (no [City, e.g.] style blanks).",
+      "Give 3 to 4 personas, each with an everyday first name, a city and a job (no [City, e.g.] style blanks). Each persona is a composite of several customers, never one reviewer: never reuse a reviewer's name, never add a surname to a reviewer, and never give a reviewer an area, job or detail they did not state.",
+      "Use only areas and cities the customer named; spread them across personas as a description of the segment, not as where a named reviewer lives.",
       "Evidence quotes only come from reviews, chats or text the customer pasted. With none pasted, say so in that section instead of writing quotes.",
       "Base personas on the pasted evidence first; label anything inferred as 'assumed'.",
       "Persona names and photos are illustrative, never real customers."
@@ -228,7 +237,10 @@ export const flagshipMarketing: Record<string, AppSpec> = {
     ],
     "rules": [
       "Each email has one goal and one button. Keep bodies under 150 words unless it is a story email.",
-      "Include an unsubscribe line reminder for marketing emails."
+      "Include an unsubscribe line reminder for marketing emails.",
+      "Never invent a web address, cart link or discount link. Write the button text and the link as a blank such as [store link] or [cart link] unless the customer gave the address.",
+      "Use each offer only where the customer said: a code given for one email appears in that email only, and later emails never mention it. Never say an offer is expiring unless the customer gave it an end.",
+      "Give send timing as a delay from the trigger (1 hour after the cart is left, day 3), never as calendar dates, because each customer starts at a different time."
     ]
   }),
   "review-intelligence": flagship("analyse", {

@@ -6,9 +6,9 @@ import { json } from "../_shared/http.ts";
 import { chat, image, parseJson, ModelError, type ChatMessage, type Part } from "../_shared/llm.ts";
 import { APP_SPECS, COMMON_RULES } from "../_shared/appSpecs.ts";
 import { cacheKey, cachedAnswer, saveAnswer } from "../_shared/answerCache.ts";
-import { cleanPlaceholders } from "../_shared/outputGuard.ts";
+import { cleanPlaceholders, fixWeekdays } from "../_shared/outputGuard.ts";
 
-const FLASH_DEFAULT = "google/gemini-2.5-flash-lite";
+const FLASH_DEFAULT = "google/gemini-3.5-flash-lite";
 // Every ratio the Gemini image API takes (4:5 is offered by Image Creator and 3D Images).
 const ASPECT_RATIOS = new Set(["1:1", "16:9", "9:16", "4:3", "3:4", "3:2", "2:3", "4:5", "5:4", "21:9"]);
 // Tool-specific wording for a safety_block (see _shared/llm.ts): the shared `image()` helper only
@@ -157,7 +157,7 @@ Deno.serve(
         json: spec.kind === "json",
       });
       // Instruction-style blanks ("[placeholder: bank name]") become plain labels (fresh run Dec 23, F004).
-      const output = spec.kind === "json" ? parseJson(text) : cleanPlaceholders(text);
+      const output = spec.kind === "json" ? parseJson(text) : fixWeekdays(cleanPlaceholders(text));
       if (key) await saveAnswer(key, toolId, output, userId);
       return json({ ok: true, output });
     } catch (e) {

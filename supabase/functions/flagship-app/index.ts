@@ -280,6 +280,7 @@ Deno.serve(
               `You are interviewing the customer so you can write ${spec.task?.split("\n")[0].replace(/^Write /, "").replace(/\.$/, "") ?? "their result"} afterwards.`,
               f.guide ?? "",
               "Ask exactly one warm, specific question at a time, building on what they just said. Reflect one detail back in a few words before asking, so they feel heard. Keep it under 60 words. Use their language (English, Hindi or Hinglish). Do not write the final result.",
+              "Once they have answered a topic, move on to the next topic you still need. Never ask for more of the same thing twice in a row, and never ask them to reach a number (\"four more\", \"the full list of eight\"). If they say that is all, take them at their word.",
               inputs ? `What they told you before starting:\n${inputs}` : "",
               history.length ? `Interview so far:\n${transcript(history)}` : "This is the first question.",
               "Reply with only your next question: one or two complete sentences ending with a question mark. Never reply with only a heading or a title.",

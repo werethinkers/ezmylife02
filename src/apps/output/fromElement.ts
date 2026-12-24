@@ -81,6 +81,23 @@ export function blocksFromElement(root: Element): { title?: string; blocks: PdfB
       return;
     }
 
+    // An app can hand over its own table for the document (data-pdf-table='{"head":[...],"rows":[[...]]}')
+    // where its screen layout is cards rather than a table (Expense Tracker's log, fresh run Dec 23, 2026).
+    const own = el.getAttribute("data-pdf-table");
+    if (own) {
+      try {
+        const t = JSON.parse(own) as { head?: unknown; rows?: unknown; foot?: unknown };
+        if (Array.isArray(t.head) && Array.isArray(t.rows)) {
+          flushKv();
+          const cells = (r: unknown) => (Array.isArray(r) ? r.map((c) => String(c ?? "")) : []);
+          blocks.push({ t: "table", head: cells(t.head), rows: t.rows.map(cells), ...(Array.isArray(t.foot) ? { foot: cells(t.foot) } : {}) });
+          return;
+        }
+      } catch {
+        // Not valid JSON: read the element as usual.
+      }
+    }
+
     if (/^H[1-6]$/.test(tag)) {
       const text = clean(el.textContent ?? "");
       if (!text) return;

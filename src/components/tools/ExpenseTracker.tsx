@@ -35,6 +35,9 @@ const categories = [
 
 const paymentMethods = ["Cash", "UPI", "Bank Transfer", "Credit Card", "Debit Card", "Cheque"];
 
+/** ₹ with Indian digit grouping and paise: ₹1,200.50 (was ₹1200.50, and a negative remaining showed as ₹-200.50). */
+export const money = (n: number) => `₹${n.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
 export const ExpenseTracker = () => {
   // Expenses are saved (to your account when signed in) instead of vanishing on refresh.
   const saved = useAppStore<{ expenses: Expense[]; budget: string; savedAt?: number }>("tool-2", { expenses: [], budget: "" });
@@ -140,7 +143,7 @@ export const ExpenseTracker = () => {
               <Wallet className="h-4 w-4" />
               <span className="text-xs font-medium text-blue-700">Total Expenses</span>
             </div>
-            <div className="text-2xl font-bold">₹{getTotalExpenses().toFixed(2)}</div>
+            <div className="text-2xl font-bold">{money(getTotalExpenses())}</div>
           </CardContent>
         </Card>
         
@@ -175,16 +178,16 @@ export const ExpenseTracker = () => {
             <CardContent className="p-4">
               <div className={`flex items-center gap-2 ${budgetRemaining >= 0 ? 'text-emerald-500' : 'text-red-500'} mb-1`}>
                 <TrendingDown className="h-4 w-4" />
-                <span className={`text-xs font-medium ${budgetRemaining >= 0 ? 'text-emerald-700' : 'text-red-700'}`}>Remaining</span>
+                <span className={`text-xs font-medium ${budgetRemaining >= 0 ? 'text-emerald-700' : 'text-red-700'}`}>{budgetRemaining >= 0 ? 'Remaining' : 'Over budget by'}</span>
               </div>
-              <div className="text-2xl font-bold">₹{budgetRemaining.toFixed(2)}</div>
+              <div className="text-2xl font-bold">{money(Math.abs(budgetRemaining))}</div>
             </CardContent>
           </Card>
         )}
       </div>
 
-      {/* Add Expense Form */}
-      <Card className="border-primary/20 bg-card/50 backdrop-blur">
+      {/* Add Expense Form (not part of the PDF / Word / WhatsApp result) */}
+      <Card data-pdf-skip className="border-primary/20 bg-card/50 backdrop-blur">
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <Plus className="h-5 w-5 text-primary" />
@@ -267,7 +270,7 @@ export const ExpenseTracker = () => {
                   <div key={cat} className="space-y-1">
                     <div className="flex justify-between text-sm">
                       <span>{cat}</span>
-                      <span className="font-medium">₹{total.toFixed(2)} ({percentage.toFixed(1)}%)</span>
+                      <span className="font-medium">{money(total)} ({percentage.toFixed(1)}%)</span>
                     </div>
                     <div className="h-2 bg-muted rounded-full overflow-hidden">
                       <div 
@@ -301,7 +304,14 @@ export const ExpenseTracker = () => {
               <p className="text-sm">Start adding your daily expenses above</p>
             </div>
           ) : (
-            <div className="space-y-2">
+            <div
+              className="space-y-2"
+              data-pdf-table={JSON.stringify({
+                head: ["Date", "Description", "Category", "Payment", "Amount (₹)"],
+                rows: expenses.slice().reverse().map(e => [e.date, e.description, e.category, e.paymentMethod, money(e.amount).slice(1)]),
+                foot: ["Total", "", "", "", money(getTotalExpenses()).slice(1)],
+              })}
+            >
               {expenses.slice().reverse().map(expense => (
                 <div key={expense.id} className="flex items-center justify-between p-3 bg-muted/30 rounded-lg hover:bg-muted/50 transition-colors">
                   <div className="flex-1">
@@ -315,7 +325,7 @@ export const ExpenseTracker = () => {
                     </div>
                   </div>
                   <div className="flex items-center gap-3">
-                    <span className="font-bold text-lg">₹{expense.amount.toFixed(2)}</span>
+                    <span className="font-bold text-lg">{money(expense.amount)}</span>
                     <Button 
                       variant="ghost" 
                       size="icon" 

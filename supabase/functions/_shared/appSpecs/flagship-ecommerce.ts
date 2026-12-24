@@ -194,7 +194,9 @@ export const flagshipEcommerce: Record<string, AppSpec> = {
     ],
     "rules": [
       "Do not state platform or payment gateway fees as facts; tell the customer to check each provider's current pricing page.",
-      "Policy drafts must say they are drafts to review."
+      "Policy drafts must say they are drafts to review.",
+      "About and Home copy use only what the customer told you (name, place, products, prices); never add history, family generations, farming methods, awards or certifications they did not give. Where a story would help, leave a short blank such as [how the business started].",
+      "Costs table: list only items this launch really needs, each marked as an estimate to check; the Total is the sum of the rows. If that sum is below the setup budget, add a row 'Left from budget' with the difference instead of inventing or inflating items to use it up."
     ],
     "imageStyle": "Wide e-commerce website banner, elegant, product-focused, space for text.",
     "maxTokens": 12000
@@ -329,7 +331,8 @@ export const flagshipEcommerce: Record<string, AppSpec> = {
       "Risks"
     ],
     "rules": [
-      "Name which licences may apply and where to check them; never state fees or timelines."
+      "Name which licences may apply and where to check them; never state fees or timelines.",
+      "Month 1 is the current month. Every section uses the same month numbering and the same dates as the 12-month roadmap: a channel that starts in Month 3 starts in the roadmap's Month 3, with the same calendar month."
     ],
     "notes": [
       "official"

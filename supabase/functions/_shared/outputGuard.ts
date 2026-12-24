@@ -184,10 +184,96 @@ export function cleanPlaceholders(md: string): string {
     .join("");
 }
 
+// ---- Weekday names -------------------------------------------------------------------------------
+// Fresh run Dec 23, 2026 (F037, Job Hunt Command Centre): "Wednesday 24 December 2026" and a follow-up
+// table row "31 December 2026 | Wednesday", when both dates are Thursdays. The model guesses weekday
+// names; the calendar doesn't, so every weekday written next to a full date is set from the date.
+
+const MONTHS = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"];
+const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+const DAY_RE = "(Sun|Mon|Tues|Tue|Wednes|Wed|Thurs|Thu|Fri|Satur|Sat)(day)?";
+const MONTH_RE = "(January|February|March|April|May|June|July|August|September|October|November|December|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)";
+
+function monthIndex(m: string): number {
+  const k = m.toLowerCase().slice(0, 3);
+  return MONTHS.findIndex((x) => x.startsWith(k));
+}
+
+/** The real weekday of a calendar date, or null for a date that doesn't exist. */
+function weekdayOf(y: number, m: number, d: number): number | null {
+  if (m < 0 || m > 11 || d < 1 || d > 31 || y < 1900 || y > 2200) return null;
+  const t = new Date(Date.UTC(y, m, d));
+  return t.getUTCMonth() === m ? t.getUTCDay() : null;
+}
+
+/** The right weekday, written the way the wrong one was: full ("Thursday") or short ("Thu"), and in
+ *  capitals if it was in capitals. */
+function sameForm(written: string, day: number): string {
+  const out = /day$/i.test(written) ? DAYS[day] : DAYS[day].slice(0, 3);
+  return written.length > 1 && written === written.toUpperCase() ? out.toUpperCase() : out;
+}
+
+/** A cell or phrase that is a whole date: "24 December 2026", "24 Dec, 2026", "December 24, 2026",
+ *  "2026-12-24" or "24/12/2026" (Indian day-first order). */
+function dateOf(text: string): number | null {
+  const t = text.replace(/\*\*/g, "").trim();
+  let m = t.match(new RegExp(`^(?:${DAY_RE},?\\s+)?(\\d{1,2})(?:st|nd|rd|th)?\\s+${MONTH_RE}\\.?,?\\s+(\\d{4})$`, "i"));
+  if (m) return weekdayOf(+m[5], monthIndex(m[4]), +m[3]);
+  m = t.match(new RegExp(`^(?:${DAY_RE},?\\s+)?${MONTH_RE}\\.?\\s+(\\d{1,2})(?:st|nd|rd|th)?,?\\s+(\\d{4})$`, "i"));
+  if (m) return weekdayOf(+m[5], monthIndex(m[3]), +m[4]);
+  m = t.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (m) return weekdayOf(+m[1], +m[2] - 1, +m[3]);
+  m = t.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+  if (m) return weekdayOf(+m[3], +m[2] - 1, +m[1]);
+  return null;
+}
+
+export function fixWeekdays(md: string): string {
+  const dayWord = new RegExp(`\\b${DAY_RE}\\b`, "i");
+  let out = md
+    // "Wednesday 24 December 2026", "Wed, 24th Dec 2026"
+    .replace(new RegExp(`\\b${DAY_RE}(,?\\s+)(\\d{1,2})(st|nd|rd|th)?(\\s+)${MONTH_RE}(\\.?,?\\s+)(\\d{4})\\b`, "gi"),
+      (all, a, b, sep, d, suf, sp, mon, sp2, y) => {
+        const w = weekdayOf(+y, monthIndex(mon), +d);
+        return w === null ? all : `${sameForm(a + (b ?? ""), w)}${sep}${d}${suf ?? ""}${sp}${mon}${sp2}${y}`;
+      })
+    // "Wednesday, December 24, 2026"
+    .replace(new RegExp(`\\b${DAY_RE}(,?\\s+)${MONTH_RE}(\\.?\\s+)(\\d{1,2})(st|nd|rd|th)?(,?\\s+)(\\d{4})\\b`, "gi"),
+      (all, a, b, sep, mon, sp, d, suf, sp2, y) => {
+        const w = weekdayOf(+y, monthIndex(mon), +d);
+        return w === null ? all : `${sameForm(a + (b ?? ""), w)}${sep}${mon}${sp}${d}${suf ?? ""}${sp2}${y}`;
+      })
+    // "24 December 2026 (Wednesday)"
+    .replace(new RegExp(`\\b(\\d{1,2})(st|nd|rd|th)?(\\s+)${MONTH_RE}(\\.?,?\\s+)(\\d{4})(,?\\s*\\(?)${DAY_RE}\\b`, "gi"),
+      (all, d, suf, sp, mon, sp2, y, sep, a, b) => {
+        const w = weekdayOf(+y, monthIndex(mon), +d);
+        return w === null ? all : `${d}${suf ?? ""}${sp}${mon}${sp2}${y}${sep}${sameForm(a + (b ?? ""), w)}`;
+      });
+
+  // Tables: a row with one whole-date cell and one cell that is only a weekday name.
+  out = out
+    .split("\n")
+    .map((line) => {
+      if (!/^\s*\|.*\|\s*$/.test(line)) return line;
+      const cells = line.split("|");
+      const dates = cells.map((c) => dateOf(c)).filter((w): w is number => w !== null);
+      if (dates.length !== 1) return line;
+      return cells
+        .map((c) => {
+          const bare = c.replace(/\*\*/g, "").trim();
+          if (!bare || !new RegExp(`^${DAY_RE}$`, "i").test(bare) || !dayWord.test(bare)) return c;
+          return c.replace(bare, sameForm(bare, dates[0]));
+        })
+        .join("|");
+    })
+    .join("\n");
+  return out;
+}
+
 /** Small clean-ups on a finished result: ``double backtick`` code (shown with a stray backtick in Text and
  *  Word), and digit grouping. Code blocks are left alone. */
 export function tidyResult(md: string): string {
-  return cleanPlaceholders(repairRunningBalances(md).md)
+  return fixWeekdays(cleanPlaceholders(repairRunningBalances(md).md))
     .split(/(```[\s\S]*?```)/g)
     .map((part, i) =>
       i % 2
@@ -314,11 +400,87 @@ export function repairRunningBalances(md: string): { md: string; problems: strin
 }
 
 /** Everything about a finished result worth one rewrite: figure placeholders and totals that don't add up. */
+// ---- Written multiplications -------------------------------------------------------------------
+// Fresh run Dec 23, 2026 (F038, Market Sizing Lab): "Calculated (2,50,000 clinics × ₹6,000/year)" next
+// to ₹15,00,00,00,000 (ten times too much; the summary table had ₹1,50,00,00,000), and "30,000 clinics ×
+// 37.5%" next to 3,375 clinics (that is 11,250). A calculation the result writes out must give the figure
+// written beside it.
+
+/** A number as written in Indian results: "2,50,000", "₹6,000", "37.5%", "₹18 crore", "1.2 lakh". */
+function readFigure(raw: string): { value: number; pct: boolean } | null {
+  const m = raw.match(/(-?\d[\d,]*(?:\.\d+)?)\s*(%|crore|cr\b|lakh|lac|l\b|k\b)?/i);
+  if (!m) return null;
+  const n = parseFloat(m[1].replace(/,/g, ""));
+  if (!isFinite(n)) return null;
+  const unit = (m[2] ?? "").toLowerCase();
+  if (unit === "%") return { value: n / 100, pct: true };
+  const mult = unit === "crore" || unit === "cr" ? 1e7 : unit === "lakh" || unit === "lac" || unit === "l" ? 1e5 : unit === "k" ? 1e3 : 1;
+  return { value: n * mult, pct: false };
+}
+
+const NUM = String.raw`₹?\s*\d[\d,]*(?:\.\d+)?\s*(?:%|crore|lakh)?`;
+// "30,000 clinics × 37.5%", "₹6,000/year × 3,375": a number, a few words or a /unit, then × and a number.
+const PRODUCT_RE = new RegExp(String.raw`(${NUM})(?:\s*\/\s*[a-z]+|\s+[a-z][a-z-]*){0,3}((?:\s*[×✕]\s*${NUM}(?:\s*\/\s*[a-z]+|\s+[a-z][a-z-]*){0,3})+)`, "gi");
+
+function productOf(expr: string): { value: number; text: string; weighty: boolean } | null {
+  const parts = expr.split(/[×✕]/);
+  if (parts.length < 2) return null;
+  let value = 1;
+  let weighty = false;
+  for (const part of parts) {
+    const f = readFigure(part);
+    if (!f) return null;
+    value *= f.value;
+    if (f.pct || /₹/.test(part) || f.value >= 1000) weighty = true;
+  }
+  return { value, text: expr.trim(), weighty };
+}
+
+const close = (a: number, b: number) => Math.abs(a - b) <= Math.max(1, Math.abs(b) * 0.005);
+
+export function multiplicationProblems(md: string): string[] {
+  const problems: string[] = [];
+  const fmt = (n: number) => (Math.abs(n) >= 100 ? Math.round(n).toLocaleString("en-IN") : String(Math.round(n * 100) / 100));
+  for (const line of md.split("\n")) {
+    if (/^\s*\|.*\|\s*$/.test(line) && !/^\s*\|[\s:|-]+\|\s*$/.test(line)) {
+      const cells = line.split("|").slice(1, -1);
+      cells.forEach((cell, i) => {
+        if ((cell.match(/[×✕]/g) ?? []).length === 0 || /=/.test(cell)) return;
+        PRODUCT_RE.lastIndex = 0;
+        const m = PRODUCT_RE.exec(cell);
+        if (!m) return;
+        const p = productOf(m[0]);
+        if (!p || !p.weighty) return;
+        // The figure beside it: other cells of the row that hold exactly one weighty number.
+        const others = cells
+          .filter((_, j) => j !== i)
+          .map((c) => c.replace(/\*\*/g, "").trim())
+          .filter((c) => (c.match(/\d[\d,]*(?:\.\d+)?/g) ?? []).length === 1 && /(₹|\d{3,}|%|crore|lakh)/i.test(c))
+          .map((c) => ({ c, f: readFigure(c) }))
+          .filter((x): x is { c: string; f: { value: number; pct: boolean } } => !!x.f);
+        if (!others.length || others.some((o) => close(o.f.value, p.value))) return;
+        problems.push(`"${p.text}" gives ${fmt(p.value)}, but the same table row says ${others.map((o) => o.c).join(" / ")}; correct the figure (and every place that repeats it) or the calculation`);
+      });
+    } else {
+      // Prose: "2,50,000 × ₹6,000 = ₹15,00,00,00,000"
+      const re = new RegExp(String.raw`(${NUM}(?:\s*\/\s*[a-z]+|\s+[a-z][a-z-]*){0,3}(?:\s*[×✕]\s*${NUM}(?:\s*\/\s*[a-z]+|\s+[a-z][a-z-]*){0,3})+)\s*=\s*(${NUM})`, "gi");
+      for (const m of line.matchAll(re)) {
+        const p = productOf(m[1]);
+        const r = readFigure(m[2]);
+        if (!p || !p.weighty || !r || close(r.value, p.value)) continue;
+        problems.push(`"${m[0].trim()}" is wrong: ${p.text} gives ${fmt(p.value)}; correct it and every place that repeats it`);
+      }
+    }
+  }
+  return problems.slice(0, 8);
+}
+
 export function resultProblems(md: string): string[] {
   const ph = figurePlaceholders(md);
   return [
     ...(ph.length ? [`unfinished placeholders where a figure or date should be: ${ph.slice(0, 12).join(", ")}`] : []),
     ...tableTotalProblems(md),
     ...runningBalanceProblems(md),
+    ...multiplicationProblems(md),
   ];
 }

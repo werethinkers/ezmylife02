@@ -16,6 +16,8 @@ const IMAGE_BUDGET_MS = 110_000;
 const safeError = (e: unknown) => String(e).replace(/([?&]key=)[^&\s)"']+/gi, "$1[hidden]").slice(0, 300);
 /** A provider that asks us to wait this long or less is tried once more before giving up. */
 const SHORT_WAIT_S = 8;
+/** The Flash-Lite model that text calls fall back to when an older Flash-Lite gives no answer (see chat). */
+export const FALLBACK_LITE = "google/gemini-3.5-flash-lite";
 
 export class ModelError extends Error {
   status: number;
@@ -78,7 +80,7 @@ const canSkipThinking = (model: string) => /flash/.test(model) && !/image/.test(
 const isGemini3 = (model: string) => /^gemini-3/.test(model);
 
 export interface ChatOptions {
-  model?: string; // gateway id, e.g. "google/gemini-2.5-flash-lite"
+  model?: string; // gateway id, e.g. "google/gemini-3.5-flash-lite"
   maxTokens?: number;
   json?: boolean;
   temperature?: number;
@@ -86,7 +88,7 @@ export interface ChatOptions {
 
 /** One non-streaming completion. Returns the text. */
 export async function chat(messages: ChatMessage[], opts: ChatOptions = {}): Promise<string> {
-  const model = opts.model ?? "google/gemini-2.5-flash-lite";
+  const model = opts.model ?? "google/gemini-3.5-flash-lite";
   const refusals: Refusal[] = [];
 
   if (LOVABLE_API_KEY) {
@@ -165,6 +167,17 @@ export async function chat(messages: ChatMessage[], opts: ChatOptions = {}): Pro
       console.error(`[chat] Gemini request error: ${safeError(e)}`);
       refusals.push({ status: 0 });
     }
+  }
+  // A Flash-Lite model that no provider will serve (retired, or not on this key) fails every app that
+  // leans on the default, while the newer Flash-Lite still answers. Unless the providers said "busy"
+  // or "too slow", ask the newer Flash-Lite once before telling the customer it couldn't answer.
+  // A 429 that says "limit: 0" (noQuota) is a key with no quota for this model, not a busy moment:
+  // it is how a model can be switched off on our own keys, so it never stops the fallback (chatVerdict
+  // reads it the same way, which is why such a key ended in "The AI couldn't answer just now").
+  const busyOrSlow = refusals.some((r) => !r.noQuota && (r.status === 429 || r.status === 504));
+  if (model !== FALLBACK_LITE && /flash-lite/.test(model) && !busyOrSlow) {
+    console.error(`[chat] ${model} gave no answer; trying ${FALLBACK_LITE} once`);
+    return chat(messages, { ...opts, model: FALLBACK_LITE });
   }
   const v = chatVerdict(refusals);
   throw new ModelError(v.status, v.message, v.status === 429 ? "busy" : undefined, v.retryAfter);
