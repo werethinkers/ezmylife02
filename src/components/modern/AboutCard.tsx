@@ -24,7 +24,7 @@ export function AboutCard({
       <div className="flex items-start justify-between gap-3">
         <h2 className="font-display text-xl font-bold md:text-2xl">{title}</h2>
         {description && (
-          <button type="button" onClick={() => setExpanded((e) => !e)} className="-my-2.5 -mr-2 inline-flex min-h-11 shrink-0 items-center px-2 text-sm font-bold text-violet-600 dark:text-violet-400 md:hidden">
+          <button type="button" onClick={() => setExpanded((e) => !e)} className="shrink-0 text-sm font-bold text-orange-600 md:hidden">
             {expanded ? "Show less" : "Read more →"}
           </button>
         )}
@@ -42,14 +42,14 @@ export function AboutCard({
           <ul className="mt-2 space-y-1.5 text-[14px] text-zinc-700 dark:text-zinc-300">
             {giveItems.map((g) => (
               <li key={g} className="flex items-start gap-2">
-                <span aria-hidden className="mt-0.5 font-bold text-violet-600 dark:text-violet-400">•</span>
+                <span aria-hidden className="mt-0.5 font-bold text-orange-600">•</span>
                 <span>{g}</span>
               </li>
             ))}
           </ul>
         </div>
         <div className="rounded-2xl bg-zinc-50 p-4 dark:bg-zinc-800/60">
-          <p className="text-xs font-bold uppercase tracking-wider text-violet-600 dark:text-violet-400">What you get</p>
+          <p className="text-xs font-bold uppercase tracking-wider text-orange-600">What you get</p>
           <ul className="mt-2 space-y-1.5 text-[14px] text-zinc-700 dark:text-zinc-300">
             {getItems.map((g) => (
               <li key={g} className="flex items-start gap-2">

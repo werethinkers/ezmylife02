@@ -1,22 +1,21 @@
 import { useState } from "react";
 import { cn } from "@/lib/utils";
 import type { DesignLite } from "./designLite";
-import { storeImagesFor } from "@/data/storeImages";
 import { ShowcaseCard } from "./ShowcaseCard";
 import { KIND_GRADIENT, creditsLabel } from "./styles";
 
 /**
- * What fills a design card: the 16:9 thumbnail of the real design, or, without one, the top of the
+ * What fills a design card: the phone picture of the real design, or, without one, the top of the
  * page drawn from the design's own colours, fonts and sample title.
  */
-export function DesignMedia({ d, className }: { d: DesignLite; className?: string }) {
+export function DesignMedia({ d, belowHeader, className }: { d: DesignLite; belowHeader?: boolean; className?: string }) {
   const [failed, setFailed] = useState(false);
   const t = d.theme;
   return (
     <div className={cn("relative h-full w-full", className)}>
       {t ? (
         <div className="flex h-full w-full flex-col text-left" style={{ background: t.bg, color: t.tx, fontFamily: t.body }}>
-          <div className="flex items-center gap-1.5 px-3 pb-2 pt-3" style={{ borderBottom: `1px solid ${t.line}` }}>
+          <div className={cn("flex items-center gap-1.5 px-3 pb-2", belowHeader ? "pt-3" : "pt-12")} style={{ borderBottom: `1px solid ${t.line}` }}>
             <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-[4px] text-[8px] font-bold" style={{ background: t.tx, color: t.bg }}>
               {d.sampleTitle[0]}
             </span>
@@ -40,7 +39,7 @@ export function DesignMedia({ d, className }: { d: DesignLite; className?: strin
         <div className={cn("h-full w-full bg-gradient-to-br", d.site ? KIND_GRADIENT.website : KIND_GRADIENT.card)} />
       )}
       {d.image && !failed && (
-        <img src={d.image} alt={`${d.name}: what the design looks like`} loading="lazy" onError={() => setFailed(true)} className="absolute inset-0 h-full w-full bg-[#0D0D12] object-contain" />
+        <img src={d.image} alt={`${d.name}: what the design looks like`} loading="lazy" onError={() => setFailed(true)} className="absolute inset-0 h-full w-full object-cover object-top" />
       )}
     </div>
   );
@@ -50,8 +49,8 @@ export function DesignMedia({ d, className }: { d: DesignLite; className?: strin
 export function DesignCard({ d, rank, chip, size = "lg", className }: { d: DesignLite; rank?: number; chip?: string; size?: "md" | "lg"; className?: string }) {
   return (
     <ShowcaseCard
-      media={<DesignMedia d={d} />}
-      icon={storeImagesFor(d.id)?.icon ?? null}
+      media={<DesignMedia d={d} belowHeader />}
+      chipRow="header"
       title={d.name}
       price={d.credits ? `${creditsLabel(d.credits)}, paid once` : "Free"}
       chip={chip ?? (d.seasonal ? `${d.categoryName} · ${d.seasonal}` : d.categoryName)}
@@ -62,7 +61,7 @@ export function DesignCard({ d, rank, chip, size = "lg", className }: { d: Desig
       actionTo={`/make/${d.id}`}
       label={`${d.name}: see the design`}
       size={size}
-      className={cn("min-h-[340px]", className)}
+      className={className}
     />
   );
 }
