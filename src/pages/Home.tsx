@@ -112,7 +112,7 @@ const PILLAR_TONES = {
 function Stat({ value, label }: { value: string; label: string }) {
   return (
     <div className="flex items-center gap-2">
-      <span className="font-display text-base font-bold text-zinc-900 dark:text-white">{value}</span>
+      <span className="font-display text-lg font-black text-zinc-900 sm:text-xl dark:text-white">{value}</span>
       <span>{label}</span>
     </div>
   );
@@ -302,26 +302,27 @@ const Home = () => {
           <div className="pointer-events-none absolute -top-24 left-1/2 h-[360px] w-[720px] -translate-x-1/2 rounded-full bg-gradient-to-tr from-orange-500/20 via-amber-400/15 to-emerald-400/15 blur-3xl" />
           <Container className="relative">
             <div className="grid items-center gap-8 lg:grid-cols-12 lg:gap-10">
-              <div className="min-w-0 space-y-6 lg:col-span-6">
+              {/* At lg+ the headline is sized from this column's width (cqi units), so it fills the column without spilling into the panel beside it. */}
+              <div className="min-w-0 space-y-6 lg:col-span-6 lg:[container-type:inline-size]">
                 <div className="inline-flex items-center gap-2 rounded-full border border-zinc-200 bg-white px-3 py-1 text-xs font-semibold shadow-soft-sm dark:border-zinc-800 dark:bg-zinc-900">
                   <span className="rounded-full border-[1.5px] border-foreground bg-primary px-1.5 py-0.5 text-[10px] uppercase tracking-wider text-primary-foreground">India</span>
                   <span className="text-zinc-600 dark:text-zinc-300">For small businesses · Pay only for results</span>
                 </div>
 
-                <h1 className="font-['Unbounded',sans-serif] text-3xl font-extrabold leading-[1.12] tracking-tight sm:text-5xl lg:text-[54px]">
+                <h1 className="font-['Unbounded',sans-serif] text-3xl font-black leading-[1.12] tracking-tight sm:text-5xl lg:text-[clamp(2.6rem,calc((100cqi_-_60px)/9.6),4.75rem)] lg:leading-[1.06] lg:tracking-[-0.03em]">
                   <span className="block">
                     <span className="inline-block bg-[linear-gradient(110deg,#111111_0%,#111111_40%,#CA8A04_45%,#EAB308_50%,#FACC15_54%,#111111_60%,#111111_100%)] bg-[length:250%_100%] bg-[position:50%_50%] bg-clip-text text-transparent motion-safe:animate-hero-gold-sweep dark:bg-[linear-gradient(110deg,#ffffff_0%,#ffffff_40%,#EAB308_45%,#FACC15_50%,#FDE047_54%,#ffffff_60%,#ffffff_100%)]">
                       Run your
                     </span>
                   </span>
                   <span className="block">
-                    <span className="my-1 inline-block max-w-full cursor-default rounded-2xl border border-[#111111]/15 bg-[#FFD426] px-4 py-0.5 text-[#111111] shadow-[0_8px_24px_rgba(255,212,38,0.35)] transition-all duration-200 ease-out hover:-translate-y-0.5 hover:scale-[1.02] hover:shadow-[0_12px_30px_rgba(255,212,38,0.5)]">
+                    <span className="my-1 inline-block max-w-full cursor-default rounded-2xl border border-[#111111]/15 bg-[#FFD426] px-5 py-1.5 text-[#111111] shadow-[0_8px_24px_rgba(255,212,38,0.35)] transition-all duration-200 ease-out hover:-translate-y-0.5 hover:scale-[1.02] hover:shadow-[0_12px_30px_rgba(255,212,38,0.5)] sm:whitespace-nowrap sm:px-7">
                       whole business
                     </span>
                   </span>
                   <span className="block">
                     <span className="text-[#111111] dark:text-white">from </span>
-                    <span className="relative inline-block after:absolute after:-bottom-1 after:left-0 after:right-0 after:h-[4px] after:rounded-full after:bg-gradient-to-r after:from-[#F472D0] after:to-[#FFD426] after:content-['']">
+                    <span className="relative inline-block after:absolute after:-bottom-1 after:left-0 after:right-0 after:h-[5px] after:rounded-full after:bg-gradient-to-r after:from-[#F472D0] after:to-[#FFD426] after:content-['']">
                       <span className="bg-gradient-to-r from-[#EC4899] via-[#F472D0] to-[#F59E0B] bg-clip-text text-transparent">
                         one place.
                       </span>
@@ -329,7 +330,7 @@ const Home = () => {
                   </span>
                 </h1>
 
-                <p className="max-w-xl text-base leading-relaxed text-zinc-600 sm:text-lg dark:text-zinc-400">
+                <p className="w-full max-w-[680px] text-[17px] leading-[1.6] text-zinc-600 sm:text-[18px] dark:text-zinc-400">
                   {countLabel} ready apps for <strong className="text-zinc-900 dark:text-zinc-100">bills, customers, staff and photos</strong>, plus{" "}
                   <strong className="text-zinc-900 dark:text-zinc-100">websites and cards</strong> you make in minutes.
                   {studioCount >= 10 && (
@@ -341,8 +342,8 @@ const Home = () => {
                   Pay only when an app gives you a result. Start with 100 free credits.
                 </p>
 
-                <form onSubmit={onSearch} role="search" className="max-w-xl">
-                  <div className="flex items-center gap-2 rounded-2xl border border-zinc-200 bg-white p-1.5 shadow-soft-lg shadow-zinc-950/5 transition focus-within:ring-2 focus-within:ring-orange-500 dark:border-zinc-800 dark:bg-zinc-900">
+                <form onSubmit={onSearch} role="search" className="w-full">
+                  <div className="flex h-14 items-center gap-2 rounded-2xl border border-zinc-200 bg-white p-1.5 shadow-soft-lg shadow-zinc-950/5 transition focus-within:ring-2 focus-within:ring-orange-500 sm:h-[60px] dark:border-zinc-800 dark:bg-zinc-900">
                     <Search className="ml-3 h-5 w-5 shrink-0 text-zinc-400" aria-hidden />
                     <input
                       value={search}
@@ -362,22 +363,25 @@ const Home = () => {
                   </div>
                   <div className="mt-3 flex flex-wrap items-center gap-2">
                     <span className="text-xs font-medium text-zinc-500 dark:text-zinc-400">People search:</span>
-                    {POPULAR_SEARCHES.map((q) => (
-                      <Link
-                        key={q}
-                        to={`/ai-apps?q=${encodeURIComponent(q)}`}
-                        className={cn(
-                          "rounded-full border border-zinc-200 bg-zinc-100 px-3 py-1 text-xs font-medium transition hover:bg-orange-100 dark:border-zinc-800 dark:bg-zinc-900 dark:hover:bg-orange-950/60",
-                          FOCUS_RING,
-                        )}
-                      >
-                        {q}
-                      </Link>
-                    ))}
+                    {/* The chips move as one group: beside the label when they fit, otherwise all on the next line, never one left alone. */}
+                    <div className="flex flex-wrap items-center gap-2">
+                      {POPULAR_SEARCHES.map((q) => (
+                        <Link
+                          key={q}
+                          to={`/ai-apps?q=${encodeURIComponent(q)}`}
+                          className={cn(
+                            "rounded-full border border-zinc-200 bg-zinc-100 px-3 py-1 text-xs font-medium transition hover:bg-orange-100 dark:border-zinc-800 dark:bg-zinc-900 dark:hover:bg-orange-950/60",
+                            FOCUS_RING,
+                          )}
+                        >
+                          {q}
+                        </Link>
+                      ))}
+                    </div>
                   </div>
                 </form>
 
-                <div className="flex flex-wrap items-center gap-6 pt-2 text-xs text-zinc-500 dark:text-zinc-400">
+                <div className="flex flex-wrap items-center gap-6 pt-2 text-xs text-zinc-500 sm:gap-8 dark:text-zinc-400">
                   <Stat value={countLabel} label="Business apps" />
                   {hasStudios && (
                     <>
