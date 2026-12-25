@@ -4,7 +4,6 @@ import { useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { ArrowRight, Check, ChevronDown, HardDrive, Search } from "lucide-react";
 import { ModernPage } from "@/components/modern/ModernPage";
-import { CONTAINER } from "@/components/modern/styles";
 import { PageSeo } from "@/components/seo/PageSeo";
 import { seoFor } from "@/lib/seo/pages";
 import { APP_COUNT } from "@/config/site";
@@ -20,6 +19,7 @@ import { STATES, validGstin } from "@/business/gst";
 import type { GstMode } from "@/business/types";
 import { Choice, Field, Input, selectCls, softBorder, UNBOUNDED } from "./ui";
 import { MODULE_NAMES } from "./modules";
+import { Container } from "@/components/Container";
 
 export default function BusinessHomePage() {
   return (
@@ -52,7 +52,7 @@ function BusinessHome() {
   if (picked) return <Setup t={picked} onBack={() => setPicked(null)} />;
   return (
     <main className="bg-[#FAF7F2] dark:bg-[#0D0D0F]">
-      <header className={cn(CONTAINER, "relative pt-10 md:pt-16")}>
+      <Container as="header" className="relative pt-10 md:pt-16">
         <div aria-hidden className="pointer-events-none absolute inset-x-0 -top-10 -z-10 h-80 bg-[radial-gradient(ellipse_60%_60%_at_50%_0%,rgba(250,204,21,0.14),rgba(244,114,208,0.08)_45%,transparent_75%)] dark:bg-[radial-gradient(ellipse_60%_60%_at_50%_0%,rgba(250,204,21,0.08),rgba(244,114,208,0.05)_45%,transparent_75%)]" />
         <Eyebrow>My business · Free to start</Eyebrow>
         <h1 style={UNBOUNDED} className="mt-4 max-w-3xl text-3xl font-bold leading-tight tracking-tight text-[#111111] dark:text-white md:text-5xl">
@@ -73,9 +73,9 @@ function BusinessHome() {
         )}
 
         <TypeSearch onPick={setPicked} />
-      </header>
+      </Container>
 
-      <section className={cn(CONTAINER, "py-10")}>
+      <Container as="section" className="py-10">
         <Eyebrow>Popular to start with</Eyebrow>
         <h2 style={UNBOUNDED} className="mt-3 text-2xl font-bold">Popular to start with</h2>
         <p className="mt-1 text-muted-foreground">Twelve businesses people set up most often.</p>
@@ -104,9 +104,9 @@ function BusinessHome() {
           </ul>
           <p className="mt-2">Photos from Wikimedia Commons, resized and re-encoded.</p>
         </details>
-      </section>
+      </Container>
 
-      <section className={cn(CONTAINER, "pb-10")}>
+      <Container as="section" className="pb-10">
         <Eyebrow>How it works</Eyebrow>
         <h2 style={UNBOUNDED} className="mt-3 text-2xl font-bold">What one entry does</h2>
         <div className="mt-4 grid gap-4 md:grid-cols-3">
@@ -126,9 +126,9 @@ function BusinessHome() {
             <p className="mt-1 text-sm text-muted-foreground">Cash book, profit, GST for the quarter or month, best sellers, staff pay, what is running low. Nothing typed twice.</p>
           </div>
         </div>
-      </section>
+      </Container>
 
-      <section className={cn(CONTAINER, "pb-24")}>
+      <Container as="section" className="pb-24">
         <Eyebrow>All {BIZ_TYPES.length} businesses</Eyebrow>
         <h2 style={UNBOUNDED} className="mt-3 text-2xl font-bold">All {BIZ_TYPES.length} businesses, by sector</h2>
         <div className="-mx-4 mt-4 flex gap-2 overflow-x-auto px-4 pb-1">
@@ -156,7 +156,7 @@ function BusinessHome() {
             );
           })}
         </div>
-      </section>
+      </Container>
     </main>
   );
 }

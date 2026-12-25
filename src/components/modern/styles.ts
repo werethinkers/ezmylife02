@@ -15,8 +15,7 @@ import { cn } from "@/lib/utils";
  * success) and are not part of the brand palette.
  */
 
-/** Page width and side padding, as in the prototype. */
-export const CONTAINER = "mx-auto max-w-7xl px-4 sm:px-6 lg:px-8";
+/* Page width and side padding: use <Container> from "@/components/Container" (header, every section, footer). */
 
 export const FOCUS_RING = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background";
 

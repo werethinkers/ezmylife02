@@ -36,7 +36,7 @@ const itemClass = cn(
 function ItemBody({ item }: { item: SpotItem }) {
   return (
     <>
-      <span className="relative block h-36 w-full overflow-hidden rounded-xl bg-zinc-100 dark:bg-zinc-800 md:h-40">{item.media}</span>
+      <span className="relative block aspect-video w-full overflow-hidden rounded-xl bg-[#100c17]">{item.media}</span>
       <span className="block">
         <span className="flex items-center justify-between gap-1">
           <span className="font-display text-xs font-bold leading-snug text-zinc-900 dark:text-white">{item.name}</span>

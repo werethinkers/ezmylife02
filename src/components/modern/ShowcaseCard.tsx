@@ -4,8 +4,9 @@ import { cn } from "@/lib/utils";
 import { FOCUS_RING, gradientInk } from "./styles";
 
 /**
- * The modern catalogue card: a picture fills the card, a number and a chip sit on top, and a dark
- * fade at the bottom carries the price, the name and one white button.
+ * The modern catalogue card, in three rows on one dark surface: the number and chip, then the picture in a 16:9
+ * frame (the shape of every preview, so it shows whole: nothing cut off, no empty bands), then the price, the name
+ * and one white button. The bottom row sits at the foot of the card, so cards in a row line up.
  *
  * It works one of three ways:
  * - `onOpen`: the whole card is one button (apps open Quick Look);
@@ -27,7 +28,6 @@ export function ShowcaseCard({
   actionTo,
   label,
   size = "md",
-  chipRow = "overlay",
   className,
 }: {
   media: ReactNode;
@@ -44,12 +44,8 @@ export function ShowcaseCard({
   /** Accessible name of the card. */
   label: string;
   size?: "md" | "lg";
-  /** "header": the number and chip get their own solid row and the picture starts below it, for
-   *  pictures (design screenshots) whose own heading sits right at the top. */
-  chipRow?: "overlay" | "header";
   className?: string;
 }) {
-  const header = chipRow === "header";
   const split = !!to && !!actionTo;
   const still = !onOpen && !to;
   const actionClass = still
@@ -57,22 +53,15 @@ export function ShowcaseCard({
     : "shrink-0 rounded-xl bg-white px-3 py-1.5 text-xs font-bold text-zinc-950 transition";
   const box = cn(
     !still && "ez-lift",
-    "group relative flex flex-col justify-between overflow-hidden rounded-2xl border border-zinc-200 bg-zinc-100 text-left shadow-soft-sm dark:border-zinc-800 dark:bg-zinc-900",
-    size === "lg" ? "min-h-[260px]" : "min-h-[240px]",
+    "group relative flex flex-col overflow-hidden rounded-2xl border border-zinc-900 bg-zinc-950 p-3 text-left text-white shadow-soft-sm dark:border-zinc-800",
     className,
   );
 
   const content = (
     <>
-      {/* The rows have no z-index on purpose: they paint over the picture in source order, and the
-          card link (z-20) and its button (z-30) stay in one stacking context so the button stays clickable. */}
-      <div className={cn("pointer-events-none absolute inset-x-0 bottom-0", header ? "top-11" : "top-0")}>{media}</div>
-      <div
-        className={cn(
-          "relative flex items-center justify-between gap-2",
-          header ? "h-11 shrink-0 border-b border-zinc-200 bg-white px-3 dark:border-zinc-800 dark:bg-zinc-900" : "p-3",
-        )}
-      >
+      {/* The rows have no z-index on purpose: the card link (z-20) and its button (z-30) stay in one stacking
+          context so the button stays clickable. */}
+      <div className="relative flex h-7 shrink-0 items-center justify-between gap-2">
         {rank != null ? (
           <span
             className={cn(
@@ -86,11 +75,12 @@ export function ShowcaseCard({
         ) : (
           <span />
         )}
-        {chip && <span className="truncate rounded-full bg-zinc-950/75 px-2 py-0.5 text-[11px] font-semibold text-white backdrop-blur-sm">{chip}</span>}
+        {chip && <span className="min-w-0 truncate rounded-full bg-white/10 px-2.5 py-0.5 text-[11px] font-semibold text-zinc-100">{chip}</span>}
       </div>
-      <div className="relative flex items-end justify-between gap-2 bg-gradient-to-t from-zinc-950 via-zinc-950 via-50% to-transparent p-3.5 pt-14 text-white">
+      <div className="pointer-events-none relative mt-2.5 aspect-video w-full shrink-0 overflow-hidden rounded-xl bg-[#100c17]">{media}</div>
+      <div className="relative mt-auto flex items-end justify-between gap-2 pt-3">
         <div className="min-w-0">
-          {price && <span className="block text-[10px] font-bold text-amber-300">{price}</span>}
+          {price && <span className="block text-[11px] font-bold text-amber-300">{price}</span>}
           <h3 className={cn("line-clamp-2 font-display font-bold leading-snug", size === "lg" ? "text-base" : "text-sm")}>{title}</h3>
         </div>
         {split ? (

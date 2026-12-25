@@ -15,7 +15,8 @@ import { ModernSteps } from "@/components/modern/ModernSteps";
 import { DesignCard } from "@/components/modern/DesignCard";
 import { toDesignLite, type DesignLite } from "@/components/modern/designLite";
 import { EmptyState, PageHeader, SectionHead } from "@/components/modern/ui";
-import { CONTAINER, FOCUS_RING, pillClass, subPillClass } from "@/components/modern/styles";
+import { FOCUS_RING, pillClass, subPillClass } from "@/components/modern/styles";
+import { Container } from "@/components/Container";
 
 type Sort = "recommended" | "price-asc" | "price-desc" | "name";
 const PRICES = [
@@ -34,8 +35,8 @@ const SORTS: { id: Sort; name: string }[] = [
 /** Designs per category before "See all" when every category is shown. */
 const PER_CATEGORY = 8;
 // Below md: a single-row snap-scroll strip so cards peek in from the right; at md+ this is the same grid the page used before.
-const CAROUSEL = "flex overflow-x-auto snap-x snap-mandatory gap-3.5 pb-3 scroll-px-4 -mx-4 px-4 no-scrollbar md:grid md:gap-5 md:pb-0 md:mx-0 md:px-0 md:grid-cols-2 lg:grid-cols-4";
-const CAROUSEL_CARD = "w-[82%] shrink-0 snap-start sm:w-[65%] md:w-auto md:min-w-0 h-[360px] min-h-0 md:h-[380px]";
+const CAROUSEL = "flex overflow-x-auto snap-x snap-mandatory gap-3.5 pb-3 scroll-px-4 -mx-4 px-4 no-scrollbar md:grid md:gap-4 md:pb-0 md:mx-0 md:px-0 md:grid-cols-2 lg:grid-cols-4 lg:gap-5 2xl:grid-cols-5";
+const CAROUSEL_CARD = "w-[82%] shrink-0 snap-start sm:w-[65%] md:w-auto md:min-w-0";
 // Single-line horizontal scroll strip for filter/category chips on mobile; wraps normally at md+.
 const FILTER_STRIP = "flex flex-nowrap overflow-x-auto no-scrollbar gap-2 -mx-4 px-4 md:mx-0 md:px-0 md:flex-wrap";
 
@@ -146,7 +147,7 @@ export default function CreateGallery({ kind }: { kind?: "websites" | "cards" })
       <PageSeo {...seoFor(copy.path, "")} />
 
       <main className="min-h-[75vh] overflow-x-hidden py-12">
-        <div className={cn(CONTAINER, "space-y-8")}>
+        <Container className="space-y-8">
           <PageHeader
             eyebrow={`${list.length} ready-made designs${from ? ` · from ${fmtCredits(from)}, paid once` : ""}`}
             title={copy.title}
@@ -258,7 +259,7 @@ export default function CreateGallery({ kind }: { kind?: "websites" | "cards" })
           {!shown.length && (
             <EmptyState message={q.trim() ? `Nothing matches “${q}” with these filters.` : "Nothing matches these filters."} action="Clear filters" onAction={clear} />
           )}
-        </div>
+        </Container>
       </main>
     </ModernPage>
   );

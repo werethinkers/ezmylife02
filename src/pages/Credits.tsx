@@ -18,8 +18,9 @@ import { seoFor } from "@/lib/seo/pages";
 import AppleCreditPacks from "@/components/wallet/AppleCreditPacks";
 import { canBuyInThisApp } from "@/lib/nativeApp";
 import { ModernPage } from "@/components/modern/ModernPage";
-import { BTN_OUTLINE, BTN_PRIMARY, CARD, CONTAINER, FOCUS_RING } from "@/components/modern/styles";
+import { BTN_OUTLINE, BTN_PRIMARY, CARD, FOCUS_RING } from "@/components/modern/styles";
 import { cn } from "@/lib/utils";
+import { Container } from "@/components/Container";
 
 /** Days, hours, minutes and seconds left until `end`; null once it has passed. Ticks every second. */
 function useCountdown(end: number) {
@@ -48,29 +49,29 @@ function SaleBand() {
   return (
     <section
       aria-label={`${BONUS_SALE.name}: ${BONUS_SALE.percent}% bonus credits until 31 December`}
-      className="relative isolate overflow-hidden rounded-[28px] border border-[#8B5CF6]/30 bg-[#0E0E12] p-6 md:p-10"
+      className="relative isolate overflow-hidden rounded-[28px] border border-[#8B5CF6]/30 bg-[#0E0E12] p-6 text-white md:p-10"
     >
       <div aria-hidden className="absolute -left-20 -top-32 -z-10 h-96 w-96 rounded-full bg-[radial-gradient(circle,hsl(var(--ember)/0.55),transparent_65%)]" />
       <div aria-hidden className="absolute -bottom-40 right-0 -z-10 h-96 w-[30rem] rounded-full bg-[radial-gradient(circle,hsl(var(--glow2)/0.35),transparent_65%)]" />
       <div className="flex flex-col gap-8 lg:flex-row lg:items-center lg:justify-between">
         <div className="max-w-xl">
-          <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.16em]">
+          <span className="inline-flex items-center gap-2 rounded-full border border-white/25 bg-white/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.16em] text-white">
             <Gift className="h-3.5 w-3.5 text-[#C4B5FD]" aria-hidden /> {BONUS_SALE.name} · Christmas &amp; New Year
           </span>
           <h1 className="mt-4 font-display text-4xl font-semibold leading-[1.02] tracking-[-0.04em] md:text-6xl">
             <span className="bg-gradient-to-r from-[#C4B5FD] via-[#8B5CF6] to-[#D946EF] bg-clip-text text-transparent">+{BONUS_SALE.percent}% credits</span> on every pack
           </h1>
-          <p className="mt-3 text-[15px] leading-relaxed text-white/70 md:text-base">
+          <p className="mt-3 text-[15px] leading-relaxed text-white/80 md:text-base">
             Same prices, {BONUS_SALE.percent}% more credits. Ends 31 December 2026 at 11:59 pm India time.
           </p>
         </div>
         <div className="shrink-0 rounded-2xl border border-white/10 bg-white/[0.04] p-3 backdrop-blur">
-          <p className="px-1 pb-2 text-center text-xs text-white/60">Sale ends in</p>
+          <p className="px-1 pb-2 text-center text-xs text-white/75">Sale ends in</p>
           <div className="grid grid-cols-4 gap-2" role="timer" aria-live="off">
             {tiles.map((t) => (
               <div key={t.l} className="flex w-[68px] flex-col items-center rounded-xl bg-white/[0.06] py-3 md:w-20">
                 <span className="font-display text-3xl font-semibold tabular-nums tracking-[-0.03em] md:text-4xl">{String(t.v).padStart(2, "0")}</span>
-                <span className="mt-1 text-[10px] uppercase tracking-[0.12em] text-white/50">{t.l}</span>
+                <span className="mt-1 text-[10px] uppercase tracking-[0.12em] text-white/70">{t.l}</span>
               </div>
             ))}
           </div>
@@ -92,20 +93,22 @@ function PlanCard({ planId, name, line, badge, pack, currency, busy, onBuy }: {
 }) {
   const bonus = bonusCredits(pack);
   const total = pack.credits + bonus;
-  const dark = true;
+  // Creators and Small business are dark panels in both themes (white text); Personal is a card in the page's own
+  // light or dark colours (theme ink).
+  const dark = planId !== "personal";
   const featured = planId === "creators";
   return (
-    <motion.div whileHover={{ y: -4 }} transition={{ type: "spring", stiffness: 300, damping: 24 }} className={cn("relative flex h-full flex-col rounded-[28px] p-6 shadow-soft md:p-7", PLAN_STYLE[planId])}>
+    <motion.div whileHover={{ y: -4 }} transition={{ type: "spring", stiffness: 300, damping: 24 }} className={cn("relative flex h-full flex-col rounded-[28px] p-6 shadow-soft md:p-7", PLAN_STYLE[planId], dark ? "text-white" : "text-foreground")}>
       <div className="flex items-center gap-2">
         <h3 className="font-display text-3xl font-semibold tracking-[-0.03em]">{name}</h3>
         {badge && (
           <span className={cn("rounded-full px-2.5 py-0.5 text-[11px] font-semibold", featured ? "bg-primary text-primary-foreground" : "bg-white/15 text-white")}>{badge}</span>
         )}
       </div>
-      <p className={cn("mt-1.5 min-h-[44px] text-sm", dark ? "text-white/65" : "text-foreground/65")}>{line}</p>
+      <p className={cn("mt-1.5 min-h-[44px] text-sm", dark ? "text-white/85" : "text-muted-foreground")}>{line}</p>
       <p className="mt-6 font-display text-5xl font-semibold tracking-[-0.04em]">
         {formatPrice(pack, currency)}
-        <span className={cn("ml-2 align-middle text-sm font-normal tracking-normal", dark ? "text-white/55" : "text-foreground/55")}>one time</span>
+        <span className={cn("ml-2 align-middle text-sm font-normal tracking-normal", dark ? "text-white/80" : "text-muted-foreground")}>one time</span>
       </p>
       <button
         type="button"
@@ -113,19 +116,23 @@ function PlanCard({ planId, name, line, badge, pack, currency, busy, onBuy }: {
         disabled={busy}
         className={cn(
           "mt-6 flex h-12 w-full items-center justify-center gap-2 rounded-full text-[15px] font-semibold transition disabled:opacity-60",
-          featured ? "bg-primary text-primary-foreground hover:bg-pink-hover" : "bg-white text-[#0A0A0C] hover:bg-white/90",
+          featured
+            ? "bg-primary text-primary-foreground hover:bg-pink-hover"
+            : dark
+              ? "bg-white text-[#0A0A0C] hover:bg-white/90"
+              : "border-2 border-zinc-900 bg-zinc-900 text-white hover:bg-zinc-700 dark:border-white dark:bg-white dark:text-zinc-900 dark:hover:bg-zinc-200",
           FOCUS_RING,
         )}
       >
         {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : `Get ${name}`}
-        {!busy && bonus > 0 && <span className={cn("rounded-full px-2 py-0.5 text-[11px]", featured ? "bg-white/20" : "bg-black/10")}>+{bonus} bonus</span>}
+        {!busy && bonus > 0 && <span className={cn("rounded-full px-2 py-0.5 text-[11px]", featured || !dark ? "bg-white/20 dark:bg-black/10" : "bg-black/10")}>+{bonus} bonus</span>}
       </button>
       <ul className="mt-6 space-y-2.5 text-[14.5px]">
         <li className="flex items-center gap-2.5">
-          <Zap className="h-4 w-4 shrink-0 text-[#C4B5FD]" aria-hidden />
+          <Zap className={cn("h-4 w-4 shrink-0", dark ? "text-[#DDD6FE]" : "text-zinc-900 dark:text-[#C4B5FD]")} aria-hidden />
           <span>
             <b className="tabular-nums">{total.toLocaleString("en-IN")}</b> credits
-            {bonus > 0 && <span className={dark ? "text-white/55" : "text-foreground/55"}> ({pack.credits.toLocaleString("en-IN")} + {bonus.toLocaleString("en-IN")} bonus)</span>}
+            {bonus > 0 && <span className={dark ? "text-white/80" : "text-muted-foreground"}> ({pack.credits.toLocaleString("en-IN")} + {bonus.toLocaleString("en-IN")} bonus)</span>}
           </span>
         </li>
         <li className="flex items-center gap-2.5">
@@ -288,7 +295,7 @@ const Credits = () => {
       <SEOHead
         {...seoFor("/credits", "")}
       />
-      <main className={cn(CONTAINER, "overflow-x-hidden py-8 md:py-12")}>
+      <Container as="main" className="overflow-x-hidden py-8 md:py-12">
         {canBuyInThisApp() && <SaleBand />}
 
         {/* Plans */}
@@ -308,7 +315,7 @@ const Credits = () => {
                     type="button"
                     aria-pressed={currency === c}
                     onClick={() => setCurrency(c)}
-                    className={cn("rounded-full px-4 py-1.5 text-sm font-semibold transition", currency === c ? "bg-primary text-white" : "text-muted-foreground hover:text-foreground", FOCUS_RING)}
+                    className={cn("rounded-full px-4 py-1.5 text-sm font-semibold transition", currency === c ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground", FOCUS_RING)}
                   >
                     {c === "INR" ? "₹ India" : "$ International"}
                   </button>
@@ -395,10 +402,10 @@ const Credits = () => {
               <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">Your credits</p>
               <p className="flex items-center gap-2 font-display text-4xl font-semibold tabular-nums">
                 <Zap className="h-6 w-6 text-[#A78BFA]" aria-hidden />
-                {walletLoading ? "—" : total}
+                {walletLoading ? "—" : total.toLocaleString("en-IN")}
               </p>
               <p className="mt-1 text-sm text-muted-foreground">
-                <span className="tabular-nums">{free}</span> free · <span className="tabular-nums">{paid}</span> paid
+                <span className="tabular-nums">{free.toLocaleString("en-IN")}</span> free · <span className="tabular-nums">{paid.toLocaleString("en-IN")}</span> paid
               </p>
             </div>
             <div className="flex flex-wrap gap-2">
@@ -470,7 +477,7 @@ const Credits = () => {
           <div className="flex items-start gap-2"><Check className="mt-0.5 h-4 w-4 shrink-0 text-orange-600 dark:text-orange-400" /> Credits are used only when an app works.</div>
           {canBuyInThisApp() && <div className="flex items-start gap-2"><ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-orange-600 dark:text-orange-400" /> Secure payments with UPI, cards or netbanking in India, and cards in US dollars worldwide.</div>}
         </div>
-      </main>
+      </Container>
       <LoginPromptDialog open={loginOpen} onOpenChange={setLoginOpen} returnTo={pendingPack ? `/credits?pack=${pendingPack}` : "/credits"} />
     </ModernPage>
   );

@@ -21,11 +21,12 @@ import { DesignCard } from "@/components/modern/DesignCard";
 import { ShareButton } from "@/components/modern/ShareButton";
 import { MetricsStrip } from "@/components/modern/MetricsStrip";
 import { AboutCard } from "@/components/modern/AboutCard";
-import { BTN_PRIMARY, CARD, CONTAINER, FOCUS_RING } from "@/components/modern/styles";
+import { BTN_PRIMARY, CARD, FOCUS_RING } from "@/components/modern/styles";
 import { cn } from "@/lib/utils";
 import { storeImagesFor } from "@/data/storeImages";
 import { StoreScreenshots } from "@/components/store/StoreScreenshots";
 import { EDITORIAL_PROMOS, EditorialPromo } from "./EditorialPromo";
+import { Container } from "@/components/Container";
 
 // Below md: a single-row snap-scroll strip so cards peek in from the right; at md+ this is a plain grid.
 const ROW_CLASS = "flex overflow-x-auto snap-x snap-mandatory items-stretch gap-3.5 pb-3 -mx-4 px-4 scroll-px-4 no-scrollbar md:grid md:gap-4 md:pb-0 md:mx-0 md:px-0 md:grid-cols-3";
@@ -108,7 +109,7 @@ export default function ProductPromo({ productIdOverride, pathOverride }: { prod
       <PageSeo {...promoSeo(product)} path={seoPath} canonicalPath={pathOverride ? canonicalPath : undefined} jsonLd={jsonLd}
         keywords={`${product.name.toLowerCase()}, online ${product.name.toLowerCase()}, ${product.category}, whatsapp, ezyourlife`} />
 
-      <div className={cn(CONTAINER, "pt-6")}>
+      <Container className="pt-6">
         <div className="mb-4 flex items-center gap-3">
           <Link
             to={home}
@@ -124,13 +125,13 @@ export default function ProductPromo({ productIdOverride, pathOverride }: { prod
           </nav>
         </div>
         <ModernSteps flow={isSite ? "website" : "card"} step={1} className="max-w-3xl" />
-      </div>
+      </Container>
 
       {EDITORIAL_PROMOS.has(product.id) ? (
         <EditorialPromo product={product} promo={promo} priceText={priceText} hasPrice={!!price} hosting={hosting} create={create} onCreate={goToBuild} related={related} />
       ) : (
         <>
-      <section className={cn(CONTAINER, "py-8")}>
+      <Container as="section" className="py-8">
         <div className="overflow-hidden rounded-3xl border border-zinc-200 shadow-soft-lg transition-colors duration-300 dark:border-zinc-800" style={{ background: theme.c.bg, color: theme.c.tx }}>
           <div className={device === "laptop" ? "grid gap-8 p-6 md:p-10" : "grid items-center gap-10 p-6 md:grid-cols-[1.1fr_1fr] md:p-10"}>
             <div className="min-w-0">
@@ -196,9 +197,9 @@ export default function ProductPromo({ productIdOverride, pathOverride }: { prod
             { value: "100 Free", label: "Starter credits", accent: true },
           ]}
         />
-      </section>
+      </Container>
 
-      <main className={cn(CONTAINER, "grid max-w-5xl gap-14 py-10 pb-28 [&>section]:min-w-0")}>
+      <Container as="main" className="grid gap-14 py-10 pb-28 [&>section]:min-w-0">
         <StoreScreenshots id={product.id} name={product.name} />
         <section aria-labelledby="about-h">
           <AboutCard
@@ -227,7 +228,7 @@ export default function ProductPromo({ productIdOverride, pathOverride }: { prod
           <section aria-labelledby="style-h">
             <h2 id="style-h" className="font-display text-2xl font-bold md:text-3xl">{product.themes.length} designs to choose from</h2>
             <p className="mt-2 text-zinc-600 dark:text-zinc-400">Each one changes the colours, fonts and layout. Tap one to see it live above.</p>
-            <div className={cn(ROW_CLASS, "mt-5 md:grid-cols-4")}>
+            <div className={cn(ROW_CLASS, "mt-5 md:grid-cols-4 2xl:grid-cols-6")}>
               {product.themes.map((t) => (
                 <button
                   key={t.id}
@@ -272,7 +273,7 @@ export default function ProductPromo({ productIdOverride, pathOverride }: { prod
         <section aria-labelledby="price-h" className="grid items-center gap-6 rounded-3xl bg-zinc-950 p-6 text-white shadow-soft-lg dark:bg-zinc-900 md:grid-cols-[1fr_auto] md:p-10">
           <div>
             <h2 id="price-h" className="font-display text-2xl font-bold md:text-3xl">{priceText}, <span className="text-amber-400">paid once</span></h2>
-            <p className="mt-2 text-zinc-300">Your {plainName(product.name)} {promo.audience}, live on its own link for {hosting}. Pay securely with UPI, cards or netbanking, and get your invoice by email right away. New accounts get 100 free credits to start.</p>
+            <p className="mt-2 text-zinc-300 xl:max-w-3xl">Your {plainName(product.name)} {promo.audience}, live on its own link for {hosting}. Pay securely with UPI, cards or netbanking, and get your invoice by email right away. New accounts get 100 free credits to start.</p>
           </div>
           <button type="button" onClick={goToBuild} className={cn(BTN_PRIMARY, "h-14 px-8 text-base")}>
             {isSite ? "Build my website" : "Start making"} <ArrowRight className="h-5 w-5" aria-hidden />
@@ -294,14 +295,14 @@ export default function ProductPromo({ productIdOverride, pathOverride }: { prod
         {related.length > 0 && (
           <section aria-labelledby="rel-h">
             <h2 id="rel-h" className="font-display text-2xl font-bold md:text-3xl">Other designs</h2>
-            <div className={cn(ROW_CLASS, "mt-5 md:grid-cols-4")}>
+            <div className={cn(ROW_CLASS, "mt-5 md:grid-cols-4 2xl:grid-cols-5")}>
               {related.map((r) => (
                 <DesignCard key={r.product.id} d={toDesignLite(r)} size="md" className={CARD_ITEM} />
               ))}
             </div>
           </section>
         )}
-      </main>
+      </Container>
         </>
       )}
 

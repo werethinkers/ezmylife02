@@ -95,7 +95,13 @@ export function CtaBand({ chip, title, line, children, className }: { chip?: str
   );
 }
 
-/** Grey placeholder the size of a showcase card, while its data loads. */
+/** Grey placeholder the shape of a showcase card (badge row, 16:9 picture, caption), while its data loads. */
 export function CardSkeleton({ className }: { className?: string }) {
-  return <div aria-hidden className={cn("min-h-[240px] animate-pulse rounded-2xl border border-zinc-200 bg-zinc-100 dark:border-zinc-800 dark:bg-zinc-900", className)} />;
+  return (
+    <div aria-hidden className={cn("flex animate-pulse flex-col rounded-2xl border border-zinc-200 bg-zinc-100 p-3 dark:border-zinc-800 dark:bg-zinc-900", className)}>
+      <div className="h-7" />
+      <div className="mt-2.5 aspect-video w-full rounded-xl bg-zinc-200 dark:bg-zinc-800" />
+      <div className="mt-3 h-10" />
+    </div>
+  );
 }

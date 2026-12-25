@@ -18,8 +18,9 @@ import { ModernPage } from "@/components/modern/ModernPage";
 import { ToolCard } from "@/components/modern/ToolCard";
 import { DesignCard } from "@/components/modern/DesignCard";
 import { toDesignLite } from "@/components/modern/designLite";
-import { EmptyState, PageHeader, SectionHead } from "@/components/modern/ui";
-import { BTN_OUTLINE, FOCUS_RING, CONTAINER, GOAL_GRADIENT, pillClass, subPillClass, toolChip } from "@/components/modern/styles";
+import { CardSkeleton, EmptyState, PageHeader, SectionHead } from "@/components/modern/ui";
+import { BTN_OUTLINE, FOCUS_RING, GOAL_GRADIENT, pillClass, subPillClass, toolChip } from "@/components/modern/styles";
+import { Container } from "@/components/Container";
 
 const PER_CATEGORY = 8;
 /** Filter-by-type chips shown before "Show more". */
@@ -28,12 +29,33 @@ const TAGS_SHOWN = 8;
 const TAG_MIN_APPS = 3;
 
 // Below md: a single-row snap-scroll strip so cards peek in from the right; at md+ this is the same grid the page used before.
-const CAROUSEL = "flex overflow-x-auto snap-x snap-mandatory gap-3.5 pb-3 scroll-px-4 -mx-4 px-4 no-scrollbar md:grid md:gap-4 md:pb-0 md:mx-0 md:px-0 md:grid-cols-2 lg:grid-cols-4";
-const CAROUSEL_CARD = "w-[82%] shrink-0 snap-start sm:w-[65%] md:w-auto md:min-w-0 h-[230px] min-h-0 md:h-[260px]";
+const CAROUSEL = "flex overflow-x-auto snap-x snap-mandatory gap-3.5 pb-3 scroll-px-4 -mx-4 px-4 no-scrollbar md:grid md:gap-4 md:pb-0 md:mx-0 md:px-0 md:grid-cols-2 lg:grid-cols-4 lg:gap-5 2xl:grid-cols-5";
+const CAROUSEL_CARD = "w-[82%] shrink-0 snap-start sm:w-[65%] md:w-auto md:min-w-0";
 // Single-line horizontal scroll strip for filter/category chips on mobile; wraps normally at md+.
 const FILTER_STRIP = "flex flex-nowrap overflow-x-auto no-scrollbar gap-2 -mx-4 px-4 md:mx-0 md:px-0 md:flex-wrap";
 /** GOALS already ends with "More apps" and GOALS_WITH_MORE adds it again; keep the first so it shows once. */
 const GOAL_LIST = GOALS_WITH_MORE.filter((g, i, all) => all.findIndex((x) => x.id === g.id) === i);
+/** How many "Your recent apps" cards to hold room for while they load: as many as last time (one row if not known yet),
+ *  so "Most useful to start" doesn't jump down when they arrive. */
+const RECENT_HINT = "ez.recent.count";
+function useRecentSlots(signedIn: boolean, loading: boolean, ready: boolean, count: number) {
+  useEffect(() => {
+    if (!signedIn || loading || !ready) return;
+    try {
+      localStorage.setItem(RECENT_HINT, String(count));
+    } catch {
+      /* storage blocked: guess next time */
+    }
+  }, [signedIn, loading, ready, count]);
+  if (!signedIn || !(loading || !ready)) return 0;
+  try {
+    const last = localStorage.getItem(RECENT_HINT);
+    return Math.min(last == null ? 4 : Number(last) || 0, PER_CATEGORY);
+  } catch {
+    return 4;
+  }
+}
+
 const linkish = cn("rounded font-semibold text-orange-700 underline-offset-4 hover:underline dark:text-orange-400", FOCUS_RING);
 
 /**
@@ -52,7 +74,8 @@ const Tools = () => {
   const { data: catalog = [] } = useToolsCatalog();
   const { list: designs } = useProducts();
   const { user } = useAuth();
-  const { recent } = useRecentTools();
+  const { recent, isLoading: recentLoading } = useRecentTools();
+  const recentSlots = useRecentSlots(!!user, recentLoading, catalog.length > 0, recent.length);
 
   const set = (patch: Record<string, string | null>) =>
     setParams(
@@ -169,7 +192,7 @@ const Tools = () => {
       />
 
       <main className="min-h-[75vh] overflow-x-hidden py-12">
-        <div className={cn(CONTAINER, "space-y-8")}>
+        <Container className="space-y-8">
           <div>
             <nav aria-label="Breadcrumb" className="mb-4 text-xs font-medium text-zinc-500 dark:text-zinc-400">
               <Link to="/" className={cn("rounded hover:text-zinc-900 dark:hover:text-white", FOCUS_RING)}>Home</Link>
@@ -321,7 +344,7 @@ const Tools = () => {
                   </h3>
                   <div className={CAROUSEL}>
                     {designResults.map((d) => (
-                      <DesignCard key={d.id} d={d} chip={d.site ? "Website" : "Card / invite"} size="md" className={cn(CAROUSEL_CARD, "h-[340px] md:h-[360px]")} />
+                      <DesignCard key={d.id} d={d} chip={d.site ? "Website" : "Card / invite"} size="md" className={CAROUSEL_CARD} />
                     ))}
                   </div>
                 </div>
@@ -359,6 +382,16 @@ const Tools = () => {
             </section>
           ) : (
             <div className="space-y-14">
+              {!activeGoal && recentSlots > 0 && (
+                <section aria-hidden>
+                  <SectionHead eyebrow="Pick up where you left off" title="Your recent apps" className="mb-5" />
+                  <div className={CAROUSEL}>
+                    {Array.from({ length: recentSlots }, (_, i) => (
+                      <CardSkeleton key={i} className={CAROUSEL_CARD} />
+                    ))}
+                  </div>
+                </section>
+              )}
               {!activeGoal && user && recent.length > 0 && (
                 <section>
                   <SectionHead eyebrow="Pick up where you left off" title="Your recent apps" className="mb-5" />
@@ -424,7 +457,7 @@ const Tools = () => {
               ))}
             </div>
           )}
-        </div>
+        </Container>
       </main>
 
       <div id="request-app" className="scroll-mt-20">

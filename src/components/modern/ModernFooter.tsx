@@ -4,7 +4,8 @@ import { GOALS } from "@/data/goals";
 import { FOOTER_COMPANY_LINKS, FOOTER_EARN_LINKS, FOOTER_MAKE_LINKS, FOOTER_SPECIAL_LINKS, NAV_SECTIONS } from "@/components/brand/nav";
 import { cn } from "@/lib/utils";
 import { ModernLogo } from "./ModernHeader";
-import { CONTAINER, FOCUS_RING } from "./styles";
+import { FOCUS_RING } from "./styles";
+import { Container } from "@/components/Container";
 
 /** Footer of the modern pages: the same link columns as the site footer, in the quiet modern style. */
 export function ModernFooter() {
@@ -20,7 +21,7 @@ export function ModernFooter() {
   ];
   return (
     <footer className="border-t border-zinc-200 pb-36 pt-10 text-xs md:pb-24 text-zinc-500 dark:border-zinc-800 dark:text-zinc-400">
-      <div className={CONTAINER}>
+      <Container>
         <div className="grid grid-cols-2 gap-x-6 gap-y-8 md:grid-cols-3 lg:grid-cols-5">
           {columns.map((c) => (
             <div key={c.title} className="space-y-3">
@@ -51,7 +52,7 @@ export function ModernFooter() {
             ))}
           </nav>
         </div>
-      </div>
+      </Container>
     </footer>
   );
 }

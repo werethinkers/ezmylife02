@@ -39,7 +39,9 @@ export function DesignMedia({ d, belowHeader, className }: { d: DesignLite; belo
         <div className={cn("h-full w-full bg-gradient-to-br", d.site ? KIND_GRADIENT.website : KIND_GRADIENT.card)} />
       )}
       {d.image && !failed && (
-        <img src={d.image} alt={`${d.name}: what the design looks like`} loading="lazy" onError={() => setFailed(true)} className="absolute inset-0 h-full w-full object-cover object-top" />
+        // Pictures are 16:9 with text near both edges, shown in 16:9 frames: contained, so no edge is ever trimmed
+        // ("…pex Fitness", "Happy Birthd…").
+        <img src={d.image} alt={`${d.name}: what the design looks like`} loading="lazy" onError={() => setFailed(true)} className="absolute inset-0 h-full w-full object-contain" />
       )}
     </div>
   );
@@ -50,7 +52,6 @@ export function DesignCard({ d, rank, chip, size = "lg", className }: { d: Desig
   return (
     <ShowcaseCard
       media={<DesignMedia d={d} belowHeader />}
-      chipRow="header"
       title={d.name}
       price={d.credits ? `${creditsLabel(d.credits)}, paid once` : "Free"}
       chip={chip ?? (d.seasonal ? `${d.categoryName} · ${d.seasonal}` : d.categoryName)}

@@ -5,8 +5,9 @@ import { gb, industryLabel, listBusinesses, type Business } from "../lib/busines
 import { resolveIndustry } from "../lib/industries";
 import { ModernPage } from "@/components/modern/ModernPage";
 import { SectionHead } from "@/components/modern/ui";
-import { BTN_OUTLINE, BTN_PRIMARY, CARD, CONTAINER, EYEBROW, FOCUS_RING } from "@/components/modern/styles";
+import { BTN_OUTLINE, BTN_PRIMARY, CARD, EYEBROW, FOCUS_RING } from "@/components/modern/styles";
 import { cn } from "@/lib/utils";
+import { Container } from "@/components/Container";
 
 const FEATURES = [
   { icon: KeyRound, title: "Local keywords", body: "Generated from your products, business type and area — ready to use on Google." },
@@ -22,7 +23,7 @@ export default function Home() {
   return (
     <ModernPage main section="apps">
       {/* ───────── Hero ───────── */}
-      <section className={cn(CONTAINER, "pb-12 pt-8 md:pt-14")}>
+      <Container as="section" className="pb-12 pt-8 md:pt-14">
         <div className="grid items-center gap-10 lg:grid-cols-12 lg:gap-12">
           <div className="min-w-0 lg:col-span-7">
             <span className={EYEBROW}>For any shop, clinic, salon or service business</span>
@@ -61,11 +62,11 @@ export default function Home() {
             </div>
           </div>
         </div>
-      </section>
+      </Container>
 
       {/* ───────── Your businesses ───────── */}
       {list.length > 0 && (
-        <section className={cn(CONTAINER, "pb-12 md:pb-16")}>
+        <Container as="section" className="pb-12 md:pb-16">
           <SectionHead
             eyebrow="Your workspace"
             title="Your businesses"
@@ -93,11 +94,11 @@ export default function Home() {
               </Link>
             ))}
           </div>
-        </section>
+        </Container>
       )}
 
       {/* ───────── What you get ───────── */}
-      <section className={cn(CONTAINER, "pb-12 md:pb-16")}>
+      <Container as="section" className="pb-12 md:pb-16">
         <SectionHead eyebrow="What you get" title="Everything you need on Google" />
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {FEATURES.map((f) => (
@@ -110,10 +111,10 @@ export default function Home() {
             </div>
           ))}
         </div>
-      </section>
+      </Container>
 
       {/* ───────── Review-policy notice ───────── */}
-      <section className={cn(CONTAINER, "pb-16")}>
+      <Container as="section" className="pb-16">
         <div className="flex gap-3 rounded-2xl border border-orange-200 bg-orange-50 p-5 text-[15px] dark:border-orange-900 dark:bg-orange-950/40">
           <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-orange-600 dark:text-orange-400" aria-hidden />
           <p className="text-zinc-800 dark:text-zinc-200">
@@ -121,7 +122,7 @@ export default function Home() {
             account, at any star rating. That keeps your listing within Google's review policy, so reviews don't get removed.
           </p>
         </div>
-      </section>
+      </Container>
     </ModernPage>
   );
 }

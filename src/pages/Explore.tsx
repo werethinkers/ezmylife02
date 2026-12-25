@@ -11,21 +11,28 @@ import { categoriesOf, inCategory } from "@/data/goals";
 import { seoFor } from "@/lib/seo/pages";
 import { STUDIO_IDS } from "@/data/studios";
 import { WEBSITE_CATEGORIES } from "@/components/brand/nav";
+import { GROUPS, groupOf } from "@/instant/catalog/groups";
 import { EXPLORE_BUSINESS_TYPES } from "@/data/exploreBusinessTypes";
 import { ModernPage } from "@/components/modern/ModernPage";
 import { ToolCard } from "@/components/modern/ToolCard";
 import { DesignCard } from "@/components/modern/DesignCard";
 import { toDesignLite } from "@/components/modern/designLite";
 import { PageHeader, SectionHead, EmptyState } from "@/components/modern/ui";
-import { CONTAINER, FOCUS_RING, pillClass } from "@/components/modern/styles";
+import { FOCUS_RING, pillClass } from "@/components/modern/styles";
 import { cn } from "@/lib/utils";
+import { Container } from "@/components/Container";
 
 const TOP_USE_CASES = USE_CASE_SEEDS.slice(0, 80);
+
+/** "4 apps · 11 designs", leaving out a part that is zero (a gym has designs but no apps of its own). */
+const countText = (apps: number, designs: number) =>
+  [apps > 0 && `${apps} app${apps === 1 ? "" : "s"}`, designs > 0 && `${designs} design${designs === 1 ? "" : "s"}`].filter(Boolean).join(" · ") ||
+  "Coming soon";
 
 /** Row of cards: a single-row peek-scroll strip on mobile, a plain grid from md up. Each card needs
  *  an explicit width (not just a minimum), or it sizes to its own content and can push the page wider
  *  than the screen instead of scrolling cleanly within this row. */
-const ROW_CLASS = "flex snap-x snap-mandatory gap-3.5 overflow-x-auto px-4 pb-2 -mx-4 no-scrollbar md:mx-0 md:grid md:grid-cols-3 md:gap-4 md:overflow-visible md:px-0 md:pb-0";
+const ROW_CLASS = "flex snap-x snap-mandatory gap-3.5 overflow-x-auto px-4 pb-2 -mx-4 no-scrollbar md:mx-0 md:grid md:grid-cols-3 md:gap-4 md:overflow-visible md:px-0 md:pb-0 lg:gap-5 2xl:grid-cols-4";
 const ITEM_CLASS = "w-[82%] shrink-0 snap-center sm:w-[55%] md:w-auto md:shrink md:snap-none";
 
 const Explore = () => {
@@ -41,11 +48,19 @@ const Explore = () => {
   const apps = useMemo(() => liveTools.filter((t) => !STUDIO_IDS.has(t.id)), [liveTools]);
   const studioTools = useMemo(() => liveTools.filter((t) => STUDIO_IDS.has(t.id)), [liveTools]);
   const matchableDesigns = useMemo(
-    () => designs.map((l) => ({ l, name: l.product.name, description: l.product.description, category: l.product.category })),
+    // The design's shelf name ("Fitness & wellness") is matched too: it is often the only place the industry word appears.
+    () =>
+      designs.map((l) => ({
+        l,
+        name: l.product.name,
+        description: l.product.description,
+        category: l.product.category,
+        toolType: [GROUPS[l.product.category]?.find((g) => g.id === groupOf(l.product.id))?.name ?? ""],
+      })),
     [designs],
   );
 
-  // Real counts only: each number is the same fuzzy match /ai-for/<slug> uses, never made up.
+  // Real counts only, never made up: apps use the same fuzzy match /ai-for/<slug> uses; designs also match their shelf name.
   const types = useMemo(
     () =>
       EXPLORE_BUSINESS_TYPES.map((b) => ({
@@ -99,7 +114,7 @@ const Explore = () => {
       />
 
       <MotionConfig reducedMotion="user">
-      <main className={cn(CONTAINER, "space-y-12 py-10 md:py-14")}>
+      <Container as="main" className="space-y-12 py-10 md:py-14">
         <PageHeader
           eyebrow="Explore by industry"
           title="Find apps built for your business"
@@ -167,8 +182,7 @@ const Explore = () => {
                           <span className="min-w-0 flex-1">
                             <span className="block font-display text-sm font-bold leading-snug">{b.label}</span>
                             <span className="block text-xs text-zinc-500 dark:text-zinc-400">
-                              {b.appCount} app{b.appCount === 1 ? "" : "s"}
-                              {b.designCount > 0 ? ` · ${b.designCount} design${b.designCount === 1 ? "" : "s"}` : ""}
+                              {countText(b.appCount, b.designCount)}
                             </span>
                           </span>
                           <span className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-orange-300 bg-white px-3 py-1.5 text-xs font-semibold text-orange-700 dark:border-orange-700 dark:bg-zinc-900 dark:text-orange-300">
@@ -180,8 +194,7 @@ const Explore = () => {
                           <span className="font-display text-sm font-bold leading-snug">{b.label}</span>
                           {!loading && (
                             <span className="text-xs text-zinc-500 dark:text-zinc-400">
-                              {b.appCount} app{b.appCount === 1 ? "" : "s"}
-                              {b.designCount > 0 ? ` · ${b.designCount} design${b.designCount === 1 ? "" : "s"}` : ""}
+                              {countText(b.appCount, b.designCount)}
                             </span>
                           )}
                         </>
@@ -311,7 +324,7 @@ const Explore = () => {
           <SectionHead id="all-h" title={`All ${liveTools.length} apps`} />
           <PillRow items={liveTools.map((t) => ({ to: `/tool/${t.id}`, label: t.name }))} />
         </section>
-      </main>
+      </Container>
       </MotionConfig>
     </ModernPage>
   );

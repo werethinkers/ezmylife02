@@ -7,10 +7,10 @@ import { AuthProvider } from "@/contexts/AuthContext";
 import { ProtectedRoute } from "@/components/ProtectedRoute";
 import { PageLoading, RouteBoundary } from "@/components/RouteBoundary";
 import { LegacyShell } from "@/components/modern/LegacyShell";
-import { LEGACY_PATHS } from "@/components/modern/theme";
+import { LEGACY_PATHS, useModernTheme } from "@/components/modern/theme";
 import { ToolAccessGuard } from "@/components/ToolAccessGuard";
 import { AnimatePresence, motion } from "framer-motion";
-import { Suspense, lazy, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { Suspense, lazy, useEffect, useLayoutEffect, useState, type ReactNode } from "react";
 import { LoadingScreen } from "@/components/LoadingScreen";
 import { usePageTracking } from "@/hooks/usePageTracking";
 import { useRefCapture } from "@/hooks/useRefCapture";
@@ -30,18 +30,24 @@ const Guide = lazy(() => import("@/components/guide/Guide").then((m) => ({ defau
 const CreditPromptHost = lazy(() => import("@/components/wallet/CreditPromptHost"));
 const DedicatedBulk = lazy(() => import("@/apps/bulk/DedicatedBulk"));
 
-// While a page's code loads: the page's own background straight away (black on the modern pages, cream
-// elsewhere, so never a white or cream flash), and a skeleton only after a short delay so cached/instant
-// chunks don't flash one.
+/** A page that follows the visitor's light/dark choice: the modern pages, the older ones inside them, and an app's
+ *  own /tool/<id> page. Everything else is the cream block look, which has no dark mode. */
+const followsTheme = (pathname: string) => isModernPath(pathname) || pathname.startsWith("/tool/");
+
+// While a page's code loads: the page's own background straight away (the modern pages in the visitor's light
+// or dark choice, cream elsewhere, so never a flash of the other one), and a skeleton only after a short delay
+// so cached/instant chunks don't flash one.
 const DelayedFallback = () => {
   const { pathname } = useLocation();
+  const { dark } = useModernTheme();
+  const modern = followsTheme(pathname);
   const [show, setShow] = useState(false);
   useEffect(() => {
     const t = setTimeout(() => setShow(true), 200);
     return () => clearTimeout(t);
   }, []);
   return (
-    <div className={cn("min-h-screen", isModernPath(pathname) ? "dark bg-[#0A0A0C]" : "bg-background")} aria-busy="true" aria-label="Loading">
+    <div className={cn("min-h-screen", modern && dark ? "dark bg-[#0F1115]" : modern ? "bg-[#F7F6F2]" : "bg-background")} aria-busy="true" aria-label="Loading">
       {show && (
         <div className="animate-pulse">
           <div className="h-16 border-b border-zinc-200 dark:border-zinc-800" />
@@ -128,19 +134,16 @@ const queryClient = new QueryClient({
 prefetchStartupData(queryClient);
 
 /**
- * Keeps <html data-boot> (the first-paint colour set in index.html) right as the visitor moves around:
- * black on the modern pages, cream elsewhere. The first page keeps what index.html or the page's built
- * HTML chose (a Studio's /tool/<id> page is black although its path is not in the modern list).
+ * Keeps <html data-boot> (the first-paint colour set in index.html) in step with what is on screen: "dark" only on
+ * a page that follows the theme while the visitor has chosen dark, "light" otherwise. Runs on the first page too
+ * (a page built as dark must not stay dark for a light visitor), on every route change and on every theme toggle,
+ * so index.html's boot-only rules never outlive the first paint.
  */
 function useBootColour(pathname: string) {
-  const first = useRef(true);
+  const { dark } = useModernTheme();
   useLayoutEffect(() => {
-    if (first.current) {
-      first.current = false;
-      return;
-    }
-    document.documentElement.setAttribute("data-boot", isModernPath(pathname) ? "dark" : "light");
-  }, [pathname]);
+    document.documentElement.setAttribute("data-boot", followsTheme(pathname) && dark ? "dark" : "light");
+  }, [pathname, dark]);
 }
 
 /** Mounts its children once the browser is idle after the first paint, so they never compete with the page. */

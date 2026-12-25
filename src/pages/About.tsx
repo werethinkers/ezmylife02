@@ -25,8 +25,9 @@ import founderArinjay from "@/assets/founder-arinjay.jpg";
 import { useAppCountLabel } from "@/lib/appCount";
 import { seoFor } from "@/lib/seo/pages";
 import { ModernPage } from "@/components/modern/ModernPage";
-import { BTN_OUTLINE, BTN_PRIMARY, CARD, CONTAINER, EYEBROW, FOCUS_RING } from "@/components/modern/styles";
+import { BTN_OUTLINE, BTN_PRIMARY, CARD, EYEBROW, FOCUS_RING } from "@/components/modern/styles";
 import { cn } from "@/lib/utils";
+import { Container } from "@/components/Container";
 
 const SUPPORT_EMAIL = "support@ezyourlife.com";
 
@@ -72,7 +73,9 @@ const STEPS = [
 // Cards get an actual width (w-[85vw] max-w-[340px]), not just a min-width: a flex item with only a
 // min-width and no width/basis sizes itself to its content's unwrapped (max-content) width, which is
 // wider than the screen for the long "Our vision" copy — that's what was clipping its text before.
-const PILLARS_CAROUSEL = "flex overflow-x-auto snap-x snap-mandatory items-stretch gap-4 pb-3 -mx-4 px-4 scroll-px-4 no-scrollbar md:grid md:gap-5 md:pb-0 md:mx-0 md:px-0 md:grid-cols-3";
+// md+: the grid spans the page width like every other grid, and md:overflow-visible stops the row clipping the
+// right-hand cards' offset shadows.
+const PILLARS_CAROUSEL = "flex overflow-x-auto snap-x snap-mandatory items-stretch gap-4 pb-3 -mx-4 px-4 scroll-px-4 no-scrollbar md:grid md:gap-5 md:pb-0 md:mx-0 md:overflow-visible md:px-0 md:grid-cols-3";
 const PILLAR_CARD = "w-[85vw] max-w-[340px] shrink-0 snap-start whitespace-normal break-words md:w-auto md:max-w-none md:min-w-0 h-auto self-stretch";
 
 const FOUNDERS = [
@@ -123,7 +126,7 @@ const About = () => {
 
   return (
     <MotionConfig reducedMotion="user">
-      <ModernPage main section="about" className="overflow-x-hidden">
+      <ModernPage main section="about" className="overflow-x-clip">
         <SEOHead
           {...seoFor("/about", countLabel)}
           keywords="what is ezyourlife, about ezyourlife, ezyourlife ai platform, ai app store mission, ezyourlife story, ezyourlife founders"
@@ -161,7 +164,7 @@ const About = () => {
         <section className="relative overflow-hidden">
           <div aria-hidden className="pointer-events-none absolute -top-24 left-1/2 h-72 w-[42rem] max-w-full -translate-x-1/2 rounded-full bg-orange-500/15 blur-3xl" />
 
-          <div className={cn(CONTAINER, "relative pt-16 pb-16 md:pt-28 md:pb-24")}>
+          <Container className="relative pt-16 pb-16 md:pt-28 md:pb-24">
             <motion.div
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
@@ -170,7 +173,7 @@ const About = () => {
             >
               <div className="inline-flex items-center gap-2 rounded-full border border-zinc-200 bg-white px-3 py-1.5 shadow-soft-sm dark:border-zinc-800 dark:bg-zinc-900">
                 <Sparkles className="h-4 w-4 text-orange-600 dark:text-orange-400" aria-hidden />
-                <span className="text-sm font-medium text-orange-700 dark:text-orange-400">About EZYOURLIFE</span>
+                <span className="text-sm font-medium text-orange-900 dark:text-orange-400">About EZYOURLIFE</span>
               </div>
 
               <h1 className="mt-6 font-display text-4xl font-bold leading-[1.05] tracking-tight sm:text-5xl md:text-7xl">
@@ -199,7 +202,7 @@ const About = () => {
               initial={{ opacity: 0, y: 24 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.6, delay: 0.15 }}
-              className="mx-auto mt-14 max-w-5xl overflow-hidden rounded-3xl border border-zinc-200 shadow-soft-lg dark:border-zinc-800 md:mt-20"
+              className="mt-14 overflow-hidden rounded-3xl border border-zinc-200 shadow-soft-lg dark:border-zinc-800 md:mt-20"
             >
               <dl className="grid grid-cols-2 gap-px bg-zinc-200 dark:bg-zinc-800 md:grid-cols-4">
                 {STATS.map((s) => ({ ...s, value: s.value === "LIVE_COUNT" ? countLabel : s.value })).map((s) => (
@@ -212,13 +215,13 @@ const About = () => {
                 ))}
               </dl>
             </motion.div>
-          </div>
+          </Container>
         </section>
 
         {/* ───────── Story ───────── */}
         <section className="py-20 md:py-28">
-          <div className={CONTAINER}>
-            <div className="mx-auto grid max-w-6xl gap-10 lg:grid-cols-12 lg:gap-16">
+          <Container>
+            <div className="grid gap-10 lg:grid-cols-12 lg:gap-16">
               <motion.div {...fadeUp} className="self-start lg:sticky lg:top-28 lg:col-span-5">
                 <span className={EYEBROW}>Our story</span>
                 <h2 className="mt-4 font-display text-3xl font-bold leading-tight md:text-5xl">
@@ -228,7 +231,7 @@ const About = () => {
               </motion.div>
 
               <div className="space-y-10 lg:col-span-7">
-                <motion.div {...fadeUp} className="space-y-5 text-lg leading-relaxed text-zinc-600 dark:text-zinc-400">
+                <motion.div {...fadeUp} className="max-w-3xl space-y-5 text-lg leading-relaxed text-zinc-600 dark:text-zinc-400">
                   <p>
                     At <span className="font-semibold text-zinc-900 dark:text-zinc-100">EZYOURLIFE</span>, we are building an AI-powered
                     app marketplace designed to make digital work faster, simpler, and more accessible for everyone.
@@ -265,12 +268,12 @@ const About = () => {
                 </ol>
               </div>
             </div>
-          </div>
+          </Container>
         </section>
 
         {/* ───────── Founders ───────── */}
         <section className="border-y border-zinc-200 bg-zinc-50 py-20 dark:border-zinc-800 dark:bg-zinc-950/40 md:py-28">
-          <div className={CONTAINER}>
+          <Container>
             <motion.div {...fadeUp} className="mx-auto mb-14 max-w-2xl text-center">
               <span className={EYEBROW}>The team</span>
               <h2 className="mt-4 font-display text-3xl font-bold md:text-5xl">Meet the Founders</h2>
@@ -319,34 +322,34 @@ const About = () => {
                 </motion.article>
               ))}
             </div>
-          </div>
+          </Container>
         </section>
 
         {/* ───────── What makes us different ───────── */}
         <section className="py-20 md:py-28">
-          <div className={CONTAINER}>
+          <Container>
             <motion.div {...fadeUp} className="mx-auto mb-14 max-w-2xl text-center">
               <span className={EYEBROW}>Why EZYOURLIFE</span>
               <h2 className="mt-4 font-display text-3xl font-bold md:text-5xl">Built different, on purpose.</h2>
             </motion.div>
 
-            <div className={cn("mx-auto max-w-6xl", PILLARS_CAROUSEL)}>
+            <div className={PILLARS_CAROUSEL}>
               {/* Vision */}
               <motion.div
                 {...fadeUp}
-                className={cn("relative overflow-hidden rounded-3xl ez-on-dark ez-lit border border-white/10 p-8 text-white shadow-soft-xl md:col-span-2 md:p-10", PILLAR_CARD)}
+                className={cn("relative overflow-hidden rounded-3xl border-[1.5px] border-foreground bg-primary p-8 text-primary-foreground shadow-soft-xl md:col-span-2 md:p-10", PILLAR_CARD)}
               >
                 <div aria-hidden className="absolute -right-16 -top-16 h-64 w-64 rounded-full bg-white/15 blur-3xl" />
                 <div className="relative">
-                  <div className="mb-6 flex h-12 w-12 items-center justify-center rounded-2xl border border-white/25 bg-white/15 backdrop-blur">
+                  <div className="mb-6 flex h-12 w-12 items-center justify-center rounded-2xl border border-black/15 bg-white/30 backdrop-blur">
                     <Rocket className="h-6 w-6" aria-hidden />
                   </div>
-                  <p className="text-xs font-semibold uppercase tracking-[0.18em] text-white/85">Our vision</p>
-                  <p className="mt-3 font-display text-2xl font-semibold leading-snug md:text-3xl">
+                  <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary-foreground/80">Our vision</p>
+                  <p className="mt-3 max-w-3xl font-display text-2xl font-semibold leading-snug md:text-3xl">
                     To democratize AI for students, professionals, businesses, creators, and anyone who wants to save
                     time and work smarter.
                   </p>
-                  <p className="mt-5 max-w-2xl leading-relaxed text-white/90">
+                  <p className="mt-5 max-w-2xl leading-relaxed text-primary-foreground/85">
                     We believe the future of AI is not one super app doing everything. It's an ecosystem of focused,
                     task-specific AI apps that unlock productivity in everyday life.
                   </p>
@@ -406,7 +409,7 @@ const About = () => {
                   <Sparkles className="h-6 w-6 text-orange-600 dark:text-orange-400" aria-hidden />
                   <div className="mt-10">
                     <h3 className="text-2xl font-bold leading-tight">Explore {countLabel} live AI apps</h3>
-                    <span className="mt-3 inline-flex items-center text-sm font-semibold text-orange-700 dark:text-orange-400">
+                    <span className="mt-3 inline-flex items-center text-sm font-semibold text-orange-900 dark:text-orange-400">
                       Browse the store
                       <ArrowRight className="ml-1.5 h-4 w-4 transition-transform group-hover:translate-x-1" />
                     </span>
@@ -414,40 +417,40 @@ const About = () => {
                 </Link>
               </motion.div>
             </div>
-          </div>
+          </Container>
         </section>
 
         {/* ───────── Contact ───────── */}
         <section id="contact" className="scroll-mt-20 pb-20 md:pb-28">
-          <div className={CONTAINER}>
+          <Container>
             <motion.div
               {...fadeUp}
-              className={cn("mx-auto grid max-w-6xl overflow-hidden shadow-soft-xl lg:grid-cols-5", CARD)}
+              className={cn("grid overflow-hidden shadow-soft-xl lg:grid-cols-5", CARD)}
             >
-              <div className="relative overflow-hidden ez-on-dark ez-lit border border-white/10 p-8 text-white md:p-10 lg:col-span-2">
+              <div className="relative overflow-hidden border-[1.5px] border-foreground bg-primary p-8 text-primary-foreground md:p-10 lg:col-span-2">
                 <div aria-hidden className="absolute -bottom-20 -left-20 h-72 w-72 rounded-full bg-white/10 blur-3xl" />
                 <div className="relative flex h-full flex-col">
-                  <p className="text-xs font-semibold uppercase tracking-[0.18em] text-white/85">Get in touch</p>
+                  <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary-foreground/80">Get in touch</p>
                   <h2 className="mt-3 font-display text-3xl font-bold leading-tight md:text-4xl">Let's build something useful.</h2>
-                  <p className="mt-4 leading-relaxed text-white/90">
+                  <p className="mt-4 leading-relaxed text-primary-foreground/85">
                     Questions, feedback, or an AI app you wish existed? Tell us.
                   </p>
 
                   <div className="mt-8 space-y-4 lg:mt-auto lg:pt-10">
                     <a
                       href={`mailto:${SUPPORT_EMAIL}`}
-                      className={cn("flex items-center gap-3 rounded-2xl border border-white/20 bg-white/10 p-4 backdrop-blur transition-colors hover:bg-white/20", FOCUS_RING)}
+                      className={cn("flex items-center gap-3 rounded-2xl border border-black/15 bg-white/30 p-4 backdrop-blur transition-colors hover:bg-white/45", FOCUS_RING)}
                     >
                       <Mail className="h-5 w-5 shrink-0" aria-hidden />
                       <span className="min-w-0">
-                        <span className="block text-xs text-white/80">Email us</span>
+                        <span className="block text-xs text-primary-foreground/75">Email us</span>
                         <span className="block truncate font-medium">{SUPPORT_EMAIL}</span>
                       </span>
                     </a>
-                    <div className="flex items-center gap-3 rounded-2xl border border-white/20 bg-white/10 p-4 backdrop-blur">
+                    <div className="flex items-center gap-3 rounded-2xl border border-black/15 bg-white/30 p-4 backdrop-blur">
                       <Clock className="h-5 w-5 shrink-0" aria-hidden />
                       <span>
-                        <span className="block text-xs text-white/80">Quick response</span>
+                        <span className="block text-xs text-primary-foreground/75">Quick response</span>
                         <span className="block font-medium">We typically reply within 24 hours</span>
                       </span>
                     </div>
@@ -511,7 +514,7 @@ const About = () => {
                 </form>
               </div>
             </motion.div>
-          </div>
+          </Container>
         </section>
       </ModernPage>
     </MotionConfig>

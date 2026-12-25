@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
@@ -49,6 +49,27 @@ const EXAMPLES = ["Make a GST invoice for Sharma Traders, 3 chairs at ₹2,500",
 interface Pick { id: string; why: string }
 interface Filled { id: string; values: Record<string, string>; labels: Record<string, string>; engine: string; required: string[] }
 interface ChatMsg { role: "user" | "assistant"; content: string }
+
+// What counts as page content under a floating tip: anything you can press, a picture, a line of text, or a card
+// (a boxed element narrower than the screen; full-width section backgrounds don't count).
+const PRESSABLE = "a,button,input,textarea,select,label,summary,[role=button],[role=link],img,svg,video,canvas,iframe";
+const isContent = (el: Element) => {
+  if (el === document.documentElement || el === document.body) return false;
+  if (el.closest(PRESSABLE)) return true;
+  if ([...el.childNodes].some((n) => n.nodeType === Node.TEXT_NODE && n.textContent?.trim())) return true;
+  const cs = getComputedStyle(el);
+  const boxed = cs.backgroundColor !== "rgba(0, 0, 0, 0)" || cs.backgroundImage !== "none" || parseFloat(cs.borderTopWidth) > 0;
+  return boxed && el.getBoundingClientRect().width < window.innerWidth * 0.9;
+};
+/** True when any part of the rectangle (plus a small margin) sits over page content, ignoring the guide's own corner. */
+const coversContent = (r: DOMRect, own: Element | null) => {
+  for (let x = r.left - 8; x <= r.right + 8; x += 16)
+    for (let y = r.top - 8; y <= r.bottom + 8; y += 16) {
+      const top = document.elementsFromPoint(x, y).find((e) => !own?.contains(e));
+      if (top && isContent(top)) return true;
+    }
+  return false;
+};
 
 const readFlag = (k: string) => {
   try {
@@ -149,6 +170,38 @@ export function Guide() {
       window.clearTimeout(hide);
     };
   }, [pathname, off, hidden, dock]);
+
+  // The tip is a nudge and must never sit over the page: it only shows where nothing of the page is under it
+  // (checked before it paints), and it goes as soon as the page scrolls something new under it.
+  const cornerRef = useRef<HTMLDivElement>(null);
+  const tipRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (!tip || open || !tipRef.current) return;
+    if (coversContent(tipRef.current.getBoundingClientRect(), cornerRef.current)) setTip(null);
+  }, [tip, open]);
+  useEffect(() => {
+    if (!tip) return;
+    const y0 = window.scrollY;
+    const onScroll = () => Math.abs(window.scrollY - y0) > 16 && setTip(null);
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, [tip]);
+
+  // Tik steps aside while you scroll down, so nothing stays under the corner button (on phones: what scrolls up to
+  // the bottom nav), and comes back when you scroll up or reach the top.
+  const [tucked, setTucked] = useState(false);
+  useEffect(() => {
+    let last = window.scrollY;
+    const onScroll = () => {
+      const y = window.scrollY;
+      if (Math.abs(y - last) < 8) return;
+      setTucked(y > last && y > 80);
+      last = y;
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+  useEffect(() => setTucked(false), [pathname]);
 
   useEffect(() => endRef.current?.scrollIntoView({ behavior: "smooth" }), [chat, open]);
 
@@ -317,10 +370,17 @@ export function Guide() {
           dock,
         )}
       {/* Corner button: Tik, or a plain help button while the guide is off. */}
-      {!dock && <div className="fixed bottom-[100px] right-3 z-[60] flex flex-col items-end gap-2 md:bottom-6 md:right-6">
+      {!dock && <div
+        ref={cornerRef}
+        className={cn(
+          "fixed bottom-[100px] right-3 z-[60] flex flex-col items-end gap-2 transition-[transform,opacity] duration-300 md:bottom-6 md:right-6",
+          tucked && !open && "pointer-events-none translate-x-[calc(100%+1.5rem)] opacity-0",
+        )}
+      >
         <AnimatePresence>
           {tip && !open && (
             <motion.div
+              ref={tipRef}
               initial={{ opacity: 0, y: 8, scale: 0.96 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: 6, scale: 0.97 }}
@@ -352,7 +412,7 @@ export function Guide() {
           aria-expanded={open}
           className={cn(
             "group relative flex items-center justify-center rounded-full transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8B5CF6] focus-visible:ring-offset-2",
-            off || open ? "h-12 w-12 md:h-14 md:w-14" : "h-16 w-16 md:h-[76px] md:w-[76px]",
+            off || open ? "h-12 w-12 md:h-14 md:w-14" : "h-14 w-14 md:h-[76px] md:w-[76px]",
             off || open ? (modern ? "border border-border bg-card/90 shadow-soft-lg backdrop-blur-xl" : "border-2 border-ink bg-sun shadow-[3px_3px_0_0_hsl(var(--ink))]") : "",
           )}
         >

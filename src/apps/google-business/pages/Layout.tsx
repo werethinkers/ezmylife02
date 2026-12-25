@@ -13,13 +13,12 @@ import {
   Trash2,
 } from "lucide-react";
 import { ModernPage } from "@/components/modern/ModernPage";
-import { CONTAINER } from "@/components/modern/styles";
 import { Button } from "@/components/ui/button";
 import { useBusinessData } from "../components/dash";
 import { deleteBusiness, industryLabel, isPending } from "../lib/business";
 import { resolveIndustry } from "../lib/industries";
 import { cn } from "@/lib/utils";
-
+import { Container } from "@/components/Container";
 
 const NAV = [
   { to: "/b/$id", label: "Overview", icon: BarChart3, exact: true },
@@ -41,13 +40,13 @@ export default function Layout() {
   if (biz === null)
     return (
       <ModernPage main section="apps">
-        <div className={cn(CONTAINER, "flex flex-col items-center py-24 text-center")}>
+        <Container className="flex flex-col items-center py-24 text-center">
           <p className="font-display font-bold">This business isn't saved in this browser.</p>
           <p className="mt-1 text-sm text-muted-foreground">Data is stored on the device where it was created.</p>
           <Button asChild className="mt-4">
             <Link to={gb("/setup")}>Set up a business</Link>
           </Button>
-        </div>
+        </Container>
       </ModernPage>
     );
 
@@ -56,7 +55,7 @@ export default function Layout() {
 
   return (
     <ModernPage section="apps">
-      <div className={cn(CONTAINER, "pb-10 pt-6")}>
+      <Container className="pb-10 pt-6">
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border-2 border-foreground bg-card p-4 shadow-block-sm">
           <div className="min-w-0">
             <h1 className="truncate font-display text-xl font-bold">{biz.name}</h1>
@@ -113,7 +112,7 @@ export default function Layout() {
             <Outlet />
           </main>
         </div>
-      </div>
+      </Container>
     </ModernPage>
   );
 }

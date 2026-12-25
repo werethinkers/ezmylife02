@@ -8,7 +8,6 @@ import { Link, Navigate, useSearchParams } from "react-router-dom";
 import { CalendarPlus, Cloud, HardDrive, LogOut, Loader2, Menu, Moon, Plus, ReceiptIndianRupee, Search, ShoppingBag, Sun, Truck, UserPlus, Wallet } from "lucide-react";
 import { ModernPage } from "@/components/modern/ModernPage";
 import { useModernTheme } from "@/components/modern/theme";
-import { CONTAINER } from "@/components/modern/styles";
 import { useAuth } from "@/contexts/AuthContext";
 import { authService } from "@/lib/supabase";
 import { PageSeo } from "@/components/seo/PageSeo";
@@ -29,6 +28,7 @@ import { DetailHost } from "./details";
 import { MODULE_ICONS, MODULE_NAMES, SECTION_GROUPS, phoneBar, visibleModules } from "./modules";
 import { Appointments, Bills, Customers, Dues, Leads, Orders, Overview, Reminders } from "./sectionsSell";
 import { Marketing, Money, Purchases, Reports, SettingsSection, Staff, Stock, Taxes, Website } from "./sectionsRun";
+import { Container } from "@/components/Container";
 
 export default function BusinessAppPage() {
   return (
@@ -66,7 +66,7 @@ function BusinessApp() {
   return (
     <NavCtx.Provider value={nav}>
       <Shell>
-        <div className={cn(CONTAINER, "flex gap-6 pb-28 pt-6 lg:pb-10")}>
+        <Container className="flex gap-6 pb-28 pt-6 lg:pb-10">
           <aside className="sticky top-[3.5rem] hidden h-[calc(100vh-3.5rem)] w-64 shrink-0 flex-col overflow-y-auto pb-6 pr-1 [scrollbar-width:thin] [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-black/10 dark:[&::-webkit-scrollbar-thumb]:bg-white/10 lg:flex">
             <Switcher />
             <Sections current={current} onGo={nav.go} />
@@ -94,7 +94,7 @@ function BusinessApp() {
               {current === "settings" && <SettingsSection key={db.ws.id} db={db} />}
             </div>
           </main>
-        </div>
+        </Container>
 
         <nav aria-label="Main sections" className="fixed inset-x-0 bottom-0 z-40 border-t border-black/10 bg-white/95 backdrop-blur dark:border-white/10 dark:bg-[#16161A]/95 lg:hidden">
           <div className="mx-auto grid max-w-lg grid-cols-5">
@@ -153,7 +153,7 @@ function BizHeader() {
 
   return (
     <header className="sticky top-0 z-50 h-14 border-b border-black/10 bg-[#FAF7F2]/90 backdrop-blur dark:border-white/10 dark:bg-[#0D0D0F]/90">
-      <div className={cn(CONTAINER, "flex h-14 items-center justify-between gap-4")}>
+      <Container className="flex h-14 items-center justify-between gap-4">
         <Link to="/" aria-label="EZYOURLIFE home" className="flex items-center gap-2.5">
           <LogoMark className="h-8 w-8" />
           <span className="font-display text-sm font-extrabold tracking-tight">EZYOURLIFE</span>
@@ -188,7 +188,7 @@ function BizHeader() {
             </Link>
           )}
         </div>
-      </div>
+      </Container>
     </header>
   );
 }

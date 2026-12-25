@@ -14,11 +14,12 @@ import { ToolCard } from "@/components/modern/ToolCard";
 import { ShowcaseCard } from "@/components/modern/ShowcaseCard";
 import { SitesContact } from "@/components/modern/SitesContact";
 import { CtaBand, EmptyState, PageHeader, SectionHead } from "@/components/modern/ui";
-import { BTN_OUTLINE, BTN_PRIMARY, CONTAINER, FOCUS_RING, pillClass, roundedLabel } from "@/components/modern/styles";
+import { BTN_OUTLINE, BTN_PRIMARY, FOCUS_RING, pillClass, roundedLabel } from "@/components/modern/styles";
+import { Container } from "@/components/Container";
 
 /** Studios per group before "See all" when every group is shown. */
 const PER_GROUP = 6;
-const GRID = "grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3";
+const GRID = "grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4";
 
 const STEPS = [
   { Icon: MessageSquareText, h: "Answer a few questions", d: "Plain questions about your business or your job. Speak or type." },
@@ -45,7 +46,7 @@ function SiteMedia({ id, Icon, get, gradient }: { id?: string; Icon: typeof Scan
     );
   }
   return (
-    <div className={cn("flex h-full w-full flex-col bg-gradient-to-br p-4 pt-12 text-white", gradient)}>
+    <div className={cn("flex h-full w-full flex-col bg-gradient-to-br p-4 text-white", gradient)}>
       <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/20">
         <Icon className="h-5 w-5" aria-hidden />
       </span>
@@ -70,7 +71,6 @@ function SitesSection() {
           <ShowcaseCard
             key={s.name}
             media={<SiteMedia id={"id" in s ? s.id : undefined} Icon={s.Icon} get={s.get} gradient={s.gradient} />}
-            icon={"id" in s ? storeImagesFor(s.id)?.icon ?? null : null}
             title={s.name}
             chip={s.to ? "Live" : "Coming soon"}
             action={s.to ? "Open" : "Soon"}
@@ -183,7 +183,7 @@ const Studios = () => {
       />
 
       <main className="min-h-[75vh] py-12">
-        <div className={cn(CONTAINER, "space-y-8")}>
+        <Container className="space-y-8">
           <PageHeader
             eyebrow={total > 0 ? `${label} guided studios` : "Guided studios"}
             title="Studios"
@@ -279,7 +279,6 @@ const Studios = () => {
                       <ShowcaseCard
                         key={s.name}
                         media={<SiteMedia id={"id" in s ? s.id : undefined} Icon={s.Icon} get={s.get} gradient={s.gradient} />}
-            icon={"id" in s ? storeImagesFor(s.id)?.icon ?? null : null}
                         title={s.name}
                         chip={s.to ? "Live" : "Coming soon"}
                         action={s.to ? "Open" : "Soon"}
@@ -315,10 +314,10 @@ const Studios = () => {
             </>
             )}
           </div>
-        </div>
+        </Container>
 
         <section className="mt-16">
-          <div className="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8">
+          <Container>
             <CtaBand chip="Not sure?" title="Not sure which one you need?" line="Tell us your type of business and we show the apps and studios people like you use most.">
               <Link to="/explore" className={BTN_PRIMARY}>
                 Find by business type
@@ -327,7 +326,7 @@ const Studios = () => {
                 Browse all apps
               </Link>
             </CtaBand>
-          </div>
+          </Container>
         </section>
       </main>
     </ModernPage>

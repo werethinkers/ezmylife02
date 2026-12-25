@@ -53,7 +53,7 @@ function ModernDock({ current, signedIn, total, dark }: { current: ReturnType<ty
                 <span className={icon(isActive)}>
                   <User className="h-[18px] w-[18px]" aria-hidden />
                 </span>
-                <span className="tabular-nums">{total > 999 ? "999+" : total} credits</span>
+                <span className="whitespace-nowrap tabular-nums">{total > 999 ? "999+" : total} credits</span>
               </>
             )}
           </NavLink>
@@ -109,7 +109,7 @@ export function MobileDock() {
             <span className="flex h-7 w-7 items-center justify-center rounded-lg border-2 border-ink bg-sky">
               <User className="h-4 w-4" aria-hidden />
             </span>
-            <span className="tabular-nums">{total > 999 ? "999+" : total} credits</span>
+            <span className="whitespace-nowrap tabular-nums">{total > 999 ? "999+" : total} credits</span>
           </NavLink>
         ) : (
           <NavLink to="/auth?mode=signup" className={cn(cell, "bg-pink")}>

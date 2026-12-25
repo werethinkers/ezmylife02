@@ -14,7 +14,8 @@ import { ACCOUNT_LINKS, EARN_LINKS, NAV_SECTIONS, sectionOf, type SectionId } fr
 import { Logo } from "@/components/brand/Logo";
 import { cn } from "@/lib/utils";
 import { useModernTheme } from "./theme";
-import { BTN_INK, CONTAINER, FOCUS_RING, roundedLabel } from "./styles";
+import { BTN_INK, FOCUS_RING, roundedLabel } from "./styles";
+import { Container } from "@/components/Container";
 
 /** Site logo shared across modern headers, footers, and auth pages. */
 export function ModernLogo({ className }: { className?: string }) {
@@ -61,7 +62,7 @@ export function ModernHeader({ section }: { section?: SectionId | null }) {
 
   return (
     <>
-      <div className="bg-foreground px-4 py-2 text-center text-xs font-medium text-background dark:bg-primary dark:text-primary-foreground">
+      <div className="border-b border-transparent bg-foreground px-4 py-2 text-center text-xs font-medium text-background dark:border-white/10 dark:bg-[#0D0D0F] dark:text-zinc-100">
         <span>
           {countLabel} business apps{studios > 0 ? ` · ${roundedLabel(studios)} studios` : ""} · websites and cards in minutes —{" "}
         </span>
@@ -71,7 +72,7 @@ export function ModernHeader({ section }: { section?: SectionId | null }) {
       </div>
 
       <header className="sticky top-0 z-40 border-b border-zinc-200/80 bg-[#F7F6F2]/85 backdrop-blur-[14px] dark:border-zinc-800/80 dark:bg-[#0F1115]/85">
-        <div className={cn(CONTAINER, "flex h-16 items-center justify-between gap-2 sm:gap-4")}>
+        <Container className="flex h-16 items-center justify-between gap-2 sm:gap-4">
           <Link to="/" aria-label="EZYOURLIFE home" className={cn("shrink-0 rounded-xl", FOCUS_RING)}>
             <ModernLogo />
           </Link>
@@ -193,11 +194,11 @@ export function ModernHeader({ section }: { section?: SectionId | null }) {
               {open ? <X className="h-5 w-5" aria-hidden /> : <Menu className="h-5 w-5" aria-hidden />}
             </button>
           </div>
-        </div>
+        </Container>
 
         {open && (
           <nav id="modern-site-menu" aria-label="Main" className="border-t border-zinc-200 bg-[#F7F6F2] px-4 py-3 lg:hidden dark:border-zinc-800 dark:bg-[#0F1115]">
-            <ul className="mx-auto grid max-w-7xl gap-1 sm:grid-cols-2">
+            <ul className="mx-auto grid max-w-[1920px] gap-1 sm:grid-cols-2">
               {NAV_SECTIONS.map((s) => {
                 if (s.id === "earn") {
                   return (

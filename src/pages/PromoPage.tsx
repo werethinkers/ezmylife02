@@ -33,7 +33,7 @@ import { ShareButton } from "@/components/modern/ShareButton";
 import { MetricsStrip } from "@/components/modern/MetricsStrip";
 import { AboutCard } from "@/components/modern/AboutCard";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
-import { BTN_PRIMARY, BTN_OUTLINE, CARD, CONTAINER, FOCUS_RING } from "@/components/modern/styles";
+import { BTN_PRIMARY, BTN_OUTLINE, CARD, FOCUS_RING } from "@/components/modern/styles";
 import { appInfo, goalOf, inCategory, KIND_TEXT } from "@/data/goals";
 import { appIntroOf, appKindOf, appStepsOf } from "@/data/appKind";
 import { STUDIO_IDS } from "@/data/studios";
@@ -42,6 +42,7 @@ import { formatSummary } from "@/apps/output/choice";
 import { CATALOG, getProduct } from "@/instant/catalog";
 import ProductPromo from "@/pages/instant/ProductPromo";
 import { cn } from "@/lib/utils";
+import { Container } from "@/components/Container";
 
 /*
  * Promo (landing) page for one item, at /promo/:slug — a tool/business app, a studio, a website
@@ -196,13 +197,13 @@ export default function PromoPage() {
     return (
       <ModernPage>
         <SEOHead title="Not found — EZYOURLIFE" description="This page could not be found." path={`/promo/${slug}`} noindex />
-        <div className={cn(CONTAINER, "flex flex-col items-center py-24 text-center")}>
+        <Container className="flex flex-col items-center py-24 text-center">
           <h1 className="font-display text-3xl font-bold">We couldn't find that</h1>
           <p className="mt-3 max-w-md text-zinc-600 dark:text-zinc-400">It may have been renamed. Browse the store to find it.</p>
           <Link to="/ai-apps" className={cn(BTN_PRIMARY, "mt-6")}>
             Browse AI apps
           </Link>
-        </div>
+        </Container>
       </ModernPage>
     );
   }
@@ -291,7 +292,7 @@ export default function PromoPage() {
         />
 
         {/* ───────── Hero ───────── */}
-        <section className={cn(CONTAINER, "pb-10 pt-6 md:pt-8")}>
+        <Container as="section" className="pb-10 pt-6 md:pt-8">
           <nav aria-label="Breadcrumb" className="mb-4 flex flex-wrap items-center gap-1.5 text-sm font-medium text-zinc-500 dark:text-zinc-400">
             <Link to={isStudio ? "/studios" : "/ai-apps"} className={cn("-my-1.5 inline-flex min-h-6 items-center py-1.5 underline underline-offset-4 hover:text-zinc-900 dark:hover:text-white", FOCUS_RING)}>
               {isStudio ? "Studios" : "Business apps"}
@@ -389,10 +390,10 @@ export default function PromoPage() {
               <IconHero name={name} toolId={toolId ?? ""} category={category} get={info.get} />
             )}
           </motion.div>
-        </section>
+        </Container>
 
         {/* ───────── About this app/studio ───────── */}
-        <section className={cn(CONTAINER, "pb-12 md:pb-16")}>
+        <Container as="section" className="pb-12 md:pb-16">
           <AboutCard
             title={`About this ${isStudio ? "studio" : "app"}`}
             description={intro}
@@ -400,21 +401,21 @@ export default function PromoPage() {
             getItems={[info.get, kind.line, creditCost > 0 ? `${creditLabel} each time it gives you a result — nothing charged if it fails` : "Free to use, every time"]}
             tags={[category, goal.name, isStudio ? "Guided studio" : "No install needed", ...chips].filter(Boolean).slice(0, 6)}
           />
-        </section>
+        </Container>
 
         {/* ───────── Trust logos (only when real logos are added in admin) ───────── */}
         {trustLogos.length > 0 && (
-          <section className={cn(CONTAINER, "pt-4")}>
+          <Container as="section" className="pt-4">
             <p className="mb-4 text-center text-xs font-bold uppercase tracking-[0.18em] text-zinc-500 dark:text-zinc-400">Used by</p>
             <div className="flex flex-wrap items-center justify-center gap-x-10 gap-y-4">
               {trustLogos.map((l) => <TrustLogo key={l.name} name={l.name} url={l.url} />)}
             </div>
-          </section>
+          </Container>
         )}
 
         {/* ───────── Features (curated pages) ───────── */}
         {features.length > 0 && (
-          <section className={cn(CONTAINER, "py-12 md:py-16")}>
+          <Container as="section" className="py-12 md:py-16">
             <h2 className="mb-6 font-display text-2xl font-bold md:text-[2rem]">What you get</h2>
             <div className={cn(ROW_CLASS, "md:grid-cols-3 md:gap-5")}>
               {features.slice(0, 8).map((f) => (
@@ -427,12 +428,12 @@ export default function PromoPage() {
                 </div>
               ))}
             </div>
-          </section>
+          </Container>
         )}
 
         {/* ───────── How it works + price ───────── */}
         <section ref={howRef} id="how-it-works" className="scroll-mt-20 py-12 md:py-16">
-          <div className={cn(CONTAINER, "grid gap-6 lg:grid-cols-3")}>
+          <Container className="grid gap-6 lg:grid-cols-3">
             <div className={cn("min-w-0 p-6 md:p-8 lg:col-span-2", CARD)}>
               <h2 className="font-display text-2xl font-bold md:text-3xl">How it works</h2>
               <div className={cn(ROW_CLASS, "mt-5 md:grid-cols-3 md:gap-5")}>
@@ -465,13 +466,13 @@ export default function PromoPage() {
                 </Link>
               </div>
             </div>
-          </div>
+          </Container>
         </section>
 
         {/* ───────── Related ───────── */}
         {related.length > 0 && (
           <section className="border-y border-zinc-200 bg-zinc-50 py-12 dark:border-zinc-800 dark:bg-zinc-950/40 md:py-16">
-            <div className={CONTAINER}>
+            <Container>
               <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
                 <div>
                   <h2 className="font-display text-2xl font-bold md:text-3xl">Use it with</h2>
@@ -486,17 +487,17 @@ export default function PromoPage() {
                   <ToolCard key={t.id} tool={t} size="md" className={CARD_ITEM} />
                 ))}
               </div>
-            </div>
+            </Container>
           </section>
         )}
 
         {/* ───────── Final CTA + guarantees ───────── */}
         <section className="py-12 md:py-16">
-          <div className={CONTAINER}>
-            <div className="flex flex-col items-start justify-between gap-6 rounded-3xl ez-on-dark ez-lit border border-white/10 p-6 text-white shadow-soft-lg md:flex-row md:items-center md:p-10">
+          <Container>
+            <div className="flex flex-col items-start justify-between gap-6 rounded-3xl border-[1.5px] border-foreground bg-primary p-6 text-primary-foreground shadow-soft-lg md:flex-row md:items-center md:p-10">
               <div className="min-w-0">
                 <h2 className="font-display text-2xl font-extrabold md:text-3xl">{row?.final_cta_title ?? `Ready to try ${name}?`}</h2>
-                <p className="mt-2 text-foreground/80">
+                <p className="mt-2 text-primary-foreground/80">
                   {row?.final_cta_subtitle ?? (creditCost > 0 ? `Pay only for results: ${creditLabel} each. Failed runs are never charged.` : "Free to use.")}
                 </p>
               </div>
@@ -516,7 +517,7 @@ export default function PromoPage() {
                 </div>
               ))}
             </div>
-          </div>
+          </Container>
         </section>
 
         {/* Phone: keep the main action in reach, offset above the modern tab bar */}
@@ -581,7 +582,7 @@ function PreviewGrid({ slides, altBase }: { slides: GalleryImage[]; altBase: str
   const zoomed = zoomIdx !== null ? slides[zoomIdx] : null;
   return (
     <>
-      <div className="grid gap-5 md:grid-cols-3">
+      <div className="grid gap-5 md:grid-cols-3 2xl:grid-cols-4">
         {slides.map((s, i) => (
           <button
             key={s.url + i}

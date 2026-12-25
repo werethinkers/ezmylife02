@@ -31,7 +31,7 @@ export function AboutCard({
       </div>
 
       {description && (
-        <p className={cn("mt-2 text-[15px] leading-relaxed text-zinc-600 dark:text-zinc-400", expanded ? "" : "line-clamp-3 md:line-clamp-none")}>
+        <p className={cn("mt-2 max-w-3xl text-[15px] leading-relaxed text-zinc-600 dark:text-zinc-400", expanded ? "" : "line-clamp-3 md:line-clamp-none")}>
           {description}
         </p>
       )}

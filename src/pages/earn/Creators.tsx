@@ -7,7 +7,7 @@ import { PageSeo } from "@/components/seo/PageSeo";
 import { ToolCard } from "@/components/modern/ToolCard";
 import { ModernPage } from "@/components/modern/ModernPage";
 import { SectionHead } from "@/components/modern/ui";
-import { BTN_OUTLINE, BTN_PRIMARY, CARD, CONTAINER, FOCUS_RING } from "@/components/modern/styles";
+import { BTN_OUTLINE, BTN_PRIMARY, CARD, FOCUS_RING } from "@/components/modern/styles";
 import { useToolsCatalog } from "@/hooks/useToolsCatalog";
 import { useAppCountLabel } from "@/lib/appCount";
 import { seoFor } from "@/lib/seo/pages";
@@ -15,6 +15,7 @@ import { placedIn } from "@/data/placements";
 import { KIT, TRADES } from "@/data/kit";
 import { INSTAGRAM_HANDLE, SUPPORT_EMAIL, instagramDm } from "@/data/social";
 import { cn } from "@/lib/utils";
+import { Container } from "@/components/Container";
 
 const GETS = [
   { Icon: Globe, h: "A free website", d: "Live in your name, with your services and your Instagram." },
@@ -40,8 +41,8 @@ const FAQ = [
 const DASH = ["Clicks", "Buyers", "Refund requests", "Your commission"];
 
 // Below md: a single-row snap-scroll strip so cards peek in from the right; at md+ this is the same grid the page used before.
-const APPS_CAROUSEL = "flex overflow-x-auto snap-x snap-mandatory gap-3.5 pb-3 -mx-4 px-4 scroll-px-4 no-scrollbar md:grid md:gap-5 md:pb-0 md:mx-0 md:px-0 md:grid-cols-2 lg:grid-cols-4";
-const APPS_CARD = "w-[82%] shrink-0 snap-start sm:w-[65%] md:w-auto md:min-w-0 h-[230px] min-h-0 md:h-[260px]";
+const APPS_CAROUSEL = "flex overflow-x-auto snap-x snap-mandatory gap-3.5 pb-3 -mx-4 px-4 scroll-px-4 no-scrollbar md:grid md:gap-5 md:pb-0 md:mx-0 md:px-0 md:grid-cols-2 lg:grid-cols-4 2xl:grid-cols-5";
+const APPS_CARD = "w-[82%] shrink-0 snap-start sm:w-[65%] md:w-auto md:min-w-0";
 // Shared by "How it works" and "What you get": both are icon + title + paragraph cards in a 4-up grid.
 const TEXT_CARD_CAROUSEL = "flex overflow-x-auto snap-x snap-mandatory items-stretch gap-3.5 pb-3 -mx-4 px-4 scroll-px-4 no-scrollbar md:grid md:gap-4 md:pb-0 md:mx-0 md:px-0 md:grid-cols-2 lg:grid-cols-4";
 // A width (not just a min-width) so the card's text wraps instead of stretching the card to fit it unwrapped.
@@ -137,13 +138,13 @@ export default function Creators() {
   const mailHref = `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent("I want to join as a creator")}&body=${encodeURIComponent("CREATOR\n\nMy name:\nMy Instagram or website:\nAbout me:\n")}`;
 
   return (
-    <ModernPage main section="earn" className="overflow-x-hidden">
+    <ModernPage main section="earn" className="overflow-x-clip">
       <PageSeo {...seoFor("/creators", countLabel)} />
 
       {/* Hero */}
-      <section className={cn(CONTAINER, "grid gap-10 pb-12 pt-8 md:pt-14 lg:grid-cols-12 lg:items-center lg:gap-12")}>
+      <Container as="section" className="grid gap-10 pb-12 pt-8 md:pt-14 lg:grid-cols-12 lg:items-center lg:gap-12">
         <div className="min-w-0 lg:col-span-7">
-          <span className="inline-flex items-center rounded-full bg-orange-100 px-3 py-1 text-[13px] font-bold text-orange-800 dark:bg-orange-950 dark:text-orange-300">For creators</span>
+          <span className="inline-flex items-center rounded-full bg-orange-100 px-3 py-1 text-[13px] font-bold text-orange-900 dark:bg-orange-950 dark:text-orange-300">For creators</span>
           <h1 className="mt-5 font-display text-[2.1rem] font-extrabold leading-[1.08] sm:text-5xl xl:text-[3.6rem]">
             Share EZYOURLIFE.{" "}
             <span className="text-transparent bg-clip-text bg-gradient-to-r from-orange-600 via-amber-500 to-rose-500">Earn on every sale.</span>
@@ -187,9 +188,9 @@ export default function Creators() {
             <p className="text-[14px] text-zinc-600 dark:text-zinc-400">Your own numbers show here, live, with the commission on each sale.</p>
           </div>
         </div>
-      </section>
+      </Container>
 
-      <section className={cn(CONTAINER, "py-12 md:py-16")}>
+      <Container as="section" className="py-12 md:py-16">
         <SectionHead eyebrow="What you get" title="Everything you need to earn" />
         <ul className={TEXT_CARD_CAROUSEL}>
           {GETS.map((g) => (
@@ -202,18 +203,18 @@ export default function Creators() {
             </li>
           ))}
         </ul>
-      </section>
+      </Container>
 
       <section className="border-y border-zinc-200 bg-zinc-50 py-12 dark:border-zinc-800 dark:bg-zinc-950/40 md:py-16">
-        <div className={CONTAINER}>
+        <Container>
           <SectionHead title="What your followers get" line={`One payment of ₹${KIT.inr}, made for each kind of business.`} />
-          <div className="flex flex-col gap-6 rounded-3xl ez-on-dark ez-lit border border-white/10 p-5 text-white md:flex-row md:items-center md:justify-between md:p-8">
+          <div className="flex flex-col gap-6 rounded-3xl border-[1.5px] border-foreground bg-primary p-5 text-primary-foreground md:flex-row md:items-center md:justify-between md:p-8">
             <ul className="space-y-2 text-[16px]">
               {KIT.items.map((i) => (
                 <li key={i.name} className="flex gap-2">
                   <span aria-hidden>✓</span>
                   <span>
-                    {i.name} <span className="text-foreground/75">(worth {i.worth})</span>
+                    {i.name} <span className="text-primary-foreground/75">(worth {i.worth})</span>
                   </span>
                 </li>
               ))}
@@ -225,12 +226,12 @@ export default function Creators() {
             <div className="flex flex-col gap-3">
               <div className="flex flex-wrap gap-2">
                 {TRADES.map((t) => (
-                  <span key={t.key} className="rounded-full border border-foreground/30 bg-foreground/10 px-3 py-1 text-sm font-semibold backdrop-blur">
+                  <span key={t.key} className="rounded-full border border-primary-foreground/30 bg-primary-foreground/10 px-3 py-1 text-sm font-semibold backdrop-blur">
                     {t.label}
                   </span>
                 ))}
               </div>
-              <Link to="/kit" className={cn(BTN_OUTLINE, "self-start border-foreground/40 bg-foreground/10 text-foreground hover:bg-foreground/20")}>
+              <Link to="/kit" className={cn(BTN_OUTLINE, "self-start border-primary-foreground/40 bg-primary-foreground/10 text-primary-foreground hover:bg-primary-foreground/20")}>
                 See the kit <ArrowRight className="h-4 w-4" />
               </Link>
             </div>
@@ -245,10 +246,10 @@ export default function Creators() {
               </div>
             </div>
           )}
-        </div>
+        </Container>
       </section>
 
-      <section id="how" className={cn(CONTAINER, "scroll-mt-24 py-12 md:py-16")}>
+      <Container as="section" id="how" className="scroll-mt-24 py-12 md:py-16">
         <SectionHead title="How it works" />
         <ol className={TEXT_CARD_CAROUSEL}>
           {STEPS.map((s, i) => (
@@ -264,9 +265,9 @@ export default function Creators() {
         <div className="mx-auto mt-10 max-w-2xl">
           <EarningsEstimate />
         </div>
-      </section>
+      </Container>
 
-      <section className={cn(CONTAINER, "py-12 md:py-16")}>
+      <Container as="section" className="py-12 md:py-16">
         <SectionHead title="Questions" />
         <div className="max-w-3xl">
           <Accordion type="single" collapsible className="space-y-3">
@@ -278,9 +279,9 @@ export default function Creators() {
             ))}
           </Accordion>
         </div>
-      </section>
+      </Container>
 
-      <section id="message" className={cn(CONTAINER, "scroll-mt-24 py-12 md:py-16")}>
+      <Container as="section" id="message" className="scroll-mt-24 py-12 md:py-16">
         <div className="flex flex-col gap-6 rounded-3xl bg-zinc-950 p-6 text-white shadow-soft-xl dark:bg-zinc-900 md:flex-row md:items-center md:justify-between md:p-10">
           <div className="min-w-0 md:max-w-xl">
             <h2 className="font-display text-2xl font-extrabold leading-tight md:text-3xl">Rather talk to us first?</h2>
@@ -298,7 +299,7 @@ export default function Creators() {
             <p className="text-center text-[13px] text-zinc-400">{SUPPORT_EMAIL}</p>
           </div>
         </div>
-      </section>
+      </Container>
     </ModernPage>
   );
 }

@@ -26,7 +26,7 @@ const onImgLoad = (set: (s: LoadState) => void) => (e: SyntheticEvent<HTMLImageE
 /**
  * What fills an app card: the app's original preview, over a panel in its goal's gradient with its
  * icon and what it does. The panel shows until the preview has loaded, and stays if it never does.
- * `inCard`: leave room for the card's chip row and caption band so the whole preview stays visible.
+ * `inCard`: drawn inside a showcase card's 16:9 frame (the chip row and caption sit outside it, so no room is kept).
  */
 export function ToolMedia({ tool, inCard, className }: { tool: CatalogTool; inCard?: boolean; className?: string }) {
   const media = useMemo(() => resolveToolMedia(tool.id, tool.category, tool), [tool]);
@@ -36,7 +36,7 @@ export function ToolMedia({ tool, inCard, className }: { tool: CatalogTool; inCa
   const ink = toolInk(tool);
   return (
     <div className={cn("relative h-full w-full overflow-hidden", className)}>
-      <div className={cn("flex h-full w-full flex-col bg-gradient-to-br p-3 pt-12", toolGradient(tool), ink === "dark" ? "text-zinc-950" : "text-white")}>
+      <div className={cn("flex h-full w-full flex-col bg-gradient-to-br p-3", !inCard && "pt-12", toolGradient(tool), ink === "dark" ? "text-zinc-950" : "text-white")}>
         <span
           className={cn(
             "relative flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl font-display text-sm font-bold",
@@ -61,7 +61,8 @@ export function ToolMedia({ tool, inCard, className }: { tool: CatalogTool; inCa
       </div>
       {media.previewImageUrl && preview !== "failed" && (
         <div className={cn("absolute inset-0 bg-zinc-900 transition-opacity", preview === "ok" ? "opacity-100" : "opacity-0")}>
-          {/* Previews are 16:9 artwork with text near the edges: shown whole over a blurred fill, never cropped. */}
+          {/* Previews are 16:9 artwork with text near the edges: shown whole, never cropped. In a card's 16:9 frame they
+              fill it exactly; the blurred copy only shows round an odd-shaped picture. */}
           <img src={media.previewImageUrl} alt="" aria-hidden className="absolute inset-0 h-full w-full scale-110 object-cover opacity-60 blur-xl" />
           <img
             src={media.previewImageUrl}
@@ -69,7 +70,7 @@ export function ToolMedia({ tool, inCard, className }: { tool: CatalogTool; inCa
             loading="lazy"
             onLoad={onImgLoad(setPreview)}
             onError={() => setPreview("failed")}
-            className={cn("absolute inset-0 h-full w-full object-contain", inCard ? "px-2 pb-[84px] pt-11" : "p-1")}
+            className={cn("absolute inset-0 h-full w-full object-contain", !inCard && "p-1")}
           />
         </div>
       )}

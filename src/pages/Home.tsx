@@ -24,7 +24,8 @@ import { HeroSpotlight, type SpotItem, type SpotTab } from "@/components/modern/
 import type { DesignSummary } from "@/components/modern/home/DesignFeed";
 import type { DesignLite } from "@/components/modern/designLite";
 import { CardSkeleton, CtaBand, EmptyState, SectionHead } from "@/components/modern/ui";
-import { BTN_INK, BTN_OUTLINE, BTN_PRIMARY, CONTAINER, EYEBROW, FOCUS_RING, creditsLabel, pillClass, roundedLabel } from "@/components/modern/styles";
+import { BTN_INK, BTN_OUTLINE, BTN_PRIMARY, EYEBROW, FOCUS_RING, creditsLabel, pillClass, roundedLabel } from "@/components/modern/styles";
+import { Container } from "@/components/Container";
 
 // The website and card designs are a large catalogue: load them after the first screen is up.
 const DesignFeed = lazy(() => import("@/components/modern/home/DesignFeed"));
@@ -103,7 +104,8 @@ const PILLAR_TONES = {
     chip: "bg-zinc-100 text-zinc-800 dark:bg-zinc-800 dark:text-zinc-200",
     line: "text-zinc-600 dark:text-zinc-400",
     steps: "text-zinc-500 dark:text-zinc-500",
-    go: "text-orange-700 dark:text-orange-400",
+    // Pink as text needs the deep shade on white (orange-900, 5.5:1); the brand pink itself is a fill colour.
+    go: "text-orange-900 dark:text-orange-400",
   },
 } as const;
 
@@ -213,7 +215,8 @@ const Home = () => {
       id: "website",
       tab: "Website",
       badge: "Websites · our picks",
-      title: designs ? `${roundedLabel(designs.websiteCount)} website designs` : "Website designs",
+      // Exact live counts (the same list and rule as the /websites and /cards tabs), never rounded, so every number matches.
+      title: designs ? `${designs.websiteCount.toLocaleString("en-IN")} website designs` : "Website designs",
       line: "A website, QR menu or visiting card with one link to share.",
       cost: designCost(designs?.minWebsiteCredits),
       items: designs ? twoWithPicture(designs.topWebsites, (d) => !!d.image).map(designItem) : null,
@@ -224,7 +227,7 @@ const Home = () => {
       id: "card",
       tab: "Card",
       badge: "Cards & invites · our picks",
-      title: designs ? `${roundedLabel(designs.cardCount)} card designs` : "Card designs",
+      title: designs ? `${designs.cardCount.toLocaleString("en-IN")} card designs` : "Card designs",
       line: "Wedding invites, festival wishes and birthday surprises, sent with one link.",
       cost: designCost(designs?.minCardCredits),
       items: designs ? twoWithPicture(designs.topCards, (d) => !!d.image).map(designItem) : null,
@@ -273,14 +276,15 @@ const Home = () => {
     if (query) navigate(`/ai-apps?q=${encodeURIComponent(search.trim())}`);
   };
 
-  const topGrid = "grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5";
+  const topGrid = "grid gap-4 sm:grid-cols-2 lg:grid-cols-3 lg:gap-5 xl:grid-cols-5";
   // Below md: a single-row snap-scroll strip so #1-#10 peek in from the right. At md+ a grid of 2 or 5
   // columns, never 3 or 4, so ten cards always fill whole rows.
-  const topCarousel = "flex overflow-x-auto snap-x snap-mandatory gap-3.5 pb-3 -mx-4 px-4 no-scrollbar md:grid md:gap-4 md:pb-0 md:mx-0 md:px-0 md:grid-cols-2 xl:grid-cols-5";
-  const topCardClass = "min-w-[82%] shrink-0 snap-start sm:min-w-[65%] md:min-w-0 h-[230px] min-h-0 md:h-[260px]";
+  const topCarousel = "flex overflow-x-auto snap-x snap-mandatory gap-3.5 pb-3 -mx-4 px-4 no-scrollbar md:grid md:gap-4 md:pb-0 md:mx-0 md:px-0 md:grid-cols-2 lg:gap-5 xl:grid-cols-5";
+  // No fixed height: a card is its badge row, a 16:9 picture and its caption, and cards in a row stretch to match.
+  const topCardClass = "w-[82%] shrink-0 snap-start sm:w-[65%] md:w-auto md:min-w-0";
   // Same mobile snap-scroll treatment as the Top 10 strip above, for the "New in the store" / "Cheapest to run" shelf.
-  const moreCarousel = "flex overflow-x-auto snap-x snap-mandatory gap-3.5 pb-3 scroll-px-4 -mx-4 px-4 no-scrollbar md:grid md:gap-4 md:pb-0 md:mx-0 md:px-0 md:grid-cols-2 lg:grid-cols-4";
-  const moreCardClass = "min-w-[82%] shrink-0 snap-start sm:min-w-[65%] md:min-w-0 h-[230px] min-h-0 md:h-[260px]";
+  const moreCarousel = "flex overflow-x-auto snap-x snap-mandatory gap-3.5 pb-3 scroll-px-4 -mx-4 px-4 no-scrollbar md:grid md:gap-4 md:pb-0 md:mx-0 md:px-0 md:grid-cols-2 lg:grid-cols-4 lg:gap-5 2xl:grid-cols-5";
+  const moreCardClass = "w-[82%] shrink-0 snap-start sm:w-[65%] md:w-auto md:min-w-0";
 
   return (
     <ModernPage section="home">
@@ -296,7 +300,7 @@ const Home = () => {
         {/* ───────── Hero ───────── */}
         <section id="hero" className="relative overflow-hidden pb-14 pt-10 sm:pb-20 sm:pt-14">
           <div className="pointer-events-none absolute -top-24 left-1/2 h-[360px] w-[720px] -translate-x-1/2 rounded-full bg-gradient-to-tr from-orange-500/20 via-amber-400/15 to-emerald-400/15 blur-3xl" />
-          <div className={cn(CONTAINER, "relative")}>
+          <Container className="relative">
             <div className="grid items-center gap-8 lg:grid-cols-12 lg:gap-10">
               <div className="min-w-0 space-y-6 lg:col-span-6">
                 <div className="inline-flex items-center gap-2 rounded-full border border-zinc-200 bg-white px-3 py-1 text-xs font-semibold shadow-soft-sm dark:border-zinc-800 dark:bg-zinc-900">
@@ -382,7 +386,7 @@ const Home = () => {
                     </>
                   )}
                   <span className="hidden h-4 w-px bg-zinc-300 sm:block dark:bg-zinc-800" aria-hidden />
-                  <Stat value={designs ? roundedLabel(designs.total) : "…"} label="Website & card designs" />
+                  <Stat value={designs ? designs.total.toLocaleString("en-IN") : "…"} label="Website & card designs" />
                 </div>
               </div>
 
@@ -390,7 +394,7 @@ const Home = () => {
                 <HeroSpotlight tabs={spotTabs} />
               </div>
             </div>
-          </div>
+          </Container>
         </section>
 
         {/* ───────── Top 10 (or search results) ───────── */}
@@ -399,7 +403,7 @@ const Home = () => {
           aria-live={query ? "polite" : undefined}
           className="scroll-mt-20 border-t border-zinc-200/80 bg-[#F2F0EA]/70 py-14 dark:border-zinc-800/80 dark:bg-[#14171D]/70"
         >
-          <div className={CONTAINER}>
+          <Container>
             {query ? (
               <>
                 <SectionHead
@@ -479,12 +483,12 @@ const Home = () => {
                 )}
               </>
             )}
-          </div>
+          </Container>
         </section>
 
         {/* ───────── Four ways in ───────── */}
         <section id="pillars" className="py-14">
-          <div className={CONTAINER}>
+          <Container>
             <div className="mb-8">
               <span className={cn(EYEBROW, "text-amber-700 dark:text-amber-400")}>Everything in one place</span>
               <h2 className="mt-1 font-display text-2xl font-bold tracking-tight sm:text-3xl">What do you want to do today?</h2>
@@ -507,13 +511,13 @@ const Home = () => {
                 );
               })}
             </div>
-          </div>
+          </Container>
         </section>
 
         {/* ───────── New and cheapest ───────── */}
         {moreTab && (
           <section className="border-t border-zinc-200/80 py-14 dark:border-zinc-800/80">
-            <div className={CONTAINER}>
+            <Container>
               <SectionHead
                 eyebrow="Keep exploring"
                 title={moreTab.label}
@@ -538,13 +542,13 @@ const Home = () => {
               <Link to="/ai-apps" className={cn(BTN_OUTLINE, "mt-6")}>
                 See all {countLabel} apps <ArrowRight className="h-4 w-4" aria-hidden />
               </Link>
-            </div>
+            </Container>
           </section>
         )}
 
         {/* ───────── Earn ───────── */}
         <section id="earn" className="scroll-mt-24 border-t border-zinc-200/80 py-14 dark:border-zinc-800/80">
-          <div className={CONTAINER}>
+          <Container>
             <SectionHead eyebrow="Earn with us" title="Earn with EZYOURLIFE" line="Two ways to earn from what you already have: your followers, or an app you built." />
             <div className="grid gap-4 md:grid-cols-2">
               {EARN_LINKS.map((l, i) => (
@@ -570,12 +574,12 @@ const Home = () => {
                 </Link>
               ))}
             </div>
-          </div>
+          </Container>
         </section>
 
         {/* ───────── Credits ───────── */}
         <section id="credits" className="scroll-mt-24 border-t border-zinc-200/80 py-12 dark:border-zinc-800/80">
-          <div className="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8">
+          <Container>
             {user ? (
               <CtaBand chip="Pay per result" title="One wallet for every app." line="Credits never tie you to a plan, and failed runs are free.">
                 <Link to="/credits" className={BTN_PRIMARY}>
@@ -596,7 +600,7 @@ const Home = () => {
                 </Link>
               </CtaBand>
             )}
-          </div>
+          </Container>
         </section>
 
         <div id="request-tool" className="scroll-mt-24">

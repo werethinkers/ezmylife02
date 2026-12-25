@@ -6,13 +6,14 @@ import { PageSeo } from "@/components/seo/PageSeo";
 import { ToolCard } from "@/components/modern/ToolCard";
 import { ModernPage } from "@/components/modern/ModernPage";
 import { SectionHead } from "@/components/modern/ui";
-import { BTN_OUTLINE, BTN_PRIMARY, CARD, CONTAINER } from "@/components/modern/styles";
+import { BTN_OUTLINE, BTN_PRIMARY, CARD } from "@/components/modern/styles";
 import { useToolsCatalog } from "@/hooks/useToolsCatalog";
 import { useAppCountLabel } from "@/lib/appCount";
 import { seoFor } from "@/lib/seo/pages";
 import { placedIn } from "@/data/placements";
 import { SUPPORT_EMAIL } from "@/data/social";
 import { cn } from "@/lib/utils";
+import { Container } from "@/components/Container";
 
 const connectorUrl = `${import.meta.env.VITE_SUPABASE_URL ?? ""}/functions/v1/mcp`;
 
@@ -61,13 +62,13 @@ export default function ListYourApp() {
   };
 
   return (
-    <ModernPage main section="earn" className="overflow-x-hidden">
+    <ModernPage main section="earn" className="overflow-x-clip">
       <PageSeo {...seoFor("/list-your-app", countLabel)} />
 
       {/* Hero */}
-      <section className={cn(CONTAINER, "grid gap-10 pb-12 pt-8 md:pt-14 lg:grid-cols-12 lg:items-center lg:gap-12")}>
+      <Container as="section" className="grid gap-10 pb-12 pt-8 md:pt-14 lg:grid-cols-12 lg:items-center lg:gap-12">
         <div className="min-w-0 lg:col-span-7">
-          <span className="inline-flex items-center rounded-full bg-orange-100 px-3 py-1 text-[13px] font-bold text-orange-800 dark:bg-orange-950 dark:text-orange-300">For builders</span>
+          <span className="inline-flex items-center rounded-full bg-orange-100 px-3 py-1 text-[13px] font-bold text-orange-900 dark:bg-orange-950 dark:text-orange-300">For builders</span>
           <h1 className="mt-5 font-display text-[2.1rem] font-extrabold leading-[1.08] sm:text-5xl xl:text-[3.6rem]">
             Built an app?{" "}
             <span className="text-transparent bg-clip-text bg-gradient-to-r from-orange-600 via-amber-500 to-rose-500">List it with us.</span>
@@ -101,10 +102,10 @@ export default function ListYourApp() {
             </p>
           </div>
         </div>
-      </section>
+      </Container>
 
       <section id="how" className="border-y border-zinc-200 bg-zinc-50 py-12 dark:border-zinc-800 dark:bg-zinc-950/40 md:py-16">
-        <div className={CONTAINER}>
+        <Container>
           <SectionHead title="How it works" />
           <ol className={STEPS_CAROUSEL}>
             {STEPS.map((s, i) => (
@@ -117,10 +118,10 @@ export default function ListYourApp() {
               </li>
             ))}
           </ol>
-        </div>
+        </Container>
       </section>
 
-      <section className={cn(CONTAINER, "py-12 md:py-16")}>
+      <Container as="section" className="py-12 md:py-16">
         <SectionHead title="What fits today" line="Good fits: calculators, planners, trackers, small business tools and study tools." />
         <div className="grid gap-8 lg:grid-cols-2">
           <ul className="space-y-3">
@@ -142,10 +143,10 @@ export default function ListYourApp() {
             ))}
           </Accordion>
         </div>
-      </section>
+      </Container>
 
       <section id="start" className="border-y border-zinc-200 bg-zinc-50 py-12 dark:border-zinc-800 dark:bg-zinc-950/40 md:py-16">
-        <div className={CONTAINER}>
+        <Container>
           <SectionHead title="Start here" />
           <div className="grid gap-6 lg:grid-cols-2">
             <div className={cn("flex min-w-0 flex-col gap-3 p-5 md:p-6", CARD)}>
@@ -171,21 +172,21 @@ export default function ListYourApp() {
               </Link>
             </div>
           </div>
-        </div>
+        </Container>
       </section>
 
       {listed.length > 0 && (
-        <section className={cn(CONTAINER, "py-12")}>
+        <Container as="section" className="py-12">
           <SectionHead title="Apps from builders" line="Already in the store" />
           <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
             {listed.map((t) => (
               <ToolCard key={t.id} tool={t} size="md" />
             ))}
           </div>
-        </section>
+        </Container>
       )}
 
-      <section id="message" className={cn(CONTAINER, "scroll-mt-24 py-12 md:py-16")}>
+      <Container as="section" id="message" className="scroll-mt-24 py-12 md:py-16">
         <div className="flex flex-col gap-6 rounded-3xl bg-zinc-950 p-6 text-white shadow-soft-xl dark:bg-zinc-900 md:flex-row md:items-center md:justify-between md:p-10">
           <div className="min-w-0 md:max-w-xl">
             <h2 className="font-display text-2xl font-extrabold leading-tight md:text-3xl">Not sure your app fits? Ask us.</h2>
@@ -198,7 +199,7 @@ export default function ListYourApp() {
             <p className="text-center text-[13px] text-zinc-400">{SUPPORT_EMAIL}</p>
           </div>
         </div>
-      </section>
+      </Container>
     </ModernPage>
   );
 }

@@ -19,11 +19,14 @@ export function ModernPage({
   children,
   className,
   chrome = true,
+  main = false,
 }: {
   section?: SectionId | null;
   children: ReactNode;
   className?: string;
   chrome?: boolean;
+  /** Wrap the page body in <main id="main-content"> (the skip link's target). Leave off when the page draws its own <main>. */
+  main?: boolean;
 }) {
   const { dark } = useModernTheme();
 
@@ -45,7 +48,7 @@ export function ModernPage({
   return (
     <div className={cn("ez-modern min-h-screen antialiased transition-colors duration-200", dark && "dark", className)}>
       {chrome && <ModernHeader section={section} />}
-      {children}
+      {main ? <main id="main-content">{children}</main> : children}
       {chrome && <ModernFooter />}
     </div>
   );

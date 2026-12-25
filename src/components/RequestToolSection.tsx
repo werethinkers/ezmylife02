@@ -4,7 +4,8 @@ import { Wrench, Send, CheckCircle, Clock } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
-import { BTN_OUTLINE, BTN_PRIMARY, CONTAINER } from "@/components/modern/styles";
+import { BTN_OUTLINE, BTN_PRIMARY } from "@/components/modern/styles";
+import { Container } from "@/components/Container";
 
 const field =
   "w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3.5 py-2.5 text-base placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-orange-500 sm:text-sm dark:border-zinc-800 dark:bg-zinc-950/60";
@@ -39,8 +40,8 @@ const RequestToolSection = () => {
   };
 
   return (
-    <section className="border-t border-border py-16 sm:py-20">
-      <div className={CONTAINER}>
+    <section className="border-t border-zinc-200/80 py-16 sm:py-20 dark:border-zinc-800/80">
+      <Container>
         <div className="mx-auto max-w-4xl">
           <div className="relative overflow-hidden rounded-[28px] border border-border bg-card shadow-soft-sm">
             <div className="relative grid md:grid-cols-2">
@@ -158,7 +159,7 @@ const RequestToolSection = () => {
             </div>
           </div>
         </div>
-      </div>
+      </Container>
     </section>
   );
 };

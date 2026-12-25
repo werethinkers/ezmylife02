@@ -5,7 +5,6 @@ import {
   Bot, Check, Copy, Inbox, Loader2, Mail, Pencil, Play, Plus, Reply, RefreshCw, Send, Sparkles, Trash2, Wallet, X,
 } from "lucide-react";
 import { ModernPage } from "@/components/modern/ModernPage";
-import { CONTAINER } from "@/components/modern/styles";
 import { SEOHead } from "@/components/SEOHead";
 import { seoFor } from "@/lib/seo/pages";
 import { Button } from "@/components/ui/button";
@@ -23,6 +22,7 @@ import { callFunction } from "@/lib/credits";
 import { emitCreditPrompt, handleCreditError } from "@/lib/creditPrompt";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
+import { Container } from "@/components/Container";
 
 /* Mail Brain. Reading your mails here is free. You pay only when you press Fetch, and the
    price (0.08 credits a mail, rounded up to whole credits) is shown before anything is taken. */
@@ -207,7 +207,7 @@ const MailDesk = () => {
   return (
     <ModernPage section="apps">
       <SEOHead {...seoFor("/mail-brain", "")} />
-      <main className={cn(CONTAINER, "py-8")}>
+      <Container as="main" className="py-8">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
             <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Mail Brain</p>
@@ -254,7 +254,7 @@ const MailDesk = () => {
           {accounts.data && tab === "Automation" && <Automation tasks={autoTasks.data ?? []} queue={autoQueue.data ?? []} onChange={refreshAll} />}
           {accounts.data && tab === "Accounts" && <Accounts accts={accts} busy={busy} onConnect={connect} onChange={refreshAll} />}
         </div>
-      </main>
+      </Container>
 
       <FetchDialog open={fetchOpen} onOpenChange={setFetchOpen} onDone={refreshAll} />
     </ModernPage>

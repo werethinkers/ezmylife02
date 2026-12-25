@@ -16,7 +16,7 @@ import {
 import { Markdown } from "@/components/common/Markdown";
 import { ModernPage } from "@/components/modern/ModernPage";
 import { SectionHead } from "@/components/modern/ui";
-import { BTN_OUTLINE, BTN_PRIMARY, CARD, CONTAINER, EYEBROW, FOCUS_RING } from "@/components/modern/styles";
+import { BTN_OUTLINE, BTN_PRIMARY, CARD, EYEBROW, FOCUS_RING } from "@/components/modern/styles";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useRun } from "@/apps/lib/api";
@@ -28,6 +28,7 @@ import { copyTextToClipboard } from "../lib/clipboard";
 import { FindBusinessOnMaps } from "@/components/live/FindBusinessOnMaps";
 import { placeToGbp } from "@/lib/placeFill";
 import type { ImportedPlace as MapsPlace, ImportedReview } from "@/lib/mindcase";
+import { Container } from "@/components/Container";
 
 // "google-business-audit" (supabase/functions/_shared/appSpecs/extras.ts) is the richer, JSON-shaped
 // spec meant for this page — but Supabase edge functions don't go live on a push (see
@@ -267,7 +268,7 @@ export default function Setup() {
 
   return (
     <ModernPage main section="apps">
-      <section className={cn(CONTAINER, "pb-10 pt-8 md:pt-14")}>
+      <Container as="section" className="pb-10 pt-8 md:pt-14">
         <span className={EYEBROW}>Google Business Kit</span>
         <h1 className="mt-2 font-display text-[1.9rem] font-extrabold leading-[1.1] sm:text-4xl">
           Setup &amp; Audit Co-Pilot
@@ -349,11 +350,11 @@ export default function Setup() {
             )}
           </div>
         )}
-      </section>
+      </Container>
 
       {mode === "manual" && (
         <>
-          <section className={cn(CONTAINER, "pb-10")}>
+          <Container as="section" className="pb-10">
             <SectionHead eyebrow="Section 1 of 3" title="Core identity & Google compliance" />
             <div className={cn("grid gap-5 p-5 shadow-soft-sm md:p-6", CARD)}>
               <Field label="Exact legal / signboard business name" required>
@@ -403,9 +404,9 @@ export default function Setup() {
                 </Field>
               </div>
             </div>
-          </section>
+          </Container>
 
-          <section className={cn(CONTAINER, "pb-10")}>
+          <Container as="section" className="pb-10">
             <SectionHead eyebrow="Section 2 of 3" title="Categories & core offerings" />
             <div className={cn("grid gap-5 p-5 shadow-soft-sm md:p-6", CARD)}>
               <Field label="Primary business category" required>
@@ -461,9 +462,9 @@ export default function Setup() {
                 )}
               </div>
             </div>
-          </section>
+          </Container>
 
-          <section className={cn(CONTAINER, "pb-12")}>
+          <Container as="section" className="pb-12">
             <SectionHead eyebrow="Section 3 of 3" title="Conversion, trust & language" />
             <div className={cn("grid gap-5 p-5 shadow-soft-sm md:p-6", CARD)}>
               <div>
@@ -587,9 +588,9 @@ export default function Setup() {
                 </div>
               </div>
             </div>
-          </section>
+          </Container>
 
-          <section className={cn(CONTAINER, "pb-12")}>
+          <Container as="section" className="pb-12">
             <div className="flex flex-col items-start justify-between gap-4 rounded-3xl bg-zinc-950 p-6 text-white shadow-soft-lg dark:bg-zinc-900 sm:flex-row sm:items-center sm:p-8">
               <div className="min-w-0">
                 <h2 className="font-display text-xl font-bold">Ready to generate?</h2>
@@ -599,10 +600,10 @@ export default function Setup() {
                 {busy ? "Generating…" : "Generate profile & audit"} <Sparkles className="h-4 w-4" aria-hidden />
               </button>
             </div>
-          </section>
+          </Container>
 
           {kit && (
-            <section id="audit-results" className={cn(CONTAINER, "scroll-mt-20 pb-16")}>
+            <Container as="section" id="audit-results" className="scroll-mt-20 pb-16">
               <SectionHead eyebrow="Results" title="Your profile & audit" line="Copy-ready — paste each section straight into Google Business Profile." />
               <div className="grid gap-5 lg:grid-cols-2">
                 <KitResultCard text={kit} />
@@ -617,7 +618,7 @@ export default function Setup() {
                   </button>
                 </div>
               )}
-            </section>
+            </Container>
           )}
         </>
       )}
