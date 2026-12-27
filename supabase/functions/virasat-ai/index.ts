@@ -95,11 +95,11 @@ GOLDEN RULES:
 
 interface Message { role: "user" | "model"; text: string }
 
-async function callGeminiText(apiKey: string, model: string, contents: unknown, systemInstruction?: string): Promise<Response> {
+async function callGeminiText(apiKey: string, model: string, contents: unknown, systemInstruction?: string, temperature = 0.7): Promise<Response> {
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
   const body: Record<string, unknown> = {
     contents,
-    generationConfig: { temperature: 0.7 },
+    generationConfig: { temperature },
   };
   if (systemInstruction) {
     body.systemInstruction = { parts: [{ text: systemInstruction }] };
@@ -179,10 +179,20 @@ TASK:
   });
 }
 
+/** Tidies one spoken answer. It only cleans the words: the book (generateBook) is where stories are shaped,
+ *  and a tidy-up that adds a place, a feeling or an event puts something in the family's book that was
+ *  never said (dev-site bug report, Dec 27 2026). */
+const REFINE_SYSTEM = `You tidy up one spoken answer for a family keepsake. You are an editor, not a writer.
+- Fix only grammar, spelling and punctuation, and drop filler words and false starts (umm, matlab, haan toh, repeated words).
+- Keep every fact exactly as said: the same people, names, numbers, places, times and order of events. Keep the speaker's own words, language (Hindi, Hinglish or English) and first-person voice.
+- Add nothing: no event, place, time, date, weather, feeling, lesson or detail that was not said, and no flourish or closing line of your own.
+- Never assume the speaker's gender or relation (father, mother, grandparent). Keep the wording gender-neutral unless the speaker's own words show it (for example "main gaya" or "main gayi").
+- If the answer is already clean, return it unchanged. Return only the tidied text: no quotes, no notes.`;
+
 async function refineResponse(rawText: string): Promise<string> {
-  const contents = [{ role: "user", parts: [{ text: `Raw spoken text: "${rawText}"\n\nTask: Refine this into a beautiful, emotional first-person narrative sentence or paragraph in Hindi/Hinglish. Preserve the original emotion and tone. Do not make it too formal.` }] }];
+  const contents = [{ role: "user", parts: [{ text: `Spoken answer:\n${rawText}\n\nTidy it up as the rules say. Keep its length close to the original.` }] }];
   return await withKeyRotation<string>(async (apiKey) => {
-    const resp = await callGeminiText(apiKey, "gemini-3.5-flash-lite", contents, "You are a ghostwriter for a father's book. Clean up raw spoken Hindi/Hinglish into heartfelt narrative prose.");
+    const resp = await callGeminiText(apiKey, "gemini-3.5-flash-lite", contents, REFINE_SYSTEM, 0.2);
     if (!resp.ok) return { ok: false, status: resp.status };
     const data = await resp.json();
     const text = data?.candidates?.[0]?.content?.parts?.map((p: { text?: string }) => p.text || "").join("") || rawText;

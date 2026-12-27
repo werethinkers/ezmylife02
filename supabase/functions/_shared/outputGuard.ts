@@ -475,8 +475,10 @@ export function multiplicationProblems(md: string): string[] {
   return problems.slice(0, 8);
 }
 
-export function resultProblems(md: string): string[] {
-  const ph = figurePlaceholders(md);
+/** keepBlanks: the app's result is meant to keep blanks for the customer to fill in (a minutes template's
+ *  [meeting date], an annual report's missing accounts lines), so those are not sent back as unfinished. */
+export function resultProblems(md: string, opts: { keepBlanks?: boolean } = {}): string[] {
+  const ph = opts.keepBlanks ? [] : figurePlaceholders(md);
   return [
     ...(ph.length ? [`unfinished placeholders where a figure or date should be: ${ph.slice(0, 12).join(", ")}`] : []),
     ...tableTotalProblems(md),

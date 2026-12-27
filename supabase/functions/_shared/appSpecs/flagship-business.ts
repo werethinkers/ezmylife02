@@ -203,7 +203,11 @@ export const flagshipBusiness: Record<string, AppSpec> = {
     ],
     "rules": [
       "Items listed under decisions the board must make are still pending: the investor update and next steps describe them as proposed, never as approved.",
-      "The KPI plan column uses only plan figures the customer gave; leave a KPI's plan and variance as 'not set' when no plan was given."
+      "The KPI plan column uses only plan figures the customer gave; leave a KPI's plan and variance as 'not set' when no plan was given.",
+      "The Minutes template is a form to fill in at the meeting, not a record of it. Keep a blank for the date, time, place, attendees, chair, quorum and the outcome of every item: [meeting date], [time], [place], [names of directors present], [chair], and for each resolution 'Outcome: [passed / not passed / deferred]', 'Proposed by: [name]', 'Seconded by: [name]'. Never record a decision as passed, approved, carried or noted, and never fill in who attended, chaired, proposed or voted.",
+      "Write no meeting date, time or place anywhere (Agenda, minutes, deck, email, next steps) unless the customer gave one; use [meeting date] instead, and never a date of your own.",
+      "Next steps carry no calendar dates unless the customer gave one: say 'before the meeting' or 'this week' instead.",
+      "Under To complete, list every blank left in the pack: the meeting date, time and place, the attendees, the chair and the outcome of each resolution, plus any other blank."
     ],
     "notes": [
       "legal"
@@ -373,6 +377,14 @@ export const flagshipBusiness: Record<string, AppSpec> = {
       "Our people and partners",
       "Looking ahead",
       "Photo caption ideas"
+    ],
+    "rules": [
+      "Financial summary shows only the money figures the customer gave, exactly as given (for example funds raised ₹1.42 crore). Every other line a reader might expect (income by source, expenses, programme and admin spend, surplus, reserves) is shown with '—' and the note 'to add from the audited accounts'. Never split a given total into parts, never work out a balancing or derived figure (expenses = income − surplus), and never make a table add up by inventing a line.",
+      "Year at a glance and every other section use only numbers the customer gave, as given; never add a percentage, growth rate or per-person figure that was not given or cannot be worked out from two given figures.",
+      "Looking ahead uses only plans the customer named in what they gave. With none given, keep the section to one short line saying next year's plans are to be added, as [plans for the coming year]; never invent targets, new centres, programmes or launches.",
+      "Write no dates (a day, a month, a year for an event or a plan) unless the customer gave them, and never put a date already past (before today) on something still to come.",
+      "Thank each person and partner by the name given. Say what they gave or did (funding, volunteering, a donation, a venue) only if the customer said it; otherwise thank them by name alone.",
+      "Stories and highlights stay as the customer told them: no added names, ages, places, quotes or outcomes."
     ],
     "imageStyle": "Elegant annual report cover, warm and hopeful, clean modern design."
   }),

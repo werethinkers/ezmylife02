@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { Children, isValidElement, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Book as BookIcon, Download, Share2, Menu, X, ChevronRight, Loader2 } from "lucide-react";
 import ReactMarkdown from "react-markdown";
@@ -24,24 +24,39 @@ interface BookViewProps {
   mediaItems?: MediaItem[];
 }
 
-const chapters = [
-  "Bachpan",
-  "Jawaani aur Sapne",
-  "Sangharsh",
-  "Seekh",
-  "Parivaar",
-  "Zindagi ki Sachchaiyaan",
-  "Mere Bachche Ke Naam",
-];
-
+// Letters and digits of any script stay, so a chapter heading in Devanagari still gets its own id.
 const slugify = (text: string) =>
-  text.toLowerCase().replace(/\s+/g, "-").replace(/[^\w-]/g, "");
+  text.toLowerCase().trim().replace(/\s+/g, "-").replace(/[^\p{L}\p{M}\p{N}-]/gu, "");
+
+/** The chapters the book really has: its "## " headings, in order. The book leaves out a chapter the
+ *  stories gave nothing for, so a fixed list of seven showed chapters that were not there. */
+function bookChapters(markdown: string): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const line of markdown.split("\n")) {
+    const m = line.match(/^##\s+(.+?)\s*#*\s*$/);
+    if (!m) continue;
+    // The heading as it shows on the page: Markdown emphasis, code and link marks taken out.
+    const title = m[1].replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/[*_`~]/g, "").trim();
+    if (!title || seen.has(slugify(title))) continue;
+    seen.add(slugify(title));
+    out.push(title);
+  }
+  return out;
+}
+
+/** Plain text of rendered heading children ("**Bachpan**" arrives as an element, not a string). */
+const textOf = (node: ReactNode): string =>
+  Children.toArray(node)
+    .map((c) => (typeof c === "string" || typeof c === "number" ? String(c) : isValidElement<{ children?: ReactNode }>(c) ? textOf(c.props.children) : ""))
+    .join("");
 
 export default function BookView({ content, childName, fatherName, sessionId, mediaItems: initialMedia }: BookViewProps) {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [media, setMedia] = useState<MediaItem[]>(initialMedia || []);
   const [exporting, setExporting] = useState(false);
   const bookRef = useRef<HTMLDivElement>(null);
+  const chapters = useMemo(() => bookChapters(content), [content]);
 
   // Load media for this session if not provided
   useEffect(() => {
@@ -96,35 +111,39 @@ export default function BookView({ content, childName, fatherName, sessionId, me
 
   return (
     <div className="relative min-h-screen">
-      <aside className="hidden lg:block fixed left-8 top-1/2 -translate-y-1/2 w-64 z-40">
-        <div className="bg-[hsl(36_45%_98%/0.8)] backdrop-blur-sm p-6 rounded-2xl border border-[hsl(25_40%_45%/0.1)] shadow-sm">
-          <h3 className="font-serif text-[hsl(25_40%_45%)] font-bold mb-4 flex items-center gap-2">
-            <BookIcon size={18} />
-            Chapters
-          </h3>
-          <nav className="space-y-2">
-            {chapters.map((chapter) => (
-              <button
-                key={chapter}
-                onClick={() => scrollToChapter(chapter)}
-                className="w-full text-left text-sm text-[hsl(25_15%_55%)] hover:text-[hsl(25_40%_45%)] hover:translate-x-1 transition-all flex items-center gap-2 group"
-              >
-                <ChevronRight size={14} className="opacity-0 group-hover:opacity-100 transition-opacity" />
-                {chapter}
-              </button>
-            ))}
-          </nav>
-        </div>
-      </aside>
+      {chapters.length > 0 && (
+        <aside className="hidden lg:block fixed left-8 top-1/2 -translate-y-1/2 w-64 z-40">
+          <div className="bg-[hsl(36_45%_98%/0.8)] backdrop-blur-sm p-6 rounded-2xl border border-[hsl(25_40%_45%/0.1)] shadow-sm">
+            <h3 className="font-serif text-[hsl(25_40%_45%)] font-bold mb-4 flex items-center gap-2">
+              <BookIcon size={18} />
+              Chapters
+            </h3>
+            <nav className="space-y-2">
+              {chapters.map((chapter) => (
+                <button
+                  key={chapter}
+                  onClick={() => scrollToChapter(chapter)}
+                  className="w-full text-left text-sm text-[hsl(25_15%_55%)] hover:text-[hsl(25_40%_45%)] hover:translate-x-1 transition-all flex items-center gap-2 group"
+                >
+                  <ChevronRight size={14} className="opacity-0 group-hover:opacity-100 transition-opacity" />
+                  {chapter}
+                </button>
+              ))}
+            </nav>
+          </div>
+        </aside>
+      )}
 
-      <div className="lg:hidden fixed bottom-8 right-8 z-50">
-        <button
-          onClick={() => setIsMenuOpen(!isMenuOpen)}
-          className="w-14 h-14 bg-[hsl(25_40%_45%)] text-white rounded-full shadow-xl flex items-center justify-center hover:scale-105 active:scale-95 transition-transform"
-        >
-          {isMenuOpen ? <X size={24} /> : <Menu size={24} />}
-        </button>
-      </div>
+      {chapters.length > 0 && (
+        <div className="lg:hidden fixed bottom-8 right-8 z-50">
+          <button
+            onClick={() => setIsMenuOpen(!isMenuOpen)}
+            className="w-14 h-14 bg-[hsl(25_40%_45%)] text-white rounded-full shadow-xl flex items-center justify-center hover:scale-105 active:scale-95 transition-transform"
+          >
+            {isMenuOpen ? <X size={24} /> : <Menu size={24} />}
+          </button>
+        </div>
+      )}
 
       <AnimatePresence>
         {isMenuOpen && (
@@ -182,8 +201,7 @@ export default function BookView({ content, childName, fatherName, sessionId, me
                   </div>
                 ),
                 h2: ({ children }) => {
-                  const text = String(children);
-                  const id = slugify(text);
+                  const id = slugify(textOf(children));
                   return (
                     <div data-pdf-section>
                       <h2 id={id} className="text-2xl md:text-3xl mt-12 mb-6 text-[hsl(25_40%_45%/0.8)] italic scroll-mt-24">

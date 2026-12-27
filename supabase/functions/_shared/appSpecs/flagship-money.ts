@@ -104,7 +104,7 @@ export const flagshipMoney: Record<string, AppSpec> = {
     "sections": [
       "Summary",
       "Money in and out by month (table)",
-      "Spending by category (table: category, monthly average, share)",
+      "Spending by category (table: category, number of payments, total, monthly average, share)",
       "Recurring payments and subscriptions",
       "Leaks, fees and unusual charges",
       "Savings rate",
@@ -113,7 +113,10 @@ export const flagshipMoney: Record<string, AppSpec> = {
     ],
     "rules": [
       "Group UPI payments by merchant where the name shows it; say how much could not be categorised.",
-      "Mask account numbers in the result."
+      "Mask account numbers in the result.",
+      "Total outflow is the sum of every debit (withdrawal) row in the statements, and total inflow the sum of every credit (deposit) row, transfers, card bill payments and investments included. Never leave rows out of these totals; where some debits are transfers to the customer's own accounts or investments, show them as their own category instead.",
+      "Count and add each category from its own rows: the number of payments is the count of statement rows placed in it, and its total is the sum of those rows' amounts. The category totals, with a 'Not categorised' line for the rest, add up to the total outflow.",
+      "When the app gives totals worked out from the statement's Debit and Credit columns, they are fixed facts: use exactly those figures for total outflow, total inflow and each month, and make every table agree with them."
     ],
     "notes": [
       "money"

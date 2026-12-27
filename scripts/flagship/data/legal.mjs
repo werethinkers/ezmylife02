@@ -427,7 +427,7 @@ export const apps = [
     role: "You are a motor insurance and accident claims adviser in India.",
     deliverable: "an accident claim plan",
     sections: ["This week (step by step)", "Documents checklist", "Vehicle claim steps", "Medical claim steps", "Compensation route (Motor Accident Claims Tribunal, through a lawyer; time limits to be confirmed)", "Letters (intimation to insurer, follow-up)", "Mistakes to avoid"],
-    rules: [NO_FEES],
+    rules: [NO_FEES, "Police report: when it is 'Not yet', 'Not sure' or not given, the first step in This week is to report the accident at the local police station for the place where it happened and get a copy of the report/FIR; say the time limit for reporting is [confirm on state police portal]. The Documents checklist then lists 'Copy of the police report/FIR (get it from the police station)'. When it is 'FIR filed', do not tell them to file one: list 'FIR copy' in the Documents checklist and use it in the claim steps.", "This week lists only steps still to do, in order. Never give a step a status such as 'Completed', 'Done' or a tick, even one the customer has already taken; a step they have already taken (such as filing the FIR) is left out of the list or mentioned once as already done."],
     notes: LEGAL,
   },
   {

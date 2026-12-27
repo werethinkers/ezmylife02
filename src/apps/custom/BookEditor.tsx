@@ -26,6 +26,8 @@ interface Book {
 
 const ACTIONS = ["Outline this chapter", "Continue writing", "Rewrite more vividly", "Tighten the prose", "Fix grammar", "Suggest what happens next", "Translate to Hindi"];
 const wc = (s: string) => (s.trim() ? s.trim().split(/\s+/).length : 0);
+/** The word goal is a whole number of at least 1. While typing, the box may be empty for a moment. */
+const wordGoal = (v: string, typing = false) => (typing && v.trim() === "" ? "" : String(Math.max(1, Math.floor(Number(v)) || 1)));
 
 export default function BookEditor({ toolId }: { toolId: string }) {
   const def = APPS[toolId];
@@ -60,7 +62,7 @@ export default function BookEditor({ toolId }: { toolId: string }) {
             <Input value={b.title} onChange={(e) => store.update({ title: e.target.value })} className="font-semibold" aria-label="Book title" />
             <Input value={b.author} onChange={(e) => store.update({ author: e.target.value })} placeholder="Author" aria-label="Author" />
             <textarea value={b.synopsis} onChange={(e) => store.update({ synopsis: e.target.value })} rows={3} placeholder="One-paragraph synopsis (helps the AI stay consistent)" className="w-full rounded-xl border-2 border-input bg-card p-2 text-sm" aria-label="Synopsis" />
-            <div className="flex items-center gap-2 text-xs">Goal <Input value={b.goal} onChange={(e) => store.update({ goal: e.target.value })} type="number" className="h-7 w-24" aria-label="Word goal" /> words</div>
+            <div className="flex items-center gap-2 text-xs">Goal <Input value={b.goal} onChange={(e) => store.update({ goal: wordGoal(e.target.value, true) })} onBlur={(e) => store.update({ goal: wordGoal(e.target.value) })} type="number" min={1} step={1} className="h-7 w-24" aria-label="Word goal" /> words</div>
             {goal > 0 && <><Progress value={Math.min(100, (total / goal) * 100)} className="h-1.5" /><p className="text-[11px] text-muted-foreground">{total.toLocaleString("en-IN")} / {goal.toLocaleString("en-IN")} words</p></>}
           </div>
           <div className="rounded-2xl border-2 border-ink bg-card p-2">

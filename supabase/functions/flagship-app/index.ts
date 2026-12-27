@@ -21,11 +21,18 @@ import { CLAIM_LABEL, LINKEDIN_APP, NO_CLAIM_LABEL, ZERO_SCORE_ERROR, aboutFacts
 import { PITCH_DECK_APP, PITCH_SLIDES, cleanDeckText, pitchDeckProblems } from "../_shared/pitchDeck.ts";
 import { cleanMarketData, marketFacts } from "../_shared/mindcase.ts";
 import { resumeExperienceFacts } from "../_shared/resumeFacts.ts";
+import { BANK_STATEMENT_APP, statementFacts, statementProblems, statementTotals } from "../_shared/statementFacts.ts";
 // TEMPORARY job-match diagnostics for LinkedIn Profile Makeover (logging only; switch: DEBUG_JOBMATCH in jobmatchDebug.ts).
 import { jmLog, jmRunStart, jmTry, logInputs, logRaw } from "../_shared/linkedin/jobmatchDebug.ts";
 
 /** Apps whose form has "Fetch live competitor / market data"; only these read `live_data`. */
 export const LIVE_MARKET_APPS = new Set([PITCH_DECK_APP, "market-sizing-lab"]);
+
+/** Apps whose result is meant to keep blanks for the customer to fill in: a minutes template's [meeting date]
+ *  and outcomes, an annual report's lines missing from the accounts, a proof point or brand story not given.
+ *  Their blanks are not sent back as unfinished figures, which would have a date or figure made up to fill
+ *  them (dev-site bug report, Dec 27 2026). */
+export const BLANKS_KEPT_APPS = new Set(["board-meeting-pack", "annual-report-maker", "account-based-outreach-studio", "a-plus-content-builder"]);
 
 const SERVICE_ROLE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
 const MAX_FIELD = 6000;
@@ -126,7 +133,9 @@ const cleanAudio = (a: unknown): string | null =>
  *  ("Date of Review: October 2023", a due date of 2022-11-26; retest B021, B025, B051, B053). */
 export function todayLine(now = new Date()): string {
   const d = new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "long", year: "numeric", weekday: "long" }).format(now);
-  return `Today's date: ${d} (India time). Work out every date you write from it (follow-up dates, deadlines, days overdue, quarters); never use an earlier year by mistake and never leave a date as a [placeholder].`;
+  // It used to say "work out every date you write from it", which put dates of the model's own on next steps and
+  // meetings no one had set (90-Day Marketing Plan, Board Meeting Pack; dev-site bug report, Dec 27 2026).
+  return `Today's date: ${d} (India time). Use it to work out the dates the task needs (deadlines, days overdue, ages, quarters, the rows of a schedule or tracker); never use an earlier year by mistake, never put a date already past on a step still to come, and where such a date can be worked out, write the real date, not a [placeholder]. Put a calendar date on a next step, an action or a meeting only when the customer gave that date or the task asks for dated rows; otherwise say when in words ("this week", "in week 2").`;
 }
 
 /** Shape asked for by a photo studio option or picture idea, from its words: book covers and posters are
@@ -330,10 +339,13 @@ Deno.serve(
             if (notProfile) return json({ error: notProfile, code: "not_a_profile", charged: 0 }, 422);
             // Live competitor / market rows (checked again here: same caps, fetched in the last 30 days), labelled as live data.
             const live = LIVE_MARKET_APPS.has(toolId) ? marketFacts(cleanMarketData(body.live_data)) : "";
+            // Bank Statement Analyser: the Debit and Credit columns counted and summed in code, as fixed facts.
+            const statement = toolId === BANK_STATEMENT_APP ? statementTotals(context) : null;
             const text = [
               todayLine(),
               inputs ? `What the customer told us:\n${inputs}` : "",
               live,
+              statement ? statementFacts(statement) : "",
               li ? dateFacts(li.profileText, li.today) : "",
               // Resume Studio: years of experience worked out from the role dates (fresh run Dec 23, F006).
               toolId === "resume-studio" ? resumeExperienceFacts(`${inputs}\n${context}`, new Date().toISOString().slice(0, 10)) : "",
@@ -467,8 +479,11 @@ Deno.serve(
             // tables whose Total row isn't the sum of the rows above get one rewrite, naming each problem
             // (retest B034, B042, B047, B048, B051, B053, B056, B070, B075, B079). The rewrite is kept only if it has
             // fewer problems. Nothing extra is charged: billed() charges this request once, on success.
+            // A bank statement result whose totals differ from the statement's own rows is redone the same way.
             if (!li && toolId !== "brand-identity-studio" && toolId !== PITCH_DECK_APP) {
-              const problems = resultProblems(finalOut);
+              const keepBlanks = BLANKS_KEPT_APPS.has(toolId);
+              const problemsOf = (md: string) => [...resultProblems(md, { keepBlanks }), ...(statement ? statementProblems(md, statement) : [])];
+              const problems = problemsOf(finalOut);
               if (problems.length) {
                 try {
                   const retry = await chat(
@@ -477,12 +492,16 @@ Deno.serve(
                       { role: "assistant", content: finalOut.slice(0, 40_000) },
                       {
                         role: "user",
-                        content: `Fix these problems and return the WHOLE result again in the same format:\n- ${problems.join("\n- ")}\n\nWork out every figure and date from the numbers the customer gave and today's date, and write the real value. Make every Total row equal the sum of its rows (change the wrong line, not the stated budget). Keep [brackets] only for a detail only the customer knows (a name, phone, address), never for a figure, a date or a computed value.`,
+                        content: `Fix these problems and return the WHOLE result again in the same format:\n- ${problems.join("\n- ")}\n\n${
+                          keepBlanks
+                            ? "Make every Total row equal the sum of its rows (change the wrong line, not a figure the customer gave). Keep every blank the task asks for (such as [meeting date] or an outcome still to be decided) as a blank: never fill one with a date, figure or fact of your own."
+                            : "Work out every figure and date from the numbers the customer gave and today's date, and write the real value. Make every Total row equal the sum of its rows (change the wrong line, not the stated budget). Keep [brackets] only for a detail only the customer knows (a name, phone, address), never for a figure, a date or a computed value."
+                        }`,
                       },
                     ],
                     { model: spec.model, maxTokens: spec.maxTokens },
                   );
-                  if (retry?.trim() && resultProblems(retry).length < problems.length) finalOut = retry;
+                  if (retry?.trim() && problemsOf(retry).length < problems.length) finalOut = retry;
                 } catch {
                   // Keep the first result rather than fail the whole request over the retry.
                 }

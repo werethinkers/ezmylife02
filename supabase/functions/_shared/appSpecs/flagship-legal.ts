@@ -301,7 +301,9 @@ export const flagshipLegal: Record<string, AppSpec> = {
       "Mistakes to avoid"
     ],
     "rules": [
-      "Do not state government fees, penalties, thresholds, section numbers you are unsure of, or deadlines from memory. Name the official portal or authority where each must be confirmed, and mark such items [confirm on <portal>]."
+      "Do not state government fees, penalties, thresholds, section numbers you are unsure of, or deadlines from memory. Name the official portal or authority where each must be confirmed, and mark such items [confirm on <portal>].",
+      "Police report: when it is 'Not yet', 'Not sure' or not given, the first step in This week is to report the accident at the local police station for the place where it happened and get a copy of the report/FIR; say the time limit for reporting is [confirm on state police portal]. The Documents checklist then lists 'Copy of the police report/FIR (get it from the police station)'. When it is 'FIR filed', do not tell them to file one: list 'FIR copy' in the Documents checklist and use it in the claim steps.",
+      "This week lists only steps still to do, in order. Never give a step a status such as 'Completed', 'Done' or a tick, even one the customer has already taken; a step they have already taken (such as filing the FIR) is left out of the list or mentioned once as already done."
     ],
     "notes": [
       "legal"

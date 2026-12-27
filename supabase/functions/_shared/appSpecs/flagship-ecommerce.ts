@@ -112,7 +112,9 @@ export const flagshipEcommerce: Record<string, AppSpec> = {
     ],
     "rules": [
       "The comparison chart uses only details given for each product; mark unknown materials or features as 'to confirm' instead of inventing them.",
-      "No prices, discounts, guarantees, or customer reviews inside A+ content, as marketplaces reject them."
+      "No prices, discounts, guarantees, or customer reviews inside A+ content, as marketplaces reject them.",
+      "The Brand story module uses only the brand story the customer gave. When it is empty, still give the module (layout, image brief and headline), but write its text as short blanks for the seller to fill in, such as [how the brand started], [who is behind it] and [what the brand stands for]; never say who makes the product, where or how it is made, the brand's history, heritage, craft or founding year, or where materials come from. List those blanks under To complete.",
+      "Each product from the range gets only the specs written for it in the range list (often just a name). Never copy the main product's features, materials, sizes or certifications onto another product; mark every detail not given for it as 'to confirm'."
     ],
     "imageStyle": "Wide premium e-commerce banner, clean background, product focus, no text."
   }),
@@ -273,14 +275,15 @@ export const flagshipEcommerce: Record<string, AppSpec> = {
     "sections": [
       "The maker's story (400 words and 80 words)",
       "The craft and its process",
-      "Product stories (3 examples) and hang-tag text",
+      "Product stories and hang-tag text (one for each piece the maker described, up to 3)",
       "About page",
       "Social posts (10)",
       "Exhibition banner text",
       "Care instructions"
     ],
     "rules": [
-      "Stay true to what the maker said. Do not claim GI tags, awards or history that were not mentioned."
+      "Stay true to what the maker said. Do not claim GI tags, awards or history that were not mentioned.",
+      "Write a product story and hang tag only for a piece the maker described in the interview (what it is, its material, motif or use), using only what they said about it. If they described fewer than 3 pieces, write only those; if they described none, say so in that section and give one hang-tag layout with blanks such as [piece name], [material] and [time to make]. Never invent a piece, its size, price, colours or the time it took."
     ],
     "guide": "Ask how the maker learnt the craft, family history, materials and where they come from, each step of the process and how long it takes, what makes their work different, a memorable piece, challenges, and what they want buyers to know. One warm question at a time; the maker may answer in Hindi.",
     "maxTurns": 16
