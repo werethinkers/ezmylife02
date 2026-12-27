@@ -1,5 +1,5 @@
 import { aiFetch, getAiKey } from "../_shared/ai.ts";
-import { charCount, fitToLimit } from "../_shared/textFit.ts";
+import { charCount, fitToLimit, fixVoiceover, plainCaption } from "../_shared/textFit.ts";
 import { serve as stdServe } from "https://deno.land/std@0.168.0/http/server.ts";
 import { billed } from "../_shared/billing.ts";
 
@@ -104,7 +104,7 @@ Return as JSON: { "idea": { "title": "", "hook": "", "format": "Reel|Carousel|Po
       case "workflow-content":
         systemPrompt = `You are a content creator. Write engaging content ready to post.`;
         userMessage = `Create ${params.format} content for ${params.platform} about: ${params.idea}
-Make it engaging, valuable, and ready to post.`;
+Make it engaging, valuable, and ready to post. In a script, label the spoken lines "VOICEOVER:".`;
         break;
 
       case "workflow-hashtags":
@@ -119,7 +119,8 @@ Return as JSON: { "hashtags": ["#tag1", "#tag2", ...] }`;
 Idea: ${params.idea}
 Content: ${params.content}
 Include these hashtags naturally: ${params.hashtags?.slice(0, 10).join(" ")}
-Make it engaging with a strong hook and CTA.`;
+Make it engaging with a strong hook and CTA.
+Return only the caption as plain text, the way it is pasted into the app: no Markdown, no ** or _ round words, no headings.`;
         break;
 
       default:
@@ -195,6 +196,9 @@ Make it engaging with a strong hook and CTA.`;
         ? { caption: content.replace(/```[\s\S]*?```/g, "").trim() }
         : { content: content.replace(/```[\s\S]*?```/g, "").trim() };
     }
+    // The caption is copied straight into the app, which would show ** and _ as typed.
+    if (type === "workflow-caption" && typeof result.caption === "string") result.caption = plainCaption(fixVoiceover(result.caption));
+    if (type === "workflow-content" && typeof result.content === "string") result.content = fixVoiceover(result.content);
     if (type === "workflow-hashtags" && !result.hashtags) {
       const tags = content.match(/#\w+/g) || [];
       result = { hashtags: tags };

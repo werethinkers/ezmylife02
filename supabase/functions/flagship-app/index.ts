@@ -14,7 +14,7 @@ import { billed } from "../_shared/billing.ts";
 import { json } from "../_shared/http.ts";
 import { chat, image, ModelError, type ChatMessage, type Part } from "../_shared/llm.ts";
 import { APP_SPECS, COMMON_RULES } from "../_shared/appSpecs.ts";
-import { resultProblems, tidyResult } from "../_shared/outputGuard.ts";
+import { emptyActualColumns, resultProblems, tidyResult } from "../_shared/outputGuard.ts";
 import { FOLLOWUP_ID, IMAGE_ID, LITE, SECTION_ID, type FlagshipSpec } from "../_shared/appSpecs/flagship-base.ts";
 import { TAX_APP, taxFinal, taxSectionRefusal, taxSectionRejection } from "./tax.ts";
 import { CLAIM_LABEL, LINKEDIN_APP, NO_CLAIM_LABEL, ZERO_SCORE_ERROR, aboutFacts, dateFacts, jobPostKeywordFacts, linkedinFinal, linkedinInputRejection, linkedinSources, numberMapFacts, projectFacts } from "./linkedin.ts";
@@ -22,6 +22,11 @@ import { PITCH_DECK_APP, PITCH_SLIDES, cleanDeckText, pitchDeckProblems } from "
 import { cleanMarketData, marketFacts } from "../_shared/mindcase.ts";
 import { resumeExperienceFacts } from "../_shared/resumeFacts.ts";
 import { BANK_STATEMENT_APP, statementFacts, statementProblems, statementTotals } from "../_shared/statementFacts.ts";
+import { EDUCATION_FUND_APP, askedInflation, askedReturn, educationFacts, educationPlan, educationProblems } from "../_shared/educationFund.ts";
+import { VALUATION_APP, valuation, valuationFacts, valuationProblems } from "../_shared/valuationFacts.ts";
+import { COMPLIANCE_APP, complianceFacts, complianceProblems, requiredFilings } from "../_shared/complianceItems.ts";
+import { CAROUSEL_APP, carouselProblems, cleanCarousels } from "../_shared/carouselChecks.ts";
+import { plainMaths } from "../_shared/plainMaths.ts";
 // TEMPORARY job-match diagnostics for LinkedIn Profile Makeover (logging only; switch: DEBUG_JOBMATCH in jobmatchDebug.ts).
 import { jmLog, jmRunStart, jmTry, logInputs, logRaw } from "../_shared/linkedin/jobmatchDebug.ts";
 
@@ -29,10 +34,14 @@ import { jmLog, jmRunStart, jmTry, logInputs, logRaw } from "../_shared/linkedin
 export const LIVE_MARKET_APPS = new Set([PITCH_DECK_APP, "market-sizing-lab"]);
 
 /** Apps whose result is meant to keep blanks for the customer to fill in: a minutes template's [meeting date]
- *  and outcomes, an annual report's lines missing from the accounts, a proof point or brand story not given.
+ *  and outcomes, an annual report's lines missing from the accounts, a proof point or brand story not given,
+ *  the [date] of an event in a consumer complaint that the customer did not date.
  *  Their blanks are not sent back as unfinished figures, which would have a date or figure made up to fill
  *  them (dev-site bug report, Dec 27 2026). */
-export const BLANKS_KEPT_APPS = new Set(["board-meeting-pack", "annual-report-maker", "account-based-outreach-studio", "a-plus-content-builder"]);
+export const BLANKS_KEPT_APPS = new Set(["board-meeting-pack", "annual-report-maker", "account-based-outreach-studio", "a-plus-content-builder", "consumer-complaint-builder"]);
+
+/** Its scorecard is for weeks still to come: whatever the model writes under "Actual" is emptied. */
+const MARKETING_PLAN_APP = "90-day-marketing-plan";
 
 const SERVICE_ROLE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
 const MAX_FIELD = 6000;
@@ -251,6 +260,44 @@ async function takeCoachTurn(sessionId: string, user: string, app: string, max: 
     return true;
   }
 }
+/** Turns a session has used so far; 0 when it can't be read (takeCoachTurn still counts each one). */
+async function coachTurnsUsed(sessionId: string): Promise<number> {
+  try {
+    const r = await fetch(`${Deno.env.get("SUPABASE_URL") ?? ""}/rest/v1/flagship_coach_sessions?select=turns&id=eq.${encodeURIComponent(sessionId.slice(0, 64))}`, {
+      headers: { apikey: SERVICE_ROLE, Authorization: `Bearer ${SERVICE_ROLE}` },
+    });
+    if (!r.ok) {
+      await r.body?.cancel();
+      return 0;
+    }
+    const n = Number(((await r.json()) as { turns?: unknown }[])?.[0]?.turns);
+    return Number.isFinite(n) ? n : 0;
+  } catch {
+    return 0;
+  }
+}
+/**
+ * One coaching reply. When the light model gives none, although nobody said "busy", it is asked once more in
+ * another way: the app's own model, the session as one message, and a reminder to use its own words. Gemini
+ * returns an empty reply when an answer would repeat a published text, which well-known coding problems are,
+ * and every reply of the Coding Interview Coach failed while the Case Interview Coach's worked (batch 4).
+ */
+async function coachReply(system: string, history: Msg[], model?: string): Promise<string> {
+  try {
+    // 600 tokens cut replies mid-sentence (retest B058).
+    return await chat([{ role: "system", content: system }, ...history], { model: LITE, maxTokens: 2000 });
+  } catch (e) {
+    if (e instanceof ModelError && (e.status === 429 || e.status === 504)) throw e;
+    console.error(`[flagship-app] coach reply failed (${e instanceof Error ? e.message : String(e)}); asking again another way`);
+    return await chat(
+      [
+        { role: "system", content: `${system}\n\nWrite everything in your own words. Never repeat the wording of a published problem, article or solution: set your own version of it instead.` },
+        { role: "user", content: `The session so far:\n${transcript(history, "Coach", "Customer")}\n\nWrite only the coach's next reply.` },
+      ],
+      { model: model ?? LITE, maxTokens: 2000 },
+    );
+  }
+}
 // A paid session's summary can still be had for a week after its 6 hours of turns.
 const WRAP_GRACE_MS = 7 * 24 * 3600_000;
 
@@ -341,11 +388,23 @@ Deno.serve(
             const live = LIVE_MARKET_APPS.has(toolId) ? marketFacts(cleanMarketData(body.live_data)) : "";
             // Bank Statement Analyser: the Debit and Credit columns counted and summed in code, as fixed facts.
             const statement = toolId === BANK_STATEMENT_APP ? statementTotals(context) : null;
+            // Figures and lists worked out in code from the form, as fixed facts (dev-site bug report, batch 4).
+            const change = typeof body.previous === "string" && body.instruction ? String(body.instruction) : "";
+            const fund = toolId === EDUCATION_FUND_APP ? educationPlan(body.inputs, change) : null;
+            const worth = toolId === VALUATION_APP ? valuation(body.inputs) : null;
+            const filings = toolId === COMPLIANCE_APP ? requiredFilings(body.inputs) : [];
+            // A change request with a new amount in it ("what if I save ₹15,000") alters a figure these were worked out
+            // from, so the result is no longer held to them. A new inflation or return rate is already in the plan.
+            const newFigures = /\d/.test(change) && !(fund && (askedInflation(change) !== null || askedReturn(change) !== null));
             const text = [
               todayLine(),
               inputs ? `What the customer told us:\n${inputs}` : "",
               live,
               statement ? statementFacts(statement) : "",
+              fund ? educationFacts(fund) : "",
+              worth ? valuationFacts(worth) : "",
+              (fund || worth) && newFigures ? "The customer's change request at the end alters one of these figures: work the same formulas again with it, and show the working." : "",
+              complianceFacts(filings),
               li ? dateFacts(li.profileText, li.today) : "",
               // Resume Studio: years of experience worked out from the role dates (fresh run Dec 23, F006).
               toolId === "resume-studio" ? resumeExperienceFacts(`${inputs}\n${context}`, new Date().toISOString().slice(0, 10)) : "",
@@ -421,7 +480,7 @@ Deno.serve(
             if (!out || !out.trim()) {
               return json({ error: "No result came back. Please try again. You were not charged." }, 502);
             }
-            let finalOut = out;
+            let finalOut = li ? out : plainMaths(out);
             // The Brand Identity Kit must never ship with unfinished template placeholders (the prompt
             // already says so — this is the safety net for the rare case one slips through): ask once
             // for a clean rewrite with a committed name and real detail everywhere, instead of returning it as is.
@@ -482,7 +541,14 @@ Deno.serve(
             // A bank statement result whose totals differ from the statement's own rows is redone the same way.
             if (!li && toolId !== "brand-identity-studio" && toolId !== PITCH_DECK_APP) {
               const keepBlanks = BLANKS_KEPT_APPS.has(toolId);
-              const problemsOf = (md: string) => [...resultProblems(md, { keepBlanks }), ...(statement ? statementProblems(md, statement) : [])];
+              const problemsOf = (md: string) => [
+                ...resultProblems(md, { keepBlanks }),
+                ...(statement ? statementProblems(md, statement) : []),
+                ...(fund && !newFigures ? educationProblems(md, fund) : []),
+                ...(worth && !newFigures ? valuationProblems(md, worth) : []),
+                ...complianceProblems(md, filings),
+                ...(toolId === CAROUSEL_APP && !change ? carouselProblems(md) : []),
+              ];
               const problems = problemsOf(finalOut);
               if (problems.length) {
                 try {
@@ -501,12 +567,15 @@ Deno.serve(
                     ],
                     { model: spec.model, maxTokens: spec.maxTokens },
                   );
-                  if (retry?.trim() && problemsOf(retry).length < problems.length) finalOut = retry;
+                  const redone = plainMaths(retry ?? "");
+                  if (redone.trim() && problemsOf(redone).length < problems.length) finalOut = redone;
                 } catch {
                   // Keep the first result rather than fail the whole request over the retry.
                 }
               }
               finalOut = tidyResult(finalOut);
+              if (toolId === MARKETING_PLAN_APP) finalOut = emptyActualColumns(finalOut);
+              if (toolId === CAROUSEL_APP) finalOut = cleanCarousels(finalOut);
             }
             if (li) {
               jmT = Date.now();
@@ -561,7 +630,8 @@ Deno.serve(
               const rejection = taxSectionRejection(out, previous);
               if (rejection) return rejection;
             }
-            return json({ ok: true, output: out.trim() });
+            const done = plainMaths(out.trim());
+            return json({ ok: true, output: toolId === MARKETING_PLAN_APP ? emptyActualColumns(done) : toolId === CAROUSEL_APP ? cleanCarousels(done) : done });
           }
 
           // Paid per picture: one photo studio option.
@@ -597,7 +667,7 @@ Deno.serve(
               // 500 tokens came back as a bare title (retest B058).
               { model: LITE, maxTokens: 2000 },
             );
-            return json({ ok: true, output: opening, ticket: await makeTicket(userId, toolId) });
+            return json({ ok: true, output: plainMaths(opening), ticket: await makeTicket(userId, toolId) });
           }
 
           // Free inside a paid session: one coaching turn.
@@ -610,14 +680,13 @@ Deno.serve(
             const full = () => json({ error: "session_full", message: "This session is full. Get your summary, then start a new one." }, 409);
             if (history.length > max) return full();
             if (!history.length || history[history.length - 1].role !== "user") return json({ error: "Say something first." }, 400);
-            // Counted on the server too: sending only the last few messages must not give endless turns.
+            // Counted on the server too: sending only the last few messages must not give endless turns. A turn is
+            // used up only by a reply that arrived: failed ones used to count, so a session could run out of turns
+            // without a single answer (Coding Interview Coach; dev-site bug report, batch 4).
+            if (sessionId && (await coachTurnsUsed(sessionId)) >= (f.maxTurns ?? 20)) return full();
+            const reply = await coachReply(`${system}\n\n${f.guide ?? ""}${inputs ? `\n\nAbout the customer:\n${inputs}` : ""}\n\nKeep each reply short (under 150 words), finish every sentence, and end with one question or next exercise.`, history, spec.model);
             if (sessionId && userId && !(await takeCoachTurn(sessionId, userId, toolId, f.maxTurns ?? 20))) return full();
-            const reply = await chat(
-              [{ role: "system", content: `${system}\n\n${f.guide ?? ""}${inputs ? `\n\nAbout the customer:\n${inputs}` : ""}\n\nKeep each reply short (under 150 words), finish every sentence, and end with one question or next exercise.` }, ...history],
-              // 600 tokens cut replies mid-sentence (retest B058).
-              { model: LITE, maxTokens: 2000 },
-            );
-            return json({ ok: true, output: reply });
+            return json({ ok: true, output: plainMaths(reply) });
           }
 
           // Free inside a paid session: the scored summary that closes it.
@@ -625,15 +694,18 @@ Deno.serve(
             if (f.shell !== "coach") return json({ error: "bad_action" }, 400);
             if ((await checkTicket(body.ticket, userId, toolId, WRAP_GRACE_MS)) === null) return json({ error: "session_ended", message: "This session has ended. Start a new one." }, 403);
             const history = cleanMessages(body.messages, (f.maxTurns ?? 20) * 2 + 2);
-            if (history.filter((m) => m.role === "user").length < 1) return json({ error: "Have the session first." }, 400);
+            if (!history.length) return json({ error: "Have the session first." }, 400);
+            // Replies that never came through leave a paid session with only its opening: it can still be finished,
+            // as a plan to practise with, but there is nothing to score.
+            const answered = history.some((m) => m.role === "user");
             const out = await chat(
               [
                 { role: "system", content: system },
-                { role: "user", content: `${todayLine()}\n\n${inputs ? `About the customer:\n${inputs}\n\n` : ""}Session transcript:\n${transcript(history, "Coach", "Customer")}\n\nTask:\n${spec.task}` },
+                { role: "user", content: `${todayLine()}\n\n${inputs ? `About the customer:\n${inputs}\n\n` : ""}Session transcript:\n${transcript(history, "Coach", "Customer")}\n\nTask:\n${spec.task}${answered ? "" : "\n\nThe customer gave no answers in this session. Score nothing: write \"Not scored: no answers were given\" wherever a score, a result or a review of their work belongs, and never describe anything they said or did. Fill the other sections with what still helps them: how to work through the exercise the coach opened with, and a practice plan for what they told us."}` },
               ],
               { model: spec.model, maxTokens: 3000 },
             );
-            return json({ ok: true, output: out });
+            return json({ ok: true, output: plainMaths(out) });
           }
 
           // 2 credits: a follow-up question on a finished result.
@@ -646,7 +718,7 @@ Deno.serve(
               model: s.model,
               maxTokens: s.maxTokens,
             });
-            return json({ ok: true, output: reply });
+            return json({ ok: true, output: plainMaths(reply) });
           }
 
           // 30 credits: an AI picture made from a result.

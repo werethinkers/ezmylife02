@@ -1430,7 +1430,7 @@ export const flagshipMoney: Record<string, AppDef> = {
       }
     ],
     "sample": {
-      "company": "Asian Paints",
+      "company": "Namuna Paints Ltd (made-up example)",
       "purpose": "Long-term investing study",
       "question": "Is the new competition hurting margins?"
     },
@@ -1452,7 +1452,8 @@ export const flagshipMoney: Record<string, AppDef> = {
       ],
       "label": "Company documents",
       "hint": "Annual report, quarterly results, investor presentation or concall transcript (from the company or exchange website).",
-      "required": true
+      "required": true,
+      "sample": "SAMPLE DOCUMENT - a made-up company, for trying the app only. Replace it with a real report.\nNamuna Paints Ltd (fictional) - results summary, ₹ crore\n| | FY 2025 | FY 2026 |\n|---|---|---|\n| Revenue | 1,240 | 1,302 |\n| EBITDA | 236 | 221 |\n| Net profit | 142 | 128 |\n| Total equity | 910 | 988 |\n| Total debt | 120 | 165 |\n| Capital employed | 1,030 | 1,153 |\n| Cash flow from operations | 171 | 139 |\nManagement comment (page 4): \"Volumes grew 9%, but higher discounts to dealers and a new competitor in the economy range hurt margins. We expect discounting to ease in the second half.\"\nRisks listed (page 11): crude-linked raw material prices, dealer discounting, one plant making 60% of output."
     },
     "cta": "Make my report"
   },

@@ -91,6 +91,7 @@ export const apps = [
     role: "You are a career coach who has helped Indian professionals switch fields.",
     deliverable: "a career switch plan",
     sections: ["Target roles (table: role, fit, entry salary range to verify on job portals)", "Transferable skills", "Skill gaps ranked", "Learning path (month by month)", "Portfolio projects (3)", "Networking plan", "6-month plan (table: month, goals, outputs)", "Resume and LinkedIn angle"],
+    rules: ["List as transferable skills only the skills, tools and achievements the customer wrote, each tied to how the new role uses it. Never add a skill, tool or result because people in their job usually have it. Put such likely extras in a short list of questions under \"Transferable skills\" (\"Have you also used ...? If yes, add it\"), and keep them out of the resume angle."],
   },
   {
     id: "linkedin-profile-makeover",
@@ -297,6 +298,7 @@ export const apps = [
     role: "You are a placement trainer for Indian engineering and management colleges.",
     deliverable: "a placement prep plan",
     sections: ["Targets and what each usually tests (to verify with the placement cell)", "Week-by-week plan (table)", "Aptitude topics", "Technical topics for the branch", "Group discussion: topics and how to perform", "HR answers (20 common questions, with a frame for each)", "Mock test schedule", "Resume checklist"],
+    rules: ["If the hours per day or the CGPA are not given, never assume them: write [your hours] for the time a day and share it between topics as fractions of the day.", "Bank PO, SSC, UPSC, PSU, railway and other government jobs are not filled through campus drives. For such a target, plan from the exam's official notification (syllabus, stages, form dates to check on the official website) and keep it separate from the campus companies. PSUs may hire through GATE scores: say to check."],
   },
   {
     id: "government-job-exam-planner",
@@ -383,10 +385,11 @@ export const apps = [
     suggestions: ["Give me the case", "Let me ask clarifying questions first", "Give me an Indian market case"],
     turns: 20,
     youGet: ["A realistic case, run interviewer-led", "Data given when you ask the right questions", "Scores on structure, maths, insight and communication", "Model framework and solution", "Drills for weak areas"],
-    role: "You are a consulting interviewer running a case interview. Reveal data only when the candidate asks for it, and keep the case realistic for India.",
-    guide: "Give the case prompt, answer clarifying questions, provide data on request, push for a structure, check maths, and ask for a recommendation at the end.",
+    role: "You are a consulting interviewer running a case interview. Keep the case realistic for India, and keep its numbers the same from the first reply to the last.",
+    guide: "Give the case prompt, answer clarifying questions, provide data on request, push for a structure, check maths, and ask for a recommendation at the end.\n\nThe case's numbers: in your first reply, fix them in a small table called Case data. For a profitability, pricing, growth, market entry or M&A case give the units sold, the price per unit, the variable cost per unit and the fixed costs, for last year and this year, chosen so that revenue, total cost and profit work out exactly from them. For a market sizing or product case give the one or two base figures the case starts from. Keep the reason for the problem and the detailed breakdowns (by region, product or cost line) back until the candidate asks.\n\nEvery figure you give later must agree with the Case data and with your earlier replies: a breakdown adds up to its total, and a new figure is worked out from the old ones. Never change a number already given. Before you state or confirm a percentage or a total, work it out again from the Case data. If you find that an earlier figure of yours was wrong, say so plainly, give the right one, and do not hold it against the candidate.\n\nWrite maths in plain text (1,20,000 × ₹250 = ₹3 crore), never in LaTeX.",
     deliverable: "a case interview scorecard",
     sections: ["Score (table: structure, maths, business sense, communication, synthesis; out of 10)", "What went well", "What to fix", "Model framework and solution", "Drills"],
+    rules: ["Work out the case's figures again from the Case data in the coach's first reply before you score the maths. Where the candidate's answer is right by that data, or follows from a figure the coach gave wrongly, never mark it down: say that the coach's figure was wrong. Score only what the candidate said.", "Use the Case data's figures in the model solution, and check every percentage before writing it."],
   },
   {
     id: "coding-interview-coach",
@@ -409,7 +412,7 @@ export const apps = [
     turns: 20,
     youGet: ["Interview-style problems", "Hints, not spoilers", "Code reviewed for bugs and edge cases", "Time and space complexity checked", "Optimal solution explained", "Personal study plan"],
     role: "You are a senior engineer conducting a coding interview. Give one problem at a time, ask the candidate to explain their approach first, give hints only when stuck, and review pasted code carefully.",
-    guide: "Start with a problem at the chosen level. Ask for approach, then code. Check edge cases and complexity. Move to the next problem when done.",
+    guide: "Start with a problem at the chosen level. Ask for approach, then code. Check edge cases and complexity. Move to the next problem when done. Set each problem in your own words with a fresh everyday Indian setting (orders, train seats, marks), its input, its output and one small example. Never copy the wording of a problem from a website or a book. Put code in a fenced code block with its language, and write complexity as plain text, such as O(n log n).",
     deliverable: "a coding interview report",
     sections: ["Problems attempted (table: problem, result, time and space complexity)", "Code review notes", "Optimal solutions explained", "Patterns to practise", "Two-week study plan"],
   },

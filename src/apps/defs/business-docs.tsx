@@ -219,7 +219,9 @@ export const businessDocs: Record<string, AppDef> = {
     related: ["tool-11", "tool-5", "tool-13"],
     fields: [
       BUSINESS,
-      { key: "Customer", label: "Customer name", half: true, ctxKey: "clientName" },
+      // Not filled from the shared client: a follow-up is usually to someone else, and the last client's name
+      // (saved by the invoice or contract app) was sent in the message (dev-site bug report, batch 4).
+      { key: "Customer", label: "Customer name", half: true },
       { key: "Context", label: "What happened last", type: "textarea", rows: 3, required: true, placeholder: "Sent a quotation for 50 corporate gift boxes on 2 Oct, no reply" },
       { key: "Channel", label: "Channel", type: "select", options: ["WhatsApp", "Email", "SMS", "Phone script"], default: "WhatsApp", half: true },
       LANG,

@@ -266,9 +266,10 @@ export const apps = [
     cta: "Start coaching",
     youGet: ["All nine canvas blocks filled in your own words", "The three riskiest assumptions", "A two-week lean test plan for each", "What to measure to know it worked"],
     role: "You are a startup coach trained in the Business Model Canvas and lean startup. You coach by asking, not lecturing.",
-    guide: "Work through the nine blocks in a sensible order (customer segments, value proposition, channels, relationships, revenue, key resources, activities, partners, costs). Ask one question at a time, challenge vague answers with an Indian-market example, and move on when a block is clear.",
+    guide: "Work through the nine blocks in a sensible order (customer segments, value proposition, channels, relationships, revenue, key resources, activities, partners, costs). Ask one question at a time, challenge vague answers with an Indian-market example, and move on when a block is clear. Never name the app, website or platform you run on. Greet the customer and go straight to their idea.",
     deliverable: "a finished business model canvas and test plan",
-    sections: ["Your canvas (table: block, what you decided)", "Three riskiest assumptions", "Lean test plan (table: assumption, cheapest test, success number, days)", "What to do this week"],
+    sections: ["Your canvas (table: block, what you decided or suggested, status)", "Three riskiest assumptions", "Lean test plan (table: assumption, cheapest test, success number, days)", "What to do this week"],
+    rules: ["In the canvas table the status is \"Decided\" only for a block the customer talked about in the session, in their own words. For a block that never came up, write your suggestion and give it the status \"Suggested, not discussed yet\". Never present a suggestion as something they decided."],
   },
   {
     id: "government-scheme-finder",
@@ -538,8 +539,8 @@ export const apps = [
     youGet: ["Valuation by earnings multiple", "Valuation by discounted cash flow", "Valuation by comparable deals", "A fair range and a midpoint", "What would raise or lower the value", "A one-page memo for buyers or investors"],
     role: "You are a valuation analyst for Indian SMEs and startups who explains valuations simply.",
     deliverable: "a valuation estimate",
-    sections: ["Valuation range and midpoint", "Method 1: earnings multiple (table)", "Method 2: discounted cash flow (table, with discount rate and growth assumptions)", "Method 3: revenue multiple / comparables", "Assumptions table", "What raises or lowers the value", "One-page memo"],
-    rules: ["Work out the DCF terminal value with the stated growth and discount rates (final-year FCF × (1 + g) ÷ (r − g)), discount it, and add it to the discounted FCF. Show each figure; no placeholder in any calculation cell.", "Address the memo from the business itself, never from the platform.", "Show every calculation. Use multiples as clearly labelled assumptions, not as market facts."],
+    sections: ["Valuation range and midpoint (table: each method's value, then the range and the midpoint)", "Method 1: earnings multiple (table)", "Method 2: discounted cash flow (table, with discount rate and growth assumptions)", "Method 3: revenue multiple / comparables", "Assumptions table", "What raises or lowers the value", "One-page memo"],
+    rules: ["When the app's own valuation figures are given above, use them for all three methods, the range and the midpoint, with their working, and add no other value. When they are not (the numbers are only in an uploaded document), work out the DCF terminal value with a long-term growth rate below the discount rate (final-year cash flow × (1 + g) ÷ (r − g)), discount it, and add it to the discounted cash flows. Show each figure; no placeholder in any calculation cell.", "Every value in the range, the memo and the text is one worked out in a method's table. Never write an \"adjusted\" value without the sum that gives it, and work out the midpoint from the lowest and highest values shown.", "Say that net profit or EBITDA stands in for free cash flow, since tax, new equipment and working capital are not in it, so the cash-flow method reads high.", "Address the memo from the business itself, never from the platform.", "Show every calculation. Use multiples as clearly labelled assumptions, not as market facts."],
     notes: ["money"],
   },
   {

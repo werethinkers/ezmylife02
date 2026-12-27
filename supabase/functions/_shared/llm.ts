@@ -116,6 +116,7 @@ export async function chat(messages: ChatMessage[], opts: ChatOptions = {}): Pro
         const data = await r.json();
         const text = data?.choices?.[0]?.message?.content;
         if (typeof text === "string" && text.trim()) return text;
+        console.error(`[chat] gateway answered with no text (${model}, finish: ${data?.choices?.[0]?.finish_reason ?? "not given"})`);
       } else {
         const text = await r.text().catch(() => "");
         console.error(`[chat] gateway request failed (${r.status}): ${text.slice(0, 500)}`);
@@ -158,6 +159,7 @@ export async function chat(messages: ChatMessage[], opts: ChatOptions = {}): Pro
         const data = await r.json();
         const text = (data?.candidates?.[0]?.content?.parts ?? []).map((p: { text?: string }) => p.text ?? "").join("");
         if (text.trim()) return text;
+        console.error(`[chat] Gemini answered with no text (${geminiModel}, finish: ${data?.candidates?.[0]?.finishReason ?? data?.promptFeedback?.blockReason ?? "not given"})`);
       } else {
         const text = await r.text().catch(() => "");
         console.error(`[chat] Gemini request failed (${r.status}): ${text.slice(0, 500)}`);

@@ -19,6 +19,7 @@ export const flagshipLegal: Record<string, AppSpec> = {
     ],
     "rules": [
       "Quote clause numbers. Review from the chosen side's point of view only.",
+      "Write a change between two percentages in points (from 5% to 2% is 3 pts lower), not as a percentage.",
       "Do not state government fees, penalties, thresholds, section numbers you are unsure of, or deadlines from memory. Name the official portal or authority where each must be confirmed, and mark such items [confirm on <portal>]."
     ],
     "notes": [
@@ -63,6 +64,7 @@ export const flagshipLegal: Record<string, AppSpec> = {
     ],
     "rules": [
       "Use due dates only from the customer's list. For all others give the frequency and the portal (GST portal, TRACES, MCA, EPFO, ESIC, state portals) and mark the date [confirm on portal].",
+      "Put every filing from the list of filings this business always has (given above) in both the table and the calendar, each in its own month: monthly ones in every month, the four quarterly TDS returns including Q4, the yearly ones and each advance-tax instalment.",
       "Do not state government fees, penalties, thresholds, section numbers you are unsure of, or deadlines from memory. Name the official portal or authority where each must be confirmed, and mark such items [confirm on <portal>]."
     ],
     "notes": [
@@ -169,6 +171,7 @@ export const flagshipLegal: Record<string, AppSpec> = {
     ],
     "rules": [
       "Use only facts given. Mark relief amounts as claimed, not guaranteed.",
+      "Use only the dates the customer gave. Never work out, guess or add the date of an email, a call, a delivery or a reply: where a date is needed and was not given, write [date] and nothing else.",
       "Do not state government fees, penalties, thresholds, section numbers you are unsure of, or deadlines from memory. Name the official portal or authority where each must be confirmed, and mark such items [confirm on <portal>]."
     ],
     "notes": [
@@ -260,7 +263,9 @@ export const flagshipLegal: Record<string, AppSpec> = {
       "Check case status on the eCourts website with the CNR number"
     ],
     "rules": [
-      "Do not predict the outcome. Use only the papers given."
+      "Do not predict the outcome. Use only the papers given.",
+      "Compare every \"next date\" in the papers with today's date. If the latest one is already past, say at the top that the papers are out of date, that the hearing on that date has probably been held or moved, and that the current stage and next date must be checked on the eCourts website or with the lawyer. Never list a past date as the next step.",
+      "If the court or case number the customer typed differs from the one in the papers, use the papers' number everywhere, and say once at the top which two numbers differ and ask them to confirm that they uploaded the right papers."
     ],
     "notes": [
       "legal"
@@ -280,6 +285,7 @@ export const flagshipLegal: Record<string, AppSpec> = {
     ],
     "rules": [
       "Requirements vary by state and city; say so and point to the state single-window portal.",
+      "Use the number of workers given: with 10 or more, list ESI employer registration (ESIC) [confirm threshold]; with 20 or more, also list EPF employer registration (EPFO) [confirm threshold]. With fewer, say in one line under \"Questions for the local authority\" that these start as the team grows.",
       "Do not state government fees, penalties, thresholds, section numbers you are unsure of, or deadlines from memory. Name the official portal or authority where each must be confirmed, and mark such items [confirm on <portal>]."
     ],
     "notes": [

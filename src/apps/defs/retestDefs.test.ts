@@ -11,7 +11,7 @@ import { numberErrors } from "../flagship/parts";
 import { USAGE_GATED } from "../prices";
 import { APP_GIVE_GET, giveGetFor } from "../../data/goals";
 import { kindOf } from "../lib/memory";
-import { ctxValue } from "../lib/context";
+import { clientPatch, ctxValue, mergeContext, sameClient, staleClientFields, type WorkContext } from "../lib/context";
 import type { DocAppDef, Field } from "../types";
 
 const doc = (id: string) => businessDocs[id] as DocAppDef;
@@ -90,3 +90,36 @@ for (const bad of [{ Start: "", Months: "11" }, { Start: "2027-02-30", Months: "
   assert.equal(lease.compute!({ ...lease.sample!, ...bad })["Lease ends on"], undefined, JSON.stringify(bad));
 }
 console.log("lease end date tests ok");
+
+// Dev-site bug report, Dec 27 2026 (batch 4): a new client's name must not inherit the last client's details.
+const saved: WorkContext = {
+  client: { name: "Raj Traders", gstin: "23ABCDE1234F1Z5", address: "MG Road, Indore", email: "raj@example.com" },
+  engagement: { service: "Website", fee: "25000" },
+  lastInvoice: { number: "INV-7", total: 33040 },
+  money: { monthlyRevenue: 100000 },
+};
+const after = (patch: Partial<WorkContext>) => ({ ...saved, ...mergeContext(saved, patch) });
+const changed = after({ client: { name: "Kesar Sweets", address: "" } });
+assert.deepEqual(changed.client, { name: "Kesar Sweets", address: "" }, "no GSTIN or email from Raj Traders");
+assert.equal(changed.lastInvoice, undefined, "last invoice was Raj Traders'");
+assert.equal(changed.engagement, undefined, "so was the work and its fee");
+assert.deepEqual(changed.money, { monthlyRevenue: 100000 }, "the business's own month is kept");
+assert.equal(after({ client: { name: "raj  traders", address: "New Palasia" } }).client?.gstin, "23ABCDE1234F1Z5", "same client: details kept");
+assert.equal(after({ client: { name: "Raj Traders Pvt Ltd" } }).client?.gstin, "23ABCDE1234F1Z5", "fuller name: same client");
+assert.equal(after({ lastInvoice: { total: 500 } }).lastInvoice?.number, "INV-7", "no client in the patch: merged as before");
+assert.equal(after({ client: { name: "Kesar Sweets" }, lastInvoice: { total: 900 } }).lastInvoice?.number, undefined, "new client's own invoice starts fresh");
+// Typing "Rajesh Stores" over "Raj Traders" passes through "Raj": the GSTIN must not come back at the end.
+let typing: WorkContext = saved;
+for (const name of ["Raj", "Rajesh", "Rajesh Stores"]) typing = { ...typing, ...mergeContext(typing, { client: { name } }) };
+assert.deepEqual(typing.client, { name: "Rajesh Stores" });
+assert.ok(sameClient("", "Kesar") && !sameClient("Raj", "Rajesh Stores"));
+// Forms: only what still holds the old client's value is cleared.
+assert.deepEqual(staleClientFields(saved.client!, "Kesar Sweets", { address: "MG Road, Indore", gstin: "27AABCU9603R1ZV" }), ["address"]);
+assert.deepEqual(staleClientFields(saved.client!, "Raj Traders", { address: "MG Road, Indore" }), []);
+assert.deepEqual(clientPatch(saved.client!, { name: "Kesar Sweets", address: "MG Road, Indore", gstin: "27AABCU9603R1ZV" }), { name: "Kesar Sweets", address: "", gstin: "27AABCU9603R1ZV" });
+assert.equal(doc("tool-14").fields.find((f) => f.key === "Customer")!.ctxKey, undefined, "Customer Follow-up doesn't open with the last client's name");
+console.log("client memory tests ok");
+
+// Batch 4: "Fill in an example" pastes a sample document that says it is made up.
+for (const [defs, id] of [[flagshipMoney, "company-research-report"], [flagshipLegal, "contract-risk-reviewer"]] as const) assert.match(sample(defs, id), /^SAMPLE .*made[- ]up/, id);
+console.log("sample document tests ok");

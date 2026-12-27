@@ -146,8 +146,8 @@ export const flagshipMoney: Record<string, AppSpec> = {
     "role": "You are an education finance planner in India.",
     "deliverable": "an education fund plan",
     "sections": [
-      "Future cost (show calculation; education inflation assumed)",
-      "Monthly saving needed vs what you can save",
+      "Future cost (table with the calculation; education inflation assumed)",
+      "Monthly saving needed vs what you can save (table: Monthly Saving Needed, what you can save, shortfall or surplus)",
       "School fees plan",
       "Step-down plan (equity share by years left, by asset type)",
       "What-ifs (table)",
@@ -155,7 +155,9 @@ export const flagshipMoney: Record<string, AppSpec> = {
     ],
     "rules": [
       "Do not recommend specific stocks, funds, policies or lenders by name to buy, and do not promise returns. Explain options by type and show the maths with the customer's own numbers and clearly stated assumed rates.",
-      "If today's cost is blank, give a wide range by college type and mark it as an estimate to check with colleges."
+      "If today's cost is blank, give a wide range by college type and mark it as an estimate to check with colleges.",
+      "The future cost, what the savings grow to, the gap, the Monthly Saving Needed, the shortfall or surplus and the what-ifs are worked out by the app and given above. Copy them exactly, with their assumptions, and never show another figure for the same thing. If there is a shortfall, say so plainly at the top of that section and list ways to close it: save more, raise the saving every year, use the money already saved, a less costly course, an education loan for part of it. If no figures are given above, work them out with education costs rising 8% a year: future cost = cost today × 1.08^years; Monthly Saving Needed = (future cost − what the savings grow to) ÷ ((1 + monthly return)^months − 1) × monthly return.",
+      "This is a goal for a child's education: write \"close to college\" for the last years before it, never \"pre-retirement\"."
     ],
     "notes": [
       "money"
@@ -307,7 +309,8 @@ export const flagshipMoney: Record<string, AppSpec> = {
       "Questions to ask management or to research further"
     ],
     "rules": [
-      "Do not give buy, sell or hold calls, price targets or valuations as advice. Use only figures in the documents and cite page numbers where possible."
+      "Do not give buy, sell or hold calls, price targets or valuations as advice. Use only figures in the documents and cite page numbers where possible.",
+      "Write a change between two percentages in points: a margin going from 19.0% to 17.0% fell 2.0 pts, not 2%. Show how each ratio and margin was worked out."
     ],
     "notes": [
       "money"

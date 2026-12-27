@@ -114,7 +114,9 @@ export const flagshipEcommerce: Record<string, AppSpec> = {
       "The comparison chart uses only details given for each product; mark unknown materials or features as 'to confirm' instead of inventing them.",
       "No prices, discounts, guarantees, or customer reviews inside A+ content, as marketplaces reject them.",
       "The Brand story module uses only the brand story the customer gave. When it is empty, still give the module (layout, image brief and headline), but write its text as short blanks for the seller to fill in, such as [how the brand started], [who is behind it] and [what the brand stands for]; never say who makes the product, where or how it is made, the brand's history, heritage, craft or founding year, or where materials come from. List those blanks under To complete.",
-      "Each product from the range gets only the specs written for it in the range list (often just a name). Never copy the main product's features, materials, sizes or certifications onto another product; mark every detail not given for it as 'to confirm'."
+      "Each product from the range gets only the specs written for it in the range list (often just a name). Never copy the main product's features, materials, sizes or certifications onto another product; mark every detail not given for it as 'to confirm'.",
+      "Answer each buyer worry only with facts the customer gave about this product (a 'washable bamboo cover' answers 'Can I wash it?'). When no given fact answers it, still keep the worry in the module, but write the answer as a short blank such as [colour-fastness test result] or [wash test result] and list it under To complete.",
+      "In every module, never claim how the product performs, lasts, feels, washes, fits or helps the body beyond what the customer wrote: a feature given (natural dyes) is not proof of a result (colours that stay rich through machine washes)."
     ],
     "imageStyle": "Wide premium e-commerce banner, clean background, product focus, no text."
   }),

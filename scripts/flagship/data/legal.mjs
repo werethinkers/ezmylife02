@@ -19,7 +19,7 @@ export const apps = [
     intro: "Know what you are signing: every risky clause flagged, explained and rewritten in your favour.",
     steps: ["Upload the contract", "Say which side you are on", "Get the risk review"],
     related: ["term-sheet-explainer", "tool-6", "tool-75", "due-diligence-pack"],
-    upload: { kinds: ["pdf", "text", "photo"], label: "The contract", hint: "Full contract PDF or text, including schedules and annexures.", required: true },
+    upload: { kinds: ["pdf", "text", "photo"], label: "The contract", hint: "Full contract PDF or text, including schedules and annexures.", required: true, sample: "SAMPLE CONTRACT - made up for trying the app, not a real agreement. Replace it with yours.\nSERVICE AGREEMENT between Namuna Retail Pvt Ltd (\"Client\") and Udaharan Design Studio (\"Vendor\"), both fictional.\n1. Services: The Vendor will design and maintain the Client's website as the Client may ask from time to time.\n2. Fee: ₹60,000 a month, payable within 90 days of the invoice. The Client may hold back any amount it disputes.\n3. Penalty: 5% of the monthly fee for each day of delay, with no upper limit.\n4. Term: 24 months. The Client may end this agreement at any time on 7 days' notice. The Vendor may not end it during the term.\n5. Intellectual property: All work, including drafts and the Vendor's existing tools, belongs to the Client from the date it is made.\n6. Liability: The Vendor will make good all losses of the Client, direct or indirect.\n7. Disputes: Courts at the Client's registered office only." },
     fields: [
       sel("side", "You are the", ["Client / buyer", "Vendor / service provider", "Employee", "Employer", "Tenant", "Landlord", "Investor", "Founder / company", "Partner"], { req: 1, half: 1 }),
       sel("type", "Contract type", ["Service agreement", "Employment", "Rent / lease", "NDA", "Vendor / supply", "Shareholders / investment", "Franchise", "Partnership", "Software / SaaS", "Other"], { half: 1 }),
@@ -30,7 +30,7 @@ export const apps = [
     role: "You are a commercial lawyer in India who reviews contracts for small businesses and individuals and explains them plainly.",
     deliverable: "a contract risk review",
     sections: ["Summary and risk score (low / medium / high)", "Key terms (table: party, term, payment, notice, renewal)", "Clause review (table: clause number, what it says, risk for you, severity)", "Red flags explained", "Missing protections", "Suggested wording (for each red flag: current text, suggested text)", "Questions to ask", "When to involve a lawyer"],
-    rules: ["Quote clause numbers. Review from the chosen side's point of view only.", NO_FEES],
+    rules: ["Quote clause numbers. Review from the chosen side's point of view only.", "Write a change between two percentages in points (from 5% to 2% is 3 pts lower), not as a percentage.", NO_FEES],
     notes: LEGAL,
     maxTokens: 12000,
   },
@@ -87,7 +87,7 @@ export const apps = [
     role: "You are a compliance manager for Indian small businesses.",
     deliverable: "a 12-month compliance calendar",
     sections: ["Filings that apply (table: filing, law, frequency, where filed, owner)", "Calendar (table by month: task, due date as given or [confirm on portal])", "Documents to prepare for each", "Reminder routine", "Notes on penalties (in general terms; confirm amounts on the portal)"],
-    rules: ["Use due dates only from the customer's list. For all others give the frequency and the portal (GST portal, TRACES, MCA, EPFO, ESIC, state portals) and mark the date [confirm on portal].", NO_FEES],
+    rules: ["Use due dates only from the customer's list. For all others give the frequency and the portal (GST portal, TRACES, MCA, EPFO, ESIC, state portals) and mark the date [confirm on portal].", "Put every filing from the list of filings this business always has (given above) in both the table and the calendar, each in its own month: monthly ones in every month, the four quarterly TDS returns including Q4, the yearly ones and each advance-tax instalment.", NO_FEES],
     notes: LEGAL_OFFICIAL,
   },
   {
@@ -241,7 +241,7 @@ export const apps = [
     role: "You are a consumer rights lawyer in India.",
     deliverable: "a consumer complaint pack",
     sections: ["Timeline", "Evidence checklist", "Notice to the company", "National Consumer Helpline complaint text (tell the customer to file at consumerhelpline.gov.in or the NCH app)", "Draft consumer commission complaint (parties, facts, deficiency, relief, documents list; filed online through the consumer commission's e-filing portal, whose current link is on consumerhelpline.gov.in; district, state or national level depends on the value, to be confirmed there)", "Escalation steps", "Phone script"],
-    rules: ["Use only facts given. Mark relief amounts as claimed, not guaranteed.", NO_FEES],
+    rules: ["Use only facts given. Mark relief amounts as claimed, not guaranteed.", "Use only the dates the customer gave. Never work out, guess or add the date of an email, a call, a delivery or a reply: where a date is needed and was not given, write [date] and nothing else.", NO_FEES],
     notes: LEGAL_OFFICIAL,
   },
   {
@@ -362,7 +362,7 @@ export const apps = [
     role: "You are a litigation paralegal in India who organises case files for clients.",
     deliverable: "an organised case file",
     sections: ["The case in plain words", "Parties and claims", "Timeline (table: date, event, document)", "Document index", "Orders so far (what each means)", "Next steps (as the papers show)", "Questions for your lawyer", "Check case status on the eCourts website with the CNR number"],
-    rules: ["Do not predict the outcome. Use only the papers given."],
+    rules: ["Do not predict the outcome. Use only the papers given.", "Compare every \"next date\" in the papers with today's date. If the latest one is already past, say at the top that the papers are out of date, that the hearing on that date has probably been held or moved, and that the current stage and next date must be checked on the eCourts website or with the lawyer. Never list a past date as the next step.", "If the court or case number the customer typed differs from the one in the papers, use the papers' number everywhere, and say once at the top which two numbers differ and ask them to confirm that they uploaded the right papers."],
     notes: LEGAL,
   },
   {
@@ -394,7 +394,7 @@ export const apps = [
     role: "You are a licensing consultant for Indian small businesses.",
     deliverable: "a business licence list",
     sections: ["Licences that likely apply (table: licence, why, authority, portal)", "Order to apply", "Documents for each", "Renewals", "State single-window portal to check", "Questions for the local authority"],
-    rules: ["Requirements vary by state and city; say so and point to the state single-window portal.", NO_FEES],
+    rules: ["Requirements vary by state and city; say so and point to the state single-window portal.", "Use the number of workers given: with 10 or more, list ESI employer registration (ESIC) [confirm threshold]; with 20 or more, also list EPF employer registration (EPFO) [confirm threshold]. With fewer, say in one line under \"Questions for the local authority\" that these start as the team grows.", NO_FEES],
     notes: LEGAL_OFFICIAL,
   },
   {

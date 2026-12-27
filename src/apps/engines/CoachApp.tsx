@@ -30,6 +30,8 @@ interface Session {
   values?: FormValues;
   messages?: Msg[];
   ticket?: string;
+  /** The last reply never came: the session can be finished even with no answers in it. */
+  replyFailed?: boolean;
   savedAt?: number;
 }
 
@@ -51,6 +53,7 @@ export default function CoachApp({ toolId, def }: { toolId: string; def: CoachDe
   const [handoff, setHandoff] = useState<{ fromName: string; stillNeeded?: string } | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
   const turns = messages.filter((m) => m.role === "user").length;
+  const canFinish = turns > 0 || !!session.data.replyFailed;
   const full = turns >= def.turns;
   const canSpeak = typeof window !== "undefined" && "speechSynthesis" in window;
 
@@ -90,7 +93,7 @@ export default function CoachApp({ toolId, def }: { toolId: string; def: CoachDe
     setBusy("start");
     try {
       const res = await runFlagship<string>(toolId, "start", { inputs: inputsOf(def.fields, values) });
-      session.update((d) => ({ ...d, ticket: res.ticket, messages: [{ role: "assistant", content: res.output }] }));
+      session.update((d) => ({ ...d, ticket: res.ticket, replyFailed: false, messages: [{ role: "assistant", content: res.output }] }));
       r.reset();
       say(res.output);
     } catch (e) {
@@ -109,10 +112,10 @@ export default function CoachApp({ toolId, def }: { toolId: string; def: CoachDe
     setBusy("turn");
     try {
       const { output } = await runFlagship<string>(toolId, "turn", { ticket, inputs: inputsOf(def.fields, values), messages: history });
-      session.update((d) => ({ ...d, messages: [...history, { role: "assistant", content: output }] }));
+      session.update((d) => ({ ...d, replyFailed: false, messages: [...history, { role: "assistant", content: output }] }));
       say(output);
     } catch (e) {
-      session.update((d) => ({ ...d, messages }));
+      session.update((d) => ({ ...d, messages, replyFailed: true }));
       setInput(t);
       if (!(e instanceof NeedsCredits)) toast.error(errorText(e));
     } finally {
@@ -137,7 +140,7 @@ export default function CoachApp({ toolId, def }: { toolId: string; def: CoachDe
   };
 
   const newSession = () => {
-    session.update({ values, messages: [], ticket: undefined });
+    session.update({ values, messages: [], ticket: undefined, replyFailed: false });
     r.reset();
   };
 
@@ -245,7 +248,7 @@ export default function CoachApp({ toolId, def }: { toolId: string; def: CoachDe
           {(ticket || messages.length > 0) && (
             <div className="flex flex-wrap gap-2">
               {ticket && (
-                <Button className="flex-1 gap-2" onClick={wrap} disabled={!!busy || turns < 1}>
+                <Button className="flex-1 gap-2" onClick={wrap} disabled={!!busy || !canFinish}>
                   {busy === "wrap" ? <Loader2 className="h-4 w-4 animate-spin" /> : <ClipboardCheck className="h-4 w-4" />} Finish and get my summary
                 </Button>
               )}
@@ -253,6 +256,11 @@ export default function CoachApp({ toolId, def }: { toolId: string; def: CoachDe
                 <RotateCcw className="h-4 w-4" /> New session
               </Button>
             </div>
+          )}
+          {ticket && session.data.replyFailed && (
+            <p className="text-sm text-muted-foreground">
+              Your last message did not get a reply. If this keeps happening, finish now to get {turns < 1 ? "a practice plan from your details" : "your summary"}.
+            </p>
           )}
           <HistoryList items={r.history} activeId={r.activeId} onOpen={r.open} onDelete={r.remove} />
         </div>

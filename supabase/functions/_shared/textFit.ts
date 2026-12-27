@@ -24,3 +24,21 @@ export function fitToLimit(text: string, limit: number): string {
   const space = room.lastIndexOf(" ");
   return `${(space > 0 ? room.slice(0, space) : room).replace(/[\s,;:–—-]+$/, "")}…`;
 }
+
+/** A caption as it is pasted into Instagram, WhatsApp or LinkedIn, which show Markdown marks as they are:
+ *  **bold**, __bold__, *italic*, _italic_, `code` and "# heading" marks go; #hashtags, names_with_underscores
+ *  and line breaks stay. */
+export function plainCaption(text: string): string {
+  return text
+    .replace(/\*\*([^*\n]+?)\*\*/g, "$1")
+    .replace(/(?<![\p{L}\p{N}_#@])__([^_\n]+?)__(?![\p{L}\p{N}_])/gu, "$1")
+    .replace(/(?<![\p{L}\p{N}*])\*(?!\s)([^*\n]+?)(?<!\s)\*(?![\p{L}\p{N}*])/gu, "$1")
+    .replace(/(?<![\p{L}\p{N}_#@/.])_(?!\s)([^_\n]+?)(?<!\s)_(?![\p{L}\p{N}_])/gu, "$1")
+    .replace(/`([^`\n]+)`/g, "$1")
+    .replace(/^[ \t]*#{1,6}[ \t]+/gm, "")
+    .replace(/\*\*/g, "")
+    .trim();
+}
+
+/** "VOICEVOCH", which the model writes for the spoken lines of a script now and then. */
+export const fixVoiceover = (text: string): string => text.replace(/\bvoice[ -]?voch\b/gi, (m) => (m === m.toUpperCase() ? "VOICEOVER" : m[0] === "V" ? "Voiceover" : "voiceover"));

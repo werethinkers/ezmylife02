@@ -43,16 +43,50 @@ export function ctxValue(ctx: WorkContext, key: import("../types").CtxKey): stri
   }
 }
 
+const nameKey = (n?: string) => (n ?? "").trim().toLowerCase().replace(/\s+/g, " ");
+
+/** The same client, or their name typed out more fully ("Raj Traders" → "Raj Traders Pvt Ltd"). */
+export function sameClient(before?: string, after?: string): boolean {
+  const a = nameKey(before);
+  const b = nameKey(after);
+  return !a || !b || a === b || b.startsWith(`${a} `);
+}
+
+/**
+ * The shared context after a tool writes `patch` to it. Another client's name starts a new client record:
+ * the old one's GSTIN, address, contacts, work and last invoice don't carry over to them. They used to stay
+ * under the new name (Contract Drafter, Customer Follow-up; dev-site bug report, Dec 27 2026, batch 4).
+ */
+export function mergeContext(prev: WorkContext, patch: Partial<WorkContext>): Partial<WorkContext> {
+  const next: Partial<WorkContext> = { ...patch };
+  const newClient = !!patch.client?.name && !sameClient(prev.client?.name, patch.client.name);
+  for (const k of ["client", "engagement", "money", "lastInvoice"] as const) {
+    const theirs = newClient && k !== "money";
+    if (patch[k]) (next as Record<string, unknown>)[k] = { ...(theirs ? {} : prev[k] ?? {}), ...patch[k] };
+    else if (theirs) next[k] = undefined;
+  }
+  return next;
+}
+
+/**
+ * Fields a form may still hold from the client it was filled with, once another name is typed: those equal to
+ * that client's saved value. The form clears them, so the new client isn't given the old one's details.
+ */
+export function staleClientFields(filled: WorkClient | null, name: string, now: Partial<Record<keyof WorkClient, string>>): (keyof WorkClient)[] {
+  if (!filled?.name || !name.trim() || sameClient(filled.name, name)) return [];
+  return (Object.keys(now) as (keyof WorkClient)[]).filter((k) => k !== "name" && !!now[k] && now[k] === filled[k]);
+}
+
+/** The client as a form holds it, for the shared context: the earlier client's details are left out. */
+export function clientPatch(filled: WorkClient | null, client: WorkClient): WorkClient {
+  const { name = "", ...rest } = client;
+  return { ...client, ...Object.fromEntries(staleClientFields(filled, name, rest).map((k) => [k, ""])) };
+}
+
 export function useWorkContext() {
   const { data, update, syncState } = useAppStore<WorkContext>("_context", {});
   const merge = (patch: Partial<WorkContext>) =>
-    update((prev) => {
-      const next: Partial<WorkContext> = { ...patch };
-      for (const k of ["client", "engagement", "money", "lastInvoice"] as const) {
-        if (patch[k]) (next as Record<string, unknown>)[k] = { ...(prev[k] ?? {}), ...patch[k] };
-      }
-      return next;
-    });
+    update((prev) => mergeContext(prev, patch));
   return { ctx: data, merge, replace: update, syncState };
 }
 

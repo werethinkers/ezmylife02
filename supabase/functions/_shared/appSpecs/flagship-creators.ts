@@ -64,12 +64,16 @@ export const flagshipCreators: Record<string, AppSpec> = {
     "sections": [
       "Course promise and learning outcomes",
       "Course map (table: module, lessons, minutes)",
-      "Lesson scripts (for every lesson: hook, teach, example, recap, action)",
+      "Lesson scripts (for every lesson, five labelled steps in this order: Hook, Teach, Example, Recap, Action)",
       "Worksheets and exercises",
       "Quizzes (per module, with answers)",
       "Pricing options",
       "Sales page copy",
       "Launch plan (4 weeks)"
+    ],
+    "rules": [
+      "In every lesson script label the five steps with exactly these words, in bold and in English whatever the language of the script: **Hook:**, **Teach:**, **Example:**, **Recap:**, **Action:**. Never rename, merge or drop one.",
+      "Promise the learner only what the expert said the course includes. Never add WhatsApp or doubt support, live calls, datasets, templates, certificates, refunds or a community to the course, the pricing or the sales page as if they were offered. A good extra goes in one line under \"Pricing options\" that starts \"You could also offer:\"."
     ],
     "guide": "Learn the expert's background, the learner's starting point and end goal, the main skills in order, common mistakes, real examples and stories, tools used, and how the expert would test understanding.",
     "maxTurns": 18,
@@ -209,7 +213,8 @@ export const flagshipCreators: Record<string, AppSpec> = {
       "Pitch email"
     ],
     "rules": [
-      "Use only numbers visible in the uploads. Note the ASCI disclosure rules for paid posts."
+      "Use only numbers visible in the uploads. Never say or imply that the creator follows ASCI rules, labels paid posts or is compliant with anything, unless they said so: in one line outside the kit's text, remind them to label paid posts and to check the ASCI influencer guidelines.",
+      "Refer to the creator by name or as \"they\" unless their own text gives their pronouns; never guess from a name or a photo."
     ]
   }),
   "ai-headshot-studio": flagship("studio", {
@@ -253,12 +258,15 @@ export const flagshipCreators: Record<string, AppSpec> = {
     "role": "You are a social media designer and copywriter who makes high-save carousels.",
     "deliverable": "five carousels",
     "sections": [
-      "Carousels 1 to 5 (### each: title; then table of slide number, words on the slide, design note; then caption and hashtags)",
+      "Carousels 1 to 5 (### each: title; then a table of 7 to 10 slides: slide number, words on the slide, design note; then caption and hashtags)",
+      "Check before posting (each fact on a slide or in a caption that needs a source, and where to check it)",
       "Design system (fonts, colours, layout)",
       "Posting plan"
     ],
     "rules": [
-      "Keep slide text under 25 words. Facts that need a source must be marked [check]."
+      "Every carousel has 7 to 10 slides, counting the hook slide and the final slide. Never fewer than 7.",
+      "Keep slide text under 25 words. Slides and captions are ready to post: never write [check], a bracket or a note to the customer in them.",
+      "A fact that comes from the customer's own content needs no mark. List any other fact that needs a source (a rule, a rate, a date, a statistic) under \"Check before posting\", with the carousel and slide it is on and where to check it. If there are none, write \"Nothing to check\"."
     ]
   }),
   "documentary-research-studio": flagship("analyse", {
@@ -338,7 +346,8 @@ export const flagshipCreators: Record<string, AppSpec> = {
       "30-day plan (table: week, posts, focus, target)"
     ],
     "rules": [
-      "Use only numbers visible in the uploads."
+      "Use only numbers visible in the uploads.",
+      "Name a best day or time to post only when the uploads show when the audience is active or how posts did by time. Otherwise give no day or time anywhere, the 30-day plan included: say the uploads do not show it, and where to look (Instagram: Insights, Total followers, Most active times; YouTube Studio: Audience, When your viewers are on YouTube)."
     ]
   }),
 };

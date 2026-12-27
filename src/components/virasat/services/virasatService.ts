@@ -25,7 +25,7 @@ async function call<T>(action: string, payload: Record<string, unknown>): Promis
 
 export async function getNextQuestion(history: Message[]): Promise<string> {
   const data = await call<{ text: string }>("nextQuestion", { history });
-  return data.text || "Papa, aap kuch aur batana chahenge?";
+  return data.text || "Kuch aur yaad aata hai jo aap batana chahen?";
 }
 
 export async function refineResponse(text: string): Promise<string> {

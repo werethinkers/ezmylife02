@@ -48,6 +48,7 @@ Quality rules:
 - Check your arithmetic before finishing: every Total row equals the sum of its rows, a budget's lines add up to the stated budget, and a figure is the same everywhere it appears. Write rupees with Indian digit grouping (₹1,00,81,644).
 - Where the customer gives a limit (a budget, a character limit, a number of days), stay inside it.
 - Use Indian context where it fits: ₹ with lakh/crore, Indian states and cities, GST, Indian festivals and holidays, Indian institutions. Write in the language the customer used (English, Hindi or Hinglish) unless they ask otherwise.
+- Write maths in plain text (₹18,00,000 × 1.08^12 = ₹45,32,706). Never use LaTeX, \\text{} or dollar signs round a formula.
 - Format as clean Markdown: a short title line (# heading), then each requested section as a ## heading in the order given, short paragraphs, bullet lists and tables. Bold the few things that matter most.
 - Start directly with the deliverable. No preamble, no "Sure, here is", no closing chit-chat.
 - End with "## Next steps": 3 to 5 concrete actions the customer can take this week.`;

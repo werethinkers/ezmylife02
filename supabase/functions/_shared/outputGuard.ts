@@ -475,6 +475,47 @@ export function multiplicationProblems(md: string): string[] {
   return problems.slice(0, 8);
 }
 
+/**
+ * Empties the Actual columns (and, beside one, the variance columns) of a tracker for weeks that have not
+ * happened yet, and rows labelled Actual. The 90-Day Marketing Plan's scorecard came back with the targets
+ * copied into "Actual (Week 1..4)" (dev-site re-test, Dec 27 2026). A column of today's figures
+ * ("Actual today", "Current actual") is left alone, and so are the Funnel section, whose target-against-plan
+ * figures are worked out, and everything outside tables.
+ */
+export function emptyActualColumns(md: string): string {
+  const isActual = (c: string) => /\bactuals?\b|वास्तविक/i.test(c) && !/\b(today|now|current|currently|so far|baseline|last)\b/i.test(c);
+  const isVariance = (c: string) => /\bvariance\b/i.test(c);
+  let header: string[] | null = null;
+  let blank = new Set<number>();
+  let actualRow = false; // an "Actual" row was seen in this table, so its "Variance" rows are results too
+  let funnel = false;
+  return md
+    .split("\n")
+    .map((line) => {
+      if (!/^\s*\|.*\|\s*$/.test(line)) {
+        header = null;
+        if (/^##\s/.test(line)) funnel = /funnel|फ़नल|फनल/i.test(line);
+        return line;
+      }
+      if (funnel) return line;
+      const cells = line.trim().split(/(?<!\\)\|/).slice(1, -1);
+      if (!header) {
+        header = cells;
+        const actual = cells.some(isActual);
+        actualRow = false;
+        blank = new Set(cells.flatMap((c, i) => (i > 0 && (isActual(c) || (actual && isVariance(c))) ? [i] : [])));
+        return line;
+      }
+      if (cells.every((c) => /^\s*:?-+:?\s*$/.test(c))) return line;
+      // Weeks across the top and an "Actual" row under each metric: everything after the label is a result.
+      const label = cells.slice(0, 2).findIndex((c) => /^[\s*_]*(actuals?\b|वास्तविक)/i.test(c) ? isActual(c) : actualRow && /^[\s*_]*variance\b/i.test(c));
+      if (label >= 0) actualRow = true;
+      const out = cells.map((c, i) => (blank.has(i) || (label >= 0 && i > label) ? "  " : c));
+      return out.every((c, i) => c === cells[i]) ? line : `|${out.join("|")}|`;
+    })
+    .join("\n");
+}
+
 /** keepBlanks: the app's result is meant to keep blanks for the customer to fill in (a minutes template's
  *  [meeting date], an annual report's missing accounts lines), so those are not sent back as unfinished. */
 export function resultProblems(md: string, opts: { keepBlanks?: boolean } = {}): string[] {

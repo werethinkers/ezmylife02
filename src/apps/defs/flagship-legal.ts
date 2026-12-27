@@ -85,7 +85,8 @@ export const flagshipLegal: Record<string, AppDef> = {
       ],
       "label": "The contract",
       "hint": "Full contract PDF or text, including schedules and annexures.",
-      "required": true
+      "required": true,
+      "sample": "SAMPLE CONTRACT - made up for trying the app, not a real agreement. Replace it with yours.\nSERVICE AGREEMENT between Namuna Retail Pvt Ltd (\"Client\") and Udaharan Design Studio (\"Vendor\"), both fictional.\n1. Services: The Vendor will design and maintain the Client's website as the Client may ask from time to time.\n2. Fee: ₹60,000 a month, payable within 90 days of the invoice. The Client may hold back any amount it disputes.\n3. Penalty: 5% of the monthly fee for each day of delay, with no upper limit.\n4. Term: 24 months. The Client may end this agreement at any time on 7 days' notice. The Vendor may not end it during the term.\n5. Intellectual property: All work, including drafts and the Vendor's existing tools, belongs to the Client from the date it is made.\n6. Liability: The Vendor will make good all losses of the Client, direct or indirect.\n7. Disputes: Courts at the Client's registered office only."
     },
     "cta": "Make my report"
   },

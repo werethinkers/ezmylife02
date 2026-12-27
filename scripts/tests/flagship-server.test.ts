@@ -10,7 +10,7 @@ import { flagshipCareers } from "../../src/apps/defs/flagship-careers";
 import { scoreDraft } from "../../supabase/functions/_shared/linkedin/score.ts";
 import { readShownScores } from "../../supabase/functions/_shared/linkedin/finalize.ts";
 import { aspectOfLook, looksLikeQuestion, todayLine } from "../../supabase/functions/flagship-app/index.ts";
-import { figurePlaceholders, fixDigitGrouping, resultProblems, tableTotalProblems, tidyResult } from "../../supabase/functions/_shared/outputGuard.ts";
+import { emptyActualColumns, figurePlaceholders, fixDigitGrouping, resultProblems, tableTotalProblems, tidyResult } from "../../supabase/functions/_shared/outputGuard.ts";
 import { fitToLimit, charCount } from "../../supabase/functions/_shared/textFit.ts";
 import { COMMON_RULES } from "../../supabase/functions/_shared/appSpecs/base.ts";
 import { FLAGSHIP_STYLE } from "../../supabase/functions/_shared/appSpecs/flagship-base.ts";
@@ -33,6 +33,7 @@ interface World {
 let world: World;
 let calls: { url: string; body: unknown }[] = [];
 const IMG = "data:image/png;base64,iVBORw0KGgo=";
+let coachTurns = 0; // turns the coaching session has used, as the database counts them
 
 const respond = (a: Answer) =>
   new Response(typeof a.body === "string" ? a.body : JSON.stringify(a.body ?? {}), {
@@ -57,6 +58,11 @@ globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     return respond({ status: 200, body: { ok: true, charged: ok ? 30 : 0 } });
   }
   if (url.includes("/rest/v1/gemini_api_keys")) return respond({ status: 200, body: [] });
+  if (url.includes("/rest/v1/rpc/flagship_coach_turn")) {
+    coachTurns++;
+    return respond({ status: 200, body: coachTurns <= (body as { _max: number })._max });
+  }
+  if (url.includes("/rest/v1/flagship_coach_sessions")) return respond({ status: 200, body: coachTurns ? [{ turns: coachTurns }] : [] });
   if (url.includes("/rest/v1/")) return respond({ status: 200, body: [] });
   if (url.includes("ai.gateway.lovable.dev")) return respond(next(world.gateway));
   if (url.includes("generativelanguage.googleapis.com")) return respond(next(world.gemini));
@@ -316,7 +322,9 @@ I'm a product manager with 5 years in payments. I work with engineering, design 
       }),
     );
     const gw = calls.filter((c) => c.url.includes("ai.gateway.lovable.dev")).map((c) => c.body as Record<string, unknown>);
-    return { res, data: await res.json(), gw };
+    const data = await res.json();
+    const completes = calls.filter((c) => c.url.includes("complete_tool_run")).map((c) => (c.body as { _success: boolean })._success);
+    return { res, data, gw, completes };
   };
   // B060 / B069: interview questions with room to finish, and a cut-off reply asked again.
   let q = await post({ tool_id: "sales-playbook-builder", action: "next", inputs: { Business: "CloudBooks" }, messages: [] }, [say("Maharashtra and Gujarat CA firms, got it. Who"), say("Got it, CA firms in Maharashtra and Gujarat. Who signs off on buying software at a typical firm?")]);
@@ -374,6 +382,71 @@ I'm a product manager with 5 years in payments. I work with engineering, design 
   check("13x post fits 280, last hashtags dropped first, text kept whole", charCount(long) > 280 && charCount(fit) <= 280 && !fit.includes("#mithai") && fit.startsWith(long.split(" #")[0]), { len: charCount(fit), fit });
   check("13x2 no hashtags to drop -> ends on a whole sentence or word", (() => { const t = fitToLimit("word ".repeat(80).trim(), 50); return charCount(t) <= 50 && /word…$/.test(t); })());
   check("13y short post unchanged", fitToLimit("Hello Indore! #Diwali", 280) === "Hello Indore! #Diwali");
+
+  // Dec 27 2026 re-test: the 90-Day Marketing Plan's Actual columns came back holding the targets.
+  const card = (a: string, b: string) => `# Plan\n\n## Funnel and targets\n\n| Metric | Target | Actual at this budget | Variance |\n|---|---|---|---|\n| Sales | 1,800 | 1,196 | 604 |\n\n## Weekly scorecard to track\n\n| Metric | Weekly target | Actual (Week 1) | Actual (Week 2) | Variance |\n|---|---|---|---|---|\n| Reach | 57,692 |${a}|${a}|${b}|\n| Sales | 92 |${a}|${a}|${b}|`;
+  f = await post({ tool_id: "90-day-marketing-plan", action: "final", inputs: { Business: "Chai Kettle" } }, [say(card(" 57,692 ", " 0 "))]);
+  check("18a Actual and variance cells emptied, targets and funnel kept", f.data.output === card("  ", "  "), f.data.output);
+  const prompt90 = JSON.stringify(f.gw[0]);
+  check("18b plan prompt: empty Actual, no invented ratings, in-season content", ["leave every cell under an Actual or variance column empty", "Never write a rating, review", "no monsoon content in a January to March plan"].every((x) => prompt90.includes(x)));
+  f = await post({ tool_id: "90-day-marketing-plan", action: "section", section: "Weekly scorecard to track", previous: "# Plan" }, [say("## Weekly scorecard to track\n\n| Metric | Target | Actual |\n|---|---|---|\n| Leads | 231 | 231 |")]);
+  check("18c redone section emptied too", f.data.output.endsWith("| Leads | 231 |  |"), f.data.output);
+  check("18d Actual rows with weeks across the top", emptyActualColumns("| Metric | Row | W1 | W2 |\n|---|---|---|---|\n| Reach | Target | 5 | 5 |\n| Reach | Actual | 5 | 5 |\n| Reach | Variance | 0 | 0 |") === "| Metric | Row | W1 | W2 |\n|---|---|---|---|\n| Reach | Target | 5 | 5 |\n| Reach | Actual |  |  |\n| Reach | Variance |  |  |");
+  const untouched = "| Metric | Actual today | Goal |\n|---|---|---|\n| Followers | 4,000 | 6,000 |\n\n| Line | Figure |\n|---|---|\n| Target | 600 |\n| Variance | 201 |";
+  check("18e today's figures and a plain variance row kept", emptyActualColumns(untouched) === untouched, emptyActualColumns(untouched));
+  f = await post({ tool_id: "a-plus-content-builder", action: "final", inputs: { Brand: "Rangrez" } }, [say("# A+\n\nWill it fade? [colour-fastness test result]")]);
+  check("18f A+ worries: given facts only, blank kept without a rewrite", JSON.stringify(f.gw[0]).includes("Answer each buyer worry only with facts") && f.gw.length === 1 && f.data.output.includes("[colour-fastness test result]"), f.data.output);
+  f = await post({ tool_id: "account-based-outreach-studio", action: "final", inputs: { "Your company": "ColdTrack" }, context: "News: new plant" }, [say("# Outreach\n\nHello, my name is [your name] from ColdTrack.")]);
+  check("18g outreach: given claims only, [your name] kept", ["Never add a feature, benefit", "write [your name] wherever"].every((x) => JSON.stringify(f.gw[0]).includes(x)) && f.data.output.includes("[your name]"), f.data.output);
+
+  // ---- Batch 4 of the dev-site bug report (Dec 27 2026) ----
+  // Child Education Fund Planner: the figures are given to the model, and ₹9,436 with a surplus is sent back.
+  const eduInputs = { "Child's name (optional) and age": "Aarav, 6", "Likely course": "Engineering (India)", "Cost of that course today (₹), if known": "1800000", "Saved for this so far (₹)": "200000", "Can save per month (₹)": "10000", "Yearly school fees now (₹)": "120000" };
+  const fundPlan = (needed: string, last: string) => `# Plan\n\nFuture cost ₹45,32,706.\n\n| Item | Amount |\n|---|---|\n| Monthly Saving Needed | ${needed} |\n| ${last} |`;
+  f = await post({ tool_id: "child-education-fund-planner", action: "final", inputs: eduInputs }, [say(fundPlan("₹9,436", "Surplus | ₹564 a month")), say(fundPlan("₹11,764", "Shortfall | ₹1,764 a month"))]);
+  check("19a education fund: worked-out figures in the prompt", ["Monthly Saving Needed: ₹11,764", "shortfall of ₹1,764 a month", "never \\\"pre-retirement"].every((x) => JSON.stringify(f.gw[0]).includes(x)), JSON.stringify(f.gw[0]).slice(-900));
+  check("19b education fund: a wrong saving is sent back once and the right one returned, charged once", f.gw.length === 2 && f.data.output.includes("₹11,764") && f.completes.length === 1 && f.completes[0] === true, { n: f.gw.length, out: f.data.output });
+  f = await post({ tool_id: "child-education-fund-planner", action: "final", inputs: eduInputs, previous: "# Plan", instruction: "What if I save ₹15,000 a month?" }, [say(fundPlan("₹11,764", "Surplus | ₹3,236 a month"))]);
+  check("19c education fund: a new amount in a change request is not fought", f.gw.length === 1 && JSON.stringify(f.gw[0]).includes("alters one of these figures"), f.gw.length);
+  f = await post({ tool_id: "business-valuation-estimator", action: "final", inputs: { "Last year revenue (₹)": "38000000", "Last year net profit or EBITDA (₹)": "5200000", "Expected yearly growth (%)": "18" } }, [say("# Valuation\n\nAdjusted value: ₹4.16 crore")]);
+  check("19d valuation: figures in the prompt, an unexplained adjusted value sent back", JSON.stringify(f.gw[0]).includes("₹2,60,00,000 (₹2.60 crore)") && f.gw.length === 2 && JSON.stringify(f.gw[1]).includes("no working"), JSON.stringify(f.gw[1] ?? f.gw[0]).slice(-700));
+  f = await post({ tool_id: "compliance-calendar-builder", action: "final", inputs: { "Business type": "Private limited company", "Registrations you have": "GST (monthly), TDS deductor (TAN)" } }, [say("# Calendar\n\nGSTR-1 every month")]);
+  check("19e compliance: missing filings named in the redo", f.gw.length === 2 && ["GSTR-9", "TDS return for Q4", "AOC-4"].every((x) => JSON.stringify(f.gw[1]).includes(x)), f.gw.length);
+  f = await post({ tool_id: "carousel-studio", action: "final", inputs: { Topic: "GST" } }, [say("# Pack\n\nLate fee is ₹50 a day [check]")]);
+  check("19f carousel: 7 to 10 slides asked for, [check] never printed", JSON.stringify(f.gw[0]).includes("Every carousel has 7 to 10 slides") && f.data.output === "# Pack\n\nLate fee is ₹50 a day", f.data.output);
+  f = await post({ tool_id: "consumer-complaint-builder", action: "final", inputs: { Story: "Laptop broken" } }, [say("# Complaint\n\nI emailed you on [date].")]);
+  check("19g consumer complaint: [date] stays a blank", f.gw.length === 1 && f.data.output.includes("[date]"), f.data.output);
+  f = await post({ tool_id: "seo-audit-and-fix-plan", action: "final", inputs: { Website: "sharmadental.in" } }, [say("# Plan\n\n$\\text{EMI} = 5 \\times 2$")]);
+  check("19h LaTeX taken out of a result", f.data.output === "# Plan\n\nEMI = 5 × 2", f.data.output);
+
+  // Coaches: the session's numbers, and replies that never come.
+  const begin = async (id: string) => (await post({ tool_id: id, action: "start", inputs: { Level: "SDE-1" } }, [say("Hello! Here is your first problem. What is your approach?")])).data.ticket as string;
+  const empty: Answer = { status: 200, body: { choices: [{ message: { content: "" }, finish_reason: "RECITATION" }] } };
+  coachTurns = 0;
+  let ticket = await begin("coding-interview-coach");
+  const talk = [{ role: "assistant", content: "Hello!" }, { role: "user", content: "Here is my code:\n```python\nprint(1)\n```" }];
+  f = await post({ tool_id: "coding-interview-coach", action: "turn", ticket, messages: talk }, [empty, say("Good start. Time is $O(n \\log n)$. What about an empty list?")]);
+  check("20a coding coach: an empty reply is asked for again another way, code block kept", f.res.status === 200 && f.gw.length === 2 && JSON.stringify(f.gw[1]).includes("Never repeat the wording of a published problem") && JSON.stringify(f.gw[1]).includes("```python") && f.data.output === "Good start. Time is O(n log n). What about an empty list?", { status: f.res.status, n: f.gw.length, data: f.data });
+  check("20b a reply that arrived uses one turn", coachTurns === 1, coachTurns);
+  f = await post({ tool_id: "coding-interview-coach", action: "turn", ticket, messages: talk }, [empty]);
+  check("20c no reply at all -> an error, and no turn used up", f.res.status >= 500 && f.gw.length === 2 && coachTurns === 1, { status: f.res.status, coachTurns });
+  f = await post({ tool_id: "coding-interview-coach", action: "turn", ticket, messages: talk }, [gatewayBusy(30)]);
+  check("20d busy is said at once, not asked again", f.res.status === 429 && f.gw.length === 1 && coachTurns === 1, { status: f.res.status, n: f.gw.length });
+  coachTurns = 20;
+  f = await post({ tool_id: "coding-interview-coach", action: "turn", ticket, messages: talk }, [say("Hi")]);
+  check("20e a full session is refused before any model call", f.res.status === 409 && f.gw.length === 0, { status: f.res.status, n: f.gw.length });
+  f = await post({ tool_id: "coding-interview-coach", action: "wrap", ticket, messages: talk.slice(0, 1) }, [say("# Report\n\nNot scored: no answers were given")]);
+  check("20f finishing with no answers gives a plan and scores nothing", f.res.status === 200 && JSON.stringify(f.gw[0]).includes("The customer gave no answers in this session"), f.data);
+  f = await post({ tool_id: "coding-interview-coach", action: "wrap", ticket, messages: talk }, [say("# Report")]);
+  check("20g a normal session's summary is asked for as before", f.res.status === 200 && !JSON.stringify(f.gw[0]).includes("gave no answers"), f.data);
+  f = await post({ tool_id: "coding-interview-coach", action: "wrap", ticket, messages: [] }, [say("# Report")]);
+  check("20h nothing at all to sum up is still refused", f.res.status === 400, f.res.status);
+  coachTurns = 0;
+  f = await post({ tool_id: "case-interview-coach", action: "start", inputs: { "Case type": "Profitability" } }, [say("Hello! Case data… What would you ask first?")]);
+  check("20i case coach fixes its numbers in the first reply and keeps them", ["fix them in a small table called Case data", "Never change a number already given"].every((x) => JSON.stringify(f.gw[0]).includes(x)));
+  ticket = f.data.ticket;
+  f = await post({ tool_id: "case-interview-coach", action: "wrap", ticket, messages: talk }, [say("# Scorecard")]);
+  check("20j scorecard doesn't mark the candidate down for the coach's figures", JSON.stringify(f.gw[0]).includes("say that the coach's figure was wrong"));
 
   console.error = quiet;
   console.log(`\n${passed} passed, ${failed} failed`);

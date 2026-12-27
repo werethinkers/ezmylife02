@@ -143,6 +143,20 @@ const text = await chat([{ role: "user", content: "write an NDA" }], { model: OL
 check("chat(): old Flash-Lite, key has no quota (limit: 0) -> newer Flash-Lite answers", text === "NDA text", { text, asked });
 check("chat(): newer Flash-Lite asked once", asked.filter((a) => a.endsWith(FALLBACK_LITE)).length === 1, asked);
 
+// Campaign Manager: a flyer headed "KERSAR" for Kesar Sweets is redone once and charged once (dev-site bug report,
+// Dec 27 2026, batch 4); a right first answer is not asked for again.
+const campaign = { tool_id: "tool-16", action: "generate", inputs: { "Business name": "Kesar Sweets", Goal: "100 orders", Offer: "10% off", Audience: "Families within 5 km" } };
+const answers = ["# KERSAR SWEETS\n\n10% off at Kesar Sweets", "# KESAR SWEETS\n\n10% off at Kesar Sweets"];
+world = { gateway: () => gatewayText(answers[Math.min(asked.length - 1, 1)]), gemini: () => notFound };
+let c = await run(campaign);
+check("Campaign Manager: misspelt business name -> redone, charged once", c.data.output === answers[1] && asked.length === 2 && charged.length === 1 && charged[0] === true, { out: c.data.output, asked, charged });
+world = { gateway: () => gatewayText(answers[1]), gemini: () => notFound };
+c = await run(campaign);
+check("Campaign Manager: right name -> one call", c.data.output === answers[1] && asked.length === 1, asked);
+world = { gateway: () => gatewayText(answers[0]), gemini: () => notFound };
+c = await run(campaign);
+check("Campaign Manager: still wrong after the redo -> first answer returned, not an error", c.status === 200 && c.data.output === answers[0] && asked.length === 2, asked);
+
 if (failed) {
   console.error = console.log;
   console.log(`${failed} failed`);

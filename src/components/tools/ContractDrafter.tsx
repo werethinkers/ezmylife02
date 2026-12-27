@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -7,7 +7,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "sonner";
 import { Download, FileCheck, Copy, Building2, User } from "lucide-react";
-import { usePrefill, useWriteBack } from "@/apps/lib/context";
+import { clientPatch, sameClient, staleClientFields, usePrefill, useWriteBack, type WorkContext } from "@/apps/lib/context";
 import { ContextBanner } from "@/apps/shell/ContextBanner";
 
 const contractTypes = [
@@ -34,22 +34,35 @@ export const ContractDrafter = () => {
   const [generatedContract, setGeneratedContract] = useState("");
 
   // Workspace: you are Party A, the current client is Party B; the engagement fee and service
-  // carry over (or the last invoice total).
+  // carry over. The last invoice's total does not: it is not what this contract is worth.
+  const filled = useRef<Pick<WorkContext, "client" | "engagement">>({});
   usePrefill((ctx, p) => {
+    filled.current = { client: ctx.client, engagement: ctx.engagement };
     setPartyAName((v) => v || p.businessName || "");
     setPartyAAddress((v) => v || [p.address, p.city].filter(Boolean).join(", "));
     setPartyBName((v) => v || ctx.client?.name || "");
     setPartyBAddress((v) => v || ctx.client?.address || "");
     setScopeOfWork((v) => v || ctx.engagement?.service || "");
-    const fee = ctx.engagement?.fee || (ctx.lastInvoice?.total ? String(Math.round(ctx.lastInvoice.total)) : "");
-    setPaymentAmount((v) => v || fee);
+    setPaymentAmount((v) => v || ctx.engagement?.fee || "");
     if (ctx.engagement?.start) setStartDate((v) => v || ctx.engagement!.start!);
     if (ctx.engagement?.end) setEndDate((v) => v || ctx.engagement!.end!);
   });
   useWriteBack({ partyBName, partyBAddress, scopeOfWork, paymentAmount }, (v) => ({
-    ...(v.partyBName ? { client: { name: v.partyBName, address: v.partyBAddress } } : {}),
+    ...(v.partyBName ? { client: clientPatch(filled.current.client ?? null, { name: v.partyBName, address: v.partyBAddress }) } : {}),
     ...(v.scopeOfWork || v.paymentAmount ? { engagement: { service: v.scopeOfWork, fee: v.paymentAmount } } : {}),
   }));
+
+  /** Another party's name was typed: what was filled in for the earlier client is theirs, not this party's. */
+  const clearEarlierClient = () => {
+    const { client, engagement } = filled.current;
+    if (!client?.name || !partyBName.trim() || sameClient(client.name, partyBName)) return;
+    const cleared: string[] = [];
+    if (staleClientFields(client, partyBName, { address: partyBAddress }).length) { setPartyBAddress(""); cleared.push("address"); }
+    if (scopeOfWork && scopeOfWork === engagement?.service) { setScopeOfWork(""); cleared.push("scope of work"); }
+    if (paymentAmount && paymentAmount === engagement?.fee) { setPaymentAmount(""); cleared.push("payment amount"); }
+    filled.current = {};
+    if (cleared.length) toast.info(`New party: cleared the ${cleared.join(", ")} filled in for ${client.name}.`);
+  };
 
   const generateContract = () => {
     if (!contractType || !partyAName || !partyBName) {
@@ -428,7 +441,7 @@ Date: ________________                     Date: ________________`;
 
   return (
     <div className="max-w-4xl mx-auto p-4 space-y-6">
-      <ContextBanner show={["client", "invoice"]} />
+      <ContextBanner show={["client"]} />
       <Card className="border-primary/20 bg-card/50 backdrop-blur">
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
@@ -489,6 +502,7 @@ Date: ________________                     Date: ________________`;
                 <Input
                   value={partyBName}
                   onChange={(e) => setPartyBName(e.target.value)}
+                  onBlur={clearEarlierClient}
                   placeholder="Company or Individual Name"
                 />
               </div>

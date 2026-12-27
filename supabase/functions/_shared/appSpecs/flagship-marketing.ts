@@ -48,7 +48,7 @@ export const flagshipMarketing: Record<string, AppSpec> = {
       "Week-by-week plan (table for weeks 1–13: focus, actions, content, spend)",
       "Content calendar (first 4 weeks in detail: day, channel, format, idea, hook)",
       "Ad set-ups to test",
-      "Weekly scorecard to track",
+      "Weekly scorecard to track (table: metric, weekly target, then Actual columns left empty to fill in)",
       "Day-30 and day-60 reviews: what to change"
     ],
     "rules": [
@@ -59,7 +59,10 @@ export const flagshipMarketing: Record<string, AppSpec> = {
       "The weekly scorecard's targets come from the funnel: each week's target for reach, clicks, leads and sales is that line's 90-day funnel total ÷ 13, rounded to a whole number (show the division once, e.g. 1,560 sales ÷ 13 = 120 a week). Never set a weekly target the funnel does not support.",
       "Compare the funnel with the customer's target number like for like (a monthly target against the funnel's 90-day total ÷ 3). When the funnel's sales (or leads, visits, installs) come out below the target, say so plainly under Funnel and targets: the target, what this budget and these rates deliver, the gap, and what would close it (the extra budget needed at the same rates, or the conversion rate or order value that would get there), worked out in figures.",
       "Never present the customer's target as the expected result when the funnel does not reach it: the strategy, scorecard and reviews use the funnel's own figures, and the target appears only as the goal it is compared with.",
-      "Next steps carry no calendar dates unless the customer gave one: say 'this week' or 'in week 2', never a day or date of your own."
+      "Next steps carry no calendar dates unless the customer gave one: say 'this week' or 'in week 2', never a day or date of your own.",
+      "The scorecard is a form the customer fills in as the weeks pass: give each metric's weekly target once, in its own column, and leave every cell under an Actual or variance column empty. Never put a target, an estimate or any other figure there; nothing has happened yet.",
+      "Never write a rating, review, testimonial, award, or number of customers, orders or followers in a hook, ad, post or message unless the customer gave it (no 'rated 4.8 stars', no 'loved by thousands'). Where such proof would help, leave a short blank such as [your Google rating] or [customer review] and list it under To complete.",
+      "Weeks 1–13 run from the start date the customer gave, or from today when they gave none. Work out which months that covers, name those months once in the strategy, and use only the seasons, weather, festivals and sale periods that fall inside them where the customer sells (no monsoon content in a January to March plan). Name a festival only when you are sure it falls in those weeks."
     ],
     "maxTokens": 12000
   }),
@@ -378,7 +381,9 @@ export const flagshipMarketing: Record<string, AppSpec> = {
     "rules": [
       "Never invent people's names or facts not in the pasted text; tell the customer to find names on LinkedIn.",
       "Your own company's results, customers, payback and ROI appear only as the customer gave them in 'What you sell and results you have delivered', with the same figure and the same kind of client (for example 'cut spoilage 18% at a dairy client'). Never add another result, a client name, a number of clients, a payback period, an ROI, a saving in rupees or a time frame they did not give, and never turn one result into a promise for the target company.",
-      "Where a message would be stronger with a proof point that was not given, write a short blank for the customer to fill in, such as [payback at a similar client] or [second client result], and list each blank under To complete."
+      "Where a message would be stronger with a proof point that was not given, write a short blank for the customer to fill in, such as [payback at a similar client] or [second client result], and list each blank under To complete.",
+      "Describe the customer's product only with what they wrote about it. Never add a feature, benefit, integration, ease-of-use or installation claim they did not give (no 'zero manual logging', no 'without disrupting existing fleet workflows'), in any message, talking point or call opener. Where a message needs one, ask the prospect a question about it instead, or leave a short blank such as [how it is installed].",
+      "The person sending the messages and making the call is not named in the form, so write [your name] wherever their name goes: the call opener ('my name is [your name] from' and then the company), every email sign-off and any voicemail. Never leave the name out and never use the company as the person's name. List [your name] under To complete."
     ]
   }),
   "event-marketing-planner": flagship("plan", {

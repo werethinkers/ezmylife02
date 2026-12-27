@@ -1,9 +1,9 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { Check, ChevronDown, Copy, FileText, FileType2, Loader2, MessageCircle, Plus, RotateCcw, ShieldCheck, Sparkles, Trash2, Wand2 } from "lucide-react";
 import { toast } from "sonner";
 import { useModernTheme } from "@/components/modern/theme";
 import { cn } from "@/lib/utils";
-import { usePrefill, useWriteBack } from "@/apps/lib/context";
+import { clientPatch, staleClientFields, usePrefill, useWriteBack, type WorkClient } from "@/apps/lib/context";
 import { ContextBanner } from "@/apps/shell/ContextBanner";
 import { NextApps } from "@/apps/shell/NextApps";
 import { useWorkspace } from "@/apps/lib/workspace";
@@ -80,7 +80,9 @@ export const InvoiceGeneratorRefined = () => {
   // Workspace: your business details and the current client fill in automatically, and the
   // client + invoice totals flow on to Expense Tracker, Tax Estimator, Profit Calculator and
   // the Contract Drafter.
+  const filled = useRef<WorkClient | null>(null);
   usePrefill((ctx, p) => {
+    filled.current = ctx.client ?? null;
     setCompanyName((v) => v || p.businessName || "");
     setCompanyAddress((v) => v || [p.address, p.city].filter(Boolean).join(", "));
     setCompanyGST((v) => v || p.gstin || "");
@@ -94,12 +96,24 @@ export const InvoiceGeneratorRefined = () => {
     const subtotal = v.items.reduce((s, i) => s + i.quantity * i.rate, 0);
     const gst = v.items.reduce((s, i) => s + (i.quantity * i.rate * i.gstRate) / 100, 0);
     return {
-      ...(v.clientName ? { client: { name: v.clientName, address: v.clientAddress, gstin: v.clientGST } } : {}),
+      ...(v.clientName ? { client: clientPatch(filled.current, { name: v.clientName, address: v.clientAddress, gstin: v.clientGST }) } : {}),
       ...(subtotal > 0
         ? { lastInvoice: { number: v.invoiceNumber, subtotal, gst, total: subtotal + gst, items: v.items.filter((i) => i.description).map((i) => ({ description: i.description, quantity: i.quantity, rate: i.rate })) } }
         : {}),
     };
   });
+
+  /** Another client's name was typed: the address and GSTIN filled in for the earlier client are theirs. */
+  const clearEarlierClient = () => {
+    const before = filled.current;
+    const stale = staleClientFields(before, clientName, { address: clientAddress, gstin: clientGST });
+    if (stale.includes("address")) setClientAddress("");
+    if (stale.includes("gstin")) setClientGST("");
+    if (stale.length) {
+      filled.current = null;
+      toast.info(`New client: cleared the ${stale.map((k) => (k === "gstin" ? "GSTIN" : k)).join(" and ")} filled in for ${before?.name}.`);
+    }
+  };
 
   const addItem = () => setItems((it) => [...it, { id: Date.now(), description: "", quantity: 1, rate: 0, gstRate: 18 }]);
   const removeItem = (id: number) => setItems((it) => (it.length > 1 ? it.filter((item) => item.id !== id) : it));
@@ -222,7 +236,7 @@ export const InvoiceGeneratorRefined = () => {
                 <h3 className={MICRO_LABEL}>Client details</h3>
                 <div>
                   <label className={LABEL}>Client name *</label>
-                  <input value={clientName} onChange={(e) => setClientName(e.target.value)} placeholder="Client/company name" className={cn("mt-1.5 h-10 w-full px-3.5 text-sm outline-none", CONTROL)} />
+                  <input value={clientName} onChange={(e) => setClientName(e.target.value)} onBlur={clearEarlierClient} placeholder="Client/company name" className={cn("mt-1.5 h-10 w-full px-3.5 text-sm outline-none", CONTROL)} />
                 </div>
                 <div>
                   <label className={LABEL}>Address</label>

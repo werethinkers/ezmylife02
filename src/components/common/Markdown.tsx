@@ -2,6 +2,7 @@ import { Children, isValidElement, type ReactNode } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { cn } from "@/lib/utils";
+import { plainMaths } from "../../../supabase/functions/_shared/plainMaths";
 
 /**
  * Renders AI or user Markdown safely: raw HTML is never rendered, and links only open
@@ -72,7 +73,8 @@ export function Markdown({ children, className }: { children: string; className?
           ),
         }}
       >
-        {children}
+        {/* Nothing here draws LaTeX: maths the AI wrote as $…$ is shown as plain text. */}
+        {typeof children === "string" ? plainMaths(children) : children}
       </ReactMarkdown>
     </div>
   );

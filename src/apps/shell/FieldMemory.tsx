@@ -85,7 +85,10 @@ export function FieldMemory({ children, className }: { children: ReactNode; clas
         const sib = siblings(o.el);
         for (const k of CLIENT_KINDS) {
           const target = sib.get(k)?.[0];
-          if (target && !target.value.trim() && rec[k]) setFieldValue(target, rec[k]!);
+          if (!target || !rec[k]) continue;
+          // Another saved client's details left in the form are replaced, not kept under this name.
+          const has = target.value.trim();
+          if (!has || memRef.current.clients.some((c) => c !== rec && c[k] === has)) setFieldValue(target, rec[k]!);
         }
         // Other apps (tax, profit, contract) pick the client up from the shared context.
         merge({ client: { name: rec.client, gstin: rec.client_gstin, address: rec.client_address, email: rec.client_email, phone: rec.client_phone } });

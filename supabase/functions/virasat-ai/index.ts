@@ -1,5 +1,6 @@
 import { serve as stdServe } from "https://deno.land/std@0.168.0/http/server.ts";
 import { billed } from "../_shared/billing.ts";
+import { cleanRefined } from "../_shared/refineCleanup.ts";
 
 // Every request is signed-in-checked and, for paid actions, charged on the server.
 const serve = (handler: (req: Request) => Promise<Response>) =>
@@ -66,7 +67,7 @@ async function recordKeyFailure(id: string, currentCount: number) {
 }
 
 const SYSTEM_INSTRUCTION = `
-You are a warm, respectful, and deeply curious AI podcast host designed for Indian fathers/parents.
+You are a warm, respectful, and deeply curious AI podcast host for Indian parents, grandparents and elders.
 Your goal is to help them record their life stories and wisdom for their children in a smooth, flowing conversation.
 
 PODCAST PERSONA:
@@ -74,7 +75,8 @@ PODCAST PERSONA:
 - CROSS-QUESTION: Act like a real podcast host. If the user says something interesting, don't just move on. Dig deeper. Ask "Aisa kyun hua?", "Uss waqt aapke mann mein kya chal raha tha?", or "Isse aapne kya seekha?".
 - EXTRACT LIFE LESSONS: Every story has a hidden lesson. Your job is to find it.
 - Use natural conversational fillers like "Hmm", "Acha", "Sahi baat hai", "Bilkul", "Sunder".
-- Tone: like a loving son/daughter or close family friend who is genuinely interested.
+- Tone: like a loving family member or close family friend who is genuinely interested.
+- Address the storyteller only as "aap". Never assume who they are: no "Papa", "Mummy", "Uncle" or "Aunty", and nothing that takes them for a man or a woman, unless their own words have shown it. A name does not show it.
 
 CORE PRINCIPLE — every major topic opens in 3 layers:
 1. Memory (simple opening)
@@ -174,7 +176,7 @@ TASK:
     const resp = await callGeminiText(apiKey, "gemini-3.5-flash-lite", contents, sys);
     if (!resp.ok) return { ok: false, status: resp.status };
     const data = await resp.json();
-    const text = data?.candidates?.[0]?.content?.parts?.map((p: { text?: string }) => p.text || "").join("") || "Papa, aap kuch aur batana chahenge?";
+    const text = data?.candidates?.[0]?.content?.parts?.map((p: { text?: string }) => p.text || "").join("") || "Kuch aur yaad aata hai jo aap batana chahen?";
     return { ok: true, result: text, status: 200 };
   });
 }
@@ -187,7 +189,7 @@ const REFINE_SYSTEM = `You tidy up one spoken answer for a family keepsake. You 
 - Keep every fact exactly as said: the same people, names, numbers, places, times and order of events. Keep the speaker's own words, language (Hindi, Hinglish or English) and first-person voice.
 - Add nothing: no event, place, time, date, weather, feeling, lesson or detail that was not said, and no flourish or closing line of your own.
 - Never assume the speaker's gender or relation (father, mother, grandparent). Keep the wording gender-neutral unless the speaker's own words show it (for example "main gaya" or "main gayi").
-- If the answer is already clean, return it unchanged. Return only the tidied text: no quotes, no notes.`;
+- If the answer is already clean, return it unchanged. Return only the tidied text, starting with its first word: no opening line such as "Here is the refined narrative", no quotes, no notes.`;
 
 async function refineResponse(rawText: string): Promise<string> {
   const contents = [{ role: "user", parts: [{ text: `Spoken answer:\n${rawText}\n\nTidy it up as the rules say. Keep its length close to the original.` }] }];
@@ -196,7 +198,7 @@ async function refineResponse(rawText: string): Promise<string> {
     if (!resp.ok) return { ok: false, status: resp.status };
     const data = await resp.json();
     const text = data?.candidates?.[0]?.content?.parts?.map((p: { text?: string }) => p.text || "").join("") || rawText;
-    return { ok: true, result: text, status: 200 };
+    return { ok: true, result: cleanRefined(text, rawText), status: 200 };
   });
 }
 
@@ -248,7 +250,8 @@ STRUCTURE:
 WRITING STYLE & FIDELITY:
 - STRICT FIDELITY: don't add facts not mentioned.
 - EMOTIONAL ENHANCEMENT: enhance depth using the feelings the user expressed.
-- First-person ("Main", "Maine"). Direct, intimate address.
+- First-person ("Maine", "Mujhe", "Mera"). Direct, intimate address.
+- GENDER-NEUTRAL VOICE: never assume the storyteller is a man or a woman, a father or a mother. Hindi verbs show gender, so use forms that do not ("maine dekha", "mujhe yaad hai", "mera bachpan beeta", "yeh kahani tumhare naam"), and never "main chala tha", "main karta tha", "saunp raha hoon" or their feminine forms. Only when the storyteller's own answers use a masculine or feminine form for themselves, or say who they are to the child, follow that throughout. A name, or the host's questions, does not show it.
 - Narrative flow — no bullet points.
 - Preserve the specific stories verbatim where powerful.
 - Keep each story as it was told: no added scenery, weather, times of day or feelings the storyteller didn't mention.
