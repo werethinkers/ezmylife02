@@ -134,7 +134,7 @@ export const flagshipLegal: Record<string, AppDef> = {
       "Checks before filing"
     ],
     "fileName": "gst-reconciliation-check",
-    "note": "General information for planning, not financial advice. Check with a SEBI-registered adviser or a CA before acting. Rules, fees and dates change. Check the official website named in the result before you apply or pay.",
+    "note": "Rules, fees and dates change. Check the official website named in the result before you apply or pay.",
     "upload": {
       "kinds": [
         "text",

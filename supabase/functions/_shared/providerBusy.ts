@@ -75,7 +75,12 @@ export function imageVerdict(refusals: Refusal[], what = "picture"): Verdict {
   const shortBusy = busy.filter((r) => !r.daily);
   if (shortBusy.length) {
     const waits = shortBusy.map((r) => r.retryAfter).filter((n): n is number => typeof n === "number");
-    const retryAfter = waits.length ? Math.min(...waits) : 60;
+    // A refusal that names no wait at all is the service's usage limit, not a busy minute: "try again in about
+    // 1 minute" was shown on every try for over an hour (Food Menu Photo Studio, batch 5 F099). Say it plainly.
+    if (!waits.length) {
+      return { status: 429, retryAfter: 900, message: `The ${what} maker has hit its usage limit for now, so no ${what}s can be made at the moment. Please try again later. ${NOT_CHARGED}` };
+    }
+    const retryAfter = Math.min(...waits);
     return {
       status: 429,
       retryAfter,

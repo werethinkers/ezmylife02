@@ -430,8 +430,8 @@ export const flagshipCreators: Record<string, AppDef> = {
         "type": "select",
         "half": true,
         "options": [
-          "Short guide (8–12k words)",
-          "Full ebook (15–20k words)"
+          "Short guide (about 4,000 words)",
+          "Full ebook (about 8,000 words)"
         ]
       },
       {
@@ -450,7 +450,7 @@ export const flagshipCreators: Record<string, AppDef> = {
     "sample": {
       "title": "The Kirana Owner's Guide to Going Digital",
       "reader": "Kirana shop owners in small towns",
-      "length": "Short guide (8–12k words)",
+      "length": "Short guide (about 4,000 words)",
       "language": "English"
     },
     "youGet": [

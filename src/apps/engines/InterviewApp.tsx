@@ -142,6 +142,15 @@ export default function InterviewApp({ toolId, def }: { toolId: string; def: Int
                     <Loader2 className="h-3.5 w-3.5 animate-spin" /> Thinking of the next question…
                   </p>
                 )}
+                {/* The last answer got no question back (the AI was busy): ask for it again (batch 5, F095). */}
+                {!busy && !full && messages.length > 0 && messages[messages.length - 1].role === "user" && (
+                  <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                    <span>The next question didn't come through.</span>
+                    <Button type="button" variant="outline" size="sm" className="h-7 gap-1" onClick={() => void ask(messages)}>
+                      <RotateCcw className="h-3.5 w-3.5" /> Try again
+                    </Button>
+                  </div>
+                )}
                 <div ref={endRef} />
               </div>
               <form

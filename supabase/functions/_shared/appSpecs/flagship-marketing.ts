@@ -283,7 +283,9 @@ export const flagshipMarketing: Record<string, AppSpec> = {
     ],
     "rules": [
       "Respect the festival's customs; avoid religious imagery in offers that could offend.",
-      "Remind the customer to check delivery cut-off dates with their courier."
+      "Remind the customer to check delivery cut-off dates with their courier.",
+      "Use the festival date given above. If no date is given for this festival and year, don't guess one: write the date as [confirm in the calendar] and plan the countdown by days before the festival (D-14, D-7, D-day).",
+      "Price every bundle or combo below the sum of its items' prices, and show both: the items' total, the bundle price and the saving."
     ],
     "imageStyle": "Festive Indian celebration product photo, warm diyas and colours, premium look, space for text."
   }),
@@ -342,7 +344,9 @@ export const flagshipMarketing: Record<string, AppSpec> = {
       "Social cut-downs (30 seconds and 15 seconds)"
     ],
     "rules": [
-      "Use the founder's own words and details; do not dramatise with invented events."
+      "Use the founder's own words and details; do not dramatise with invented events.",
+      "The voice-over column is narration written for the film, in full sentences built from the founder's answers. Never paste the raw answers, the interview questions or directions such as \"end on...\" into it; directions go in the Visual column.",
+      "Fit the voice-over to its time: at most about 2.3 words a second in each row (an 8-second row holds about 18 words) and about 140 words in a 60-second film, 275 in 2 minutes."
     ],
     "guide": "Find the origin moment, the problem the founder lived, the struggle and the turning point, who helped, a vivid sensory detail, a customer story, and what the brand stands for. Ask for specific scenes, places and objects that could be filmed.",
     "maxTurns": 16,

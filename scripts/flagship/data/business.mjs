@@ -216,7 +216,7 @@ export const apps = [
     role: "You are a franchise consultant who has helped Indian food, retail and service brands build franchise networks.",
     deliverable: "a franchise readiness report",
     sections: ["Readiness score (table of 8 areas scored, total out of 100)", "Franchisee economics (table: investment, monthly profit after royalty, payback months)", "Suggested fee structure (one-time fee, royalty %, marketing fee) with reasoning", "Gaps to fix first", "Which franchise model fits (unit, master, FOFO, FOCO)", "Launch plan and documents (disclosure document, agreement, operations manual)"],
-    rules: ["Compute payback from the customer's own figures and show the arithmetic."],
+    rules: ["Use the franchisee economics, fee structure and payback worked out in code above exactly, and show that arithmetic.", "Score a readiness area low when its item is not ticked on the form, and cap track record when the business has fewer than 3 outlets or under 2 years, as given above. The total is the sum of the 8 area scores.", "Flag a payback over 36 months, and a goal of more than about 5 times today's outlets a year, as given above.", "In India no franchise-specific law requires a disclosure document (FDD). Present it as good practice, never as a legal requirement."],
     notes: ["legal"],
   },
   {
@@ -298,7 +298,7 @@ export const apps = [
     role: "You are an MSME advisor in India who helps small businesses find and apply for government schemes.",
     deliverable: "a government scheme report",
     sections: ["Best matches (table: scheme, run by, what it gives, why it may fit)", "Each scheme in detail (eligibility checklist, typical documents, where to apply)", "Documents to keep ready", "Order to apply in", "What to verify before applying"],
-    rules: ["Mention only well-known, long-running schemes you are confident exist (for example PMEGP, MUDRA, Stand-Up India, CGTMSE, PM FME, state MSME policies), and say that limits, subsidy percentages and deadlines must be checked on the official portal named for each."],
+    rules: ["Mention only well-known, long-running schemes you are confident exist (for example PMEGP, MUDRA, Stand-Up India, CGTMSE, PM FME, state MSME policies), and say that limits, subsidy percentages and deadlines must be checked on the official portal named for each.", "PMEGP: the margin-money subsidy for the special category (women, SC/ST, OBC, minority, ex-servicemen, persons with disability, NE and hill areas) is 35% of the project cost in a rural area and 25% in an urban area, with the owner putting in 5%; for the general category it is 25% rural and 15% urban, with 10% from the owner. Ask, or say it depends on whether the unit is in a rural or urban area, when the location doesn't show it; never give one figure as certain. Tell them to confirm on kviconline.gov.in.", "Never suggest claiming two capital subsidies on the same project (for example PMEGP with PM FME or a state capital subsidy). Where two could fit, say they are usually alternatives and to pick one after checking each scheme's rules.", "Include at least one scheme run by the customer's state, or say plainly that you found none for this business and where to look (the state MSME or industries department site)."],
     notes: ["official"],
   },
   {
@@ -409,7 +409,8 @@ export const apps = [
     role: "You are an HR consultant who writes employee handbooks for Indian companies.",
     guide: "Cover culture and values, hours and attendance, remote work, leave types and counts, holidays, pay cycle and benefits, reimbursements, conduct, POSH, IT and data use, performance reviews, discipline, notice period and exit. Ask what they do today.",
     deliverable: "an employee handbook",
-    sections: ["Welcome and our culture", "Working hours and attendance", "Leave and holidays", "Pay, benefits and reimbursements", "Code of conduct", "Prevention of sexual harassment (POSH)", "IT, data and social media", "Performance and growth", "Discipline", "Leaving the company", "Acknowledgement form"],
+    sections: ["Welcome and our culture", "Working hours and attendance", "Leave and holidays", "Pay, benefits and reimbursements", "Code of conduct", "Prevention of sexual harassment (POSH)", "IT, data and social media", "Performance and growth", "Discipline", "Leaving the company", "Acknowledgement form", "Compliance flags for the employer (not part of the handbook)"],
+    rules: ["Where what the company does today falls short of the law, never write it into the handbook as policy. Write the policy at the legal minimum or leave it for them to decide, and list the issue under \"Compliance flags for the employer\", saying to confirm with their labour law adviser.", "Check these flags against the employee count and state given: with 10 or more employees an Internal Committee under the POSH Act is required; ESI applies from 10 employees for staff within its wage limit (confirm the current limit on esic.gov.in); the state's shops and establishments law sets a minimum earned leave (in Karnataka about 18 days a year: confirm on the state labour department site). Flag any leave count they gave that is below the state minimum.", "Leave the acknowledgement form's name, signature and date blank for the employee to fill in (Date: ____________). Never fill in a date."],
     notes: ["legal"],
     maxTokens: 16000,
   },

@@ -28,6 +28,9 @@ import { COMPLIANCE_APP, complianceFacts, complianceProblems, requiredFilings } 
 import { CAROUSEL_APP, carouselProblems, cleanCarousels } from "../_shared/carouselChecks.ts";
 import { plainMaths } from "../_shared/plainMaths.ts";
 import { CODING_COACH_APP, fixChildAppend } from "../_shared/codeChecks.ts";
+import { planFacts } from "../_shared/planFacts.ts";
+import { FOUNDER_FILM_APP, voiceOverProblems } from "../_shared/voiceOverCheck.ts";
+import { HEALTH_CHECK_APP, healthProblems } from "../_shared/healthScore.ts";
 // TEMPORARY job-match diagnostics for LinkedIn Profile Makeover (logging only; switch: DEBUG_JOBMATCH in jobmatchDebug.ts).
 import { jmLog, jmRunStart, jmTry, logInputs, logRaw } from "../_shared/linkedin/jobmatchDebug.ts";
 
@@ -393,6 +396,8 @@ Deno.serve(
             const change = typeof body.previous === "string" && body.instruction ? String(body.instruction) : "";
             const fund = toolId === EDUCATION_FUND_APP ? educationPlan(body.inputs, change) : null;
             const worth = toolId === VALUATION_APP ? valuation(body.inputs) : null;
+            // Debt payoff, franchise payback, health score, goals, freelancer buckets, home loan, GST matching (batch 5).
+            const computed = planFacts(toolId, body.inputs, context);
             const filings = toolId === COMPLIANCE_APP ? requiredFilings(body.inputs) : [];
             // A change request with a new amount in it ("what if I save ₹15,000") alters a figure these were worked out
             // from, so the result is no longer held to them. A new inflation or return rate is already in the plan.
@@ -404,7 +409,8 @@ Deno.serve(
               statement ? statementFacts(statement) : "",
               fund ? educationFacts(fund) : "",
               worth ? valuationFacts(worth) : "",
-              (fund || worth) && newFigures ? "The customer's change request at the end alters one of these figures: work the same formulas again with it, and show the working." : "",
+              computed,
+              (fund || worth || computed) && newFigures ? "The customer's change request at the end alters one of these figures: work the same formulas again with it, and show the working." : "",
               complianceFacts(filings),
               li ? dateFacts(li.profileText, li.today) : "",
               // Resume Studio: years of experience worked out from the role dates (fresh run Dec 23, F006).
@@ -549,6 +555,9 @@ Deno.serve(
                 ...(worth && !newFigures ? valuationProblems(md, worth) : []),
                 ...complianceProblems(md, filings),
                 ...(toolId === CAROUSEL_APP && !change ? carouselProblems(md) : []),
+                // Voice-over that fits its seconds, as narration (Founder Story Video Studio, batch 5).
+                ...(toolId === HEALTH_CHECK_APP && !newFigures ? healthProblems(md, body.inputs) : []),
+                ...(toolId === FOUNDER_FILM_APP ? voiceOverProblems(md, String(body.inputs?.["Film length"] ?? "2 minutes")) : []),
               ];
               const problems = problemsOf(finalOut);
               if (problems.length) {

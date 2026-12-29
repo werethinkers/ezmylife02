@@ -94,7 +94,8 @@ export const flagshipCreators: Record<string, AppSpec> = {
       "Book description"
     ],
     "rules": [
-      "Write in the author's voice using their stories. Use [placeholders] for facts not given."
+      "Write in the author's voice using their stories. Use [placeholders] for facts not given.",
+      "Reach the length picked: a short guide is about 4,000 words (5 chapters of about 700 words, plus the other sections); a full ebook is about 8,000 words (8 chapters of about 900 words). Write every chapter in full prose with its example, checklist and action steps; never stop at an outline or summarise a chapter in a few lines."
     ],
     "guide": "Find the reader's problem, the author's story and credibility, the main ideas in a logical order, real examples and numbers, mistakes to avoid, and step-by-step methods. Ask for stories.",
     "maxTurns": 20,

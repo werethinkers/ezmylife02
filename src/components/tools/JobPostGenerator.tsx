@@ -70,6 +70,11 @@ export const JobPostGenerator = () => {
       toast.error("Please fill in job title and company name");
       return;
     }
+    // Batch 5 (F105): a range whose minimum is above its maximum is stopped here, not printed.
+    if (salaryMin && salaryMax && Number(salaryMin) > Number(salaryMax)) {
+      toast.error("Salary Min is more than Salary Max. Please fix the range.");
+      return;
+    }
 
     const filteredResponsibilities = responsibilities.filter(r => r.trim());
     const filteredRequirements = requirements.filter(r => r.trim());
@@ -117,16 +122,14 @@ ${filteredBenefits.length > 0 ? `
 ${filteredBenefits.map(b => `• ${b}`).join('\n')}
 ` : ''}
 
-━━━━━━━━━━━━━━━━━━━━━━━━
+${applicationEmail ? `━━━━━━━━━━━━━━━━━━━━━━━━
 
 📩 HOW TO APPLY:
-${applicationEmail 
-  ? `Send your resume to: ${applicationEmail}`
-  : 'Interested candidates can apply by sending their resume with the subject line "Application for ' + jobTitle + '"'}
+Send your resume to: ${applicationEmail}
 
-We look forward to hearing from you! 🙌
+` : ""}We look forward to hearing from you! 🙌
 
-#Hiring #JobOpening #${jobTitle.replace(/\s+/g, '')} #Careers ${companyName.replace(/\s+/g, '')}
+#Hiring #JobOpening #${jobTitle.replace(/[^\p{L}\p{N}]+/gu, '')} #Careers #${companyName.replace(/[^\p{L}\p{N}]+/gu, '')}
 `.trim();
 
     setGeneratedPost(post);

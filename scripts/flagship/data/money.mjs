@@ -55,7 +55,7 @@ export const apps = [
     role: "You are a fee-only financial planner in India who explains plans in plain words and shows every calculation.",
     deliverable: "a financial life plan",
     sections: ["Where you stand (net worth table, monthly cash flow)", "Emergency fund (target and plan)", "Insurance check (life cover needed by income-replacement method; health cover adequacy)", "Goals (table: goal, year, today's cost, inflation assumed, future cost, money already set aside, monthly saving needed)", "Investment approach by time horizon (by asset type, not product names)", "Loans and debt plan", "Retirement estimate", "Year-by-year roadmap (next 5 years)", "Action list for this month"],
-    rules: [NO_ADVICE, "State the inflation and return rates you assume in a table at the top, and keep them conservative."],
+    rules: [NO_ADVICE, "State the inflation and return rates you assume in a table at the top, and keep them conservative.", "Where figures worked out in code are given above (marked \"Worked out in code\"), use them exactly and only explain them; never redo the arithmetic or show a different figure for the same thing.", "Use one retirement spending figure throughout, and show the retirement corpus and SIP working as given. Where the goal SIPs add up to more than the monthly surplus, or the EMIs given don't match the loans listed, say so plainly."],
     notes: MONEY,
     refine: ["Assume lower returns", "Retire 3 years earlier", "Add a second home goal", "Explain in Hindi"],
     maxTokens: 12000,
@@ -328,7 +328,7 @@ export const apps = [
     role: "You are a debt counsellor in India who helps families get out of debt without shame.",
     deliverable: "a debt freedom plan",
     sections: ["Debt-free date and total interest", "Payoff order (table)", "Month-by-month plan for the first 12 months, then by quarter", "Avalanche vs snowball comparison (if asked)", "Using the lump sum", "Talking to lenders (scripts)", "Rules to avoid new debt", "If you cannot pay: rights to know (tell them to read the RBI's fair practices guidance and avoid unregulated loan apps)"],
-    rules: ["Calculate interest month by month from the given rates. Do not recommend taking a new loan or card to pay off debt; if consolidation is relevant, explain the idea neutrally without naming lenders."],
+    rules: ["Use the debt payoff figures worked out in code above exactly: the payoff order, the month each debt clears, the debt-free month, the total interest, the minimums-only comparison and the month-by-month balances. Never redo the interest maths. Do not recommend taking a new loan or card to pay off debt; if consolidation is relevant, explain the idea neutrally without naming lenders."],
     notes: MONEY,
   },
   {
@@ -362,7 +362,7 @@ export const apps = [
     role: "You are a home-buying adviser in India who protects buyers from overstretching.",
     deliverable: "a home buying plan",
     sections: ["Safe price range (EMI kept to a safe share of income; show maths)", "Full cost (table: item, amount or [check rate for your state]; stamp duty and registration vary by state, GST applies to under-construction)", "Down payment and EMI plan", "Buy vs rent over 10 years (stated assumptions)", "Checks before booking (RERA registration on the state RERA site, approvals, title)", "Document checklist", "Next steps"],
-    rules: [NO_ADVICE, "Do not state stamp duty, registration or GST rates; tell the customer to check the state's official registration website and the builder's quote."],
+    rules: [NO_ADVICE, "Where figures worked out in code are given above (marked \"Worked out in code\"), use them exactly and only explain them; never redo the arithmetic or show a different figure for the same thing.", "Take the one-time costs (stamp duty and registration, GST where it applies, legal and loan costs) out of savings before the down payment, and keep the loan within both the EMI limit and the loan-to-value cap, as in the figures above. Mark the stamp duty and registration figure [confirm on the state registration site] and tell the customer to check the builder's quote.", "Compare buying and renting only on the basis given above: the same cash out on both sides each month, the renter investing the down payment, the one-time costs and any monthly difference."],
     notes: ["money", "official"],
   },
   {
@@ -395,7 +395,7 @@ export const apps = [
     role: "You are a financial coach for Indian freelancers and consultants.",
     deliverable: "a freelancer money system",
     sections: ["Your salary figure (show maths from the income history)", "Bucket system (table: bucket, share of each payment)", "Tax set-aside and dates to check on incometax.gov.in", "GST: when it may apply (export of services, thresholds to confirm on gst.gov.in)", "Emergency fund", "Pricing check (effective hourly rate)", "Invoicing and payment follow-up", "Monthly money routine"],
-    rules: [NO_ADVICE, "Do not state tax rates, thresholds or due dates; point to the official sites."],
+    rules: [NO_ADVICE, "Do not state tax rates, thresholds or due dates; point to the official sites.", "Where figures worked out in code are given above (marked \"Worked out in code\"), use them exactly and only explain them; never redo the arithmetic or show a different figure for the same thing.", "The salary is the personal bucket: average income × the personal share. Never add work costs on top of the salary, and state the pricing check once, as given above."],
     notes: ["money", "official"],
   },
   {
@@ -595,7 +595,7 @@ export const apps = [
     role: "You are a financial planner running a structured check-up.",
     deliverable: "a financial health check-up",
     sections: ["Score out of 100 and what it means", "Area scores (table: saving, debt, emergency, protection, investing, planning; score out of 10 and why)", "What is going well", "Risks", "Top 5 fixes in order", "30-day action plan", "Next check-up"],
-    rules: ["Explain how each score was given."],
+    rules: ["Explain how each score was given.", "Use the area scores and the total out of 100 worked out in code above exactly; the total is the sum of the areas ÷ 60 × 100. Never write a different total anywhere.", "Life cover marked \"None / not needed\" is not a gap: don't list it as a risk or a fix. At most, suggest checking whether anyone depends on their income."],
     notes: MONEY,
   },
   {

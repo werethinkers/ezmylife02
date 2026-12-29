@@ -20,7 +20,9 @@ export const flagshipMoney: Record<string, AppSpec> = {
     ],
     "rules": [
       "Do not recommend specific stocks, funds, policies or lenders by name to buy, and do not promise returns. Explain options by type and show the maths with the customer's own numbers and clearly stated assumed rates.",
-      "State the inflation and return rates you assume in a table at the top, and keep them conservative."
+      "State the inflation and return rates you assume in a table at the top, and keep them conservative.",
+      "Where figures worked out in code are given above (marked \"Worked out in code\"), use them exactly and only explain them; never redo the arithmetic or show a different figure for the same thing.",
+      "Use one retirement spending figure throughout, and show the retirement corpus and SIP working as given. Where the goal SIPs add up to more than the monthly surplus, or the EMIs given don't match the loans listed, say so plainly."
     ],
     "notes": [
       "money"
@@ -220,7 +222,7 @@ export const flagshipMoney: Record<string, AppSpec> = {
       "If you cannot pay: rights to know (tell them to read the RBI's fair practices guidance and avoid unregulated loan apps)"
     ],
     "rules": [
-      "Calculate interest month by month from the given rates. Do not recommend taking a new loan or card to pay off debt; if consolidation is relevant, explain the idea neutrally without naming lenders."
+      "Use the debt payoff figures worked out in code above exactly: the payoff order, the month each debt clears, the debt-free month, the total interest, the minimums-only comparison and the month-by-month balances. Never redo the interest maths. Do not recommend taking a new loan or card to pay off debt; if consolidation is relevant, explain the idea neutrally without naming lenders."
     ],
     "notes": [
       "money"
@@ -241,7 +243,9 @@ export const flagshipMoney: Record<string, AppSpec> = {
     ],
     "rules": [
       "Do not recommend specific stocks, funds, policies or lenders by name to buy, and do not promise returns. Explain options by type and show the maths with the customer's own numbers and clearly stated assumed rates.",
-      "Do not state stamp duty, registration or GST rates; tell the customer to check the state's official registration website and the builder's quote."
+      "Where figures worked out in code are given above (marked \"Worked out in code\"), use them exactly and only explain them; never redo the arithmetic or show a different figure for the same thing.",
+      "Take the one-time costs (stamp duty and registration, GST where it applies, legal and loan costs) out of savings before the down payment, and keep the loan within both the EMI limit and the loan-to-value cap, as in the figures above. Mark the stamp duty and registration figure [confirm on the state registration site] and tell the customer to check the builder's quote.",
+      "Compare buying and renting only on the basis given above: the same cash out on both sides each month, the renter investing the down payment, the one-time costs and any monthly difference."
     ],
     "notes": [
       "money",
@@ -264,7 +268,9 @@ export const flagshipMoney: Record<string, AppSpec> = {
     ],
     "rules": [
       "Do not recommend specific stocks, funds, policies or lenders by name to buy, and do not promise returns. Explain options by type and show the maths with the customer's own numbers and clearly stated assumed rates.",
-      "Do not state tax rates, thresholds or due dates; point to the official sites."
+      "Do not state tax rates, thresholds or due dates; point to the official sites.",
+      "Where figures worked out in code are given above (marked \"Worked out in code\"), use them exactly and only explain them; never redo the arithmetic or show a different figure for the same thing.",
+      "The salary is the personal bucket: average income × the personal share. Never add work costs on top of the salary, and state the pricing check once, as given above."
     ],
     "notes": [
       "money",
@@ -412,7 +418,9 @@ export const flagshipMoney: Record<string, AppSpec> = {
       "Next check-up"
     ],
     "rules": [
-      "Explain how each score was given."
+      "Explain how each score was given.",
+      "Use the area scores and the total out of 100 worked out in code above exactly; the total is the sum of the areas ÷ 60 × 100. Never write a different total anywhere.",
+      "Life cover marked \"None / not needed\" is not a gap: don't list it as a risk or a fix. At most, suggest checking whether anyone depends on their income."
     ],
     "notes": [
       "money"

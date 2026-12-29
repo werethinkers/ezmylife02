@@ -95,21 +95,25 @@ export default function StudioApp({ toolId, def }: { toolId: string; def: Studio
     requestAnimationFrame(() => document.getElementById(`${toolId}-output`)?.scrollIntoView({ behavior: "smooth", block: "start" }));
     const inputs = inputsOf(def.fields, values);
     // One at a time: each picture is its own charge, and a stop (no credits) leaves the rest untouched.
-    for (const s of list) {
-      setShots((x) => x.map((y) => (y.key === s.key ? { ...y, status: "making" } : y)));
-      try {
-        const { output, aspect } = await runFlagship<string>(toolId, "variant", { variant: s.key, inputs, images: photo ? [photo] : [] });
-        // The server names the shape the option asks for (book cover portrait, wide banner); the picture is trimmed
-        // to it when it comes back in another shape (retest B049).
-        const url = await cropToAspect(output, aspect);
-        setShots((x) => x.map((y) => (y.key === s.key ? { ...y, status: "done", url } : y)));
-      } catch (e) {
-        setShots((x) => x.map((y) => (y.key === s.key ? { ...y, status: "failed" } : y)));
-        if (e instanceof NeedsCredits) break;
-        toast.error(`${s.label}: ${errorText(e)}`);
+    // Busy is released in finally, so nothing unexpected can leave the Make button stuck (batch 5, F099).
+    try {
+      for (const s of list) {
+        setShots((x) => x.map((y) => (y.key === s.key ? { ...y, status: "making" } : y)));
+        try {
+          const { output, aspect } = await runFlagship<string>(toolId, "variant", { variant: s.key, inputs, images: photo ? [photo] : [] });
+          // The server names the shape the option asks for (book cover portrait, wide banner); the picture is trimmed
+          // to it when it comes back in another shape (retest B049).
+          const url = await cropToAspect(output, aspect);
+          setShots((x) => x.map((y) => (y.key === s.key ? { ...y, status: "done", url } : y)));
+        } catch (e) {
+          setShots((x) => x.map((y) => (y.key === s.key ? { ...y, status: "failed" } : y)));
+          if (e instanceof NeedsCredits) break;
+          toast.error(`${s.label}: ${errorText(e)}`);
+        }
       }
+    } finally {
+      setBusy(false);
     }
-    setBusy(false);
   };
 
   const saveAll = async () => {

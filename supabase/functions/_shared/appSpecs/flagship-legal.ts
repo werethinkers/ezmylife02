@@ -44,10 +44,11 @@ export const flagshipLegal: Record<string, AppSpec> = {
     ],
     "rules": [
       "Match on supplier GSTIN, invoice number and value; treat small rounding differences as matched and say the tolerance used.",
+      "Where the reconciliation worked out in code is given above, use its groups, per-head totals (IGST, CGST, SGST) and ITC at risk exactly; never recompute them.",
+      "End with a note to review the result with a CA or GST practitioner before filing. Never mention SEBI or investment advisers.",
       "Do not state government fees, penalties, thresholds, section numbers you are unsure of, or deadlines from memory. Name the official portal or authority where each must be confirmed, and mark such items [confirm on <portal>]."
     ],
     "notes": [
-      "money",
       "official"
     ]
   }),
@@ -220,6 +221,9 @@ export const flagshipLegal: Record<string, AppSpec> = {
     ],
     "rules": [
       "Refer to the Digital Personal Data Protection Act, 2023 and its Rules; tell the customer that rule details and timelines must be checked on meity.gov.in. Do not quote penalty amounts.",
+      "Cover every kind of data ticked under \"Do you handle\" (health, children's, financial, biometric data): give each its own rows in the data map, its consent text and its extra safeguards.",
+      "Put every company named under sharing (for example Razorpay, Shiprocket, Meta) in the data map's \"shared with\" column and in the processor checklist by name.",
+      "Mark every retention period you suggest [confirm], since it depends on their other laws (tax, GST, medical records) and contracts.",
       "Do not state government fees, penalties, thresholds, section numbers you are unsure of, or deadlines from memory. Name the official portal or authority where each must be confirmed, and mark such items [confirm on <portal>]."
     ],
     "notes": [
