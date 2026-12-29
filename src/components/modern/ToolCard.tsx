@@ -6,7 +6,7 @@ import { giveGetFor } from "@/data/goals";
 import { useQuickLook } from "@/components/store/QuickLook";
 import { cn } from "@/lib/utils";
 import { ShowcaseCard } from "./ShowcaseCard";
-import { creditsLabel, toolChip, toolGradient, toolInk } from "./styles";
+import { CARD_PHOTO, creditsLabel, toolChip, toolGradient, toolInk } from "./styles";
 
 const initials = (name: string) =>
   name
@@ -26,7 +26,8 @@ const onImgLoad = (set: (s: LoadState) => void) => (e: SyntheticEvent<HTMLImageE
 /**
  * What fills an app card: the app's original preview, over a panel in its goal's gradient with its
  * icon and what it does. The panel shows until the preview has loaded, and stays if it never does.
- * `inCard`: drawn inside a showcase card's 16:9 frame (the chip row and caption sit outside it, so no room is kept).
+ * `inCard`: the background of a showcase card. The preview covers the card, and the panel keeps to the strip between
+ * the card's chip row and its caption.
  */
 export function ToolMedia({ tool, inCard, className }: { tool: CatalogTool; inCard?: boolean; className?: string }) {
   const media = useMemo(() => resolveToolMedia(tool.id, tool.category, tool), [tool]);
@@ -36,10 +37,11 @@ export function ToolMedia({ tool, inCard, className }: { tool: CatalogTool; inCa
   const ink = toolInk(tool);
   return (
     <div className={cn("relative h-full w-full overflow-hidden", className)}>
-      <div className={cn("flex h-full w-full flex-col bg-gradient-to-br p-3", !inCard && "pt-12", toolGradient(tool), ink === "dark" ? "text-zinc-950" : "text-white")}>
+      <div className={cn("flex h-full w-full bg-gradient-to-br p-3 pt-12", inCard ? "items-start gap-2.5" : "flex-col", toolGradient(tool), ink === "dark" ? "text-zinc-950" : "text-white")}>
         <span
           className={cn(
-            "relative flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl font-display text-sm font-bold",
+            "relative flex shrink-0 items-center justify-center overflow-hidden font-display font-bold",
+            inCard ? "h-8 w-8 rounded-lg text-xs" : "h-10 w-10 rounded-xl text-sm",
             ink === "dark" ? "bg-zinc-950/10" : "bg-white/20",
           )}
         >
@@ -55,22 +57,21 @@ export function ToolMedia({ tool, inCard, className }: { tool: CatalogTool; inCa
             />
           )}
         </span>
-        <p className={cn("mt-2.5 line-clamp-3 text-[11px] font-semibold leading-snug", ink === "dark" ? "text-zinc-950/85" : "text-white/90")}>
+        <p className={cn("text-[11px] font-semibold leading-snug", inCard ? "line-clamp-2" : "mt-2.5 line-clamp-3", ink === "dark" ? "text-zinc-950/85" : "text-white/90")}>
           {tool.description?.trim() || `You give ${info.give} → you get ${info.get}`}
         </p>
       </div>
       {media.previewImageUrl && preview !== "failed" && (
         <div className={cn("absolute inset-0 bg-zinc-900 transition-opacity", preview === "ok" ? "opacity-100" : "opacity-0")}>
-          {/* Previews are 16:9 artwork with text near the edges: shown whole, never cropped. In a card's 16:9 frame they
-              fill it exactly; the blurred copy only shows round an odd-shaped picture. */}
-          <img src={media.previewImageUrl} alt="" aria-hidden className="absolute inset-0 h-full w-full scale-110 object-cover opacity-60 blur-xl" />
+          {/* Outside a card the preview is shown whole; the blurred copy only shows round an odd-shaped picture. */}
+          {!inCard && <img src={media.previewImageUrl} alt="" aria-hidden className="absolute inset-0 h-full w-full scale-110 object-cover opacity-60 blur-xl" />}
           <img
             src={media.previewImageUrl}
             alt={`${tool.name}: what the app looks like`}
             loading="lazy"
             onLoad={onImgLoad(setPreview)}
             onError={() => setPreview("failed")}
-            className={cn("absolute inset-0 h-full w-full object-contain", !inCard && "p-1")}
+            className={inCard ? CARD_PHOTO : "absolute inset-0 h-full w-full object-contain p-1"}
           />
         </div>
       )}
@@ -79,7 +80,7 @@ export function ToolMedia({ tool, inCard, className }: { tool: CatalogTool; inCa
 }
 
 /** An app or studio in the modern catalogue. Tapping it opens Quick Look (screenshots, price, Open). */
-export function ToolCard({ tool, rank, chip, size, className }: { tool: CatalogTool; rank?: number; chip?: string; size?: "md" | "lg"; className?: string }) {
+export function ToolCard({ tool, rank, chip, className }: { tool: CatalogTool; rank?: number; chip?: string; className?: string }) {
   const { openQuickLook } = useQuickLook();
   const { costOf } = usePricingMap();
   return (
@@ -93,7 +94,6 @@ export function ToolCard({ tool, rank, chip, size, className }: { tool: CatalogT
       action="Try it"
       onOpen={() => openQuickLook(tool.id)}
       label={`${tool.name}, quick look`}
-      size={size}
       className={className}
     />
   );

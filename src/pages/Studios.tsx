@@ -38,19 +38,19 @@ function SiteMedia({ id, Icon, get, gradient }: { id?: string; Icon: typeof Scan
   const shots = (id && storeImagesFor(id)?.screenshots.slice(0, 3)) || [];
   if (shots.length) {
     return (
-      <div className="flex h-full w-full gap-1.5 bg-[#0b0912] p-1.5">
+      <div className="flex h-full w-full transition-transform duration-300 motion-safe:group-hover:scale-[1.03]">
         {shots.map((src) => (
-          <img key={src} src={src} alt="" loading="lazy" className="h-full min-w-0 flex-1 rounded-lg object-cover object-top" />
+          <img key={src} src={src} alt="" loading="lazy" className="h-full min-w-0 flex-1 object-cover object-top" />
         ))}
       </div>
     );
   }
   return (
-    <div className={cn("flex h-full w-full flex-col bg-gradient-to-br p-4 text-white", gradient)}>
-      <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/20">
+    <div className={cn("flex h-full w-full items-start gap-2.5 bg-gradient-to-br p-3 pt-12 text-white", gradient)}>
+      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/20">
         <Icon className="h-5 w-5" aria-hidden />
       </span>
-      <p className="mt-3 max-w-[16rem] text-sm font-semibold leading-snug text-white">You get: {get.toLowerCase()}</p>
+      <p className="line-clamp-2 max-w-[16rem] text-sm font-semibold leading-snug text-white">You get: {get.toLowerCase()}</p>
     </div>
   );
 }
@@ -76,7 +76,6 @@ function SitesSection() {
             action={s.to ? "Open" : "Soon"}
             to={s.to}
             label={s.to ? `${s.name}: open the studio` : `${s.name}, coming soon`}
-            size="lg"
           />
         ))}
       </div>
@@ -106,7 +105,7 @@ function GroupSection({ id, label, line, tools, capped, onSeeAll }: { id: string
       />
       <div className={GRID}>
         {list.map((t) => (
-          <ToolCard key={t.id} tool={t} chip="" size="lg" />
+          <ToolCard key={t.id} tool={t} chip="" />
         ))}
       </div>
     </section>
@@ -273,7 +272,7 @@ const Studios = () => {
                 {results.length + siteResults.length > 0 ? (
                   <div className={GRID}>
                     {results.map((t) => (
-                      <ToolCard key={t.id} tool={t} chip={STUDIO_TABS.find((x) => x.ids.includes(t.id))?.label ?? "Studio"} size="lg" />
+                      <ToolCard key={t.id} tool={t} chip={STUDIO_TABS.find((x) => x.ids.includes(t.id))?.label ?? "Studio"} />
                     ))}
                     {siteResults.map((s) => (
                       <ShowcaseCard
@@ -284,7 +283,6 @@ const Studios = () => {
                         action={s.to ? "Open" : "Soon"}
                         to={s.to}
                         label={s.to ? `${s.name}: open the studio` : `${s.name}, coming soon`}
-                        size="lg"
                       />
                     ))}
                   </div>
@@ -299,7 +297,7 @@ const Studios = () => {
                 <SectionHead id="popular-h" className="mb-5" eyebrow="The studios people open first" title="Start with a favourite" />
                 <div className={GRID}>
                   {popular.map((t) => (
-                    <ToolCard key={t.id} tool={t} chip={STUDIO_TABS.find((x) => x.ids.includes(t.id))?.label ?? "Studio"} size="lg" />
+                    <ToolCard key={t.id} tool={t} chip={STUDIO_TABS.find((x) => x.ids.includes(t.id))?.label ?? "Studio"} />
                   ))}
                 </div>
               </section>

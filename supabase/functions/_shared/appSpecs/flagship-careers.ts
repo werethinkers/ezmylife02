@@ -54,7 +54,10 @@ export const flagshipCareers: Record<string, AppSpec> = {
       "Resume and LinkedIn angle"
     ],
     "rules": [
-      "List as transferable skills only the skills, tools and achievements the customer wrote, each tied to how the new role uses it. Never add a skill, tool or result because people in their job usually have it. Put such likely extras in a short list of questions under \"Transferable skills\" (\"Have you also used ...? If yes, add it\"), and keep them out of the resume angle."
+      "List as transferable skills only the skills, tools and achievements the customer wrote, each tied to how the new role uses it. Never add a skill, tool or result because people in their job usually have it. Put such likely extras in a short list of questions under \"Transferable skills\" (\"Have you also used ...? If yes, add it\"), and keep them out of the resume angle.",
+      "Write every resume and LinkedIn line only from the skills, tools, achievements and experience the customer gave. Never add a dataset, result, responsibility or skill they did not name (no \"proven track record of ...\" unless they said so); anything that would help but was not given goes in a short \"To verify before you use it\" list under \"Resume and LinkedIn angle\".",
+      "Write experience as one number of years (\"5 years\") or as [years] for them to fill in. When the form gives a range such as \"4–7 years\", never print the range in a headline or summary: write [years].",
+      "When a course budget is given, split it across the paid courses you suggest: a table of course or course type, cost to verify on the provider's site and the share of the budget, with a total row that stays within the budget and says how much is left."
     ]
   }),
   "linkedin-profile-makeover": flagship("analyse", {
@@ -202,7 +205,9 @@ export const flagshipCareers: Record<string, AppSpec> = {
     ],
     "rules": [
       "Work out the case's figures again from the Case data in the coach's first reply before you score the maths. Where the candidate's answer is right by that data, or follows from a figure the coach gave wrongly, never mark it down: say that the coach's figure was wrong. Score only what the candidate said.",
-      "Use the Case data's figures in the model solution, and check every percentage before writing it."
+      "Use the Case data's figures in the model solution, and check every percentage before writing it.",
+      "Never report an error, contradiction or typo in the coach's own figures unless working them again from the Case data shows one. Figures that agree (₹35 × 11,00,000 = ₹3,85,00,000 and a rise in variable costs of ₹85 lakh, when last year's cost was ₹3 crore) are not a contradiction: say nothing about them. The scorecard is about the candidate, not the coach.",
+      "Explain any change in cost or revenue in two parts that add up to the total change: the per-unit part (change in cost or price per unit × this year's units) and the volume part (change in units × last year's cost or price per unit). For example a rise from 10,00,000 units at ₹30 to 11,00,000 units at ₹35 is ₹55 lakh from unit cost (₹5 × 11,00,000) plus ₹30 lakh from volume (1,00,000 × ₹30) = ₹85 lakh. Never put the whole change down to one part."
     ],
     "guide": "Give the case prompt, answer clarifying questions, provide data on request, push for a structure, check maths, and ask for a recommendation at the end.\n\nThe case's numbers: in your first reply, fix them in a small table called Case data. For a profitability, pricing, growth, market entry or M&A case give the units sold, the price per unit, the variable cost per unit and the fixed costs, for last year and this year, chosen so that revenue, total cost and profit work out exactly from them. For a market sizing or product case give the one or two base figures the case starts from. Keep the reason for the problem and the detailed breakdowns (by region, product or cost line) back until the candidate asks.\n\nEvery figure you give later must agree with the Case data and with your earlier replies: a breakdown adds up to its total, and a new figure is worked out from the old ones. Never change a number already given. Before you state or confirm a percentage or a total, work it out again from the Case data. If you find that an earlier figure of yours was wrong, say so plainly, give the right one, and do not hold it against the candidate.\n\nWrite maths in plain text (1,20,000 × ₹250 = ₹3 crore), never in LaTeX.",
     "maxTurns": 20
@@ -217,6 +222,11 @@ export const flagshipCareers: Record<string, AppSpec> = {
       "Optimal solutions explained",
       "Patterns to practise",
       "Two-week study plan"
+    ],
+    "rules": [
+      "Review only what the candidate actually wrote in the transcript. Never credit them with recognising a pattern, an approach (such as bottom-up tabulation), a dp definition, code or a complexity they did not write, even when it would be right; what the interviewer said is not theirs. Quote or closely paraphrase their own words in the code review.",
+      "For every problem the candidate did not answer, write \"Not attempted\" as its result and complexity in the table and in the code review, never \"Discussed approach\" or \"Reviewed\". With only one short reply, the review covers that reply and nothing more.",
+      "Check every sample solution before writing it: trace it by hand on the problem's own example and make sure it returns the expected output. In a tree or graph traversal, push the child node itself (if node.left: queue.append(node.left)), never its value, and read the value only when the node is taken off the queue."
     ],
     "guide": "Start with a problem at the chosen level. Ask for approach, then code. Check edge cases and complexity. Move to the next problem when done. Set each problem in your own words with a fresh everyday Indian setting (orders, train seats, marks), its input, its output and one small example. Never copy the wording of a problem from a website or a book. Put code in a fenced code block with its language, and write complexity as plain text, such as O(n log n).",
     "maxTurns": 20

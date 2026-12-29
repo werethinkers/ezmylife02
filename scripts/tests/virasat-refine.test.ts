@@ -3,6 +3,7 @@
 import { served } from "./denoShim";
 import "../../supabase/functions/virasat-ai/index.ts";
 import { cleanRefined } from "../../supabase/functions/_shared/refineCleanup.ts";
+import { genderedSelfForms, voiceProblem } from "../../supabase/functions/_shared/virasatVoice.ts";
 
 let failed = 0;
 const eq = (name: string, got: unknown, want: unknown) => {
@@ -28,6 +29,8 @@ eq("only a preface falls back to what was said", cleanRefined("Here is the refin
 // The real handler, with the sign-in, database and Gemini answered here.
 const prompts: string[] = [];
 let reply = "";
+/** Replies taken in turn before falling back to `reply`. */
+const queue: string[] = [];
 globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
   const url = String(input instanceof Request ? input.url : input);
   const ok = (body: unknown) => new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json" } });
@@ -36,7 +39,8 @@ globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
   if (url.includes("/rpc/complete_tool_run")) return ok({ ok: true, charged: 10 });
   if (url.includes("generativelanguage.googleapis.com")) {
     prompts.push(String(init?.body));
-    return ok({ candidates: [{ content: { parts: reply ? [{ text: reply }] : [] } }] });
+    const r = queue.length ? queue.shift()! : reply;
+    return ok({ candidates: [{ content: { parts: r ? [{ text: r }] : [] } }] });
   }
   return ok([]);
 }) as typeof fetch;
@@ -55,6 +59,18 @@ async function main() {
   reply = "# Virasat";
   eq("book comes back", (await call({ action: "book", history: [{ role: "user", text: RAW }] })).text, "# Virasat");
   eq("book prompt asks for a gender-neutral voice", (prompts.at(-1) ?? "").includes("GENDER-NEUTRAL VOICE"), true);
+
+  // Batch 4 follow-up (Dec 29 2026): no name and no gender given, and the book came back in a feminine voice.
+  const FEM = "# Virasat\n\nMain aaj bhi woh din yaad karti hoon. Yeh sab tumhare naam kar rahi hoon.";
+  const NEUTRAL = "# Virasat\n\nMujhe aaj bhi woh din yaad aata hai. Yeh sab tumhare naam hai.";
+  eq("feminine and masculine self-forms found", genderedSelfForms(`${FEM} Main school jaata tha.`).join("|"), "karti hoon|rahi hoon|Main school jaata tha");
+  eq("neutral forms and others' verbs pass", genderedSelfForms(`${NEUTRAL} Dadi kahaniyan sunati thi. Mera mann karta hai.`).length, 0);
+  eq("a voice the answers show is kept", voiceProblem(FEM, "Main roz mandir jaati thi"), "");
+  const before = prompts.length;
+  queue.push(FEM, NEUTRAL);
+  eq("a gendered book with neutral answers is redone once", (await call({ action: "book", history: [{ role: "user", text: RAW }] })).text, NEUTRAL);
+  eq("the redo names the forms", prompts.length - before === 2 && (prompts.at(-1) ?? "").includes("gendered first-person forms"), true);
+  eq("Dil se may not add scenes", (prompts.at(-1) ?? "").includes("never add an event, scene"), true);
   if (failed) {
     console.error(`\n${failed} failed`);
     process.exit(1);

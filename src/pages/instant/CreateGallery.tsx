@@ -35,7 +35,7 @@ const SORTS: { id: Sort; name: string }[] = [
 /** Designs per category before "See all" when every category is shown. */
 const PER_CATEGORY = 8;
 // Below md: a single-row snap-scroll strip so cards peek in from the right; at md+ this is the same grid the page used before.
-const CAROUSEL = "flex overflow-x-auto snap-x snap-mandatory gap-3.5 pb-3 scroll-px-4 -mx-4 px-4 no-scrollbar md:grid md:gap-4 md:pb-0 md:mx-0 md:px-0 md:grid-cols-2 lg:grid-cols-4 lg:gap-5 2xl:grid-cols-5";
+const CAROUSEL = "flex overflow-x-auto snap-x snap-mandatory gap-3.5 pb-3 scroll-px-4 -mx-4 px-4 no-scrollbar md:grid md:overflow-visible md:gap-4 md:pb-0 md:mx-0 md:px-0 md:grid-cols-2 lg:grid-cols-4 lg:gap-5 2xl:grid-cols-5";
 const CAROUSEL_CARD = "w-[82%] shrink-0 snap-start sm:w-[65%] md:w-auto md:min-w-0";
 // Single-line horizontal scroll strip for filter/category chips on mobile; wraps normally at md+.
 const FILTER_STRIP = "flex flex-nowrap overflow-x-auto no-scrollbar gap-2 -mx-4 px-4 md:mx-0 md:px-0 md:flex-wrap";

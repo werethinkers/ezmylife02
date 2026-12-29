@@ -6,7 +6,7 @@ import { json } from "../_shared/http.ts";
 import { chat, image, parseJson, ModelError, type ChatMessage, type Part } from "../_shared/llm.ts";
 import { APP_SPECS, COMMON_RULES } from "../_shared/appSpecs.ts";
 import { cacheKey, cachedAnswer, saveAnswer } from "../_shared/answerCache.ts";
-import { cleanPlaceholders, fixWeekdays } from "../_shared/outputGuard.ts";
+import { cleanPlaceholders, fixDaysAfter, fixWeekdays } from "../_shared/outputGuard.ts";
 import { nameProblems } from "../_shared/nameCheck.ts";
 
 const FLASH_DEFAULT = "google/gemini-3.5-flash-lite";
@@ -181,7 +181,8 @@ Deno.serve(
         }
       }
       // Instruction-style blanks ("[placeholder: bank name]") become plain labels (fresh run Dec 23, F004).
-      const output = spec.kind === "json" ? parseJson(text) : fixWeekdays(cleanPlaceholders(text));
+      // "(7 days after Step 2)" is worked out again from the dates (Customer Follow-up, batch 4 follow-up).
+      const output = spec.kind === "json" ? parseJson(text) : fixDaysAfter(fixWeekdays(cleanPlaceholders(text)));
       if (key) await saveAnswer(key, toolId, output, userId);
       return json({ ok: true, output });
     } catch (e) {

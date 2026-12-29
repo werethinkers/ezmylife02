@@ -46,6 +46,9 @@ export const subPillClass = (on: boolean) =>
     on ? "bg-accent-lime text-foreground" : "bg-card text-foreground hover:bg-background",
   );
 
+/** A picture that fills a whole showcase card, with a slow zoom while the card is hovered. */
+export const CARD_PHOTO = "absolute inset-0 h-full w-full object-cover object-center transition-transform duration-300 motion-safe:group-hover:scale-[1.03]";
+
 /** White (or dark) card with a thick ink border. */
 export const CARD = "rounded-3xl border-[1.5px] border-foreground bg-card";
 

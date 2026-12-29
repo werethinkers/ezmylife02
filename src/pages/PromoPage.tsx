@@ -482,9 +482,9 @@ export default function PromoPage() {
                   See all <ArrowRight className="h-4 w-4" aria-hidden />
                 </Link>
               </div>
-              <div className={cn(ROW_CLASS, "md:grid-cols-3 lg:grid-cols-6")}>
+              <div className={cn(ROW_CLASS, "md:grid-cols-2 md:overflow-visible lg:grid-cols-3 lg:gap-5 min-[1800px]:grid-cols-6")}>
                 {related.map((t) => (
-                  <ToolCard key={t.id} tool={t} size="md" className={CARD_ITEM} />
+                  <ToolCard key={t.id} tool={t} className={CARD_ITEM} />
                 ))}
               </div>
             </Container>

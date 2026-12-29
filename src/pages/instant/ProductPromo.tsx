@@ -295,9 +295,9 @@ export default function ProductPromo({ productIdOverride, pathOverride }: { prod
         {related.length > 0 && (
           <section aria-labelledby="rel-h">
             <h2 id="rel-h" className="font-display text-2xl font-bold md:text-3xl">Other designs</h2>
-            <div className={cn(ROW_CLASS, "mt-5 md:grid-cols-4 2xl:grid-cols-5")}>
+            <div className={cn(ROW_CLASS, "mt-5 md:grid-cols-2 md:overflow-visible lg:grid-cols-4 2xl:grid-cols-5")}>
               {related.map((r) => (
-                <DesignCard key={r.product.id} d={toDesignLite(r)} size="md" className={CARD_ITEM} />
+                <DesignCard key={r.product.id} d={toDesignLite(r)} className={CARD_ITEM} />
               ))}
             </div>
           </section>

@@ -1,6 +1,7 @@
 import { serve as stdServe } from "https://deno.land/std@0.168.0/http/server.ts";
 import { billed } from "../_shared/billing.ts";
 import { cleanRefined } from "../_shared/refineCleanup.ts";
+import { voiceProblem } from "../_shared/virasatVoice.ts";
 
 // Every request is signed-in-checked and, for paid actions, charged on the server.
 const serve = (handler: (req: Request) => Promise<Response>) =>
@@ -212,7 +213,8 @@ async function generateBook(
   media?: MediaSummary[],
 ): Promise<string> {
   const styleInstructions = {
-    emotional: "Focus heavily on feelings, nostalgia, and the heart. Use poetic Hindi/Hinglish.",
+    // "Dil se" warms the wording only (batch 4 follow-up, Dec 29 2026: it was adding scenes nobody told).
+    emotional: "Warm, heartfelt Hindi/Hinglish wording, drawing on the feelings the storyteller expressed. Warmth is in the words only: never add an event, scene, place, person, conversation or feeling the storyteller did not tell.",
     factual: "Focus on accuracy, dates, and clear events. Keep the tone grounded and clear.",
     legacy: "Focus on life lessons, wisdom, and advice. Every story should lead to a 'seekh'.",
   };
@@ -248,10 +250,10 @@ STRUCTURE:
 - Sign off without naming a relation (Papa, Maa, Nana…) unless the storyteller said who they are to the child; otherwise sign with their name if given, or simply "Pyaar se".
 
 WRITING STYLE & FIDELITY:
-- STRICT FIDELITY: don't add facts not mentioned.
+- STRICT FIDELITY: don't add facts not mentioned: no event, scene, place, person, object or conversation that is not in the storyteller's answers, whatever the style.
 - EMOTIONAL ENHANCEMENT: enhance depth using the feelings the user expressed.
 - First-person ("Maine", "Mujhe", "Mera"). Direct, intimate address.
-- GENDER-NEUTRAL VOICE: never assume the storyteller is a man or a woman, a father or a mother. Hindi verbs show gender, so use forms that do not ("maine dekha", "mujhe yaad hai", "mera bachpan beeta", "yeh kahani tumhare naam"), and never "main chala tha", "main karta tha", "saunp raha hoon" or their feminine forms. Only when the storyteller's own answers use a masculine or feminine form for themselves, or say who they are to the child, follow that throughout. A name, or the host's questions, does not show it.
+- GENDER-NEUTRAL VOICE: never assume the storyteller is a man or a woman, a father or a mother. Hindi verbs show gender, so use forms that do not ("maine dekha", "mujhe yaad hai", "mujhe yaad aata hai", "mera bachpan beeta", "yeh kahani tumhare naam hai", "mera mann karta hai"), and never "main chala tha", "main karta tha", "saunp raha hoon", "yaad karta hoon" or their feminine forms ("yaad karti hoon", "naam kar rahi hoon", "main gayi thi"). This holds when no name is given too. Only when the storyteller's own answers use a masculine or feminine form for themselves, or say who they are to the child, follow that throughout. A name, or the host's questions, does not show it.
 - Narrative flow — no bullet points.
 - Preserve the specific stories verbatim where powerful.
 - Keep each story as it was told: no added scenery, weather, times of day or feelings the storyteller didn't mention.
@@ -264,6 +266,16 @@ WRITING STYLE & FIDELITY:
     if (!resp.ok) return { ok: false, status: resp.status };
     const data = await resp.json();
     const text = data?.candidates?.[0]?.content?.parts?.map((p: { text?: string }) => p.text || "").join("") || "Error generating book.";
+    // A gendered voice the storyteller never used is sent back once; the redo is kept only if it came through.
+    const problem = voiceProblem(text, history.filter((m) => m.role === "user").map((m) => m.text).join("\n"));
+    if (problem) {
+      const redo = await callGeminiText(apiKey, "gemini-3.5-flash-lite", [...contents, { role: "model", parts: [{ text }] }, { role: "user", parts: [{ text: problem }] }], sys);
+      if (redo.ok) {
+        const d = await redo.json();
+        const fixed = d?.candidates?.[0]?.content?.parts?.map((p: { text?: string }) => p.text || "").join("") || "";
+        if (fixed.trim()) return { ok: true, result: fixed, status: 200 };
+      }
+    }
     return { ok: true, result: text, status: 200 };
   });
 }

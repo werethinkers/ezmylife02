@@ -27,6 +27,7 @@ import { VALUATION_APP, valuation, valuationFacts, valuationProblems } from "../
 import { COMPLIANCE_APP, complianceFacts, complianceProblems, requiredFilings } from "../_shared/complianceItems.ts";
 import { CAROUSEL_APP, carouselProblems, cleanCarousels } from "../_shared/carouselChecks.ts";
 import { plainMaths } from "../_shared/plainMaths.ts";
+import { CODING_COACH_APP, fixChildAppend } from "../_shared/codeChecks.ts";
 // TEMPORARY job-match diagnostics for LinkedIn Profile Makeover (logging only; switch: DEBUG_JOBMATCH in jobmatchDebug.ts).
 import { jmLog, jmRunStart, jmTry, logInputs, logRaw } from "../_shared/linkedin/jobmatchDebug.ts";
 
@@ -686,7 +687,7 @@ Deno.serve(
             if (sessionId && (await coachTurnsUsed(sessionId)) >= (f.maxTurns ?? 20)) return full();
             const reply = await coachReply(`${system}\n\n${f.guide ?? ""}${inputs ? `\n\nAbout the customer:\n${inputs}` : ""}\n\nKeep each reply short (under 150 words), finish every sentence, and end with one question or next exercise.`, history, spec.model);
             if (sessionId && userId && !(await takeCoachTurn(sessionId, userId, toolId, f.maxTurns ?? 20))) return full();
-            return json({ ok: true, output: plainMaths(reply) });
+            return json({ ok: true, output: plainMaths(toolId === CODING_COACH_APP ? fixChildAppend(reply) : reply) });
           }
 
           // Free inside a paid session: the scored summary that closes it.
@@ -698,14 +699,17 @@ Deno.serve(
             // Replies that never came through leave a paid session with only its opening: it can still be finished,
             // as a plan to practise with, but there is nothing to score.
             const answered = history.some((m) => m.role === "user");
+            // A summary once credited one short reply with a full approach, a dp[i] definition and its complexity
+            // (Coding Interview Coach, batch 4 follow-up): what they said is held to their own lines.
+            const ownWords = answered ? "\n\nReview only what the Customer lines in the transcript actually say. Never credit them with an approach, a definition, code, a complexity or a conclusion they did not write, even if it would be the right one; something the Coach said is not theirs. Mark every exercise or problem they did not answer \"Not attempted\"." : "";
             const out = await chat(
               [
                 { role: "system", content: system },
-                { role: "user", content: `${todayLine()}\n\n${inputs ? `About the customer:\n${inputs}\n\n` : ""}Session transcript:\n${transcript(history, "Coach", "Customer")}\n\nTask:\n${spec.task}${answered ? "" : "\n\nThe customer gave no answers in this session. Score nothing: write \"Not scored: no answers were given\" wherever a score, a result or a review of their work belongs, and never describe anything they said or did. Fill the other sections with what still helps them: how to work through the exercise the coach opened with, and a practice plan for what they told us."}` },
+                { role: "user", content: `${todayLine()}\n\n${inputs ? `About the customer:\n${inputs}\n\n` : ""}Session transcript:\n${transcript(history, "Coach", "Customer")}\n\nTask:\n${spec.task}${ownWords}${answered ? "" : "\n\nThe customer gave no answers in this session. Score nothing: write \"Not scored: no answers were given\" wherever a score, a result or a review of their work belongs, and never describe anything they said or did. Fill the other sections with what still helps them: how to work through the exercise the coach opened with, and a practice plan for what they told us."}` },
               ],
               { model: spec.model, maxTokens: 3000 },
             );
-            return json({ ok: true, output: plainMaths(out) });
+            return json({ ok: true, output: plainMaths(toolId === CODING_COACH_APP ? fixChildAppend(out) : out) });
           }
 
           // 2 credits: a follow-up question on a finished result.

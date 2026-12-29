@@ -437,8 +437,12 @@ I'm a product manager with 5 years in payments. I work with engineering, design 
   check("20e a full session is refused before any model call", f.res.status === 409 && f.gw.length === 0, { status: f.res.status, n: f.gw.length });
   f = await post({ tool_id: "coding-interview-coach", action: "wrap", ticket, messages: talk.slice(0, 1) }, [say("# Report\n\nNot scored: no answers were given")]);
   check("20f finishing with no answers gives a plan and scores nothing", f.res.status === 200 && JSON.stringify(f.gw[0]).includes("The customer gave no answers in this session"), f.data);
-  f = await post({ tool_id: "coding-interview-coach", action: "wrap", ticket, messages: talk }, [say("# Report")]);
+  f = await post({ tool_id: "coding-interview-coach", action: "wrap", ticket, messages: talk }, [say("# Report\n\n```python\nif node.left: queue.append(node.val)\n```")]);
   check("20g a normal session's summary is asked for as before", f.res.status === 200 && !JSON.stringify(f.gw[0]).includes("gave no answers"), f.data);
+  // Batch 4 follow-up (Dec 29 2026): one short reply was credited with a whole approach, and the sample
+  // traversal pushed node.val instead of the child.
+  check("20g2 summary reviews only the candidate's own lines, unanswered is Not attempted", ["Review only what the Customer lines", "Not attempted", "Check every sample solution"].every((x) => JSON.stringify(f.gw[0]).includes(x)), JSON.stringify(f.gw[0]).slice(-900));
+  check("20g3 a traversal that queues the value gets the child", f.data.output.includes("queue.append(node.left)") && !f.data.output.includes("node.val"), f.data.output);
   f = await post({ tool_id: "coding-interview-coach", action: "wrap", ticket, messages: [] }, [say("# Report")]);
   check("20h nothing at all to sum up is still refused", f.res.status === 400, f.res.status);
   coachTurns = 0;
@@ -447,6 +451,7 @@ I'm a product manager with 5 years in payments. I work with engineering, design 
   ticket = f.data.ticket;
   f = await post({ tool_id: "case-interview-coach", action: "wrap", ticket, messages: talk }, [say("# Scorecard")]);
   check("20j scorecard doesn't mark the candidate down for the coach's figures", JSON.stringify(f.gw[0]).includes("say that the coach's figure was wrong"));
+  check("20k scorecard claims no error in figures that agree, and splits a cost change into unit cost and volume", ["Never report an error, contradiction or typo in the coach's own figures", "₹30 lakh from volume"].every((x) => JSON.stringify(f.gw[0]).includes(x)));
 
   console.error = quiet;
   console.log(`\n${passed} passed, ${failed} failed`);

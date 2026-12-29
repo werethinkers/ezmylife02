@@ -279,11 +279,11 @@ const Home = () => {
   const topGrid = "grid gap-4 sm:grid-cols-2 lg:grid-cols-3 lg:gap-5 xl:grid-cols-5";
   // Below md: a single-row snap-scroll strip so #1-#10 peek in from the right. At md+ a grid of 2 or 5
   // columns, never 3 or 4, so ten cards always fill whole rows.
-  const topCarousel = "flex overflow-x-auto snap-x snap-mandatory gap-3.5 pb-3 -mx-4 px-4 no-scrollbar md:grid md:gap-4 md:pb-0 md:mx-0 md:px-0 md:grid-cols-2 lg:gap-5 xl:grid-cols-5";
+  const topCarousel = "flex overflow-x-auto snap-x snap-mandatory gap-3.5 pb-3 -mx-4 px-4 no-scrollbar md:grid md:overflow-visible md:gap-4 md:pb-0 md:mx-0 md:px-0 md:grid-cols-2 lg:gap-5 xl:grid-cols-5";
   // No fixed height: a card is its badge row, a 16:9 picture and its caption, and cards in a row stretch to match.
   const topCardClass = "w-[82%] shrink-0 snap-start sm:w-[65%] md:w-auto md:min-w-0";
   // Same mobile snap-scroll treatment as the Top 10 strip above, for the "New in the store" / "Cheapest to run" shelf.
-  const moreCarousel = "flex overflow-x-auto snap-x snap-mandatory gap-3.5 pb-3 scroll-px-4 -mx-4 px-4 no-scrollbar md:grid md:gap-4 md:pb-0 md:mx-0 md:px-0 md:grid-cols-2 lg:grid-cols-4 lg:gap-5 2xl:grid-cols-5";
+  const moreCarousel = "flex overflow-x-auto snap-x snap-mandatory gap-3.5 pb-3 scroll-px-4 -mx-4 px-4 no-scrollbar md:grid md:overflow-visible md:gap-4 md:pb-0 md:mx-0 md:px-0 md:grid-cols-2 lg:grid-cols-4 lg:gap-5 2xl:grid-cols-5";
   const moreCardClass = "w-[82%] shrink-0 snap-start sm:w-[65%] md:w-auto md:min-w-0";
 
   return (
@@ -476,7 +476,7 @@ const Home = () => {
                       x.pending ? (
                         <CardSkeleton key={x.key} className={topCardClass} />
                       ) : x.design ? (
-                        <DesignCard key={x.key} d={x.design} rank={x.rank} chip={KIND_CHIP[x.kind]} size="md" className={topCardClass} />
+                        <DesignCard key={x.key} d={x.design} rank={x.rank} chip={KIND_CHIP[x.kind]} className={topCardClass} />
                       ) : x.tool ? (
                         <ToolCard key={x.key} tool={x.tool} rank={x.rank} chip={KIND_CHIP[x.kind]} className={topCardClass} />
                       ) : null,

@@ -273,7 +273,7 @@ function QuickLookBody({ toolId, onClose, mobile }: { toolId: string; onClose: (
             </div>
             <div className="mt-3 flex gap-3 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
               {related.map((t: CatalogTool) => (
-                <ToolCard key={t.id} tool={t} size="md" className="w-[62vw] max-w-[220px] shrink-0" />
+                <ToolCard key={t.id} tool={t} className="w-[62vw] max-w-[220px] shrink-0" />
               ))}
             </div>
           </section>

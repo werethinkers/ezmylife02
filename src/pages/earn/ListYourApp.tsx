@@ -180,7 +180,7 @@ export default function ListYourApp() {
           <SectionHead title="Apps from builders" line="Already in the store" />
           <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
             {listed.map((t) => (
-              <ToolCard key={t.id} tool={t} size="md" />
+              <ToolCard key={t.id} tool={t} />
             ))}
           </div>
         </Container>

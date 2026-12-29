@@ -270,6 +270,51 @@ export function fixWeekdays(md: string): string {
   return out;
 }
 
+// ---- "N days after Step K" ----------------------------------------------------------------------
+// Customer Follow-up (tool-14), batch 4 follow-up (Dec 29 2026): "4 January 2027 (7 days after Step 2)" when
+// Step 2 was 30 December 2026, 5 days earlier. The gap is worked out here from the two dates; when Step K's
+// date can't be found the label is dropped rather than left wrong.
+
+const FULL_DATE = new RegExp(`\\b(\\d{1,2})(?:st|nd|rd|th)?\\s+${MONTH_RE}\\.?,?\\s+(\\d{4})\\b|\\b${MONTH_RE}\\.?\\s+(\\d{1,2})(?:st|nd|rd|th)?,?\\s+(\\d{4})\\b`, "i");
+
+/** Days since 1970 for the first whole date in a piece of text, or null. */
+function dayNumber(text: string): number | null {
+  const m = FULL_DATE.exec(text.replace(/\*\*/g, ""));
+  if (!m) return null;
+  const [y, mon, d] = m[1] ? [+m[3], monthIndex(m[2]), +m[1]] : [+m[6], monthIndex(m[4]), +m[5]];
+  if (weekdayOf(y, mon, d) === null) return null;
+  return Date.UTC(y, mon, d) / 86_400_000;
+}
+
+export function fixDaysAfter(md: string): string {
+  if (!/\bdays?\s+after\s+step\s*\d/i.test(md)) return md;
+  const lines = md.split("\n");
+  // Each step's date: the first whole date on or after the line that names the step, before the next step.
+  const stepDate = new Map<number, number>();
+  let step = 0;
+  for (const l of lines) {
+    const named = /(?:^\s*(?:#{1,6}\s*|\*\*|\|\s*(?:\*\*)?)\s*)step\s*(\d+)\b/i.exec(l);
+    if (named) step = +named[1];
+    if (!step || stepDate.has(step)) continue;
+    const day = dayNumber(l.replace(/\(\s*\d+\s+days?\s+after[^)]*\)/gi, ""));
+    if (day !== null) stepDate.set(step, day);
+  }
+  const label = new RegExp(`(${FULL_DATE.source})(\\s*)\\(\\s*(\\d+)\\s+days?\\s+after\\s+step\\s*(\\d+)\\s*\\)`, "gi");
+  return lines
+    .map((l) =>
+      l.replace(label, (all, date: string, ...rest: unknown[]) => {
+        const groups = rest.slice(0, -2) as (string | undefined)[];
+        const [sp, , k] = groups.slice(-3) as string[];
+        const from = stepDate.get(+k);
+        const to = dayNumber(date);
+        if (from === undefined || to === null || to <= from) return date;
+        const n = to - from;
+        return `${date}${sp}(${n} ${n === 1 ? "day" : "days"} after Step ${k})`;
+      }),
+    )
+    .join("\n");
+}
+
 /** Small clean-ups on a finished result: ``double backtick`` code (shown with a stray backtick in Text and
  *  Word), and digit grouping. Code blocks are left alone. */
 export function tidyResult(md: string): string {

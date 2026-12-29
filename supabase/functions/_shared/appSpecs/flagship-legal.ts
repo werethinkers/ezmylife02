@@ -65,6 +65,7 @@ export const flagshipLegal: Record<string, AppSpec> = {
     "rules": [
       "Use due dates only from the customer's list. For all others give the frequency and the portal (GST portal, TRACES, MCA, EPFO, ESIC, state portals) and mark the date [confirm on portal].",
       "Put every filing from the list of filings this business always has (given above) in both the table and the calendar, each in its own month: monthly ones in every month, the four quarterly TDS returns including Q4, the yearly ones and each advance-tax instalment.",
+      "Place each filing in the calendar under the month it is DUE, never the month its period ends. Fixed due months: quarterly TDS returns Q1 (April to June) in July, Q2 in October, Q3 in January, Q4 (January to March) in May; advance tax in June, September, December and March; a company's income tax return, AOC-4 and LLP Form 8 in October; MGT-7 or MGT-7A in November; DIR-3 KYC in September; GSTR-9 in December; LLP Form 11 in May; GSTR-4 in April; CMP-08 and quarterly GSTR-1 and GSTR-3B in the month after each quarter; the ITR of a proprietor, firm, LLP or trust in July, or October if its accounts are audited. Every filing in \"Filings that apply\" must also appear in at least one month of the calendar.",
       "Do not state government fees, penalties, thresholds, section numbers you are unsure of, or deadlines from memory. Name the official portal or authority where each must be confirmed, and mark such items [confirm on <portal>]."
     ],
     "notes": [

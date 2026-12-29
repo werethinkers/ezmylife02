@@ -245,7 +245,7 @@ const Explore = () => {
                       <p className="mb-3 text-xs font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">Websites</p>
                       <div className={ROW_CLASS}>
                         {bundle.websites.map((l) => (
-                          <DesignCard key={l.product.id} d={toDesignLite(l)} size="md" className={ITEM_CLASS} />
+                          <DesignCard key={l.product.id} d={toDesignLite(l)} className={ITEM_CLASS} />
                         ))}
                       </div>
                     </div>
@@ -256,7 +256,7 @@ const Explore = () => {
                       <p className="mb-3 text-xs font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">Cards & invites</p>
                       <div className={ROW_CLASS}>
                         {bundle.cards.map((l) => (
-                          <DesignCard key={l.product.id} d={toDesignLite(l)} size="md" className={ITEM_CLASS} />
+                          <DesignCard key={l.product.id} d={toDesignLite(l)} className={ITEM_CLASS} />
                         ))}
                       </div>
                     </div>
@@ -267,7 +267,7 @@ const Explore = () => {
                       <p className="mb-3 text-xs font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">Studios</p>
                       <div className={ROW_CLASS}>
                         {bundle.studios.map((t) => (
-                          <ToolCard key={t.id} tool={t} size="md" className={ITEM_CLASS} />
+                          <ToolCard key={t.id} tool={t} className={ITEM_CLASS} />
                         ))}
                       </div>
                     </div>
@@ -278,7 +278,7 @@ const Explore = () => {
                       <p className="mb-3 text-xs font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">Business apps</p>
                       <div className={ROW_CLASS}>
                         {bundle.apps.map((t) => (
-                          <ToolCard key={t.id} tool={t} size="md" className={ITEM_CLASS} />
+                          <ToolCard key={t.id} tool={t} className={ITEM_CLASS} />
                         ))}
                       </div>
                     </div>
@@ -313,7 +313,7 @@ const Explore = () => {
               />
               <div className={ROW_CLASS}>
                 {tools.map((t) => (
-                  <ToolCard key={t.id} tool={t} size="md" className={ITEM_CLASS} />
+                  <ToolCard key={t.id} tool={t} className={ITEM_CLASS} />
                 ))}
               </div>
             </section>

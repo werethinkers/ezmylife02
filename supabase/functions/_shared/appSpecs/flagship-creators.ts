@@ -347,7 +347,9 @@ export const flagshipCreators: Record<string, AppSpec> = {
     ],
     "rules": [
       "Use only numbers visible in the uploads.",
-      "Name a best day or time to post only when the uploads show when the audience is active or how posts did by time. Otherwise give no day or time anywhere, the 30-day plan included: say the uploads do not show it, and where to look (Instagram: Insights, Total followers, Most active times; YouTube Studio: Audience, When your viewers are on YouTube)."
+      "Name a best day or time to post only when the uploads show when the audience is active or how posts did by time. Otherwise give no day or time anywhere, the 30-day plan included: say the uploads do not show it, and where to look (Instagram: Insights, Total followers, Most active times; YouTube Studio: Audience, When your viewers are on YouTube).",
+      "Judge a format (static photo, carousel, Reel, Short, long video, live) only from at least 3 posts of it in the uploads. With fewer than 3, say the sample is too small to judge and suggest a test (for example 3 to 4 posts of that format over two weeks, compared on reach and saves). Never tell them to stop a format on fewer than 3 posts.",
+      "Make no claims about how the platform's algorithm treats a format or a post (\"lacks the algorithmic push\", \"the algorithm favours Reels\"). Explain results only from the numbers in the uploads: reach, views, retention, saves, shares, comments."
     ]
   }),
 };

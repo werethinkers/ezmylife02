@@ -75,10 +75,14 @@ check("valuation: nothing in the form -> left to the documents", valuation({ "Bu
 const items = requiredFilings(exampleOf(legalApps, "compliance-calendar-builder"));
 const names = items.map((i) => i.name).join("\n");
 check("compliance: TDS, GST, company and payroll filings all listed", ["TDS deposit, every month", "Q4 (January to March", "GSTR-1", "GSTR-3B", "GSTR-9", "AOC-4", "MGT-7", "DIR-3 KYC", "advance tax: 4 instalments", "company's own income tax return", "PF contribution", "ESI contribution", "professional tax"].every((x) => names.includes(x)), names);
-const quarters = ["Q1", "Q2", "Q3", "Q4"].map((q) => `| x | TDS return ${q} |`).join("\n");
-const calendar = `GSTR-1, GSTR-3B and GSTR-9\n| Jan | TDS deposit |\n${quarters}\n${["Mar", "Jun", "Sep", "Dec"].map((m) => `| ${m} | Advance tax instalment |`).join("\n")}\nAOC-4, MGT-7, DIR-3 KYC, company income tax return, PF, ESI, professional tax`;
+const quarters = [["July", "Q1"], ["October", "Q2"], ["January", "Q3"], ["May", "Q4"]].map(([m, q]) => `| ${m} | TDS return ${q} |`).join("\n");
+const calendar = `GSTR-1, GSTR-3B\n| Jan | TDS deposit |\n${quarters}\n${["Mar", "Jun", "Sep", "Dec"].map((m) => `| ${m} | Advance tax instalment |`).join("\n")}\n| Sept | DIR-3 KYC |\n### October 2027\n- AOC-4\n- Company income tax return (ITR-6)\n**November**\n- MGT-7\n| December | GSTR-9 |\nPF, ESI, professional tax`;
 check("compliance: full calendar passes", complianceProblems(calendar, items).length === 0, complianceProblems(calendar, items));
-const gap = complianceProblems(calendar.replace("| x | TDS return Q4 |", "").replace("GSTR-9", "").replace(/\| (Sep|Dec) \| Advance tax instalment \|\n?/g, ""), items).join("");
+const gap = complianceProblems(calendar.replace("| May | TDS return Q4 |", "").replace("GSTR-9", "").replace(/\| (Sep|Dec) \| Advance tax instalment \|\n?/g, ""), items).join("");
+const early = complianceProblems(calendar.replace("| July | TDS return Q1 |", "| June | TDS return Q1 (due 31 July) |").replace("- AOC-4\n", ""), items).join("");
+check("compliance: Q1 TDS return in June and AOC-4 in no month are named with their due months", /Q1, due in July/.test(early) && /AOC-4 \(yearly accounts, MCA\), due in October/.test(early) && !/Q2/.test(early), early);
+check("compliance: a filing listed only in the filings table is not in its month", /MGT-7/.test(complianceProblems(calendar.replace("- MGT-7", "") + "\n| MGT-7 | Companies Act | Yearly | MCA | CA |", items).join("")));
+check("compliance: the due-month table goes into the prompt", /\| quarterly TDS return for Q1 \| July \|/.test(complianceFacts(items)) && /\| AOC-4 \(yearly accounts, MCA\) \| October \|/.test(complianceFacts(items)) && /\| GSTR-1, every month \| every month \|/.test(complianceFacts(items)), complianceFacts(items));
 check("compliance: missing Q4 TDS return, GSTR-9 and advance tax are named", /Q4/.test(gap) && /GSTR-9/.test(gap) && /advance tax/.test(gap) && !/AOC-4/.test(gap), gap);
 const prop = requiredFilings({ "Business type": "Sole proprietor", "Registrations you have": "GST composition" });
 check("compliance: a proprietor on composition gets no company or TDS filings", prop.map((i) => i.name.slice(0, 6)).join("|") === "CMP-08|GSTR-4|the pr|advanc", prop.map((i) => i.name));
