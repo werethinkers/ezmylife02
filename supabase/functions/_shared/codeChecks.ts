@@ -13,3 +13,14 @@ export function fixChildAppend(md: string): string {
     (_m, head: string, node: string, arrow: string, side: string) => `${head}${node}${arrow}${side}`,
   );
 }
+
+/**
+ * A heading the model ran into the middle of a line ("...first question? ## Next steps") shows as raw "##" in
+ * the chat (Case Interview Coach, retest Dec 29). It is moved to a line of its own; code blocks are left alone.
+ */
+export function headingsOnTheirOwnLine(md: string): string {
+  return md
+    .split(/(```[\s\S]*?```)/g)
+    .map((part, i) => (i % 2 ? part : part.replace(/([^\n#])[ \t]+(#{2,6}[ \t]+[A-Z])/g, "$1\n\n$2")))
+    .join("");
+}

@@ -152,3 +152,6 @@ verify_jwt = false
 
 [functions.pitch-share]
 verify_jwt = false
+
+[functions.remove-background]
+verify_jwt = false

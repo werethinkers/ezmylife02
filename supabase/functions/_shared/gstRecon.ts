@@ -70,6 +70,8 @@ export interface Recon {
   twoBOnly: Invoice[];
   totals: { books: Heads; twoB: Heads; matched: Heads; booksOnly: Heads; twoBOnly: Heads };
   atRisk: number;
+  /** The same amount split by tax head, following each invoice (retest Dec 29, F103-R: the model split it wrongly). */
+  atRiskHeads: Heads;
 }
 
 export function reconcile(books: Invoice[], twoB: Invoice[]): Recon {
@@ -89,10 +91,19 @@ export function reconcile(books: Invoice[], twoB: Invoice[]): Recon {
   }
   const twoBOnly = twoB.filter((r) => !used.has(r.key));
   const atRisk = booksOnly.reduce((s, r) => s + tax(r), 0) + mismatched.reduce((s, m) => s + Math.max(0, m.diff), 0);
+  // A mismatch's at-risk amount is split over the heads in the proportion of each head's own (books − 2B) excess.
+  const mismatchHeads = mismatched.map((m): Heads => {
+    if (m.diff <= 0) return ZERO;
+    const over = { igst: Math.max(0, m.book.igst - m.twoB.igst), cgst: Math.max(0, m.book.cgst - m.twoB.cgst), sgst: Math.max(0, m.book.sgst - m.twoB.sgst) };
+    const t = tax(over);
+    return t > 0 ? { igst: (over.igst / t) * m.diff, cgst: (over.cgst / t) * m.diff, sgst: (over.sgst / t) * m.diff } : ZERO;
+  });
+  const atRiskHeads = sum([...booksOnly, ...mismatchHeads]);
   return {
     matched, mismatched, booksOnly, twoBOnly,
     totals: { books: sum(books), twoB: sum(twoB), matched: sum(matched.map((m) => m.book)), booksOnly: sum(booksOnly), twoBOnly: sum(twoBOnly) },
     atRisk,
+    atRiskHeads,
   };
 }
 
@@ -112,6 +123,6 @@ export function gstReconFacts(context: string): string {
     `Mismatched (in both, tax differs):${r.mismatched.length ? `\n| Supplier GSTIN | Invoice | Books tax | 2B tax | Books − 2B |\n|---|---|---|---|---|\n${r.mismatched.map((m) => `| ${m.book.gstin} | ${m.book.invoice} | ${inr(tax(m.book))} | ${inr(tax(m.twoB))} | ${inr(m.diff)} |`).join("\n")}` : " none."}`,
     `In books but not in 2B (${heads(r.totals.booksOnly)}):\n${table(r.booksOnly)}`,
     `In 2B but not in books (${heads(r.totals.twoBOnly)}):\n${table(r.twoBOnly)}`,
-    `ITC at risk: tax on invoices in books but not in 2B (${inr(tax(r.totals.booksOnly))}) + positive books − 2B differences (${inr(r.mismatched.reduce((s, m) => s + Math.max(0, m.diff), 0))}) = ${inr(r.atRisk)}.`,
+    `ITC at risk: tax on invoices in books but not in 2B (${inr(tax(r.totals.booksOnly))}) + positive books − 2B differences (${inr(r.mismatched.reduce((s, m) => s + Math.max(0, m.diff), 0))}) = ${inr(r.atRisk)}. Split by tax head (following each invoice): ${heads(r.atRiskHeads)}. Use this split wherever ITC at risk is broken down; never divide the total between the heads yourself.`,
   ].join("\n\n");
 }

@@ -11,6 +11,8 @@ import { festivalFacts } from "../../supabase/functions/_shared/festivalDates.ts
 import { voiceOverProblems } from "../../supabase/functions/_shared/voiceOverCheck.ts";
 import { planFacts } from "../../supabase/functions/_shared/planFacts.ts";
 import { imageVerdict } from "../../supabase/functions/_shared/providerBusy.ts";
+import { headingsOnTheirOwnLine } from "../../supabase/functions/_shared/codeChecks.ts";
+import { dropSectionNotes } from "../../supabase/functions/_shared/outputGuard.ts";
 
 let failed = 0;
 const check = (name: string, ok: boolean, info?: unknown) => {
@@ -91,6 +93,13 @@ check("gst: tables read and matched on GSTIN + invoice number", t.books.length =
 check("gst: ITC at risk ₹4,500, matched IGST ₹27,000 / CGST 0 / SGST 0", Math.round(rc.atRisk) === 4500 && rc.totals.matched.igst === 27000 && rc.totals.matched.cgst === 0 && rc.totals.matched.sgst === 0, rc.totals);
 const short = rc; void short;
 const mm = reconcile(t.books, t.twoB.map((r) => (r.invoice === "INV-004" ? { ...r, igst: 3000 } : r)));
+// Retest F103-R: ₹4,500 at risk made of an IGST ₹3,600 invoice and a CGST ₹450 + SGST ₹450 one.
+const split = reconcile(
+  [{ gstin: "27AAACA1111A1Z5", invoice: "A1", key: "a", taxable: 0, igst: 3600, cgst: 0, sgst: 0 }, { gstin: "27AAACB2222B1Z6", invoice: "B1", key: "b", taxable: 0, igst: 0, cgst: 450, sgst: 450 }, { gstin: "27AAACC3333C1Z7", invoice: "C1", key: "c", taxable: 0, igst: 0, cgst: 900, sgst: 900 }],
+  [{ gstin: "27AAACC3333C1Z7", invoice: "C1", key: "c", taxable: 0, igst: 0, cgst: 900, sgst: 900 }],
+);
+check("gst: at-risk split follows the invoices (IGST 3,600 / CGST 450 / SGST 450)", split.atRisk === 4500 && split.atRiskHeads.igst === 3600 && split.atRiskHeads.cgst === 450 && split.atRiskHeads.sgst === 450, split.atRiskHeads);
+check("gst: the split is in the facts", gstReconFacts(csv).includes("Split by tax head"));
 check("gst: a positive books − 2B difference counts at risk", Math.round(mm.atRisk) === 5100 && mm.mismatched.length === 1, mm.atRisk);
 check("gst: facts through the dispatcher", planFacts("gst-reconciliation-check", {}, csv).includes("ITC at risk") && planFacts("gst-reconciliation-check", {}, "no tables") === "");
 
@@ -107,6 +116,11 @@ check("voice-over: a direction in the voice-over is sent back", /directions or q
 
 // ---- F099 image usage limit ----
 check("image: a 429 with no wait says usage limit, not one minute", /usage limit/.test(imageVerdict([{ status: 429 }]).message) && /about 40 seconds/.test(imageVerdict([{ status: 429, retryAfter: 37 }]).message), imageVerdict([{ status: 429 }]));
+
+// ---- Retest Dec 29 low items ----
+check("coach: a heading run into a line gets its own line, code untouched", headingsOnTheirOwnLine("What would you ask first? ## Next steps\n```python\nx = 1  ## Note\n```") === "What would you ask first?\n\n## Next steps\n```python\nx = 1  ## Note\n```", headingsOnTheirOwnLine("What would you ask first? ## Next steps"));
+check("headings: (table: ...) taken off, tables kept", dropSectionNotes("## Countdown calendar (table: day, channel, action)\n| a (table: b) |") === "## Countdown calendar\n| a (table: b) |", dropSectionNotes("## Countdown calendar (table: day, channel, action)"));
+check("life: emergency savings in the net worth", lifeFacts({ "Take-home income per month (₹)": "100000", "Emergency savings now (₹)": "150000", "Goals with year and today's cost": "Car 2028 ₹5 lakh" }, today).includes("emergency savings of ₹1,50,000 as an asset"));
 
 console.log(failed ? `\n${failed} failed` : "\nall plan-facts checks passed");
 if (failed) process.exit(1);

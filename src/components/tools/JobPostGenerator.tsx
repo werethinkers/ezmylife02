@@ -7,6 +7,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "sonner";
 import { Briefcase, Copy, Download, Plus, Trash2 } from "lucide-react";
+import { useReportInvalidInput } from "@/apps/shell/UsageGate";
 
 const employmentTypes = [
   "Full-time",
@@ -48,6 +49,9 @@ export const JobPostGenerator = () => {
   const [skills, setSkills] = useState("");
   const [applicationEmail, setApplicationEmail] = useState("");
   const [generatedPost, setGeneratedPost] = useState("");
+  // Retest Dec 29: until the form can make a post (title, company, a salary range that isn't upside down), typing
+  // doesn't start the paid use, so a post blocked by its own checks costs nothing.
+  useReportInvalidInput(!jobTitle.trim() || !companyName.trim() || (!!salaryMin && !!salaryMax && Number(salaryMin) > Number(salaryMax)));
 
   const addItem = (setter: React.Dispatch<React.SetStateAction<string[]>>, items: string[]) => {
     setter([...items, ""]);

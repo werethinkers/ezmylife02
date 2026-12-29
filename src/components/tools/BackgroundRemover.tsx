@@ -1,140 +1,88 @@
-import { useState, useRef, useCallback } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Upload, Download, Loader2, Wand2 } from "lucide-react";
 import { toast } from "sonner";
+import { useReportInvalidInput } from "@/apps/shell/UsageGate";
+import { callFunction } from "@/lib/credits";
+import { handleCreditError } from "@/lib/creditPrompt";
 import { PHOTO_ACCEPT, photoProblem } from "@/lib/imageOps";
+import { uprightPhoto } from "@/lib/uprightPhoto";
+
+/** Same limit as bulk mode. */
+const MAX_MB = 15;
+
+/** A link to show a file in the page, dropped again when the file changes or the app closes. */
+function useObjectUrl(file: Blob | null): string | null {
+  const [url, setUrl] = useState<string | null>(null);
+  useEffect(() => {
+    if (!file) return;
+    const u = URL.createObjectURL(file);
+    setUrl(u);
+    return () => {
+      URL.revokeObjectURL(u);
+      setUrl(null);
+    };
+  }, [file]);
+  return url;
+}
 
 export const BackgroundRemover = () => {
-  const [originalImage, setOriginalImage] = useState<string | null>(null);
-  const [processedImage, setProcessedImage] = useState<string | null>(null);
+  const [photo, setPhoto] = useState<File | null>(null);
+  const [result, setResult] = useState<Blob | null>(null);
+  const [error, setError] = useState<string | null>(null);
   const [isProcessing, setIsProcessing] = useState(false);
+  const [rejected, setRejected] = useState(false);
+  // State updates a moment after a click, so a quick second click is stopped by this instead.
+  const busy = useRef(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const photoUrl = useObjectUrl(photo);
+  const resultUrl = useObjectUrl(result);
+  // A photo that is turned away does not start a paid use.
+  useReportInvalidInput(rejected);
 
-  const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
+  const addPhoto = (file: File | undefined) => {
+    if (!file) return;
     // HEIC and PDF can't be opened here: turned away before the paid use starts (retest B002).
-    const problem = file && photoProblem(file);
+    const problem = photoProblem(file) ?? (file.size > MAX_MB * 1024 * 1024 ? `This photo is over ${MAX_MB} MB. Please use a smaller one.` : null);
+    setRejected(!!problem);
     if (problem) {
       toast.error(problem);
-      e.target.value = "";
       return;
     }
-    if (file) {
-      const reader = new FileReader();
-      reader.onload = (event) => {
-        setOriginalImage(event.target?.result as string);
-        setProcessedImage(null);
-      };
-      reader.readAsDataURL(file);
-    }
+    setPhoto(file);
+    setResult(null);
+    setError(null);
   };
 
-  const handleDrop = useCallback((e: React.DragEvent) => {
-    e.preventDefault();
-    const file = e.dataTransfer.files[0];
-    const problem = file && photoProblem(file);
-    if (problem) {
-      toast.error(problem);
-      return;
-    }
-    if (file) {
-      const reader = new FileReader();
-      reader.onload = (event) => {
-        setOriginalImage(event.target?.result as string);
-        setProcessedImage(null);
-      };
-      reader.readAsDataURL(file);
-    }
-  }, []);
-
-  const handleDragOver = useCallback((e: React.DragEvent) => {
-    e.preventDefault();
-  }, []);
-
   const removeBackground = async () => {
-    if (!originalImage || !canvasRef.current) return;
-
+    if (!photo || busy.current) return;
+    busy.current = true;
     setIsProcessing(true);
-    toast.info("Processing image... This may take a moment.");
-
+    setError(null);
+    setResult(null);
     try {
-      const canvas = canvasRef.current;
-      const ctx = canvas.getContext('2d');
-      if (!ctx) throw new Error('Canvas context not available');
-
-      const img = new Image();
-      img.crossOrigin = 'anonymous';
-      
-      await new Promise<void>((resolve, reject) => {
-        img.onload = () => resolve();
-        img.onerror = reject;
-        img.src = originalImage;
-      });
-
-      canvas.width = img.width;
-      canvas.height = img.height;
-      ctx.drawImage(img, 0, 0);
-
-      const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-      const data = imageData.data;
-
-      // Simple background removal based on color similarity to corners
-      const corners = [
-        { x: 0, y: 0 },
-        { x: canvas.width - 1, y: 0 },
-        { x: 0, y: canvas.height - 1 },
-        { x: canvas.width - 1, y: canvas.height - 1 }
-      ];
-
-      const bgColors = corners.map(corner => {
-        const idx = (corner.y * canvas.width + corner.x) * 4;
-        return { r: data[idx], g: data[idx + 1], b: data[idx + 2] };
-      });
-
-      // Calculate average background color
-      const avgBg = {
-        r: bgColors.reduce((s, c) => s + c.r, 0) / 4,
-        g: bgColors.reduce((s, c) => s + c.g, 0) / 4,
-        b: bgColors.reduce((s, c) => s + c.b, 0) / 4,
-      };
-
-      const threshold = 60; // Color difference threshold
-
-      for (let i = 0; i < data.length; i += 4) {
-        const r = data[i];
-        const g = data[i + 1];
-        const b = data[i + 2];
-
-        const diff = Math.sqrt(
-          Math.pow(r - avgBg.r, 2) +
-          Math.pow(g - avgBg.g, 2) +
-          Math.pow(b - avgBg.b, 2)
-        );
-
-        if (diff < threshold) {
-          data[i + 3] = 0; // Set alpha to 0 (transparent)
-        }
-      }
-
-      ctx.putImageData(imageData, 0, 0);
-      setProcessedImage(canvas.toDataURL('image/png'));
-      toast.success("Background removed successfully!");
-    } catch (error) {
-      console.error('Error removing background:', error);
-      toast.error("Failed to remove background. Please try again.");
+      // The full-size photo goes to the server, never the preview. One request per click.
+      const png = await callFunction<unknown>("remove-background", await uprightPhoto(photo));
+      if (!(png instanceof Blob) || !png.size) throw new Error("The background couldn't be removed from this photo. Please try again.");
+      setResult(new Blob([png], { type: "image/png" }));
+      toast.success("Background removed");
+    } catch (e) {
+      if (await handleCreditError(e)) return;
+      const message = e instanceof Error ? e.message : "";
+      // The shared messages say "You were not charged", but here the 30-minute use is already paid.
+      setError(message.replace(/ You were not charged\.$/, "") || "The background couldn't be removed. Please try again.");
     } finally {
+      busy.current = false;
       setIsProcessing(false);
     }
   };
 
   const downloadImage = () => {
-    if (!processedImage) return;
-
-    const link = document.createElement('a');
-    link.download = 'background-removed.png';
-    link.href = processedImage;
+    if (!resultUrl) return;
+    const link = document.createElement("a");
+    link.download = "background-removed.png";
+    link.href = resultUrl;
     link.click();
     toast.success("Image downloaded!");
   };
@@ -149,23 +97,29 @@ export const BackgroundRemover = () => {
           </div>
         </div>
 
-        {!originalImage ? (
+        {!photo ? (
           <Card
             className="rounded-2xl border-2 border-dashed border-ink/60 bg-sand/60 shadow-none p-12 text-center cursor-pointer transition-colors hover:border-ink hover:bg-sun/30"
-            onDrop={handleDrop}
-            onDragOver={handleDragOver}
+            onDrop={(e) => {
+              e.preventDefault();
+              addPhoto(e.dataTransfer.files[0]);
+            }}
+            onDragOver={(e) => e.preventDefault()}
             onClick={() => fileInputRef.current?.click()}
           >
             <input
               type="file"
               ref={fileInputRef}
-              onChange={handleImageUpload}
+              onChange={(e) => {
+                addPhoto(e.target.files?.[0]);
+                e.target.value = ""; // so the same file can be picked again
+              }}
               accept={PHOTO_ACCEPT}
               className="hidden"
             />
             <Upload className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
             <p className="text-lg font-medium text-foreground">Tap here to add a photo, or drop it in</p>
-            <p className="text-sm text-muted-foreground mt-2">JPG, PNG or WebP. Works best with solid color backgrounds</p>
+            <p className="text-sm text-muted-foreground mt-2">JPG, PNG or WebP, up to {MAX_MB} MB. Works best when the subject stands out clearly</p>
           </Card>
         ) : (
           <div className="space-y-4">
@@ -173,25 +127,29 @@ export const BackgroundRemover = () => {
               <Card className="p-4">
                 <h3 className="font-semibold mb-3">Before</h3>
                 <div className="aspect-square bg-muted rounded-lg overflow-hidden flex items-center justify-center">
-                  <img src={originalImage} alt="Original" className="max-w-full max-h-full object-contain" />
+                  {photoUrl && <img src={photoUrl} alt="Original" className="max-w-full max-h-full object-contain" />}
                 </div>
               </Card>
 
               <Card className="p-4">
                 <h3 className="font-semibold mb-3">After</h3>
-                <div 
+                <div
                   className="aspect-square rounded-lg overflow-hidden flex items-center justify-center"
                   style={{
-                    background: processedImage 
-                      ? 'repeating-conic-gradient(#808080 0% 25%, transparent 0% 50%) 50% / 20px 20px'
-                      : undefined
+                    background: resultUrl
+                      ? "repeating-conic-gradient(#808080 0% 25%, transparent 0% 50%) 50% / 20px 20px"
+                      : undefined,
                   }}
                 >
-                  {processedImage ? (
-                    <img src={processedImage} alt="Processed" className="max-w-full max-h-full object-contain" />
+                  {resultUrl ? (
+                    <img src={resultUrl} alt="Processed" className="max-w-full max-h-full object-contain" />
                   ) : (
-                    <div className="text-center text-muted-foreground bg-muted w-full h-full flex items-center justify-center">
-                      <p>Click "Remove Background" to process</p>
+                    <div className="text-center text-muted-foreground bg-muted w-full h-full flex items-center justify-center p-4">
+                      {error ? (
+                        <p role="alert" className="font-medium text-destructive">{error}</p>
+                      ) : (
+                        <p>{isProcessing ? "Removing the background…" : 'Click "Remove Background" to process'}</p>
+                      )}
                     </div>
                   )}
                 </div>
@@ -199,9 +157,10 @@ export const BackgroundRemover = () => {
             </div>
 
             <div className="flex flex-wrap gap-2">
-              <Button 
-                onClick={removeBackground} 
-                disabled={isProcessing}
+              <Button
+                onClick={removeBackground}
+                disabled={isProcessing || !!result}
+                aria-busy={isProcessing}
                 className="flex-1 min-w-[200px]"
               >
                 {isProcessing ? (
@@ -216,19 +175,21 @@ export const BackgroundRemover = () => {
                   </>
                 )}
               </Button>
-              
-              {processedImage && (
+
+              {result && (
                 <Button onClick={downloadImage} variant="secondary">
                   <Download className="h-4 w-4 mr-2" />
                   Download
                 </Button>
               )}
-              
-              <Button 
-                variant="outline" 
+
+              <Button
+                variant="outline"
+                disabled={isProcessing}
                 onClick={() => {
-                  setOriginalImage(null);
-                  setProcessedImage(null);
+                  setPhoto(null);
+                  setResult(null);
+                  setError(null);
                 }}
               >
                 New Image
@@ -236,8 +197,6 @@ export const BackgroundRemover = () => {
             </div>
           </div>
         )}
-
-        <canvas ref={canvasRef} className="hidden" />
       </div>
     </div>
   );

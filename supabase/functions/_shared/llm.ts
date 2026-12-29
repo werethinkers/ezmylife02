@@ -87,9 +87,13 @@ export interface ChatOptions {
 }
 
 /** One non-streaming completion. Returns the text. */
-export async function chat(messages: ChatMessage[], opts: ChatOptions = {}): Promise<string> {
+export async function chat(messages: ChatMessage[], opts: ChatOptions = {}, askedAgain = false): Promise<string> {
   const model = opts.model ?? "google/gemini-3.5-flash-lite";
   const refusals: Refusal[] = [];
+  // The gateway answered but with no text (Gemini does this when a reply would repeat published text, or runs out
+  // of room). Retest Dec 29 (F070-R, F102-R): that empty answer, followed by our own keys' refusals, reached the
+  // customer as "The AI is busy" on every try. It is asked once more in other words, and reported as what it is.
+  let empty = false;
 
   if (LOVABLE_API_KEY) {
     try {
@@ -116,6 +120,7 @@ export async function chat(messages: ChatMessage[], opts: ChatOptions = {}): Pro
         const data = await r.json();
         const text = data?.choices?.[0]?.message?.content;
         if (typeof text === "string" && text.trim()) return text;
+        empty = true;
         console.error(`[chat] gateway answered with no text (${model}, finish: ${data?.choices?.[0]?.finish_reason ?? "not given"})`);
       } else {
         const text = await r.text().catch(() => "");
@@ -159,6 +164,7 @@ export async function chat(messages: ChatMessage[], opts: ChatOptions = {}): Pro
         const data = await r.json();
         const text = (data?.candidates?.[0]?.content?.parts ?? []).map((p: { text?: string }) => p.text ?? "").join("");
         if (text.trim()) return text;
+        empty = true;
         console.error(`[chat] Gemini answered with no text (${geminiModel}, finish: ${data?.candidates?.[0]?.finishReason ?? data?.promptFeedback?.blockReason ?? "not given"})`);
       } else {
         const text = await r.text().catch(() => "");
@@ -180,6 +186,14 @@ export async function chat(messages: ChatMessage[], opts: ChatOptions = {}): Pro
   if (model !== FALLBACK_LITE && /flash-lite/.test(model) && !busyOrSlow) {
     console.error(`[chat] ${model} gave no answer; trying ${FALLBACK_LITE} once`);
     return chat(messages, { ...opts, model: FALLBACK_LITE });
+  }
+  if (empty && !askedAgain) {
+    console.error(`[chat] ${model} gave an empty answer; asking once more in other words`);
+    const nudge: ChatMessage = { role: "user", content: "Your last answer came back empty. Write the whole answer now, in your own words: never repeat published text word for word. Keep it within the length you have." };
+    return chat([...messages, nudge], opts, true);
+  }
+  if (empty) {
+    throw new ModelError(502, "The AI gave an empty answer to this request twice. Please try again; if it keeps happening, change the wording of your answers a little. You were not charged.", "empty");
   }
   const v = chatVerdict(refusals);
   throw new ModelError(v.status, v.message, v.status === 429 ? "busy" : undefined, v.retryAfter);

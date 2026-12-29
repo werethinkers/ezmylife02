@@ -7,11 +7,11 @@ const STUB = `
 export class SMTPClient { async send() {} async close() {} }
 export const serve = (handler) => globalThis.Deno.serve(handler);
 export const createClient = () => globalThis.__supabase;
-export default {};
+export default class { file() {} async generateAsync() { return new Uint8Array(); } } // JSZip
 `;
 
 let failed = 0;
-for (const name of ["flagship-server", "tool-charge-server", "mindcase-proxy", "running-balance", "doc-cleanup", "resume-facts", "weekdays", "multiplication", "lite-fallback", "ai-app-lite", "statement-facts", "virasat-refine", "fixed-facts", "plan-facts"]) {
+for (const name of ["flagship-server", "tool-charge-server", "mindcase-proxy", "running-balance", "doc-cleanup", "resume-facts", "weekdays", "multiplication", "lite-fallback", "ai-app-lite", "statement-facts", "virasat-refine", "fixed-facts", "plan-facts", "remove-background"]) {
   const outfile = `node_modules/.cache/${name}-test.mjs`;
   await build({
     entryPoints: [`scripts/tests/${name}.test.ts`],

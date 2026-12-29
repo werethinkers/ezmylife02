@@ -11,6 +11,7 @@ import JSZip from "https://esm.sh/jszip@3.10.1";
 import { corsHeaders, json } from "../_shared/http.ts";
 import { ensurePrice, finishRun, FREE_IMAGE_LIMIT, identify, imageRunsAffordable, priceOf, promoRunsAffordable, startRun, walletBalance } from "../_shared/billing.ts";
 import { image } from "../_shared/llm.ts";
+import { cutout } from "../_shared/cutout.ts";
 import { notifyTaskDone } from "../_shared/notify.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
@@ -109,8 +110,7 @@ function prompts(tool: string, p: Record<string, any>): string {
     const bg = p.background ?? "transparent";
     if (bg === "white") return "Remove the background and replace it with solid pure white (#ffffff). Keep the subject exactly unchanged with clean edges.";
     if (bg === "black") return "Remove the background and replace it with solid pure black (#000000). Keep the subject exactly unchanged with clean edges.";
-    if (bg === "custom") return `Remove the background and replace it with solid ${String(p.background_hex ?? "#ffffff").slice(0, 9)}. Keep the subject exactly unchanged.`;
-    return "Remove the background completely and output the subject on a fully transparent background (PNG). Keep the subject sharp with clean edges.";
+    return `Remove the background and replace it with solid ${String(p.background_hex ?? "#ffffff").slice(0, 9)}. Keep the subject exactly unchanged.`;
   }
   if (tool === "passport-photo-maker") {
     const sizes: Record<string, string> = { india_35x45: "India passport (35x45 mm)", us_2x2: "US passport (2x2 inch)", schengen_35x45: "Schengen passport (35x45 mm)", uk_35x45: "UK passport (35x45 mm)" };
@@ -164,11 +164,17 @@ async function processItem(job: Job, item: ManifestItem, index: number): Promise
   if (!["background-remover", "passport-photo-maker", "image-beautify"].includes(job.tool_id)) {
     throw new Error(`Bulk mode is not available for ${job.tool_id}`);
   }
-  const out = await image(prompts(job.tool_id, params), [await blobToDataUrl(blob)], IMAGE_MODEL);
+  // A transparent cut-out uses the same model as the single-photo app (remove-background). The image
+  // generator cannot return real transparency; it only paints a new picture, here on a solid colour.
+  const bg = params.background ?? "transparent";
+  const transparent = job.tool_id === "background-remover" && !["white", "black", "custom"].includes(bg);
+  const out = transparent
+    ? new Blob([(await cutout(new Uint8Array(await blob.arrayBuffer()))) as BlobPart], { type: "image/png" })
+    : dataUrlToBlob(await image(prompts(job.tool_id, params), [await blobToDataUrl(blob)], IMAGE_MODEL));
   const suffix = job.tool_id === "passport-photo-maker" ? "-passport" : job.tool_id === "image-beautify" ? "-enhanced" : "";
   const outName = `${String(index + 1).padStart(3, "0")}-${item.filename.replace(/\.[^.]+$/, "")}${suffix}.png`;
   const outPath = `${job.user_id}/${job.id}/items/${outName}`;
-  await upload("bulk-outputs", outPath, dataUrlToBlob(out), "image/png");
+  await upload("bulk-outputs", outPath, out, "image/png");
   return { input_filename: item.filename, output_filename: outName, output_path: outPath, status: "ok" };
 }
 

@@ -27,7 +27,7 @@ import { VALUATION_APP, valuation, valuationFacts, valuationProblems } from "../
 import { COMPLIANCE_APP, complianceFacts, complianceProblems, requiredFilings } from "../_shared/complianceItems.ts";
 import { CAROUSEL_APP, carouselProblems, cleanCarousels } from "../_shared/carouselChecks.ts";
 import { plainMaths } from "../_shared/plainMaths.ts";
-import { CODING_COACH_APP, fixChildAppend } from "../_shared/codeChecks.ts";
+import { CODING_COACH_APP, fixChildAppend, headingsOnTheirOwnLine } from "../_shared/codeChecks.ts";
 import { planFacts } from "../_shared/planFacts.ts";
 import { FOUNDER_FILM_APP, voiceOverProblems } from "../_shared/voiceOverCheck.ts";
 import { HEALTH_CHECK_APP, healthProblems } from "../_shared/healthScore.ts";
@@ -677,7 +677,7 @@ Deno.serve(
               // 500 tokens came back as a bare title (retest B058).
               { model: LITE, maxTokens: 2000 },
             );
-            return json({ ok: true, output: plainMaths(opening), ticket: await makeTicket(userId, toolId) });
+            return json({ ok: true, output: headingsOnTheirOwnLine(plainMaths(opening)), ticket: await makeTicket(userId, toolId) });
           }
 
           // Free inside a paid session: one coaching turn.
@@ -696,7 +696,7 @@ Deno.serve(
             if (sessionId && (await coachTurnsUsed(sessionId)) >= (f.maxTurns ?? 20)) return full();
             const reply = await coachReply(`${system}\n\n${f.guide ?? ""}${inputs ? `\n\nAbout the customer:\n${inputs}` : ""}\n\nKeep each reply short (under 150 words), finish every sentence, and end with one question or next exercise.`, history, spec.model);
             if (sessionId && userId && !(await takeCoachTurn(sessionId, userId, toolId, f.maxTurns ?? 20))) return full();
-            return json({ ok: true, output: plainMaths(toolId === CODING_COACH_APP ? fixChildAppend(reply) : reply) });
+            return json({ ok: true, output: headingsOnTheirOwnLine(plainMaths(toolId === CODING_COACH_APP ? fixChildAppend(reply) : reply)) });
           }
 
           // Free inside a paid session: the scored summary that closes it.
@@ -710,7 +710,7 @@ Deno.serve(
             const answered = history.some((m) => m.role === "user");
             // A summary once credited one short reply with a full approach, a dp[i] definition and its complexity
             // (Coding Interview Coach, batch 4 follow-up): what they said is held to their own lines.
-            const ownWords = answered ? "\n\nReview only what the Customer lines in the transcript actually say. Never credit them with an approach, a definition, code, a complexity or a conclusion they did not write, even if it would be the right one; something the Coach said is not theirs. Mark every exercise or problem they did not answer \"Not attempted\"." : "";
+            const ownWords = answered ? "\n\nReview only what the Customer lines in the transcript actually say. Never credit them with an approach, a definition, code, a complexity or a conclusion they did not write, even if it would be the right one; something the Coach said is not theirs. Mark every exercise or problem they did not answer \"Not attempted\". Address the person as \"you\" throughout; never call them \"the customer\"." : "";
             const out = await chat(
               [
                 { role: "system", content: system },
@@ -766,6 +766,8 @@ Deno.serve(
       } catch (e) {
         // A non-2xx answer is never charged (billed() charges only on success); the message says so.
         if (e instanceof ModelError) {
+          // Which app and why, so a run of "busy" answers on one app can be told apart in the logs (retest Dec 29).
+          console.error(`[flagship-app] ${toolId} ${body.action}: ${e.status}${e.code ? ` ${e.code}` : ""}: ${e.message}`);
           const status = e.status >= 400 ? e.status : 500;
           const headers = e.retryAfter ? { "Retry-After": String(e.retryAfter) } : undefined;
           return json({ error: e.message, code: e.code, retry_after: e.retryAfter, charged: 0 }, status, headers);

@@ -80,8 +80,8 @@ const ITR = /income[\s-]tax return|\bITR(-?\d)?\b/i;
 const itr = (whose: string, audited: boolean): ComplianceItem => audited
   ? { name: `${whose} income tax return (yearly)`, due: "October", found: dueIn(re(ITR), "October") }
   : { name: `${whose} income tax return (yearly)`, due: "July, or October if the accounts are audited", found: dueIn(re(ITR), "July", "October") };
-const DIN_KYC: ComplianceItem = { name: "DIR-3 KYC for each director or partner with a DIN (say to confirm on the MCA portal how often it is due)", due: "September", found: dueIn(re(/\bDIR-?\s?3\b|\bDIN KYC\b/i), "September") };
-const GSTR9: ComplianceItem = { name: "GSTR-9, the yearly GST return (say to confirm on the GST portal whether it applies at their turnover)", due: "December", found: dueIn(re(/\bGSTR-?\s?9\b/i), "December") };
+const DIN_KYC: ComplianceItem = { name: "DIR-3 KYC for each director or partner with a DIN [confirm how often on the MCA portal]", due: "September", found: dueIn(re(/\bDIR-?\s?3\b|\bDIN KYC\b/i), "September") };
+const GSTR9: ComplianceItem = { name: "GSTR-9, the yearly GST return [confirm on the GST portal whether it applies at your turnover]", due: "December", found: dueIn(re(/\bGSTR-?\s?9\b/i), "December") };
 
 function forEntity(entity: string): ComplianceItem[] {
   if (/private limited|one person/i.test(entity)) {
@@ -148,7 +148,7 @@ export function requiredFilings(inputs: Record<string, unknown> | undefined): Co
 export function complianceFacts(items: ComplianceItem[]): string {
   if (!items.length) return "";
   const rows = items.map((i) => `| ${i.name} | ${i.due ?? "every month"} |`).join("\n");
-  return `Filings this business always has (put every one in "Filings that apply" and in the calendar under the month it is DUE, as in this table, not the month its period ends; add others that fit the registrations ticked, but never drop one of these):\n| Filing | Due month (fixed) |\n|---|---|\n${rows}`;
+  return `Filings this business always has (put every one in "Filings that apply" and in the calendar under the month it is DUE; copy each filing's name and its [confirm …] note as written, as in this table, not the month its period ends; add others that fit the registrations ticked, but never drop one of these):\n| Filing | Due month (fixed) |\n|---|---|\n${rows}`;
 }
 
 /** The required filings a result left out, as an instruction for one rewrite. */

@@ -315,10 +315,18 @@ export function fixDaysAfter(md: string): string {
     .join("\n");
 }
 
+/**
+ * A section's instruction copied into its heading ("## Countdown calendar (table: day, channel, action)") is taken
+ * off the heading (Festive Campaign Planner, retest Dec 29). Only headings change; tables and text are left alone.
+ */
+export function dropSectionNotes(md: string): string {
+  return md.replace(/^(#{1,6}[ \t]+.*?)[ \t]*\((?:table|list|bullets?|one line|show maths?)\s*:[^)\n]*\)[ \t]*$/gim, "$1");
+}
+
 /** Small clean-ups on a finished result: ``double backtick`` code (shown with a stray backtick in Text and
  *  Word), and digit grouping. Code blocks are left alone. */
 export function tidyResult(md: string): string {
-  return fixWeekdays(cleanPlaceholders(repairRunningBalances(md).md))
+  return fixWeekdays(cleanPlaceholders(repairRunningBalances(dropSectionNotes(md)).md))
     .split(/(```[\s\S]*?```)/g)
     .map((part, i) =>
       i % 2

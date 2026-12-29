@@ -12,6 +12,7 @@ const FIELD = {
   income: "Take-home income per month (₹)",
   expenses: "Household spending per month (₹)",
   emis: "EMIs per month (₹)",
+  emergency: "Emergency savings now (₹)",
   assets: "What you own: FDs, PF, PPF, mutual funds, shares, gold, property",
   loans: "Loans: type, balance, rate",
   goals: "Goals with year and today's cost",
@@ -100,6 +101,9 @@ export function lifeFacts(inputs: Record<string, unknown> | undefined, today = n
     `Goal figures, ${FIXED}`,
     `Assumptions (put them in the assumptions table at the top): education costs rise ${ASSUMED.education}% a year, other goals ${ASSUMED.general}%, retirement spending ${ASSUMED.retirementSpend}%; returns ${ASSUMED.longReturn}% for 7+ years, ${ASSUMED.midReturn}% for 3–7 years, ${ASSUMED.shortReturn}% under 3 years; EPF/PPF/NPS grow at ${ASSUMED.pfReturn}%. Years are counted from ${thisYear} to the goal year in full.`,
   ];
+  const emergency = rupees(inputs?.[FIELD.emergency]);
+  // Retest Dec 29: the net worth table left the emergency savings out.
+  if (emergency) lines.push(`Net worth: count the emergency savings of ${inr(emergency)} as an asset (cash) in the net worth table, alongside everything listed under what they own.`);
   if (surplus !== null) lines.push(`Monthly surplus: take-home ${inr(income!)} − spending ${inr(spend)} − EMIs ${inr(emis)} = ${inr(surplus)}.`);
   if (goals.length) {
     lines.push("| Goal | Year | Years | Today's cost | Inflation | Future cost | Return assumed | Monthly SIP needed |\n|---|---|---|---|---|---|---|---|");

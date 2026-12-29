@@ -417,6 +417,16 @@ I'm a product manager with 5 years in payments. I work with engineering, design 
   check("21a debt plan: payoff months and interest in the prompt", ["Credit card cleared in month 13", "₹29,158", "Use these figures exactly"].every((x) => JSON.stringify(f.gw[0]).includes(x)), JSON.stringify(f.gw[0]).slice(-1500));
   f = await post({ tool_id: "financial-health-check-up", action: "final", inputs: { "Take-home per month (₹)": "90000", "Saved or invested per month (₹)": "12000", "Emergency fund covers": "Nothing" } }, [say("# Check-up\n\nScore: 70/100"), say("# Check-up\n\nScore: 25/100")]);
   check("21b health check: a wrong total is sent back once", f.gw.length === 2 && JSON.stringify(f.gw[1]).includes("out of 100 everywhere"), f.gw.length);
+  // Retest Dec 29 (F070-R, F102-R): both apps said "The AI is busy" live. With a normal model answer they return it.
+  f = await post({ tool_id: "career-switch-planner", action: "final", inputs: { "Current role and field": "Mechanical design engineer", "Target field or role": "Data analyst", Experience: "4–7 years", "Learning time per week": "10–20 hours", "Your skills and achievements": "AutoCAD, Excel modelling", "Budget for courses (₹)": "40000", "Salary you need at minimum": "₹9 lakh" } }, [say("# Plan\n\nHeadline: Engineer with [years] years")]);
+  check("22a career switch: a normal answer comes back, one call", f.res.status === 200 && f.gw.length === 1, { status: f.res.status, n: f.gw.length });
+  f = await post({ tool_id: "freelancer-money-studio", action: "final", inputs: { "Income in the last 6–12 months (per month)": "Apr 80k, May 1.4L, Jun 30k", "What you do": "UI designer", "Personal spending per month (₹)": "55000", "Work costs per month (₹)": "8000", "Savings now (₹)": "120000" } }, [say("# Plan\n\nSalary ₹52,083")]);
+  check("22b freelancer: a normal answer comes back with the code figures in the prompt", f.res.status === 200 && JSON.stringify(f.gw[0]).includes("the salary IS the personal bucket"), { status: f.res.status });
+  const blank: Answer = { status: 200, body: { choices: [{ message: { content: "" }, finish_reason: "RECITATION" }] } };
+  f = await post({ tool_id: "freelancer-money-studio", action: "final", inputs: { "Income in the last 6–12 months (per month)": "80k, 90k", "Personal spending per month (₹)": "55000" } }, [blank, say("# Plan\n\nDone")]);
+  check("22c an empty answer is asked for once more in other words and the result returned", f.res.status === 200 && f.gw.length === 2 && JSON.stringify(f.gw[1]).includes("came back empty") && f.data.output === "# Plan\n\nDone", { status: f.res.status, n: f.gw.length, data: f.data });
+  f = await post({ tool_id: "freelancer-money-studio", action: "final", inputs: { "Income in the last 6–12 months (per month)": "80k, 90k", "Personal spending per month (₹)": "55000" } }, [blank, blank]);
+  check("22d two empty answers -> a real error, not \"busy\", not charged", f.res.status === 502 && /empty answer/.test(String(f.data.error)) && !f.completes.includes(true), { status: f.res.status, data: f.data });
   f = await post({ tool_id: "carousel-studio", action: "final", inputs: { Topic: "GST" } }, [say("# Pack\n\nLate fee is ₹50 a day [check]")]);
   check("19f carousel: 7 to 10 slides asked for, [check] never printed", JSON.stringify(f.gw[0]).includes("Every carousel has 7 to 10 slides") && f.data.output === "# Pack\n\nLate fee is ₹50 a day", f.data.output);
   f = await post({ tool_id: "consumer-complaint-builder", action: "final", inputs: { Story: "Laptop broken" } }, [say("# Complaint\n\nI emailed you on [date].")]);
@@ -431,10 +441,10 @@ I'm a product manager with 5 years in payments. I work with engineering, design 
   let ticket = await begin("coding-interview-coach");
   const talk = [{ role: "assistant", content: "Hello!" }, { role: "user", content: "Here is my code:\n```python\nprint(1)\n```" }];
   f = await post({ tool_id: "coding-interview-coach", action: "turn", ticket, messages: talk }, [empty, say("Good start. Time is $O(n \\log n)$. What about an empty list?")]);
-  check("20a coding coach: an empty reply is asked for again another way, code block kept", f.res.status === 200 && f.gw.length === 2 && JSON.stringify(f.gw[1]).includes("Never repeat the wording of a published problem") && JSON.stringify(f.gw[1]).includes("```python") && f.data.output === "Good start. Time is O(n log n). What about an empty list?", { status: f.res.status, n: f.gw.length, data: f.data });
+  check("20a coding coach: an empty reply is asked for again another way, code block kept", f.res.status === 200 && f.gw.length === 2 && JSON.stringify(f.gw[1]).includes("never repeat published text") && JSON.stringify(f.gw[1]).includes("```python") && f.data.output === "Good start. Time is O(n log n). What about an empty list?", { status: f.res.status, n: f.gw.length, data: f.data });
   check("20b a reply that arrived uses one turn", coachTurns === 1, coachTurns);
   f = await post({ tool_id: "coding-interview-coach", action: "turn", ticket, messages: talk }, [empty]);
-  check("20c no reply at all -> an error, and no turn used up", f.res.status >= 500 && f.gw.length === 2 && coachTurns === 1, { status: f.res.status, coachTurns });
+  check("20c no reply at all -> an error, and no turn used up", f.res.status >= 500 && f.gw.length >= 2 && coachTurns === 1 && !/busy/i.test(String(f.data.error)), { status: f.res.status, coachTurns, error: f.data.error });
   f = await post({ tool_id: "coding-interview-coach", action: "turn", ticket, messages: talk }, [gatewayBusy(30)]);
   check("20d busy is said at once, not asked again", f.res.status === 429 && f.gw.length === 1 && coachTurns === 1, { status: f.res.status, n: f.gw.length });
   coachTurns = 20;

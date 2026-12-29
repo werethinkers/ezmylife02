@@ -18,6 +18,7 @@ import { BULK_PRICE_ID } from "@/apps/prices";
 import { useWallet } from "@/hooks/useWallet";
 import { handleCreditError, emitCreditPrompt } from "@/lib/creditPrompt";
 import { completeRun, startRun } from "@/lib/credits";
+import { uprightPhoto } from "@/lib/uprightPhoto";
 
 interface Props {
   config: BulkToolConfig;
@@ -125,7 +126,8 @@ export const BulkDropzone = ({ config, onClose, priceToolId }: Props) => {
 
       // Upload files to storage
       for (let i = 0; i < files.length; i++) {
-        const file = files[i];
+        // Same preparation as the single-photo app, so both give the same cut-out.
+        const file = config.toolId === "background-remover" ? await uprightPhoto(files[i]) : files[i];
         const path = `${user.id}/${jobId}/${i}-${file.name}`;
         const { error } = await supabase.storage.from("bulk-inputs").upload(path, file, {
           cacheControl: "3600",
