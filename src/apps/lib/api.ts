@@ -62,6 +62,18 @@ export function useRun(toolId: string) {
 export const errorText =(e: unknown) =>
   e instanceof Error && e.message && e.message !== "needs_credits" ? e.message : "Something went wrong. You were not charged — please try again.";
 
+/**
+ * The message shown in the result area when a run made nothing (batch 6, F115): always says it was not made and
+ * not charged, with what to do next, so an error never shows only as a short toast or a silent empty preview.
+ */
+export function failureText(e: unknown): string {
+  let m = errorText(e).replace(/\s*You were not charged[^.]*\.?/gi, "").replace(/\s*[—-]\s*please try again\.?$/i, "").trim();
+  if (!m) m = "Something went wrong.";
+  if (!/[.!?]$/.test(m)) m += ".";
+  if (!/try again/i.test(m)) m += " Please try again.";
+  return `Not made. ${m} You were not charged.`;
+}
+
 /** Seconds the server asked us to wait before trying again (busy AI service), if it said. */
 export const retryAfterOf = (e: unknown): number | undefined => {
   const n = Number((e as { data?: { retry_after?: unknown } })?.data?.retry_after);

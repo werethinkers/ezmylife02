@@ -193,13 +193,13 @@ export const InvoiceGeneratorRefined = () => {
         <div className="relative mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
           {/* Hero */}
           <header>
-            <span className="inline-flex items-center rounded-full border border-black/15 bg-[#C8E967] px-3 py-1 text-xs font-bold uppercase text-[#111111]">
+            <span data-app-title className="inline-flex items-center rounded-full border border-black/15 bg-[#C8E967] px-3 py-1 text-xs font-bold uppercase text-[#111111]">
               Finance tool · GST ready
             </span>
-            <h1 className="mt-3 text-2xl font-extrabold leading-tight tracking-tight text-[#111111] dark:text-white sm:text-3xl" style={UNBOUNDED}>
+            <h1 data-app-title className="mt-3 text-2xl font-extrabold leading-tight tracking-tight text-[#111111] dark:text-white sm:text-3xl" style={UNBOUNDED}>
               Invoice Generator
             </h1>
-            <p className="mt-1.5 max-w-2xl text-[16px] text-black/60 dark:text-white/60">Create professional GST-compliant invoices</p>
+            <p data-app-title className="mt-1.5 max-w-2xl text-[16px] text-black/60 dark:text-white/60">Create professional GST-compliant invoices</p>
             <div className="mt-2 flex flex-wrap items-center gap-3 text-xs text-black/50 dark:text-white/50">
               <span>Saved on this device</span>
               <span className="flex items-center gap-1.5">

@@ -21,11 +21,13 @@ import { useToolPricing } from "@/hooks/useToolPricing";
 import { useToolsCatalog, type CatalogTool } from "@/hooks/useToolsCatalog";
 import { useFavorites, useToggleFavorite } from "@/hooks/useFavorites";
 import { storeImagesFor } from "@/data/storeImages";
+import { heroShotsFor } from "@/data/heroShots";
 import { resolveToolMedia } from "@/lib/toolMedia";
 import { CREDIT_PACKS } from "@/data/creditPacks";
 import LoginPromptDialog from "@/components/auth/LoginPromptDialog";
 import { SEOHead } from "@/components/SEOHead";
 import { AppIcon } from "@/components/store/AppIcon";
+import { HeroShowcaseCarousel } from "@/components/store/HeroShowcaseCarousel";
 import { ToolCard } from "@/components/modern/ToolCard";
 import { ModernPage } from "@/components/modern/ModernPage";
 import { ModernSteps } from "@/components/modern/ModernSteps";
@@ -247,6 +249,10 @@ export default function PromoPage() {
     ? storeSlides
     : (ordered.map((s) => s ?? leftovers.shift() ?? null).filter(Boolean).slice(0, 4) as GalleryImage[]);
 
+  // The tall preview beside the hero. Without store pictures the hero keeps its plain two-column row.
+  const heroShots = heroShotsFor(toolId, "app");
+  const showcase = heroShots.length > 0;
+
   const related = catalog
     .filter((t) => t.is_live && inCategory(t, category) && t.id !== toolId)
     .slice(0, 6);
@@ -308,7 +314,8 @@ export default function PromoPage() {
           </nav>
           <ModernSteps flow="app" step={1} className="mb-8 max-w-3xl" />
 
-          <div className="flex flex-col gap-8 md:flex-row md:items-start md:justify-between md:gap-10">
+          <div className={showcase ? "grid gap-10 lg:grid-cols-12 lg:items-center lg:gap-12" : undefined}>
+          <div className={cn("flex min-w-0 flex-col", showcase ? "gap-6 lg:col-span-7" : "gap-8 md:flex-row md:items-start md:justify-between md:gap-10")}>
             <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4 }} className="min-w-0 flex-1 space-y-5 md:max-w-2xl">
               <div className="flex items-center gap-4">
                 <AppIcon toolId={toolId ?? ""} category={category} name={name} size="lg" className="border-zinc-200 shadow-soft-sm dark:border-zinc-800 md:h-24 md:w-24" />
@@ -345,7 +352,7 @@ export default function PromoPage() {
               />
             </motion.div>
 
-            <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, delay: 0.05 }} className="flex shrink-0 flex-col items-stretch gap-3 md:items-end">
+            <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, delay: 0.05 }} className={cn("flex shrink-0 flex-col items-stretch gap-3", showcase ? "sm:items-start" : "md:items-end")}>
               <div className="flex flex-col gap-2.5 sm:flex-row md:gap-4">
                 {tryButton("w-full sm:w-auto")}
                 <button
@@ -356,7 +363,7 @@ export default function PromoPage() {
                   Preview sample
                 </button>
               </div>
-              <div className="flex items-center gap-3 md:self-end">
+              <div className={cn("flex items-center gap-3", !showcase && "md:self-end")}>
                 <button
                   type="button"
                   onClick={() => toolId && toggleFavorite(toolId, isFav)}
@@ -368,12 +375,18 @@ export default function PromoPage() {
                 </button>
                 <ShareButton path={`/promo/${pageSlug}`} />
               </div>
-              <p className="max-w-[280px] text-sm text-zinc-500 dark:text-zinc-400 md:text-right">
+              <p className={cn("text-sm text-zinc-500 dark:text-zinc-400", !showcase && "max-w-[280px] md:text-right")}>
                 {user
                   ? `Opening ${isStudio ? "a studio" : "an app"} is free. Credits are used only when it gives you a result.`
                   : "Try with 100 free credits — no card needed."}
               </p>
             </motion.div>
+          </div>
+          {showcase && (
+            <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.45, delay: 0.1 }} className="min-w-0 lg:col-span-5">
+              <HeroShowcaseCarousel key={toolId} shots={heroShots} name={name} />
+            </motion.div>
+          )}
           </div>
 
           <motion.div

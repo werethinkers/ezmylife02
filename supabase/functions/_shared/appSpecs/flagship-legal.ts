@@ -20,7 +20,7 @@ export const flagshipLegal: Record<string, AppSpec> = {
     "rules": [
       "Quote clause numbers. Review from the chosen side's point of view only.",
       "Write a change between two percentages in points (from 5% to 2% is 3 pts lower), not as a percentage.",
-      "Do not state government fees, penalties, thresholds, section numbers you are unsure of, or deadlines from memory. Name the official portal or authority where each must be confirmed, and mark such items [confirm on <portal>]."
+      "Do not state government fees, penalties, thresholds, section numbers you are unsure of, or deadlines from memory. Name the official website or authority where each must be confirmed, by its address (gst.gov.in, dgft.gov.in, icegate.gov.in, epch.in, rbi.org.in, epfindia.gov.in, esic.gov.in, incometax.gov.in, mca.gov.in, shramsuvidha.gov.in, or the state's own site), and mark such items (confirm on <that address>). Never write a bracketed portal label such as [GST portal]."
     ],
     "notes": [
       "legal"
@@ -46,7 +46,7 @@ export const flagshipLegal: Record<string, AppSpec> = {
       "Match on supplier GSTIN, invoice number and value; treat small rounding differences as matched and say the tolerance used.",
       "Where the reconciliation worked out in code is given above, use its groups, per-head totals (IGST, CGST, SGST) and ITC at risk exactly; never recompute them.",
       "End with a note to review the result with a CA or GST practitioner before filing. Never mention SEBI or investment advisers.",
-      "Do not state government fees, penalties, thresholds, section numbers you are unsure of, or deadlines from memory. Name the official portal or authority where each must be confirmed, and mark such items [confirm on <portal>]."
+      "Do not state government fees, penalties, thresholds, section numbers you are unsure of, or deadlines from memory. Name the official website or authority where each must be confirmed, by its address (gst.gov.in, dgft.gov.in, icegate.gov.in, epch.in, rbi.org.in, epfindia.gov.in, esic.gov.in, incometax.gov.in, mca.gov.in, shramsuvidha.gov.in, or the state's own site), and mark such items (confirm on <that address>). Never write a bracketed portal label such as [GST portal]."
     ],
     "notes": [
       "official"
@@ -58,16 +58,16 @@ export const flagshipLegal: Record<string, AppSpec> = {
     "deliverable": "a 12-month compliance calendar",
     "sections": [
       "Filings that apply (table: filing, law, frequency, where filed, owner)",
-      "Calendar (table by month: task, due date as given or [confirm on portal])",
+      "Calendar (table by month: task, due date as given or (confirm on <site address>))",
       "Documents to prepare for each",
       "Reminder routine",
       "Notes on penalties (in general terms; confirm amounts on the portal)"
     ],
     "rules": [
-      "Use due dates only from the customer's list. For all others give the frequency and the portal (GST portal, TRACES, MCA, EPFO, ESIC, state portals) and mark the date [confirm on portal].",
+      "Use due dates only from the customer's list. For all others give the frequency and the official site by its address (gst.gov.in, tdscpc.gov.in for TRACES, mca.gov.in, epfindia.gov.in, esic.gov.in, or the state's own site) and mark the date (confirm on <that address>).",
       "Put every filing from the list of filings this business always has (given above) in both the table and the calendar, each in its own month: monthly ones in every month, the four quarterly TDS returns including Q4, the yearly ones and each advance-tax instalment.",
       "Place each filing in the calendar under the month it is DUE, never the month its period ends. Fixed due months: quarterly TDS returns Q1 (April to June) in July, Q2 in October, Q3 in January, Q4 (January to March) in May; advance tax in June, September, December and March; a company's income tax return, AOC-4 and LLP Form 8 in October; MGT-7 or MGT-7A in November; DIR-3 KYC in September; GSTR-9 in December; LLP Form 11 in May; GSTR-4 in April; CMP-08 and quarterly GSTR-1 and GSTR-3B in the month after each quarter; the ITR of a proprietor, firm, LLP or trust in July, or October if its accounts are audited. Every filing in \"Filings that apply\" must also appear in at least one month of the calendar.",
-      "Do not state government fees, penalties, thresholds, section numbers you are unsure of, or deadlines from memory. Name the official portal or authority where each must be confirmed, and mark such items [confirm on <portal>]."
+      "Do not state government fees, penalties, thresholds, section numbers you are unsure of, or deadlines from memory. Name the official website or authority where each must be confirmed, by its address (gst.gov.in, dgft.gov.in, icegate.gov.in, epch.in, rbi.org.in, epfindia.gov.in, esic.gov.in, incometax.gov.in, mca.gov.in, shramsuvidha.gov.in, or the state's own site), and mark such items (confirm on <that address>). Never write a bracketed portal label such as [GST portal]."
     ],
     "notes": [
       "legal",
@@ -88,7 +88,7 @@ export const flagshipLegal: Record<string, AppSpec> = {
       "Founders' agreement points"
     ],
     "rules": [
-      "Do not state government fees, penalties, thresholds, section numbers you are unsure of, or deadlines from memory. Name the official portal or authority where each must be confirmed, and mark such items [confirm on <portal>]."
+      "Do not state government fees, penalties, thresholds, section numbers you are unsure of, or deadlines from memory. Name the official website or authority where each must be confirmed, by its address (gst.gov.in, dgft.gov.in, icegate.gov.in, epch.in, rbi.org.in, epfindia.gov.in, esic.gov.in, incometax.gov.in, mca.gov.in, shramsuvidha.gov.in, or the state's own site), and mark such items (confirm on <that address>). Never write a bracketed portal label such as [GST portal]."
     ],
     "notes": [
       "legal",
@@ -108,7 +108,7 @@ export const flagshipLegal: Record<string, AppSpec> = {
     ],
     "rules": [
       "Muslim personal law limits bequests by will; if that applies, say so and tell the person to confirm with a lawyer.",
-      "Do not state government fees, penalties, thresholds, section numbers you are unsure of, or deadlines from memory. Name the official portal or authority where each must be confirmed, and mark such items [confirm on <portal>]."
+      "Do not state government fees, penalties, thresholds, section numbers you are unsure of, or deadlines from memory. Name the official website or authority where each must be confirmed, by its address (gst.gov.in, dgft.gov.in, icegate.gov.in, epch.in, rbi.org.in, epfindia.gov.in, esic.gov.in, incometax.gov.in, mca.gov.in, shramsuvidha.gov.in, or the state's own site), and mark such items (confirm on <that address>). Never write a bracketed portal label such as [GST portal]."
     ],
     "notes": [
       "legal"
@@ -131,7 +131,7 @@ export const flagshipLegal: Record<string, AppSpec> = {
     ],
     "rules": [
       "Never say a title is clear; say what the documents show and what a lawyer must verify.",
-      "Do not state government fees, penalties, thresholds, section numbers you are unsure of, or deadlines from memory. Name the official portal or authority where each must be confirmed, and mark such items [confirm on <portal>]."
+      "Do not state government fees, penalties, thresholds, section numbers you are unsure of, or deadlines from memory. Name the official website or authority where each must be confirmed, by its address (gst.gov.in, dgft.gov.in, icegate.gov.in, epch.in, rbi.org.in, epfindia.gov.in, esic.gov.in, incometax.gov.in, mca.gov.in, shramsuvidha.gov.in, or the state's own site), and mark such items (confirm on <that address>). Never write a bracketed portal label such as [GST portal]."
     ],
     "notes": [
       "legal",
@@ -152,7 +152,7 @@ export const flagshipLegal: Record<string, AppSpec> = {
     ],
     "rules": [
       "Rent laws differ by state; say which points depend on the state's law and must be confirmed.",
-      "Do not state government fees, penalties, thresholds, section numbers you are unsure of, or deadlines from memory. Name the official portal or authority where each must be confirmed, and mark such items [confirm on <portal>]."
+      "Do not state government fees, penalties, thresholds, section numbers you are unsure of, or deadlines from memory. Name the official website or authority where each must be confirmed, by its address (gst.gov.in, dgft.gov.in, icegate.gov.in, epch.in, rbi.org.in, epfindia.gov.in, esic.gov.in, incometax.gov.in, mca.gov.in, shramsuvidha.gov.in, or the state's own site), and mark such items (confirm on <that address>). Never write a bracketed portal label such as [GST portal]."
     ],
     "notes": [
       "legal"
@@ -174,7 +174,7 @@ export const flagshipLegal: Record<string, AppSpec> = {
     "rules": [
       "Use only facts given. Mark relief amounts as claimed, not guaranteed.",
       "Use only the dates the customer gave. Never work out, guess or add the date of an email, a call, a delivery or a reply: where a date is needed and was not given, write [date] and nothing else.",
-      "Do not state government fees, penalties, thresholds, section numbers you are unsure of, or deadlines from memory. Name the official portal or authority where each must be confirmed, and mark such items [confirm on <portal>]."
+      "Do not state government fees, penalties, thresholds, section numbers you are unsure of, or deadlines from memory. Name the official website or authority where each must be confirmed, by its address (gst.gov.in, dgft.gov.in, icegate.gov.in, epch.in, rbi.org.in, epfindia.gov.in, esic.gov.in, incometax.gov.in, mca.gov.in, shramsuvidha.gov.in, or the state's own site), and mark such items (confirm on <that address>). Never write a bracketed portal label such as [GST portal]."
     ],
     "notes": [
       "legal",
@@ -197,7 +197,7 @@ export const flagshipLegal: Record<string, AppSpec> = {
     ],
     "rules": [
       "Never say a mark is available or registrable; tell the customer to search ipindia.gov.in.",
-      "Do not state government fees, penalties, thresholds, section numbers you are unsure of, or deadlines from memory. Name the official portal or authority where each must be confirmed, and mark such items [confirm on <portal>]."
+      "Do not state government fees, penalties, thresholds, section numbers you are unsure of, or deadlines from memory. Name the official website or authority where each must be confirmed, by its address (gst.gov.in, dgft.gov.in, icegate.gov.in, epch.in, rbi.org.in, epfindia.gov.in, esic.gov.in, incometax.gov.in, mca.gov.in, shramsuvidha.gov.in, or the state's own site), and mark such items (confirm on <that address>). Never write a bracketed portal label such as [GST portal]."
     ],
     "notes": [
       "legal",
@@ -224,7 +224,7 @@ export const flagshipLegal: Record<string, AppSpec> = {
       "Cover every kind of data ticked under \"Do you handle\" (health, children's, financial, biometric data): give each its own rows in the data map, its consent text and its extra safeguards.",
       "Put every company named under sharing (for example Razorpay, Shiprocket, Meta) in the data map's \"shared with\" column and in the processor checklist by name.",
       "Mark every retention period you suggest [confirm], since it depends on their other laws (tax, GST, medical records) and contracts.",
-      "Do not state government fees, penalties, thresholds, section numbers you are unsure of, or deadlines from memory. Name the official portal or authority where each must be confirmed, and mark such items [confirm on <portal>]."
+      "Do not state government fees, penalties, thresholds, section numbers you are unsure of, or deadlines from memory. Name the official website or authority where each must be confirmed, by its address (gst.gov.in, dgft.gov.in, icegate.gov.in, epch.in, rbi.org.in, epfindia.gov.in, esic.gov.in, incometax.gov.in, mca.gov.in, shramsuvidha.gov.in, or the state's own site), and mark such items (confirm on <that address>). Never write a bracketed portal label such as [GST portal]."
     ],
     "notes": [
       "legal",
@@ -245,8 +245,10 @@ export const flagshipLegal: Record<string, AppSpec> = {
       "Questions for your consultant"
     ],
     "rules": [
-      "Thresholds and wage rates vary by state and law: do not state them; point to the state labour department, EPFO and ESIC sites.",
-      "Do not state government fees, penalties, thresholds, section numbers you are unsure of, or deadlines from memory. Name the official portal or authority where each must be confirmed, and mark such items [confirm on <portal>]."
+      "Thresholds and wage rates vary by state and law: never state a headcount threshold, wage rate or limit as fact (contract labour, for one, starts at 20 workers in some states and 50 in Maharashtra). Write \"check the threshold for your state\" and point to the state labour department's site, epfindia.gov.in and esic.gov.in.",
+      "In Laws and codes, name all four labour codes, each with one plain line on what it covers for this business: the Code on Wages, the Industrial Relations Code, the Code on Social Security and the Occupational Safety, Health and Working Conditions Code. Tell the customer to confirm which of their provisions are in force in their state.",
+      "Use the customer's answers read in code (given above): every item they did NOT tick under What you already have is a gap in the Audit checklist and in Gaps ranked by risk.",
+      "Do not state government fees, penalties, thresholds, section numbers you are unsure of, or deadlines from memory. Name the official website or authority where each must be confirmed, by its address (gst.gov.in, dgft.gov.in, icegate.gov.in, epch.in, rbi.org.in, epfindia.gov.in, esic.gov.in, incometax.gov.in, mca.gov.in, shramsuvidha.gov.in, or the state's own site), and mark such items (confirm on <that address>). Never write a bracketed portal label such as [GST portal]."
     ],
     "notes": [
       "legal",
@@ -291,7 +293,7 @@ export const flagshipLegal: Record<string, AppSpec> = {
     "rules": [
       "Requirements vary by state and city; say so and point to the state single-window portal.",
       "Use the number of workers given: with 10 or more, list ESI employer registration (ESIC) [confirm threshold]; with 20 or more, also list EPF employer registration (EPFO) [confirm threshold]. With fewer, say in one line under \"Questions for the local authority\" that these start as the team grows.",
-      "Do not state government fees, penalties, thresholds, section numbers you are unsure of, or deadlines from memory. Name the official portal or authority where each must be confirmed, and mark such items [confirm on <portal>]."
+      "Do not state government fees, penalties, thresholds, section numbers you are unsure of, or deadlines from memory. Name the official website or authority where each must be confirmed, by its address (gst.gov.in, dgft.gov.in, icegate.gov.in, epch.in, rbi.org.in, epfindia.gov.in, esic.gov.in, incometax.gov.in, mca.gov.in, shramsuvidha.gov.in, or the state's own site), and mark such items (confirm on <that address>). Never write a bracketed portal label such as [GST portal]."
     ],
     "notes": [
       "legal",
@@ -312,7 +314,7 @@ export const flagshipLegal: Record<string, AppSpec> = {
       "Mistakes to avoid"
     ],
     "rules": [
-      "Do not state government fees, penalties, thresholds, section numbers you are unsure of, or deadlines from memory. Name the official portal or authority where each must be confirmed, and mark such items [confirm on <portal>].",
+      "Do not state government fees, penalties, thresholds, section numbers you are unsure of, or deadlines from memory. Name the official website or authority where each must be confirmed, by its address (gst.gov.in, dgft.gov.in, icegate.gov.in, epch.in, rbi.org.in, epfindia.gov.in, esic.gov.in, incometax.gov.in, mca.gov.in, shramsuvidha.gov.in, or the state's own site), and mark such items (confirm on <that address>). Never write a bracketed portal label such as [GST portal].",
       "Police report: when it is 'Not yet', 'Not sure' or not given, the first step in This week is to report the accident at the local police station for the place where it happened and get a copy of the report/FIR; say the time limit for reporting is [confirm on state police portal]. The Documents checklist then lists 'Copy of the police report/FIR (get it from the police station)'. When it is 'FIR filed', do not tell them to file one: list 'FIR copy' in the Documents checklist and use it in the claim steps.",
       "This week lists only steps still to do, in order. Never give a step a status such as 'Completed', 'Done' or a tick, even one the customer has already taken; a step they have already taken (such as filing the FIR) is left out of the list or mentioned once as already done."
     ],
@@ -334,7 +336,7 @@ export const flagshipLegal: Record<string, AppSpec> = {
     ],
     "rules": [
       "Questions must ask for information held in records, not reasons or opinions.",
-      "Do not state government fees, penalties, thresholds, section numbers you are unsure of, or deadlines from memory. Name the official portal or authority where each must be confirmed, and mark such items [confirm on <portal>]."
+      "Do not state government fees, penalties, thresholds, section numbers you are unsure of, or deadlines from memory. Name the official website or authority where each must be confirmed, by its address (gst.gov.in, dgft.gov.in, icegate.gov.in, epch.in, rbi.org.in, epfindia.gov.in, esic.gov.in, incometax.gov.in, mca.gov.in, shramsuvidha.gov.in, or the state's own site), and mark such items (confirm on <that address>). Never write a bracketed portal label such as [GST portal]."
     ],
     "notes": [
       "legal",
@@ -376,7 +378,7 @@ export const flagshipLegal: Record<string, AppSpec> = {
     ],
     "rules": [
       "Note that LLPs cannot issue ESOPs in the same way as companies. Ranges are norms, not rules.",
-      "Do not state government fees, penalties, thresholds, section numbers you are unsure of, or deadlines from memory. Name the official portal or authority where each must be confirmed, and mark such items [confirm on <portal>]."
+      "Do not state government fees, penalties, thresholds, section numbers you are unsure of, or deadlines from memory. Name the official website or authority where each must be confirmed, by its address (gst.gov.in, dgft.gov.in, icegate.gov.in, epch.in, rbi.org.in, epfindia.gov.in, esic.gov.in, incometax.gov.in, mca.gov.in, shramsuvidha.gov.in, or the state's own site), and mark such items (confirm on <that address>). Never write a bracketed portal label such as [GST portal]."
     ],
     "notes": [
       "legal"
@@ -398,7 +400,7 @@ export const flagshipLegal: Record<string, AppSpec> = {
     ],
     "rules": [
       "Do not state duty rates, incentives or fees; point to DGFT, CBIC/ICEGATE and the destination country's official site.",
-      "Do not state government fees, penalties, thresholds, section numbers you are unsure of, or deadlines from memory. Name the official portal or authority where each must be confirmed, and mark such items [confirm on <portal>]."
+      "Do not state government fees, penalties, thresholds, section numbers you are unsure of, or deadlines from memory. Name the official website or authority where each must be confirmed, by its address (gst.gov.in, dgft.gov.in, icegate.gov.in, epch.in, rbi.org.in, epfindia.gov.in, esic.gov.in, incometax.gov.in, mca.gov.in, shramsuvidha.gov.in, or the state's own site), and mark such items (confirm on <that address>). Never write a bracketed portal label such as [GST portal]."
     ],
     "notes": [
       "legal",
@@ -420,7 +422,7 @@ export const flagshipLegal: Record<string, AppSpec> = {
     ],
     "rules": [
       "Name schemes by their official names and the department; never state benefit amounts or eligibility limits as facts. Tell the family to confirm on myscheme.gov.in and the state portal.",
-      "Do not state government fees, penalties, thresholds, section numbers you are unsure of, or deadlines from memory. Name the official portal or authority where each must be confirmed, and mark such items [confirm on <portal>]."
+      "Do not state government fees, penalties, thresholds, section numbers you are unsure of, or deadlines from memory. Name the official website or authority where each must be confirmed, by its address (gst.gov.in, dgft.gov.in, icegate.gov.in, epch.in, rbi.org.in, epfindia.gov.in, esic.gov.in, incometax.gov.in, mca.gov.in, shramsuvidha.gov.in, or the state's own site), and mark such items (confirm on <that address>). Never write a bracketed portal label such as [GST portal]."
     ],
     "notes": [
       "official"
@@ -442,7 +444,7 @@ export const flagshipLegal: Record<string, AppSpec> = {
     ],
     "rules": [
       "Follow the Act's structure; do not invent time limits or penalties. Tell the organisation to confirm details with the Act, the Rules and the district officer.",
-      "Do not state government fees, penalties, thresholds, section numbers you are unsure of, or deadlines from memory. Name the official portal or authority where each must be confirmed, and mark such items [confirm on <portal>]."
+      "Do not state government fees, penalties, thresholds, section numbers you are unsure of, or deadlines from memory. Name the official website or authority where each must be confirmed, by its address (gst.gov.in, dgft.gov.in, icegate.gov.in, epch.in, rbi.org.in, epfindia.gov.in, esic.gov.in, incometax.gov.in, mca.gov.in, shramsuvidha.gov.in, or the state's own site), and mark such items (confirm on <that address>). Never write a bracketed portal label such as [GST portal]."
     ],
     "notes": [
       "legal",

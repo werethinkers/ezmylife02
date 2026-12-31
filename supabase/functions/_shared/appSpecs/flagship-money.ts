@@ -180,10 +180,13 @@ export const flagshipMoney: Record<string, AppSpec> = {
       "Answer to your specific question"
     ],
     "rules": [
-      "Quote clause numbers and exact limits from the document. If something is not in the pages given, say so."
+      "Quote clause numbers and exact limits from the document. If something is not in the pages given, say so.",
+      "Write every money figure in Indian digit grouping exactly as the policy gives it: a sum insured of ₹10,00,000 is ₹10,00,000 or ₹10 lakh, never ₹10,000,000 or 10 million.",
+      "Where the policy gives no limit for an item, write \"No limit stated in the pages given; confirm with the insurer\". Write \"Actuals\" or \"up to sum insured\" only when the policy wording itself says so.",
+      "This is about an insurance policy: never mention SEBI or investment advisers. Point questions to the insurer, the policy wording or an IRDAI-licensed adviser."
     ],
     "notes": [
-      "money"
+      "insurance"
     ]
   }),
   "health-claim-helper": flagship("analyse", {
@@ -331,14 +334,15 @@ export const flagshipMoney: Record<string, AppSpec> = {
       "Summary",
       "Comparison (table: category, AUM, expense ratio, returns by period, standard deviation, Sharpe, top holdings)",
       "What the risk numbers mean",
-      "Cost over time (show the effect of the expense ratio difference on ₹10,000 a month over the goal period at an assumed return)",
+      "Cost over time (the table worked out in code above: ₹10,000 a month over the goal period at an assumed 12% before costs, each fund at its own expense ratio)",
       "Overlap",
       "Fit for your goal (by features, not a buy call)",
       "Questions to check (exit load, fund manager tenure)"
     ],
     "rules": [
       "Do not recommend specific stocks, funds, policies or lenders by name to buy, and do not promise returns. Explain options by type and show the maths with the customer's own numbers and clearly stated assumed rates.",
-      "Use only figures in the factsheets; note each factsheet's date. Past returns do not guarantee future returns."
+      "Use only figures in the factsheets; note each factsheet's date. Past returns do not guarantee future returns.",
+      "Cost over time uses the figures worked out in code above, exactly: each fund's value at the end comes from its own expense ratio, funds with different expense ratios never show the same value, and the gap between two funds is the difference of their values. Never redo that arithmetic."
     ],
     "notes": [
       "money"

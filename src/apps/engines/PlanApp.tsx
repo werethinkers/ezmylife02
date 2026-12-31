@@ -31,7 +31,8 @@ import { CreditCostBadge } from "@/components/tools/CreditCostBadge";
 import { cn } from "@/lib/utils";
 import { HistoryList } from "../shell/HistoryList";
 import { FieldInput } from "../shell/Fields";
-import { NeedsCredits, errorText } from "../lib/api";
+import { NeedsCredits, errorText, failureText } from "../lib/api";
+import { RunFailed } from "../shell/RunFailed";
 import { slug } from "../lib/files";
 import type { Field, FormValues } from "../types";
 import type { PlanDef } from "../flagship/types";
@@ -71,6 +72,8 @@ export default function PlanApp({ toolId, def }: { toolId: string; def: PlanDef 
   const [page, setPage] = useState(() => draft?.page ?? 0);
   const [busy, setBusy] = useState<"final" | "refine" | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
+  // The result-area copy of a failed run (batch 6, F115): "Not made, you were not charged, try again".
+  const [runError, setRunError] = useState("");
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [confirmRegenerate, setConfirmRegenerate] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
@@ -240,6 +243,7 @@ export default function PlanApp({ toolId, def }: { toolId: string; def: PlanDef 
     }
     busyRef.current = true;
     setFormError(null);
+    setRunError("");
     setFieldErrors({});
     setBusy(instruction ? "refine" : "final");
     // On a small screen the loading checklist sits below the form, off-screen until you scroll —
@@ -266,6 +270,7 @@ export default function PlanApp({ toolId, def }: { toolId: string; def: PlanDef 
       if (!(e instanceof NeedsCredits)) {
         const msg = errorText(e);
         setFormError(msg);
+        setRunError(failureText(e));
         toast.error(msg);
       }
     } finally {
@@ -283,7 +288,7 @@ export default function PlanApp({ toolId, def }: { toolId: string; def: PlanDef 
         <div className="relative mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
           {/* Hero */}
           <header className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-            <div className="flex min-w-0 items-start gap-3 sm:gap-4">
+            <div data-app-title className="flex min-w-0 items-start gap-3 sm:gap-4">
               <AppIcon toolId={toolId} category={appCategory} name={appName} size="sm" />
               <div className="min-w-0">
                 <h1 className="text-2xl font-extrabold leading-tight tracking-tight text-[#111111] dark:text-white sm:text-3xl" style={UNBOUNDED}>
@@ -490,6 +495,7 @@ export default function PlanApp({ toolId, def }: { toolId: string; def: PlanDef 
               />
             </div>
             <div id={`${toolId}-output`} className={cn("min-w-0 scroll-mt-24", showPreview && "lg:sticky lg:top-24 lg:col-span-5 lg:self-start")}>
+              {runError && !busy && <RunFailed className="mb-4" message={runError} onRetry={() => void generate()} />}
               {showPreview ? (
                 <WhatYouGet
                   items={def.youGet}

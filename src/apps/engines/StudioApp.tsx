@@ -129,7 +129,7 @@ export default function StudioApp({ toolId, def }: { toolId: string; def: Studio
 
         <div className="relative mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
           <header className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-            <div className="flex min-w-0 items-start gap-3 sm:gap-4">
+            <div data-app-title className="flex min-w-0 items-start gap-3 sm:gap-4">
               <AppIcon toolId={toolId} category={appCategory} name={appName} size="sm" />
               <div className="min-w-0">
                 <h1 className="text-2xl font-extrabold leading-tight tracking-tight text-[#111111] dark:text-white sm:text-3xl" style={UNBOUNDED}>

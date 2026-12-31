@@ -2,6 +2,7 @@ import { useEffect, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { Cloud, HardDrive, Loader2, ShieldCheck } from "lucide-react";
 import { useToolsCatalog } from "@/hooks/useToolsCatalog";
+import { useStaticToolName } from "@/hooks/useStaticToolName";
 import { AppIcon } from "@/components/store/AppIcon";
 import { CreditCostBadge } from "@/components/tools/CreditCostBadge";
 import { useToolPricing } from "@/hooks/useToolPricing";
@@ -50,7 +51,9 @@ export function AppShell({
   const { data: catalog = [] } = useToolsCatalog();
   const preview = usePreview();
   const tool = catalog.find((t) => t.id === toolId);
-  const name = preview?.name ?? tool?.name ?? "App";
+  const { isFetched: catalogLoaded } = useToolsCatalog();
+  const staticName = useStaticToolName(toolId, !preview && !tool && (catalogLoaded || catalog.length > 0));
+  const name = preview?.name ?? tool?.name ?? staticName ?? "App";
   const category = preview?.category ?? tool?.category;
   const { creditCost } = useToolPricing(toolId);
   const { user } = useAuth();
@@ -59,10 +62,10 @@ export function AppShell({
     return (
       <div className={cn("mx-auto w-full px-4 py-5 md:py-8", wide ? "max-w-7xl" : "max-w-6xl")}>
         <header className="flex flex-wrap items-start gap-x-6 gap-y-4 pb-8 pt-2">
-          <div aria-hidden className="flex h-[72px] w-[72px] shrink-0 items-center justify-center rounded-[20px] bg-[#C6EA5F] font-display text-[26px] font-bold text-[#111111]">
+          <div data-app-title aria-hidden className="flex h-[72px] w-[72px] shrink-0 items-center justify-center rounded-[20px] bg-[#C6EA5F] font-display text-[26px] font-bold text-[#111111]">
             {badgeInitials(name)}
           </div>
-          <div className="min-w-0 flex-1 basis-80">
+          <div data-app-title className="min-w-0 flex-1 basis-80">
             <h1 className="font-display text-[34px] font-bold leading-[1.12] tracking-tight text-[#111111] dark:text-[#F4F4F7] sm:text-[44px]">{name}</h1>
             <p className="mt-3 max-w-[700px] text-[19px] leading-snug text-black/75 dark:text-[#D4D4DC] sm:text-[21px]">{intro}</p>
             <ul className="mt-5 flex flex-wrap gap-2.5 text-[16px]">
@@ -91,7 +94,7 @@ export function AppShell({
   return (
     <div className={cn("mx-auto w-full px-4 py-5 md:py-8", wide ? "max-w-7xl" : "max-w-6xl")}>
       <header className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-        <div className="flex min-w-0 items-start gap-3 sm:gap-4">
+        <div data-app-title className="flex min-w-0 items-start gap-3 sm:gap-4">
           <AppIcon toolId={toolId} category={category} name={name} size="sm" />
           <div className="min-w-0">
             <h1 className="font-display text-2xl font-extrabold leading-tight tracking-tight sm:text-3xl">{name}</h1>

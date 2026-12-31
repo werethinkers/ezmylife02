@@ -1,5 +1,5 @@
 import { useParams, useNavigate, Navigate } from "react-router-dom";
-import { useEffect, useLayoutEffect, useState, useCallback, useRef } from "react";
+import { useEffect, useLayoutEffect, useMemo, useState, useCallback, useRef } from "react";
 import { createPortal } from "react-dom";
 import { tools, getToolUrl } from "@/data/tools";
 import { supabase } from "@/integrations/supabase/client";
@@ -21,6 +21,8 @@ import { Logo } from "@/components/brand/Logo";
 import { FlowSteps } from "@/components/brand/FlowSteps";
 import { AppIcon } from "@/components/store/AppIcon";
 import { GiveGet } from "@/components/brand/GiveGet";
+import { ToolHero } from "@/components/tools/ToolHero";
+import { heroShotsFor } from "@/data/heroShots";
 import { appInfo, goalOf } from "@/data/goals";
 import { appIntroOf } from "@/data/appKind";
 import { appSeoDescription, appSeoKeywords, appSeoTitle, sentence } from "@/lib/appSeo";
@@ -33,6 +35,7 @@ import { STUDIO_IDS, studioTabOf } from "@/data/studios";
 import { hasRefinedChrome } from "@/data/refinedTools";
 import { ModernFooter } from "@/components/modern/ModernFooter";
 import { SupportFab } from "@/components/brand/SupportFab";
+import { useStaticToolName } from "@/hooks/useStaticToolName";
 import { useAuth } from "@/contexts/AuthContext";
 import { hasDraft } from "@/apps/lib/store";
 import {
@@ -109,6 +112,10 @@ const ToolViewer = () => {
   const { user } = useAuth();
   const [confirmLeave, setConfirmLeave] = useState(false);
 
+  // The page hero with the tall preview. Apps without store pictures keep the plain header they had.
+  const heroShots = useMemo(() => (isHosted ? [] : heroShotsFor(toolId, "app")), [toolId, isHosted]);
+  const hasHero = heroShots.length > 0;
+
   const hasLoggedRef = useRef(false);
 
   // The sub-header shows the app's name. It is the page's <h1> unless the app draws its own (engine
@@ -118,12 +125,12 @@ const ToolViewer = () => {
   useEffect(() => {
     const el = mainRef.current;
     if (!el) return;
-    const check = () => setAppHasH1([...el.querySelectorAll("h1")].some((h) => !h.closest("[aria-hidden='true']")));
+    const check = () => setAppHasH1([...el.querySelectorAll("h1")].some((h) => !h.closest("[aria-hidden='true']") && !(hasHero && h.closest("[data-app-title]"))));
     check();
     const mo = new MutationObserver(check);
     mo.observe(el, { childList: true, subtree: true });
     return () => mo.disconnect();
-  }, [toolId, isLoading, isFullscreen]);
+  }, [toolId, isLoading, isFullscreen, hasHero]);
 
   // Check if tool has a dedicated route or uploaded files in the catalog
   useEffect(() => {
@@ -234,7 +241,9 @@ const ToolViewer = () => {
 
   // Determine the iframe source
   const iframeSrc = uploadedToolUrl || toolUrl;
-  const toolTitle = tool?.title || catalogInfo?.name || toolId || "Tool";
+  // An app with no database row yet takes its name from the built-in catalogue, not its id (batch 6, F111).
+  const staticName = useStaticToolName(toolId, !isLoading && !tool?.title && !catalogInfo?.name);
+  const toolTitle = tool?.title || catalogInfo?.name || staticName || toolId || "Tool";
   const toolDescription = tool?.description || catalogInfo?.description || "";
   const toolCategory = tool?.category || catalogInfo?.category || "";
   const { iconUrl: resolvedIconUrl } = useToolMedia(toolId, toolCategory);
@@ -377,7 +386,7 @@ const ToolViewer = () => {
               </Button>
               <AppIcon toolId={toolId ?? ""} category={toolCategory} name={toolTitle} size="sm" className="h-9 w-9 sm:h-10 sm:w-10" />
               <div className="min-w-0">
-                {appHasH1 ? (
+                {appHasH1 || hasHero ? (
                   <p className="truncate font-bold leading-tight">{toolTitle}</p>
                 ) : (
                   <h1 className="truncate font-sans text-base font-bold leading-tight tracking-normal">{toolTitle}</h1>
@@ -401,7 +410,20 @@ const ToolViewer = () => {
         </div>
       )}
 
-      <main id="main-content" ref={mainRef} className="flex-1">
+      {hasHero && !isFullscreen && !isLoading && (
+        <ToolHero
+          toolId={toolId!}
+          name={seoName}
+          intro={seoIntro}
+          category={seoCategory}
+          typeLabel={isStudioTool ? "Studio" : "Business app"}
+          shots={heroShots}
+          heading={!appHasH1}
+          onStart={() => mainRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })}
+        />
+      )}
+
+      <main id="main-content" ref={mainRef} data-tool-hero={hasHero ? "" : undefined} className="flex-1 scroll-mt-16">
       {/* Older apps don't carry the shared app frame, so show what they do in plain words here.
           Refined-chrome native tools (e.g. tool-1) build their own version of this inside their
           own screen, so they're excluded here too even though they aren't an engine app. */}

@@ -24,7 +24,9 @@ import { AboutCard } from "@/components/modern/AboutCard";
 import { BTN_PRIMARY, CARD, FOCUS_RING } from "@/components/modern/styles";
 import { cn } from "@/lib/utils";
 import { storeImagesFor } from "@/data/storeImages";
+import { heroShotsFor } from "@/data/heroShots";
 import { StoreScreenshots } from "@/components/store/StoreScreenshots";
+import { HeroShowcaseCarousel } from "@/components/store/HeroShowcaseCarousel";
 import { EDITORIAL_PROMOS, EditorialPromo } from "./EditorialPromo";
 import { Container } from "@/components/Container";
 
@@ -89,12 +91,69 @@ export default function ProductPromo({ productIdOverride, pathOverride }: { prod
     setSearchParams(next, { replace: true });
     setStep(2);
   };
+  const scrollToSample = () => {
+    const el = document.getElementById("live-sample");
+    if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+    else window.scrollTo({ top: 0, behavior: "smooth" });
+  };
   const hosting = days >= 365 ? `${Math.round(days / 365)} year${days >= 730 ? "s" : ""}` : `${days} days`;
   const canonicalPath = `/make/${product.id}`;
   const seoPath = pathOverride ?? canonicalPath;
   const giveText = isSite ? "your business name, phone and services" : "names, a photo and your message";
   const getText = isSite ? `your own website link, live for ${hosting}` : `a card link to send on WhatsApp, live for ${hosting}`;
   const heroChecklist = [`${product.themes.length} design${product.themes.length === 1 ? "" : "s"} to pick from`, "Opens on any phone, tablet or laptop", "Ready in about 5 minutes", "Free edits, same link"];
+
+  const heroShots = heroShotsFor(product.id, "design");
+  const showcase = heroShots.length > 0;
+  const panel = "overflow-hidden rounded-3xl border border-zinc-200 shadow-soft-lg transition-colors duration-300 dark:border-zinc-800";
+  const panelColours = { background: theme.c.bg, color: theme.c.tx };
+
+  // The hero's three parts. With store pictures, the tall preview sits beside the copy and the design picker with its
+  // live sample gets its own panel below; without them, all three share one panel.
+  const heroCopy = (
+    <>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="inline-flex items-center gap-3">
+          {storeImagesFor(product.id)?.icon && (
+            <img src={storeImagesFor(product.id)!.icon} alt="" className="h-14 w-14 shrink-0 rounded-[13px] shadow-soft-sm ring-1 ring-black/10 md:h-16 md:w-16 md:rounded-[15px]" />
+          )}
+          <span className="inline-flex items-center whitespace-nowrap rounded-full bg-ember px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-zinc-950">
+            {isSite ? "Website" : "Card & invite"}
+          </span>
+        </span>
+        <div className="flex items-center gap-2">
+          <span className="text-xs font-semibold opacity-60">By EZYOURLIFE</span>
+          <ShareButton path={seoPath} className="border-black/10 bg-white/15 text-current hover:bg-white/25" />
+        </div>
+      </div>
+      <p className="mt-2 text-sm font-semibold uppercase tracking-widest" style={{ color: textSafe(theme.c.ac, [theme.c.bg]) }}>{promo.eyebrow}{product.seasonal ? ` · ${product.seasonal}` : ""}</p>
+      <h1 className="mt-3 text-4xl font-bold leading-[1.05] text-balance md:text-6xl" style={{ fontFamily: theme.f.d }}>
+        <span aria-hidden="true">{product.glyph} </span>{promo.headline}
+      </h1>
+      <p className="mt-4 max-w-xl text-lg opacity-90 md:text-xl">{product.tagline}</p>
+      {(showcase || device === "phone") && <p className="mt-3 max-w-xl opacity-80">{promo.pitch}</p>}
+      <ul className={!showcase && device === "laptop" ? "mt-5 flex flex-wrap gap-x-6 gap-y-1.5 text-sm opacity-90" : "mt-6 grid gap-1.5 text-sm opacity-90"}>
+        {heroChecklist.map((x) => (
+          <li key={x} className="flex items-center gap-2"><Check className="h-4 w-4" style={{ color: theme.c.ac }} /> {x}</li>
+        ))}
+      </ul>
+    </>
+  );
+  const designPicker = (
+    <div className="grid gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm font-bold">Pick a design · <span className="font-semibold opacity-80">{theme.name}, {styleLabel(theme).toLowerCase()}</span></p>
+        <DeviceToggle value={device} onChange={setDevice} dark={theme.dark} />
+      </div>
+      <DesignRail product={product} value={theme.id} onChange={setDesignId} dark={theme.dark} />
+    </div>
+  );
+  const liveSample = (
+    <>
+      <DeviceFrame product={product} theme={theme} device={device} height={device === "laptop" ? 640 : 600} />
+      <p className="mt-3 text-center text-xs opacity-75">Live sample · scroll and tap around{device === "phone" ? " · switch to Laptop to see the big-screen layout" : ""}</p>
+    </>
+  );
 
   const jsonLd = [
     {
@@ -132,48 +191,42 @@ export default function ProductPromo({ productIdOverride, pathOverride }: { prod
       ) : (
         <>
       <Container as="section" className="py-8">
-        <div className="overflow-hidden rounded-3xl border border-zinc-200 shadow-soft-lg transition-colors duration-300 dark:border-zinc-800" style={{ background: theme.c.bg, color: theme.c.tx }}>
-          <div className={device === "laptop" ? "grid gap-8 p-6 md:p-10" : "grid items-center gap-10 p-6 md:grid-cols-[1.1fr_1fr] md:p-10"}>
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-3">
-                  {storeImagesFor(product.id)?.icon && (
-                    <img src={storeImagesFor(product.id)!.icon} alt="" className="h-14 w-14 shrink-0 rounded-[13px] shadow-soft-sm ring-1 ring-black/10 md:h-16 md:w-16 md:rounded-[15px]" />
-                  )}
-                  <span className="inline-flex items-center whitespace-nowrap rounded-full bg-ember px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-zinc-950">
-                    {isSite ? "Website" : "Card & invite"}
-                  </span>
-                </span>
-                <div className="flex items-center gap-2">
-                  <span className="text-xs font-semibold opacity-60">By EZYOURLIFE</span>
-                  <ShareButton path={seoPath} className="border-black/10 bg-white/15 text-current hover:bg-white/25" />
+        {showcase ? (
+          <>
+            <div className={panel} style={panelColours}>
+              <div className="grid items-center gap-10 p-6 md:p-10 lg:grid-cols-12 lg:gap-12">
+                <div className="min-w-0 lg:col-span-7">
+                  {heroCopy}
+                  <div className="mt-7 flex flex-wrap items-center gap-x-5 gap-y-3">
+                    <button type="button" onClick={goToBuild} className={cn(BTN_PRIMARY, "h-12 px-6")}>
+                      {isSite ? "Build my website" : "Start making"} <ArrowRight className="h-5 w-5" aria-hidden />
+                    </button>
+                    <p className="text-sm font-semibold"><span className="text-lg font-bold">{priceText}</span> <span className="opacity-80">{price ? "paid once" : "no payment"} · live for {hosting}</span></p>
+                  </div>
                 </div>
-              </div>
-              <p className="mt-2 text-sm font-semibold uppercase tracking-widest" style={{ color: textSafe(theme.c.ac, [theme.c.bg]) }}>{promo.eyebrow}{product.seasonal ? ` · ${product.seasonal}` : ""}</p>
-              <h1 className="mt-3 text-4xl font-bold leading-[1.05] text-balance md:text-6xl" style={{ fontFamily: theme.f.d }}>
-                <span aria-hidden="true">{product.glyph} </span>{promo.headline}
-              </h1>
-              <p className="mt-4 max-w-xl text-lg opacity-90 md:text-xl">{product.tagline}</p>
-              {device === "phone" && <p className="mt-3 max-w-xl opacity-80">{promo.pitch}</p>}
-              <ul className={device === "laptop" ? "mt-5 flex flex-wrap gap-x-6 gap-y-1.5 text-sm opacity-90" : "mt-6 grid gap-1.5 text-sm opacity-90"}>
-                {heroChecklist.map((x) => (
-                  <li key={x} className="flex items-center gap-2"><Check className="h-4 w-4" style={{ color: theme.c.ac }} /> {x}</li>
-                ))}
-              </ul>
-              <div className="mt-7 grid gap-3">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <p className="text-sm font-bold">Pick a design · <span className="font-semibold opacity-80">{theme.name}, {styleLabel(theme).toLowerCase()}</span></p>
-                  <DeviceToggle value={device} onChange={setDevice} dark={theme.dark} />
+                <div className="min-w-0 lg:col-span-5">
+                  <HeroShowcaseCarousel key={product.id} shots={heroShots} name={product.name} />
                 </div>
-                <DesignRail product={product} value={theme.id} onChange={setDesignId} dark={theme.dark} />
               </div>
             </div>
-            <div className="min-w-0">
-              <DeviceFrame product={product} theme={theme} device={device} height={device === "laptop" ? 640 : 600} />
-              <p className="mt-3 text-center text-xs opacity-75">Live sample · scroll and tap around{device === "phone" ? " · switch to Laptop to see the big-screen layout" : ""}</p>
+            <div id="live-sample" className={cn(panel, "mt-6 scroll-mt-24")} style={panelColours}>
+              <div className={device === "laptop" ? "grid gap-8 p-6 md:p-10" : "grid items-center gap-10 p-6 md:grid-cols-[1.1fr_1fr] md:p-10"}>
+                <div className="min-w-0">{designPicker}</div>
+                <div className="min-w-0">{liveSample}</div>
+              </div>
+            </div>
+          </>
+        ) : (
+          <div className={panel} style={panelColours}>
+            <div className={device === "laptop" ? "grid gap-8 p-6 md:p-10" : "grid items-center gap-10 p-6 md:grid-cols-[1.1fr_1fr] md:p-10"}>
+              <div className="min-w-0">
+                {heroCopy}
+                <div className="mt-7">{designPicker}</div>
+              </div>
+              <div className="min-w-0">{liveSample}</div>
             </div>
           </div>
-        </div>
+        )}
 
         <div className="mt-6 grid gap-5 lg:grid-cols-[1.4fr_1fr]">
           <GiveGet give={giveText} get={getText} time="about 5 minutes" />
@@ -233,7 +286,7 @@ export default function ProductPromo({ productIdOverride, pathOverride }: { prod
                 <button
                   key={t.id}
                   type="button"
-                  onClick={() => { setDesignId(t.id); window.scrollTo({ top: 0, behavior: "smooth" }); }}
+                  onClick={() => { setDesignId(t.id); scrollToSample(); }}
                   aria-pressed={t.id === theme.id}
                   className={cn(
                     "w-[42vw] max-w-[180px] shrink-0 snap-start overflow-hidden rounded-2xl border bg-white text-left shadow-soft-sm transition-transform hover:-translate-y-0.5 dark:bg-zinc-900 md:w-auto md:max-w-none",

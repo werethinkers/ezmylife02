@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Loader2, Lock } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -63,6 +63,28 @@ function isRealUse(e: React.SyntheticEvent<HTMLDivElement>): boolean {
  */
 const InvalidInputContext = createContext<((invalid: boolean) => void) | null>(null);
 
+/**
+ * Lets an app start its paid use itself, once it has a result worth paying for, instead of on the first file it is
+ * given (batch 6, F118: PDF to Text started the paid session for a scanned PDF that gave no text at all).
+ */
+interface DeferredCharge {
+  defer: (on: boolean) => void;
+  /** Starts the paid use now (or finds it already paid); true when the app may show its result. */
+  charge: () => Promise<boolean>;
+}
+const DeferredChargeContext = createContext<DeferredCharge | null>(null);
+
+/** For an app that charges only on a real result: returns charge(), or null outside a gate (nothing to pay). */
+export function useDeferredCharge(on: boolean): (() => Promise<boolean>) | null {
+  const ctx = useContext(DeferredChargeContext);
+  useLayoutEffect(() => {
+    if (!on) return;
+    ctx?.defer(true);
+    return () => ctx?.defer(false);
+  }, [ctx, on]);
+  return on && ctx ? ctx.charge : null;
+}
+
 /** Call from an app with whether its current input is rejected (shows only an error). */
 export function useReportInvalidInput(invalid: boolean) {
   const report = useContext(InvalidInputContext);
@@ -79,20 +101,24 @@ export function UsageGate({ toolId, children }: { toolId: string; children: Reac
   const [reason, setReason] = useState<"login" | "credits" | "error">("credits");
   const busy = useRef(false);
   const invalid = useRef(false);
+  const deferred = useRef(false);
   const reportInvalid = useCallback((v: boolean) => {
     invalid.current = v;
   }, []);
 
   useEffect(() => setState(stillPaid(toolId, user?.id) ? "paid" : "idle"), [toolId, user?.id]);
 
-  const charge = useCallback(async () => {
-    if (busy.current) return;
-    if (stillPaid(toolId, user?.id)) return setState("paid");
+  const charge = useCallback(async (): Promise<boolean> => {
+    if (busy.current) return false;
+    if (stillPaid(toolId, user?.id)) {
+      setState("paid");
+      return true;
+    }
     if (!user) {
       setReason("login");
       setState("blocked");
       emitCreditPrompt({ kind: "login" });
-      return;
+      return false;
     }
     busy.current = true;
     setState("charging");
@@ -108,16 +134,18 @@ export function UsageGate({ toolId, children }: { toolId: string; children: Reac
       emitCreditPrompt({ kind: "charged" });
       if (charged > 0) toast.success(`${charged} credit${charged === 1 ? "" : "s"} used — use this app freely for the next 30 minutes`);
       setState("paid");
+      return true;
     } catch (e) {
       setReason(e instanceof Error && e.message === "insufficient_credits" ? "credits" : "error");
       setState("blocked");
+      return false;
     } finally {
       busy.current = false;
     }
   }, [toolId, user]);
 
   const onWork = (e: React.SyntheticEvent<HTMLDivElement>) => {
-    if (state !== "idle" || !isRealUse(e)) return;
+    if (state !== "idle" || deferred.current || !isRealUse(e)) return;
     // The app has not seen this edit yet (capture runs first). Wait for it to render, then charge
     // only if the new input gives an answer rather than an error.
     setTimeout(() => {
@@ -125,7 +153,12 @@ export function UsageGate({ toolId, children }: { toolId: string; children: Reac
     }, 0);
   };
 
+  const chargeRef = useRef(charge);
+  chargeRef.current = charge;
+  const deferCtx = useMemo<DeferredCharge>(() => ({ defer: (on) => void (deferred.current = on), charge: () => chargeRef.current() }), []);
+
   return (
+    <DeferredChargeContext.Provider value={deferCtx}>
     <InvalidInputContext.Provider value={reportInvalid}>
     <div className="relative" onChangeCapture={onWork} onInputCapture={onWork} onDropCapture={onWork}>
       {/* The price, before anything is added (retest B004, B037): the first sign of cost used to be the toast after it. */}
@@ -163,5 +196,6 @@ export function UsageGate({ toolId, children }: { toolId: string; children: Reac
       )}
     </div>
     </InvalidInputContext.Provider>
+    </DeferredChargeContext.Provider>
   );
 }

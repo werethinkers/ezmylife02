@@ -6,6 +6,7 @@ import {
   num, inr,
 } from "./shared";
 import { Totals } from "../shell/Totals";
+import { earliestLaunch, futureDates, offerTable, rewardBudget } from "./offerMaths";
 import type { AppDef, FormValues } from "../types";
 
 /**
@@ -75,9 +76,15 @@ export const businessDocs: Record<string, AppDef> = {
       { key: "Occasion", label: "Occasion / dates", placeholder: "Diwali, 1–5 Nov", half: true },
       { key: "Audience", label: "Who it's for", profile: "audience", placeholder: "Families in Indore" },
     ],
+    // Batch 6 (F116): each offer's maths and the dates are worked out here, not by the model.
     compute: (v) => {
       const sp = num(v["Selling price (₹)"]), c = num(v["Cost (₹)"]);
-      return sp && c ? { "Current margin": `${inr(sp - c)} per unit (${(((sp - c) / sp) * 100).toFixed(1)}%)` } : {};
+      const dates = futureDates(s(v, "Occasion"));
+      return {
+        ...(sp && c ? { "Current margin": `${inr(sp - c)} per unit (${(((sp - c) / sp) * 100).toFixed(1)}%)` } : {}),
+        ...(sp ? { "Offer maths": offerTable(sp, c) } : {}),
+        ...(dates ? { "Offer dates (worked out, the next time they come round)": dates } : {}),
+      };
     },
     sample: { "Product / service": "Kaju katli 500 g box", "Selling price (₹)": "550", "Cost (₹)": "360", "Goal": "Festival sale", "Occasion": "Diwali, 28 Oct – 2 Nov" },
   },
@@ -90,6 +97,7 @@ export const businessDocs: Record<string, AppDef> = {
       { key: "Ideal customer", label: "Ideal customer", profile: "audience", required: true },
       { key: "Their biggest problem", label: "Their biggest problem", type: "textarea", rows: 2, required: true },
       { key: "Format", label: "Format", type: "select", options: ["Checklist", "PDF guide", "Calculator / template", "Mini video course", "Free consultation", "Discount coupon"], half: true },
+      { key: "Offer", label: "Your offer after the download (optional)", placeholder: "e.g. 20% off the first GST filing", half: true },
       LANG,
     ],
     sample: { "Business": "Verma Tax Consultants", "Industry": "GST & accounting services", "Ideal customer": "Small shop owners who just crossed ₹40 lakh turnover", "Their biggest problem": "Confused about GST registration, returns and penalties", "Format": "Checklist" },
@@ -389,6 +397,11 @@ export const businessDocs: Record<string, AppDef> = {
       { key: "Budget", label: "Max reward cost (% of sales)", default: "3", type: "number", half: true },
       { key: "Ideas", label: "Rewards you like (optional)", type: "textarea", rows: 2 },
     ],
+    // Batch 6 (F110): the launch is never dated before today, and the budget is turned into rupees per bill.
+    compute: (v) => {
+      const budget = rewardBudget(num(v["Average bill (₹)"]), num(v["Budget"]));
+      return { "Earliest launch date (7 days from today)": earliestLaunch(), ...(budget ? { "Reward budget per bill": budget } : {}) };
+    },
   },
   "tool-31": {
     engine: "doc", credits: p("tool-31"), fileName: "warning-letter", cta: "Draft warning letter",

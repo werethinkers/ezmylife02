@@ -58,6 +58,8 @@ export const USAGE_GATED = new Set<string>([
   // Phase 2: calculators and file converters work in the browser.
   ...Object.keys(calculators), ...Object.keys(converters), ...Object.keys(examPresets),
   // Book Editor, Smart Diagram and AI Data Analysis are not here: each AI action is already charged at its price,
-  // so a 30-minute pass on top charged twice (retest B031, B065, B072).
-  "tool-22", "html-editor", "rich-editor", "pdf-metadata-ai-analyst",
+  // so a 30-minute pass on top charged twice (retest B031, B065, B072). PDF Metadata AI Analyst is not here either:
+  // its metadata view is free and only "Analyse with AI" is charged, so one use costs the 2 credits the page shows,
+  // not 2 on adding the PDF and 2 more on Analyse (batch 6, F119).
+  "tool-22", "html-editor", "rich-editor",
 ]);

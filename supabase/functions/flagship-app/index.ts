@@ -29,6 +29,7 @@ import { CAROUSEL_APP, carouselProblems, cleanCarousels } from "../_shared/carou
 import { plainMaths } from "../_shared/plainMaths.ts";
 import { CODING_COACH_APP, fixChildAppend, headingsOnTheirOwnLine } from "../_shared/codeChecks.ts";
 import { planFacts } from "../_shared/planFacts.ts";
+import { MUSIC_VIDEO_APP, withLyricsOutline } from "../_shared/lyricsOutline.ts";
 import { FOUNDER_FILM_APP, voiceOverProblems } from "../_shared/voiceOverCheck.ts";
 import { HEALTH_CHECK_APP, healthProblems } from "../_shared/healthScore.ts";
 // TEMPORARY job-match diagnostics for LinkedIn Profile Makeover (logging only; switch: DEBUG_JOBMATCH in jobmatchDebug.ts).
@@ -324,7 +325,14 @@ Deno.serve(
       const system = `${spec.system}\n\n${COMMON_RULES}`;
       // LinkedIn Profile Makeover: the job-post keywords reach the model as one pair of lists worked out here
       // (jobPostKeywordFacts); an older page also sent its own "missing from the profile" list, which contradicted them.
-      const inputs = renderInputs(toolId === LINKEDIN_APP && body.inputs ? Object.fromEntries(Object.entries(body.inputs).filter(([k]) => !/missing from the profile/i.test(k))) : body.inputs);
+      // Music Video Storyboard: the lyrics go as an outline, so the answer is never stopped for repeating them (F122).
+      const inputs = renderInputs(
+        toolId === LINKEDIN_APP && body.inputs
+          ? Object.fromEntries(Object.entries(body.inputs).filter(([k]) => !/missing from the profile/i.test(k)))
+          : toolId === MUSIC_VIDEO_APP
+            ? withLyricsOutline(body.inputs)
+            : body.inputs,
+      );
       // The public API (keyboard, Siri) calls with the service key and names the person it already checked and charged.
       const userId = ctx.caller.internal && typeof (body as Record<string, unknown>).user_id === "string" ? String((body as Record<string, unknown>).user_id) : ctx.caller.userId;
 
@@ -711,10 +719,16 @@ Deno.serve(
             // A summary once credited one short reply with a full approach, a dp[i] definition and its complexity
             // (Coding Interview Coach, batch 4 follow-up): what they said is held to their own lines.
             const ownWords = answered ? "\n\nReview only what the Customer lines in the transcript actually say. Never credit them with an approach, a definition, code, a complexity or a conclusion they did not write, even if it would be the right one; something the Coach said is not theirs. Mark every exercise or problem they did not answer \"Not attempted\". Address the person as \"you\" throughout; never call them \"the customer\"." : "";
+            // Batch 6 (F108, F112): a summary dropped answers, dated "your next VC pitch meeting on Monday 4 January", wrote
+            // model answers with stories the person never told, and gave a hire verdict after two answers.
+            const answers = history.filter((m) => m.role === "user").length;
+            const heldToFacts = answered
+              ? `\n\nThe person answered ${answers} time${answers === 1 ? "" : "s"}. Use every one of those answers: each appears in the answer-by-answer review, including the last one even if the coach never replied to it. Never invent a date, a meeting, an event, a name or a number they did not give (no "your next pitch meeting on Monday 4 January"): say "your next meeting" without a date unless they gave one. A model, stronger or rewritten answer uses only facts from their set-up and their own answers; where it needs a story, an example or a figure they did not give, write [your example] or [your figure] for them to fill in.${answers < 5 ? ` This was a short session (${answers} answer${answers === 1 ? "" : "s"}): say so in one line at the top. Give no overall score and no hire, invest or pass verdict: write "Not enough answers for an overall verdict" where they belong, score only the answers given, and suggest a longer session.` : ""}`
+              : "";
             const out = await chat(
               [
                 { role: "system", content: system },
-                { role: "user", content: `${todayLine()}\n\n${inputs ? `About the customer:\n${inputs}\n\n` : ""}Session transcript:\n${transcript(history, "Coach", "Customer")}\n\nTask:\n${spec.task}${ownWords}${answered ? "" : "\n\nThe customer gave no answers in this session. Score nothing: write \"Not scored: no answers were given\" wherever a score, a result or a review of their work belongs, and never describe anything they said or did. Fill the other sections with what still helps them: how to work through the exercise the coach opened with, and a practice plan for what they told us."}` },
+                { role: "user", content: `${todayLine()}\n\n${inputs ? `About the customer:\n${inputs}\n\n` : ""}Session transcript:\n${transcript(history, "Coach", "Customer")}\n\nTask:\n${spec.task}${ownWords}${heldToFacts}${answered ? "" : "\n\nThe customer gave no answers in this session. Score nothing: write \"Not scored: no answers were given\" wherever a score, a result or a review of their work belongs, and never describe anything they said or did. Fill the other sections with what still helps them: how to work through the exercise the coach opened with, and a practice plan for what they told us."}` },
               ],
               { model: spec.model, maxTokens: 3000 },
             );

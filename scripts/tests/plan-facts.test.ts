@@ -13,6 +13,11 @@ import { planFacts } from "../../supabase/functions/_shared/planFacts.ts";
 import { imageVerdict } from "../../supabase/functions/_shared/providerBusy.ts";
 import { headingsOnTheirOwnLine } from "../../supabase/functions/_shared/codeChecks.ts";
 import { dropSectionNotes } from "../../supabase/functions/_shared/outputGuard.ts";
+import { chatVerdict, retryableBusy } from "../../supabase/functions/_shared/providerBusy.ts";
+import { fundCostFacts, readExpenseRatios, sipValue } from "../../supabase/functions/_shared/fundCost.ts";
+import { labourFacts, labourGaps } from "../../supabase/functions/_shared/labourGaps.ts";
+import { lyricsOutline, withLyricsOutline } from "../../supabase/functions/_shared/lyricsOutline.ts";
+import { earliestLaunch, futureDates, offerTable } from "../../src/apps/defs/offerMaths.ts";
 
 let failed = 0;
 const check = (name: string, ok: boolean, info?: unknown) => {
@@ -121,6 +126,36 @@ check("image: a 429 with no wait says usage limit, not one minute", /usage limit
 check("coach: a heading run into a line gets its own line, code untouched", headingsOnTheirOwnLine("What would you ask first? ## Next steps\n```python\nx = 1  ## Note\n```") === "What would you ask first?\n\n## Next steps\n```python\nx = 1  ## Note\n```", headingsOnTheirOwnLine("What would you ask first? ## Next steps"));
 check("headings: (table: ...) taken off, tables kept", dropSectionNotes("## Countdown calendar (table: day, channel, action)\n| a (table: b) |") === "## Countdown calendar\n| a (table: b) |", dropSectionNotes("## Countdown calendar (table: day, channel, action)"));
 check("life: emergency savings in the net worth", lifeFacts({ "Take-home income per month (₹)": "100000", "Emergency savings now (₹)": "150000", "Goals with year and today's cost": "Car 2028 ₹5 lakh" }, today).includes("emergency savings of ₹1,50,000 as an asset"));
+
+// ---- Batch 6 (Dec 30 2026) ----
+// F115: busy is "a minute", never 15 minutes; a timeout and a plain failure have their own words.
+check("F115 busy with no wait -> try again in a minute", /busy right now\. Please try again in a minute/.test(chatVerdict([{ status: 429 }]).message), chatVerdict([{ status: 429 }]));
+check("F115 503 is busy too", chatVerdict([{ status: 503 }]).status === 429 && /busy/.test(chatVerdict([{ status: 503 }]).message));
+check("F115 timeout has its own message", /took too long/.test(chatVerdict([{ status: 0, timeout: true }]).message));
+check("F115 a 500 is not called busy", !/busy/.test(chatVerdict([{ status: 500 }]).message));
+check("F115 a daily limit is not retried, a short busy is", retryableBusy([{ status: 429, daily: true }]) === null && retryableBusy([{ status: 429 }]) === 2 && retryableBusy([{ status: 429, retryAfter: 40 }]) === null);
+// F113: ₹10,000 a month, 12 years, 12% gross: 0.62% -> ₹29.58 lakh, 0.98% -> ₹28.89 lakh, gap about ₹69,000.
+const a = sipValue(10000, 12 - 0.62, 12), b = sipValue(10000, 12 - 0.98, 12);
+check("F113 SIP values", Math.round(a / 1000) === 2958 && Math.round(b / 1000) === 2889 && Math.abs(a - b - 69000) < 1000, { a, b });
+const mf = fundCostFacts({ "Goal and years": "Child's education, 12 years" }, "HDFC Flexi Cap Fund\nTotal Expense Ratio: Direct 0.62%\n\nParag Parikh Flexi Cap Fund\nExpense ratio 0.98 %");
+check("F113 fund table: two funds, two values, the gap", readExpenseRatios("A Fund\nExpense Ratio 0.62%\n\nB Fund\nTER 0.98%").length === 2 && mf.includes("₹29.58 lakh") && mf.includes("₹28.89 lakh") && mf.includes("₹68,924"), mf);
+check("F113 via planFacts", planFacts("mutual-fund-comparator", { "Goal and years": "12 years" }, "").includes("0.62% | ₹"));
+// F121: 32 workers, ESI not ticked -> ESI is a gap.
+const lg = labourGaps({ "What you already have": "Shops / factory registration|PF|Payslips" });
+check("F121 unticked items are gaps", lg.missing.includes("ESI") && !lg.missing.includes("PF") && lg.missing.length === 7, lg);
+check("F121 facts name the gaps", /NOT ticked \(7\): ESI/.test(labourFacts({ "Total workers": "32", "What you already have": "PF|Shops / factory registration|Payslips" })));
+// F122: the lyrics go as an outline, never in full.
+const lo = lyricsOutline("[Verse 1]\nBaarish waali shaam thi, tu chhat pe khadi thi\nline two\n[Chorus]\nYaad hai woh shaam, yaad hai woh naam");
+check("F122 lyrics outline", lo.includes('1. [Verse 1] 2 lines, opens "Baarish waali shaam thi, tu…"') && lo.includes("2. [Chorus] 1 line") && !lo.includes("chhat pe khadi"), lo);
+check("F122 form lyrics replaced", !JSON.stringify(withLyricsOutline({ "Lyrics (with section labels)": "[Chorus]\nYaad hai woh shaam, yaad hai woh naam" })).includes("woh naam"));
+// F116: offer maths and next-future dates.
+const ot = offerTable(550, 360);
+check("F116 ₹500 offer price -> 28.0% margin", /\| Offer price ₹500 \| ₹500 \| ₹50 \(9\.1%\) \| ₹140 \| 28\.0% \|/.test(ot), ot);
+check("F116 28 Oct – 2 Nov (no year) is next year's", futureDates("Diwali, 28 Oct – 2 Nov", new Date(2026, 11, 30)) === "28 October 2027 – 2 November 2027", futureDates("Diwali, 28 Oct – 2 Nov", new Date(2026, 11, 30)));
+check("F116 1–5 Nov and a range over new year", futureDates("1–5 Nov", new Date(2026, 9, 2)) === "1 November 2026 – 5 November 2026" && futureDates("28 Dec - 2 Jan", new Date(2026, 11, 30)) === "28 December 2026 – 2 January 2027");
+check("F116 a written year is left alone", futureDates("28 Oct 2027", new Date(2026, 11, 30)) === null);
+// F110: launch at least 7 days after today.
+check("F110 earliest launch", earliestLaunch(new Date(2026, 11, 30)) === "6 January 2027", earliestLaunch(new Date(2026, 11, 30)));
 
 console.log(failed ? `\n${failed} failed` : "\nall plan-facts checks passed");
 if (failed) process.exit(1);

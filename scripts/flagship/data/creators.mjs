@@ -213,7 +213,8 @@ export const apps = [
     youGet: ["3 concepts and a recommendation", "Scene-by-scene storyboard matched to lyrics", "Shot list with camera moves", "Locations, cast, costume and props", "Budget plan", "2-day shoot schedule", "Edit and colour notes"],
     role: "You are a music video director for Indian independent artists.",
     deliverable: "a music video storyboard",
-    sections: ["Concepts (3) and recommendation", "Storyboard (table: lyric line / section, scene, shot, camera move, action)", "Shot list", "Locations, cast, costume and props", "Budget (table)", "Shoot schedule", "Edit, colour and VFX notes"],
+    sections: ["Concepts (3) and recommendation", "Storyboard (table: song section and its first words, scene, shot, camera move, action)", "Shot list", "Locations, cast, costume and props", "Budget (table)", "Shoot schedule", "Edit, colour and VFX notes"],
+    rules: ["The lyrics reach you as an outline: each section's label, its length and its first few words. Match scenes to the sections; never write out the lyrics. Quote at most those few opening words per section, and describe what each section is about in your own words."],
     pictures: { label: "Make storyboard frames", ideas: ["Opening scene", "Verse 1 key moment", "Chorus wide shot", "Bridge emotional close-up", "Final chorus", "Last frame"] },
     imageStyle: "Cinematic music video still, moody colour grade, Indian setting, widescreen composition.",
   },
@@ -271,7 +272,10 @@ export const apps = [
     role: "You are a newsletter operator who has grown Indian newsletters to tens of thousands of readers.",
     deliverable: "a newsletter launch kit",
     sections: ["Positioning and promise", "Name ideas (10)", "Issue format", "Welcome emails (3)", "Issue outlines (8)", "First issue in full", "Growth plan to 1,000 subscribers", "Money plan"],
-    rules: ["The first issue must use [placeholders] for any news facts; never invent news."],
+    rules: [
+      "The first issue must use [placeholders] for any news facts; never invent news. For a news-type topic (funding, markets, policy, launches, deals), every company name, amount, funding round, valuation, date and statistic in the sample issue and the outlines is a [placeholder], such as [Startup name] raised [₹ amount] in a [round] led by [investor]. Never make up a round, a deal or a market statistic.",
+      "The welcome emails and the positioning say about the writer only what the Why you field says, in those terms. Never add years, past employers, deals, readers, results or credentials they did not give; if Why you is blank, say nothing about the writer's background.",
+    ],
   },
   {
     id: "book-cover-designer",

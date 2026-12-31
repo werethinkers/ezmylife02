@@ -43,6 +43,8 @@ Calm paper page, hairline borders, soft shadows, one orange accent, and a dark m
 - **Shadows:** use `shadow-soft-*`. The plain `shadow-sm/lg/…` names are the block look's hard ink shadows.
 - **Pieces:** `ShowcaseCard` (picture fills the card, price and name on a dark fade, one white button), `ToolCard`
   (apps and studios, opens Quick Look), `DesignCard` (websites and cards: card shows the design, button starts it),
+  `HeroShowcaseCarousel` (`src/components/store/`, the tall preview beside a landing page's hero: an app, studio, website or
+  card's store pictures with the headline cropped off; the crop per picture layout is in `src/data/heroShots.ts`),
   `SectionHead`, `PageHeader`, `CtaBand`, `EmptyState`, `ModernSteps` (the 4-step flow), and the class names in
   `styles.ts` (`BTN_PRIMARY`, `BTN_INK`, `BTN_OUTLINE`, `pillClass`, `subPillClass`, `CARD`).
 - **Dark mode:** every colour needs its `dark:` partner. The visitor's choice is remembered in the browser

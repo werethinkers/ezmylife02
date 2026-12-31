@@ -218,6 +218,7 @@ export default function TrackerApp({ toolId, def }: { toolId: string; def: Track
 
       {/* Entry form */}
       <form
+        id={`${toolId}-form`}
         className="rounded-2xl border-2 border-ink bg-card p-4"
         onSubmit={(e) => {
           e.preventDefault();
@@ -385,7 +386,7 @@ export default function TrackerApp({ toolId, def }: { toolId: string; def: Track
                         onClick={() => {
                           setEditingId(r.id);
                           setDraft(Object.fromEntries(inputCols.map((c) => [c.key, r[c.key] ?? ""])));
-                          window.scrollTo({ top: 0, behavior: "smooth" });
+                          document.getElementById(`${toolId}-form`)?.scrollIntoView({ behavior: "smooth", block: "center" });
                         }}
                       >
                         <Pencil className="h-3.5 w-3.5" />

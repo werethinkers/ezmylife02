@@ -9,6 +9,8 @@ import { fmtCredits } from "@/lib/creditRate";
 import type { Product } from "@/instant/types";
 import { cn } from "@/lib/utils";
 import { PhoneMockup } from "@/components/ui/phone-mockup";
+import { HeroShowcaseCarousel } from "@/components/store/HeroShowcaseCarousel";
+import { heroShotsFor } from "@/data/heroShots";
 
 /** Products whose /make page uses the editorial layout below instead of the shared promo layout. */
 export const EDITORIAL_PROMOS = new Set<string>(["get-well-soon"]);
@@ -80,13 +82,62 @@ export function EditorialPromo({ product, promo, priceText, hasPrice, hosting, c
   const last = words.pop();
   const lead = words.join(" ");
   const cta = `Make your ${plainName(product.name)}`;
+  const shots = heroShotsFor(product.id, "design");
+
+  // The live sample and its "try it" form: beside the headline, or in their own row when the store pictures take that place.
+  const samplePhone = (
+    <>
+      <div className="relative px-3 pt-6">
+        <div aria-hidden="true" className="absolute left-1/2 top-14 aspect-square w-[108%] -translate-x-1/2 rounded-full border-2 border-ink bg-sun" />
+        <PhoneMockup screenBg={theme.c.bg} screenFg={theme.c.tx} height={540}>
+          <div className="h-full overflow-y-auto overflow-x-hidden">
+            <ProductRenderer product={product} theme={theme} content={sample} mode="preview" pageUrl={pageUrlFor()} />
+          </div>
+        </PhoneMockup>
+        <span aria-hidden="true" className="pointer-events-none absolute right-2 top-0 rotate-6 rounded-xl border-2 border-ink bg-card px-3 py-1.5 text-sm font-bold shadow-block-sm">No app needed</span>
+      </div>
+      <p className="mt-4 text-center text-xs text-muted-foreground">Live sample · scroll and tap around</p>
+    </>
+  );
+  const sampleForm = (
+    <div className="rounded-2xl border-2 border-ink bg-card p-5 shadow-block">
+      <p className="font-display text-base font-bold">Try it on the sample</p>
+      <p className="mt-1 text-sm text-muted-foreground">Pick a style, type a name and a wish, then tap the card.</p>
+      <fieldset className="mt-4">
+        <legend className="mb-2 text-sm font-bold">{product.themes.length} styles to choose from</legend>
+        <div className="flex flex-wrap gap-2">
+          {product.themes.map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              aria-pressed={t.id === theme.id}
+              onClick={() => setThemeId(t.id)}
+              className={cn(
+                "flex min-h-11 items-center gap-2 rounded-xl border-2 border-ink px-3 text-sm font-semibold transition-colors",
+                t.id === theme.id ? "bg-sun text-ink shadow-block-sm" : "bg-card hover:bg-muted",
+              )}
+            >
+              <span className="flex gap-0.5" aria-hidden="true">
+                {[t.c.bg, t.c.ac, t.c.ac2].map((c, i) => <i key={i} className="h-4 w-4 rounded-full border-2 border-ink" style={{ background: c }} />)}
+              </span>
+              {t.name}
+            </button>
+          ))}
+        </div>
+      </fieldset>
+      <label htmlFor="ep-name" className="mt-4 block text-sm font-bold">Their name</label>
+      <input id="ep-name" className={cn(field, "mt-1.5 h-12")} value={name} maxLength={24} placeholder={String(product.sample.recipient)} autoComplete="off" onChange={(e) => setName(e.target.value)} />
+      <label htmlFor="ep-msg" className="mt-4 block text-sm font-bold">Your message</label>
+      <textarea id="ep-msg" className={cn(field, "mt-1.5 py-3 leading-snug")} rows={3} value={msg} maxLength={220} placeholder={String(product.sample.message)} onChange={(e) => setMsg(e.target.value)} />
+    </div>
+  );
 
   return (
     <>
       {/* HERO */}
       <section className="mx-auto max-w-7xl overflow-x-clip px-4 pb-14 pt-4 md:pt-8">
-        <div className="grid items-start gap-12 lg:grid-cols-[1.05fr_0.95fr] lg:gap-16">
-          <div className="min-w-0 lg:pt-6">
+        <div className={cn("grid gap-12 lg:grid-cols-12 lg:gap-16", shots.length ? "items-center" : "items-start")}>
+          <div className="min-w-0 lg:col-span-7 lg:pt-6">
             <p className="inline-flex items-center gap-2.5 text-xs font-bold uppercase tracking-[0.16em]">
               <span className="h-0.5 w-7 bg-ink" aria-hidden="true" />
               {promo.eyebrow}
@@ -120,52 +171,23 @@ export function EditorialPromo({ product, promo, priceText, hasPrice, hosting, c
             </ul>
           </div>
 
-          <div className="mx-auto w-full max-w-[380px]">
-            <div className="relative px-3 pt-6">
-              <div aria-hidden="true" className="absolute left-1/2 top-14 aspect-square w-[108%] -translate-x-1/2 rounded-full border-2 border-ink bg-sun" />
-              <PhoneMockup screenBg={theme.c.bg} screenFg={theme.c.tx} height={540}>
-                <div className="h-full overflow-y-auto overflow-x-hidden">
-                  <ProductRenderer product={product} theme={theme} content={sample} mode="preview" pageUrl={pageUrlFor()} />
-                </div>
-              </PhoneMockup>
-              <span aria-hidden="true" className="pointer-events-none absolute right-2 top-0 rotate-6 rounded-xl border-2 border-ink bg-card px-3 py-1.5 text-sm font-bold shadow-block-sm">No app needed</span>
+          {shots.length > 0 ? (
+            <div className="min-w-0 lg:col-span-5">
+              <HeroShowcaseCarousel key={product.id} shots={shots} name={product.name} />
             </div>
-            <p className="mt-4 text-center text-xs text-muted-foreground">Live sample · scroll and tap around</p>
-
-            <div className="mt-6 rounded-2xl border-2 border-ink bg-card p-5 shadow-block">
-              <p className="font-display text-base font-bold">Try it on the sample</p>
-              <p className="mt-1 text-sm text-muted-foreground">Pick a style, type a name and a wish, then tap the card.</p>
-
-              <fieldset className="mt-4">
-                <legend className="mb-2 text-sm font-bold">{product.themes.length} styles to choose from</legend>
-                <div className="flex flex-wrap gap-2">
-                  {product.themes.map((t) => (
-                    <button
-                      key={t.id}
-                      type="button"
-                      aria-pressed={t.id === theme.id}
-                      onClick={() => setThemeId(t.id)}
-                      className={cn(
-                        "flex min-h-11 items-center gap-2 rounded-xl border-2 border-ink px-3 text-sm font-semibold transition-colors",
-                        t.id === theme.id ? "bg-sun text-ink shadow-block-sm" : "bg-card hover:bg-muted",
-                      )}
-                    >
-                      <span className="flex gap-0.5" aria-hidden="true">
-                        {[t.c.bg, t.c.ac, t.c.ac2].map((c, i) => <i key={i} className="h-4 w-4 rounded-full border-2 border-ink" style={{ background: c }} />)}
-                      </span>
-                      {t.name}
-                    </button>
-                  ))}
-                </div>
-              </fieldset>
-
-              <label htmlFor="ep-name" className="mt-4 block text-sm font-bold">Their name</label>
-              <input id="ep-name" className={cn(field, "mt-1.5 h-12")} value={name} maxLength={24} placeholder={String(product.sample.recipient)} autoComplete="off" onChange={(e) => setName(e.target.value)} />
-              <label htmlFor="ep-msg" className="mt-4 block text-sm font-bold">Your message</label>
-              <textarea id="ep-msg" className={cn(field, "mt-1.5 py-3 leading-snug")} rows={3} value={msg} maxLength={220} placeholder={String(product.sample.message)} onChange={(e) => setMsg(e.target.value)} />
+          ) : (
+            <div className="mx-auto w-full max-w-[380px] lg:col-span-5">
+              {samplePhone}
+              <div className="mt-6">{sampleForm}</div>
             </div>
-          </div>
+          )}
         </div>
+        {shots.length > 0 && (
+          <div className="mx-auto mt-14 grid max-w-[380px] items-center gap-10 lg:max-w-4xl lg:grid-cols-[380px_minmax(0,1fr)] lg:gap-16">
+            <div className="min-w-0">{samplePhone}</div>
+            <div className="min-w-0">{sampleForm}</div>
+          </div>
+        )}
       </section>
 
       {/* HOW IT WORKS */}

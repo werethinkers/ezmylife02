@@ -27,6 +27,7 @@ const NOTE_LINE = {
   money: "General information for planning, not financial advice. Check with a SEBI-registered adviser or a CA before acting.",
   health: "General information, not medical advice. Talk to your doctor before making changes.",
   official: "Rules, fees and dates change. Check the official website named in the result before you apply or pay.",
+  insurance: "General information about your policy, not insurance advice. Confirm with your insurer before you rely on it.",
 };
 
 function clientDef(a) {

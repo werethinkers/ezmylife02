@@ -10,7 +10,8 @@ import { AppShell } from "../shell/AppShell";
 import { HistoryList } from "../shell/HistoryList";
 import { StepLabel } from "../shell/StepLabel";
 import { useAppStore } from "../lib/store";
-import { NeedsCredits, errorText } from "../lib/api";
+import { NeedsCredits, errorText, failureText } from "../lib/api";
+import { RunFailed } from "../shell/RunFailed";
 import { slug } from "../lib/files";
 import type { FormValues } from "../types";
 import type { CoachDef } from "../flagship/types";
@@ -49,6 +50,8 @@ export default function CoachApp({ toolId, def }: { toolId: string; def: CoachDe
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState<"start" | "turn" | "wrap" | null>(null);
   const [aloud, setAloud] = useState(false);
+  // Why the last step made nothing (batch 6, F115), shown under the session rather than only as a toast.
+  const [failNote, setFailNote] = useState("");
   // Another app's result sent here ("Use in…"): fills the set-up form, and says so.
   const [handoff, setHandoff] = useState<{ fromName: string; stillNeeded?: string } | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
@@ -91,13 +94,51 @@ export default function CoachApp({ toolId, def }: { toolId: string; def: CoachDe
     const miss = missingFields(def.fields, values);
     if (miss.length) return toast.error(`Please fill: ${miss.map((f) => f.label).join(", ")}`);
     setBusy("start");
+    setFailNote("");
     try {
       const res = await runFlagship<string>(toolId, "start", { inputs: inputsOf(def.fields, values) });
       session.update((d) => ({ ...d, ticket: res.ticket, replyFailed: false, messages: [{ role: "assistant", content: res.output }] }));
       r.reset();
       say(res.output);
     } catch (e) {
-      if (!(e instanceof NeedsCredits)) toast.error(errorText(e));
+      if (!(e instanceof NeedsCredits)) {
+        toast.error(errorText(e));
+        setFailNote(failureText(e));
+      }
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  /** Asks for the coach's reply to a transcript that ends with the person's answer. A reply that does not come
+   *  leaves the answer in the transcript (it still counts and goes into the summary) and is asked for once more by
+   *  itself; after that, "Try again" asks again (batch 6, F108: the answer was dropped and the count went to 0). */
+  const askReply = async (history: Msg[]) => {
+    setBusy("turn");
+    setFailNote("");
+    const ask = () => runFlagship<string>(toolId, "turn", { ticket, inputs: inputsOf(def.fields, values), messages: history });
+    // Only a busy or failed server is worth asking again; "session ended", "session full" and the like are not.
+    const worthRetry = (e: unknown) => {
+      const st = Number((e as { status?: unknown })?.status ?? 0);
+      return !(e instanceof NeedsCredits) && (st === 0 || st === 429 || st >= 500);
+    };
+    try {
+      let output: string;
+      try {
+        ({ output } = await ask());
+      } catch (e) {
+        if (!worthRetry(e)) throw e;
+        await new Promise((res) => setTimeout(res, 2000));
+        ({ output } = await ask());
+      }
+      session.update((d) => ({ ...d, replyFailed: false, messages: [...history, { role: "assistant", content: output }] }));
+      say(output);
+    } catch (e) {
+      session.update((d) => ({ ...d, messages: history, replyFailed: true }));
+      if (!(e instanceof NeedsCredits)) {
+        toast.error(errorText(e));
+        setFailNote(failureText(e));
+      }
     } finally {
       setBusy(null);
     }
@@ -109,22 +150,15 @@ export default function CoachApp({ toolId, def }: { toolId: string; def: CoachDe
     const history: Msg[] = [...messages, { role: "user", content: t }];
     session.update((d) => ({ ...d, messages: history }));
     setInput("");
-    setBusy("turn");
-    try {
-      const { output } = await runFlagship<string>(toolId, "turn", { ticket, inputs: inputsOf(def.fields, values), messages: history });
-      session.update((d) => ({ ...d, replyFailed: false, messages: [...history, { role: "assistant", content: output }] }));
-      say(output);
-    } catch (e) {
-      session.update((d) => ({ ...d, messages, replyFailed: true }));
-      setInput(t);
-      if (!(e instanceof NeedsCredits)) toast.error(errorText(e));
-    } finally {
-      setBusy(null);
-    }
+    await askReply(history);
   };
+
+  // The last answer is still waiting for its reply.
+  const waitingReply = !!session.data.replyFailed && messages[messages.length - 1]?.role === "user";
 
   const wrap = async () => {
     setBusy("wrap");
+    setFailNote("");
     try {
       const { output } = await runFlagship<string>(toolId, "wrap", { ticket, inputs: inputsOf(def.fields, values), messages });
       const title = (Object.values(values).find((v) => typeof v === "string" && v.trim()) as string | undefined) ?? appName;
@@ -133,13 +167,17 @@ export default function CoachApp({ toolId, def }: { toolId: string; def: CoachDe
     } catch (e) {
       // Past the summary window the ticket is no use: drop it so the form shows and a new session can start.
       if ((e as { data?: { error?: string } })?.data?.error === "session_ended") session.update((d) => ({ ...d, ticket: undefined }));
-      if (!(e instanceof NeedsCredits)) toast.error(errorText(e));
+      if (!(e instanceof NeedsCredits)) {
+        toast.error(errorText(e));
+        setFailNote(failureText(e));
+      }
     } finally {
       setBusy(null);
     }
   };
 
   const newSession = () => {
+    setFailNote("");
     session.update({ values, messages: [], ticket: undefined, replyFailed: false });
     r.reset();
   };
@@ -257,9 +295,10 @@ export default function CoachApp({ toolId, def }: { toolId: string; def: CoachDe
               </Button>
             </div>
           )}
+          {failNote && !busy && <RunFailed message={failNote} onRetry={waitingReply && ticket ? () => void askReply(messages) : undefined} />}
           {ticket && session.data.replyFailed && (
             <p className="text-sm text-muted-foreground">
-              Your last message did not get a reply. If this keeps happening, finish now to get {turns < 1 ? "a practice plan from your details" : "your summary"}.
+              {waitingReply ? "Your last answer is kept and counts in your summary, but it has not had a reply yet." : "Your last message did not get a reply."} If this keeps happening, finish now to get {turns < 1 ? "a practice plan from your details" : "your summary"}.
             </p>
           )}
           <HistoryList items={r.history} activeId={r.activeId} onOpen={r.open} onDelete={r.remove} />

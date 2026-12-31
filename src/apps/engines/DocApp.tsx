@@ -17,7 +17,8 @@ import { useAppStore, uid } from "../lib/store";
 import { useWorkspace, type WorkspaceProfile } from "../lib/workspace";
 import { takeHandoff } from "../lib/handoff";
 import { ctxValue, usePrefill } from "../lib/context";
-import { runApp, NeedsCredits, errorText } from "../lib/api";
+import { runApp, NeedsCredits, errorText, failureText } from "../lib/api";
+import { RunFailed } from "../shell/RunFailed";
 import { slug } from "../lib/files";
 import type { DocAppDef, FormValues } from "../types";
 
@@ -50,6 +51,8 @@ export default function DocApp({ toolId, def }: { toolId: string; def: DocAppDef
   const [output, setOutput] = useState("");
   const [activeId, setActiveId] = useState<string | null>(null);
   const [busy, setBusy] = useState<"generate" | "refine" | null>(null);
+  // Why the last run made nothing, shown in the result area (batch 6, F115: Notice Reply Bot fell back to the empty preview).
+  const [failNote, setFailNote] = useState("");
 
   // Prefill from the business profile once it loads (only empty fields).
   useEffect(() => {
@@ -119,6 +122,7 @@ export default function DocApp({ toolId, def }: { toolId: string; def: DocAppDef
       return;
     }
     setBusy("generate");
+    setFailNote("");
     try {
       const inputs = { ...serializeValues(def.fields, values), ...computed };
       const text = await runApp<string>(toolId, { inputs, action: "generate" });
@@ -128,7 +132,11 @@ export default function DocApp({ toolId, def }: { toolId: string; def: DocAppDef
       store.update((d) => ({ history: addHistory(d.history, item) }));
       requestAnimationFrame(() => document.getElementById(`${toolId}-output`)?.scrollIntoView({ behavior: "smooth", block: "start" }));
     } catch (e) {
-      if (!(e instanceof NeedsCredits)) toast.error(errorText(e));
+      if (!(e instanceof NeedsCredits)) {
+        toast.error(errorText(e));
+        setFailNote(failureText(e));
+        requestAnimationFrame(() => document.getElementById(`${toolId}-output`)?.scrollIntoView({ behavior: "smooth", block: "nearest" }));
+      }
     } finally {
       setBusy(null);
     }
@@ -150,6 +158,7 @@ export default function DocApp({ toolId, def }: { toolId: string; def: DocAppDef
 
   const refine = async (instruction: string) => {
     setBusy("refine");
+    setFailNote("");
     try {
       const inputs = { ...serializeValues(def.fields, values), ...computed };
       const text = await runApp<string>(toolId, { inputs, action: "refine", previous: output, instruction });
@@ -158,7 +167,10 @@ export default function DocApp({ toolId, def }: { toolId: string; def: DocAppDef
       setActiveId(item.id);
       store.update((d) => ({ history: addHistory(d.history, item) }));
     } catch (e) {
-      if (!(e instanceof NeedsCredits)) toast.error(errorText(e));
+      if (!(e instanceof NeedsCredits)) {
+        toast.error(errorText(e));
+        setFailNote(failureText(e));
+      }
     } finally {
       setBusy(null);
     }
@@ -180,13 +192,13 @@ export default function DocApp({ toolId, def }: { toolId: string; def: DocAppDef
         <div className="relative mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
           {/* Hero */}
           <header>
-            <span className="inline-flex items-center rounded-full border border-black/15 bg-[#C8E967] px-3 py-1 text-xs font-bold uppercase text-[#111111]">
+            <span data-app-title className="inline-flex items-center rounded-full border border-black/15 bg-[#C8E967] px-3 py-1 text-xs font-bold uppercase text-[#111111]">
               {kindWord(tool?.category)} · {creditCost === 0 ? "FREE" : `${creditCost} CREDIT${creditCost === 1 ? "" : "S"}`}
             </span>
-            <h1 className="mt-3 text-2xl font-extrabold leading-tight tracking-tight text-[#111111] dark:text-white sm:text-3xl" style={UNBOUNDED}>
+            <h1 data-app-title className="mt-3 text-2xl font-extrabold leading-tight tracking-tight text-[#111111] dark:text-white sm:text-3xl" style={UNBOUNDED}>
               {appName}
             </h1>
-            <p className="mt-1.5 max-w-2xl text-[16px] text-black/60 dark:text-white/60">{def.intro}</p>
+            <p data-app-title className="mt-1.5 max-w-2xl text-[16px] text-black/60 dark:text-white/60">{def.intro}</p>
             <div className="mt-2 flex flex-wrap items-center gap-3 text-xs text-black/50 dark:text-white/50">
               <SyncChip state={store.syncState} />
               <span className="flex items-center gap-1.5">
@@ -258,6 +270,7 @@ export default function DocApp({ toolId, def }: { toolId: string; def: DocAppDef
             </div>
 
             <div id={`${toolId}-output`} className="min-w-0 lg:col-span-5 lg:sticky lg:top-24 lg:self-start" aria-live="polite">
+              {failNote && !busy && <RunFailed className="mb-4" message={failNote} onRetry={() => void generate()} />}
               {output ? (
                 <OutputPanel
                   toolId={toolId}

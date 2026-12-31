@@ -4,9 +4,11 @@ import { DEBT_APP, debtFacts } from "./debtPlan.ts";
 import { FESTIVE_APP, festivalFacts } from "./festivalDates.ts";
 import { FRANCHISE_APP, franchiseFacts } from "./franchiseFacts.ts";
 import { FREELANCER_APP, freelancerFacts } from "./freelancerFacts.ts";
+import { FUND_COST_APP, fundCostFacts } from "./fundCost.ts";
 import { GST_RECON_APP, gstReconFacts } from "./gstRecon.ts";
 import { HEALTH_CHECK_APP, healthFacts } from "./healthScore.ts";
 import { HOME_BUYING_APP, homeFacts } from "./homeBuying.ts";
+import { LABOUR_AUDIT_APP, labourFacts } from "./labourGaps.ts";
 import { LIFE_PLAN_APP, lifeFacts } from "./lifePlan.ts";
 
 type Inputs = Record<string, unknown> | undefined;
@@ -16,9 +18,11 @@ const CALCULATORS: Record<string, (inputs: Inputs, context: string, today: Date)
   [FESTIVE_APP]: (i, _c, d) => festivalFacts(i, d),
   [FRANCHISE_APP]: (i) => franchiseFacts(i),
   [FREELANCER_APP]: (i) => freelancerFacts(i),
+  [FUND_COST_APP]: (i, c) => fundCostFacts(i, c),
   [GST_RECON_APP]: (_i, c) => gstReconFacts(c),
   [HEALTH_CHECK_APP]: (i) => healthFacts(i),
   [HOME_BUYING_APP]: (i) => homeFacts(i),
+  [LABOUR_AUDIT_APP]: (i) => labourFacts(i),
   [LIFE_PLAN_APP]: (i, _c, d) => lifeFacts(i, d),
 };
 

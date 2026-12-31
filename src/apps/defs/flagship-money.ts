@@ -880,7 +880,7 @@ export const flagshipMoney: Record<string, AppDef> = {
       "Gaps and questions to ask the insurer"
     ],
     "fileName": "insurance-policy-decoder",
-    "note": "General information for planning, not financial advice. Check with a SEBI-registered adviser or a CA before acting.",
+    "note": "General information about your policy, not insurance advice. Confirm with your insurer before you rely on it.",
     "upload": {
       "kinds": [
         "pdf",

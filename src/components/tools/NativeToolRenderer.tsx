@@ -15,6 +15,12 @@ const ImageCropper = lazy(() => import("./ImageCropper").then((m) => ({ default:
 const BackgroundRemover = lazy(() => import("./BackgroundRemover").then((m) => ({ default: m.BackgroundRemover })));
 const ImageWatermark = lazy(() => import("./ImageWatermark").then((m) => ({ default: m.ImageWatermark })));
 const PassportPhotoMaker = lazy(() => import("./PassportPhotoMaker").then((m) => ({ default: m.PassportPhotoMaker })));
+// The same photo maker under another app's own name and size (batch 6, F117: PAN Card Photo Resize opened as
+// "Passport Photo Maker" on the passport size). Made once per id, so React keeps the same component between renders.
+const photoMakerFor = (id: string): React.ComponentType => {
+  const PhotoMakerFor = () => <PassportPhotoMaker toolId={id} />;
+  return PhotoMakerFor;
+};
 const SignatureGenerator = lazy(() => import("./SignatureGenerator").then((m) => ({ default: m.SignatureGenerator })));
 const ImageRotator = lazy(() => import("./ImageRotator").then((m) => ({ default: m.ImageRotator })));
 const ImageCompressor = lazy(() => import("./ImageCompressor").then((m) => ({ default: m.ImageCompressor })));
@@ -103,11 +109,11 @@ const nativeTools: Record<string, React.ComponentType> = {
   
   // Passport & ID Photos
   "passport-photo-maker": PassportPhotoMaker,
-  "ai-id-photo-generator": PassportPhotoMaker,
-  "ssc-photo-resize": PassportPhotoMaker,
-  "pan-card-resize": PassportPhotoMaker,
-  "upsc-photo-resize": PassportPhotoMaker,
-  "psc-photo-resize": PassportPhotoMaker,
+  "ai-id-photo-generator": photoMakerFor("ai-id-photo-generator"),
+  "ssc-photo-resize": photoMakerFor("ssc-photo-resize"),
+  "pan-card-resize": photoMakerFor("pan-card-resize"),
+  "upsc-photo-resize": photoMakerFor("upsc-photo-resize"),
+  "psc-photo-resize": photoMakerFor("psc-photo-resize"),
   
   // Signature
   "generate-signature": SignatureGenerator,

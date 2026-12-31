@@ -96,13 +96,43 @@ export function imageVerdict(refusals: Refusal[], what = "picture"): Verdict {
   return { status: 502, message: `The ${what} couldn't be made just now. Please try again in a minute. ${NOT_CHARGED}` };
 }
 
-/** Same idea for text answers (chat). */
+/**
+ * Same idea for text answers (chat), with its own wording (batch 6, F115):
+ * - "busy" only for a 429 or 503, and the advice is a minute unless the provider named its own wait. A 429 that
+ *   named no wait used to read "try again in about 15 minutes", for errors that cleared seconds later.
+ * - a timeout says it took too long; anything else says it couldn't answer.
+ * chat() has already tried once more by itself before any of these reach the customer.
+ */
 export function chatVerdict(refusals: Refusal[]): Verdict {
-  const v = imageVerdict(refusals);
-  const say = (message: string) => ({ ...v, message: `${message} ${NOT_CHARGED}` });
-  if (v.status === 429 && v.message.includes("limit for today")) return say("The AI has reached its limit for today. Please try again tomorrow.");
-  if (v.status === 429) return say(`The AI is busy right now. Please try again in ${waitText(v.retryAfter ?? 60)}.`);
-  if (v.status === 503) return say("The AI is not available right now. Please try again later.");
-  if (v.status === 504) return say("The AI took too long to answer. Please try again.");
-  return say("The AI couldn't answer just now. Please try again in a minute.");
+  const say = (status: number, message: string, retryAfter?: number): Verdict => ({ status, message: `${message} ${NOT_CHARGED}`, ...(retryAfter ? { retryAfter } : {}) });
+  const real = refusals.filter((r) => !r.noQuota);
+  if (!real.length) {
+    return refusals.length ? say(503, "The AI is not available right now. Please try again later.") : say(502, "The AI couldn't answer just now. Please try again in a minute.");
+  }
+  const busy = real.filter((r) => r.status === 429 || r.status === 503);
+  const shortBusy = busy.filter((r) => !r.daily);
+  if (shortBusy.length) {
+    const waits = shortBusy.map((r) => r.retryAfter).filter((n): n is number => typeof n === "number" && n > 0);
+    const wait = waits.length ? Math.min(...waits) : 60;
+    return say(429, `The AI is busy right now. Please try again in ${waits.length ? waitText(wait) : "a minute"}.`, wait);
+  }
+  if (busy.length) return say(429, "The AI has reached its limit for today. Please try again tomorrow.", 6 * 3600);
+  if (real.every((r) => r.timeout || r.status === 504)) return say(504, "This took too long. Please try again.");
+  return say(502, "The AI couldn't answer just now. Please try again in a minute.");
 }
+
+/** A chat call that is worth one automatic retry: the provider was busy for a moment (429/503, not a daily
+ *  limit) and asked for a short wait or none. */
+export function retryableBusy(refusals: Refusal[], maxWaitS = 10): number | null {
+  const short = refusals.filter((r) => !r.noQuota && !r.daily && (r.status === 429 || r.status === 503));
+  if (!short.length) return null;
+  const waits = short.map((r) => r.retryAfter).filter((n): n is number => typeof n === "number");
+  const wait = waits.length ? Math.min(...waits) : 2;
+  return wait <= maxWaitS ? wait : null;
+}
+
+/** Why a model stopped with no text, read as a content decision (quoting published text, a safety stop). */
+export const BLOCK_REASONS = new Set(["SAFETY", "PROHIBITED_CONTENT", "RECITATION", "SPII", "BLOCKLIST", "LANGUAGE", "content_filter", "recitation", "safety"]);
+
+export const CANT_WORK_MESSAGE =
+  "The AI can't work from this text as written. Shorten any quoted text (song lyrics, articles, book passages) or put it in your own words, then try again. You were not charged.";

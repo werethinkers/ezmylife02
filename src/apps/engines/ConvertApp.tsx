@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowDown, ArrowUp, Copy, Download, FileDown, Loader2, Lock, RotateCcw, Upload, X } from "lucide-react";
+import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
@@ -9,7 +10,8 @@ import { FieldInput } from "../shell/Fields";
 import { ResultPlaceholder, StepLabel } from "../shell/StepLabel";
 import { useAppStore, uid } from "../lib/store";
 import { downloadBlob } from "../lib/files";
-import { formatBytes, runConverter, zipFiles, type ConvertResult } from "../lib/convert";
+import { NoTextLayer, formatBytes, runConverter, zipFiles, type ConvertResult } from "../lib/convert";
+import { useDeferredCharge } from "../shell/UsageGate";
 import type { ConvertDef } from "../types";
 
 const MAX_BYTES = 100 * 1024 * 1024;
@@ -35,9 +37,15 @@ export default function ConvertApp({ toolId, def }: { toolId: string; def: Conve
   const [result, setResult] = useState<ConvertResult | null>(null);
   const [dragging, setDragging] = useState(false);
   const input = useRef<HTMLInputElement>(null);
+  // PDF to Text starts its paid use only when the PDF gives text, not when a scan is added (batch 6, F118).
+  const chargeOnResult = useDeferredCharge(def.converter === "pdf-to-text");
+  const [scanned, setScanned] = useState(false);
 
   // A new set of files or settings makes the old result stale.
-  useEffect(() => setResult(null), [files, opts]);
+  useEffect(() => {
+    setResult(null);
+    setScanned(false);
+  }, [files, opts]);
 
   const accepts = useCallback(
     (f: File) => {
@@ -80,16 +88,20 @@ export default function ConvertApp({ toolId, def }: { toolId: string; def: Conve
       return;
     }
     setBusy(true);
+    setScanned(false);
     setProgress([0, files.length]);
     try {
       const res = await runConverter(def.converter, files, opts, (d, t) => setProgress([d, t]));
+      // Not paid (signed out, or no credits): the gate shows why; the result is not given away.
+      if (chargeOnResult && !(await chargeOnResult())) return;
       setResult(res);
       const item: Done = { id: uid(), at: Date.now(), inputs: files.map((f) => f.name).slice(0, 20), summary: res.summary, outputs: res.files.map((f) => f.name).slice(0, 20) };
       store.update((d) => ({ history: [item, ...(d.history ?? [])].slice(0, 15) }));
       if (res.files.length === 1) downloadBlob(res.files[0].blob, res.files[0].name);
       requestAnimationFrame(() => document.getElementById(`${toolId}-output`)?.scrollIntoView({ behavior: "smooth", block: "start" }));
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "This file could not be converted.");
+      if (e instanceof NoTextLayer) setScanned(true);
+      else toast.error(e instanceof Error ? e.message : "This file could not be converted.");
     } finally {
       setBusy(false);
     }
@@ -236,6 +248,14 @@ export default function ConvertApp({ toolId, def }: { toolId: string; def: Conve
                 <Loader2 className="h-4 w-4 animate-spin" /> Working on it… {progress[1] > 1 && `${progress[0]} of ${progress[1]}`}
               </p>
               <Progress value={progress[1] ? (progress[0] / progress[1]) * 100 : 5} />
+            </div>
+          ) : scanned ? (
+            <div role="alert" className="rounded-2xl border-2 border-ink bg-sun/30 p-5 text-sm">
+              <p className="font-semibold">This PDF has no text layer (it is a scan). Use OCR to read it.</p>
+              <p className="mt-1 text-muted-foreground">Every page came back as a picture with no text in it. Nothing was charged for this file.</p>
+              <Button asChild className="mt-3 gap-1.5">
+                <Link to="/tool/ocr">Open OCR</Link>
+              </Button>
             </div>
           ) : result ? (
             <div className="rounded-2xl border-2 border-ink bg-card p-4 shadow-block sm:p-5">

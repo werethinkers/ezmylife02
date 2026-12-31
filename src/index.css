@@ -713,3 +713,9 @@ html {
 }
 @keyframes fx-marker { from { background-size: 0% 100%; } }
 @keyframes fx-rise { from { opacity: 0; translate: 0 28px; scale: 0.97; } }
+
+/* An app's own title block is hidden while its page shows the big hero (src/components/tools/ToolHero.tsx), which
+   already says the name. In full screen the app sits outside [data-tool-hero], so its title comes back. */
+[data-tool-hero] [data-app-title] {
+  display: none;
+}

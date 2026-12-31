@@ -10,7 +10,8 @@ import { cn } from "@/lib/utils";
 import { AppShell } from "../shell/AppShell";
 import { HistoryList } from "../shell/HistoryList";
 import { StepLabel } from "../shell/StepLabel";
-import { NeedsCredits, errorText } from "../lib/api";
+import { NeedsCredits, errorText, failureText } from "../lib/api";
+import { RunFailed } from "../shell/RunFailed";
 import { acceptedFormats, imageToDataUrl, openPdf, pdfPageImage, pdfPageText, slug } from "../lib/files";
 import type { FormValues } from "../types";
 import type { AnalyseDef } from "../flagship/types";
@@ -92,6 +93,8 @@ export default function AnalyseApp({ toolId, def }: { toolId: string; def: Analy
   const [pasted, setPasted] = useState("");
   const [reading, setReading] = useState<{ name: string; pct: number } | null>(null);
   const [busy, setBusy] = useState<"final" | "refine" | null>(null);
+  // Why the last run made nothing, in the result area (batch 6, F115: Mutual Fund Comparator fell back to the empty preview).
+  const [failNote, setFailNote] = useState("");
   const fileRef = useRef<HTMLInputElement>(null);
   const kinds = def.upload.kinds;
   // "Loaded from …" note while the form holds what another app sent ("Use in…").
@@ -330,6 +333,7 @@ export default function AnalyseApp({ toolId, def }: { toolId: string; def: Analy
       return;
     }
     setThinWarn(false);
+    setFailNote("");
     setBusy(instruction ? "refine" : "final");
     try {
       // The tax planner also sends the engine's own reading of the form; the server cross-checks it.
@@ -382,7 +386,10 @@ export default function AnalyseApp({ toolId, def }: { toolId: string; def: Analy
       setMadeFrom({ id, text: profileSourceText, jobPosts: jobPosts.filter((p) => p.trim()) });
       setResultParam(id);
     } catch (e) {
-      if (!(e instanceof NeedsCredits)) toast.error(errorText(e));
+      if (!(e instanceof NeedsCredits)) {
+        toast.error(errorText(e));
+        setFailNote(failureText(e));
+      }
     } finally {
       setBusy(null);
     }
@@ -841,6 +848,7 @@ export default function AnalyseApp({ toolId, def }: { toolId: string; def: Analy
           </div>
           {/* The finished report sits below, at full width: its Before | After view and tables need the room. */}
           <div id={`${toolId}-output`} className="mt-8 min-w-0 scroll-mt-24">
+            {failNote && !busy && <RunFailed className="mb-4" message={failNote} onRetry={() => void run()} />}
             {busy !== "final" && r.output ? resultEl : null}
           </div>
           {/* Folded form: the other results sit below the report instead of above it. */}
@@ -929,6 +937,7 @@ export default function AnalyseApp({ toolId, def }: { toolId: string; def: Analy
           {history}
         </div>
         <div id={`${toolId}-output`} className="min-w-0 scroll-mt-24">
+          {failNote && !busy && <RunFailed className="mb-4" message={failNote} onRetry={() => void run()} />}
           {busy === "final" || !r.output ? (
             <div className="space-y-4 lg:sticky lg:top-24">
               {isTax && (

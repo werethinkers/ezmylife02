@@ -2,7 +2,7 @@
 // project's own Gemini keys (DB table gemini_api_keys, then GEMINI_API_KEY_1..10 env vars).
 // No remote imports, so it type-checks offline.
 
-import { chatVerdict, imageVerdict, readRefusal, type Refusal } from "./providerBusy.ts";
+import { BLOCK_REASONS, CANT_WORK_MESSAGE, chatVerdict, imageVerdict, readRefusal, retryableBusy, type Refusal } from "./providerBusy.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
 const SERVICE_ROLE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
@@ -23,7 +23,7 @@ export class ModelError extends Error {
   status: number;
   /** Machine-readable reason a caller can switch on (e.g. to show a tool-specific message),
    *  separate from `message`, which is already safe to show the user as-is. */
-  code?: "safety_block" | "invalid_request" | "busy";
+  code?: "safety_block" | "invalid_request" | "busy" | "empty" | "timeout";
   /** Seconds the provider asked us to wait before trying again, when it said. */
   retryAfter?: number;
   constructor(status: number, message: string, code?: ModelError["code"], retryAfter?: number) {
@@ -86,10 +86,19 @@ export interface ChatOptions {
   temperature?: number;
 }
 
-/** One non-streaming completion. Returns the text. */
-export async function chat(messages: ChatMessage[], opts: ChatOptions = {}, askedAgain = false): Promise<string> {
+/** A busy provider is retried by itself only while this much time is left of the first call's start (the platform
+ *  stops a function at 150 s, and a flagship run can make several calls). */
+const CHAT_RETRY_WINDOW_MS = 70_000;
+const sleep = (ms: number) => new Promise((res) => setTimeout(res, ms));
+
+/** One non-streaming completion. Returns the text.
+ *  `askedAgain` and `retried` are for its own second tries: an empty answer is asked once more in other words, and a
+ *  busy moment (429/503) is tried once more after a short wait, before the customer sees any message (batch 6, F115). */
+export async function chat(messages: ChatMessage[], opts: ChatOptions = {}, askedAgain = false, retried = false, startedAt = Date.now()): Promise<string> {
   const model = opts.model ?? "google/gemini-3.5-flash-lite";
   const refusals: Refusal[] = [];
+  // Why an empty answer stopped, when it was a content decision (RECITATION from quoted lyrics, a safety stop).
+  let blocked: string | null = null;
   // The gateway answered but with no text (Gemini does this when a reply would repeat published text, or runs out
   // of room). Retest Dec 29 (F070-R, F102-R): that empty answer, followed by our own keys' refusals, reached the
   // customer as "The AI is busy" on every try. It is asked once more in other words, and reported as what it is.
@@ -121,7 +130,9 @@ export async function chat(messages: ChatMessage[], opts: ChatOptions = {}, aske
         const text = data?.choices?.[0]?.message?.content;
         if (typeof text === "string" && text.trim()) return text;
         empty = true;
-        console.error(`[chat] gateway answered with no text (${model}, finish: ${data?.choices?.[0]?.finish_reason ?? "not given"})`);
+        const finish = String(data?.choices?.[0]?.finish_reason ?? data?.choices?.[0]?.native_finish_reason ?? "");
+        if (BLOCK_REASONS.has(finish)) blocked = finish;
+        console.error(`[chat] gateway answered with no text (${model}, finish: ${finish || "not given"})`);
       } else {
         const text = await r.text().catch(() => "");
         console.error(`[chat] gateway request failed (${r.status}): ${text.slice(0, 500)}`);
@@ -165,7 +176,9 @@ export async function chat(messages: ChatMessage[], opts: ChatOptions = {}, aske
         const text = (data?.candidates?.[0]?.content?.parts ?? []).map((p: { text?: string }) => p.text ?? "").join("");
         if (text.trim()) return text;
         empty = true;
-        console.error(`[chat] Gemini answered with no text (${geminiModel}, finish: ${data?.candidates?.[0]?.finishReason ?? data?.promptFeedback?.blockReason ?? "not given"})`);
+        const finish = String(data?.candidates?.[0]?.finishReason ?? data?.promptFeedback?.blockReason ?? "");
+        if (BLOCK_REASONS.has(finish)) blocked = finish;
+        console.error(`[chat] Gemini answered with no text (${geminiModel}, finish: ${finish || "not given"})`);
       } else {
         const text = await r.text().catch(() => "");
         console.error(`[chat] Gemini request failed (${r.status}): ${text.slice(0, 500)}`);
@@ -185,18 +198,30 @@ export async function chat(messages: ChatMessage[], opts: ChatOptions = {}, aske
   const busyOrSlow = refusals.some((r) => !r.noQuota && (r.status === 429 || r.status === 504));
   if (model !== FALLBACK_LITE && /flash-lite/.test(model) && !busyOrSlow) {
     console.error(`[chat] ${model} gave no answer; trying ${FALLBACK_LITE} once`);
-    return chat(messages, { ...opts, model: FALLBACK_LITE });
+    return chat(messages, { ...opts, model: FALLBACK_LITE }, askedAgain, retried, startedAt);
   }
   if (empty && !askedAgain) {
-    console.error(`[chat] ${model} gave an empty answer; asking once more in other words`);
-    const nudge: ChatMessage = { role: "user", content: "Your last answer came back empty. Write the whole answer now, in your own words: never repeat published text word for word. Keep it within the length you have." };
-    return chat([...messages, nudge], opts, true);
+    console.error(`[chat] ${model} gave an empty answer${blocked ? ` (${blocked})` : ""}; asking once more in other words`);
+    const nudge: ChatMessage = {
+      role: "user",
+      content: `Your last answer came back empty. Write the whole answer now, in your own words: never repeat published text word for word${blocked ? "; quote at most a few words of any lyrics, article or other published text the user gave, and describe the rest instead" : ""}. Keep it within the length you have.`,
+    };
+    return chat([...messages, nudge], opts, true, retried, startedAt);
   }
+  if (empty && blocked) throw new ModelError(422, CANT_WORK_MESSAGE, "safety_block");
   if (empty) {
     throw new ModelError(502, "The AI gave an empty answer to this request twice. Please try again; if it keeps happening, change the wording of your answers a little. You were not charged.", "empty");
   }
+  // Busy for a moment (the Newsletter, Labour Law, Import-Export and PDF Profile apps all worked on an immediate
+  // retry, batch 6 F115): wait the short time asked, or 2 s, and try once more before saying so.
+  const wait = retried ? null : retryableBusy(refusals);
+  if (wait !== null && Date.now() - startedAt + wait * 1000 < CHAT_RETRY_WINDOW_MS) {
+    console.error(`[chat] ${model} busy; trying once more in ${wait}s`);
+    await sleep(wait * 1000);
+    return chat(messages, opts, askedAgain, true, startedAt);
+  }
   const v = chatVerdict(refusals);
-  throw new ModelError(v.status, v.message, v.status === 429 ? "busy" : undefined, v.retryAfter);
+  throw new ModelError(v.status, v.message, v.status === 429 ? "busy" : v.status === 504 ? "timeout" : undefined, v.retryAfter);
 }
 
 /** Parses a JSON object out of model text (tolerates code fences / surrounding prose). */

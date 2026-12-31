@@ -271,13 +271,13 @@ export default function EmiCalculator({ toolId }: { toolId: string }) {
         <div className="relative mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
           {/* Hero */}
           <header>
-            <span className="inline-flex items-center rounded-full border border-black/15 bg-[#C8E967] px-3 py-1 text-xs font-bold uppercase text-[#111111]">
+            <span data-app-title className="inline-flex items-center rounded-full border border-black/15 bg-[#C8E967] px-3 py-1 text-xs font-bold uppercase text-[#111111]">
               CALCULATOR · {creditCost === 0 ? "FREE" : `${creditCost} CREDIT${creditCost === 1 ? "" : "S"}`}
             </span>
-            <h1 className="mt-3 text-2xl font-extrabold leading-tight tracking-tight text-[#111111] dark:text-white sm:text-3xl" style={UNBOUNDED}>
+            <h1 data-app-title className="mt-3 text-2xl font-extrabold leading-tight tracking-tight text-[#111111] dark:text-white sm:text-3xl" style={UNBOUNDED}>
               {appName}
             </h1>
-            <p className="mt-1.5 max-w-2xl text-[16px] text-black/60 dark:text-white/60">{emi.intro}</p>
+            <p data-app-title className="mt-1.5 max-w-2xl text-[16px] text-black/60 dark:text-white/60">{emi.intro}</p>
             <div className="mt-2 flex flex-wrap items-center gap-3 text-xs text-black/50 dark:text-white/50">
               <SyncChip state={store.syncState} />
               <span className="flex items-center gap-1.5">

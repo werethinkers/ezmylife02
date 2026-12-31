@@ -5,7 +5,7 @@ const CAT = "Legal & Compliance";
 const LEGAL = ["legal"];
 const LEGAL_OFFICIAL = ["legal", "official"];
 const STATES = ["Andhra Pradesh", "Assam", "Bihar", "Chhattisgarh", "Delhi", "Goa", "Gujarat", "Haryana", "Himachal Pradesh", "Jharkhand", "Karnataka", "Kerala", "Madhya Pradesh", "Maharashtra", "Odisha", "Punjab", "Rajasthan", "Tamil Nadu", "Telangana", "Uttar Pradesh", "Uttarakhand", "West Bengal", "Jammu and Kashmir", "Other state / UT"];
-const NO_FEES = "Do not state government fees, penalties, thresholds, section numbers you are unsure of, or deadlines from memory. Name the official portal or authority where each must be confirmed, and mark such items [confirm on <portal>].";
+const NO_FEES = "Do not state government fees, penalties, thresholds, section numbers you are unsure of, or deadlines from memory. Name the official website or authority where each must be confirmed, by its address (gst.gov.in, dgft.gov.in, icegate.gov.in, epch.in, rbi.org.in, epfindia.gov.in, esic.gov.in, incometax.gov.in, mca.gov.in, shramsuvidha.gov.in, or the state's own site), and mark such items (confirm on <that address>). Never write a bracketed portal label such as [GST portal].";
 
 export const apps = [
   {
@@ -86,8 +86,8 @@ export const apps = [
     youGet: ["Every filing that applies to you", "Month-by-month calendar for 12 months", "Owner and documents for each task", "Where each is filed", "Reminder routine", "Risks of missing each one, in general terms"],
     role: "You are a compliance manager for Indian small businesses.",
     deliverable: "a 12-month compliance calendar",
-    sections: ["Filings that apply (table: filing, law, frequency, where filed, owner)", "Calendar (table by month: task, due date as given or [confirm on portal])", "Documents to prepare for each", "Reminder routine", "Notes on penalties (in general terms; confirm amounts on the portal)"],
-    rules: ["Use due dates only from the customer's list. For all others give the frequency and the portal (GST portal, TRACES, MCA, EPFO, ESIC, state portals) and mark the date [confirm on portal].", "Put every filing from the list of filings this business always has (given above) in both the table and the calendar, each in its own month: monthly ones in every month, the four quarterly TDS returns including Q4, the yearly ones and each advance-tax instalment.", "Place each filing in the calendar under the month it is DUE, never the month its period ends. Fixed due months: quarterly TDS returns Q1 (April to June) in July, Q2 in October, Q3 in January, Q4 (January to March) in May; advance tax in June, September, December and March; a company's income tax return, AOC-4 and LLP Form 8 in October; MGT-7 or MGT-7A in November; DIR-3 KYC in September; GSTR-9 in December; LLP Form 11 in May; GSTR-4 in April; CMP-08 and quarterly GSTR-1 and GSTR-3B in the month after each quarter; the ITR of a proprietor, firm, LLP or trust in July, or October if its accounts are audited. Every filing in \"Filings that apply\" must also appear in at least one month of the calendar.", NO_FEES],
+    sections: ["Filings that apply (table: filing, law, frequency, where filed, owner)", "Calendar (table by month: task, due date as given or (confirm on <site address>))", "Documents to prepare for each", "Reminder routine", "Notes on penalties (in general terms; confirm amounts on the portal)"],
+    rules: ["Use due dates only from the customer's list. For all others give the frequency and the official site by its address (gst.gov.in, tdscpc.gov.in for TRACES, mca.gov.in, epfindia.gov.in, esic.gov.in, or the state's own site) and mark the date (confirm on <that address>).", "Put every filing from the list of filings this business always has (given above) in both the table and the calendar, each in its own month: monthly ones in every month, the four quarterly TDS returns including Q4, the yearly ones and each advance-tax instalment.", "Place each filing in the calendar under the month it is DUE, never the month its period ends. Fixed due months: quarterly TDS returns Q1 (April to June) in July, Q2 in October, Q3 in January, Q4 (January to March) in May; advance tax in June, September, December and March; a company's income tax return, AOC-4 and LLP Form 8 in October; MGT-7 or MGT-7A in November; DIR-3 KYC in September; GSTR-9 in December; LLP Form 11 in May; GSTR-4 in April; CMP-08 and quarterly GSTR-1 and GSTR-3B in the month after each quarter; the ITR of a proprietor, firm, LLP or trust in July, or October if its accounts are audited. Every filing in \"Filings that apply\" must also appear in at least one month of the calendar.", NO_FEES],
     notes: LEGAL_OFFICIAL,
   },
   {
@@ -337,7 +337,12 @@ export const apps = [
     role: "You are a labour law compliance consultant in India.",
     deliverable: "a labour law compliance audit",
     sections: ["Laws and codes that may apply (tell the customer to confirm which provisions are in force in their state)", "Audit checklist (table: area, requirement, your status, gap)", "Gaps ranked by risk", "Fix plan", "Registers and records", "Questions for your consultant"],
-    rules: ["Thresholds and wage rates vary by state and law: do not state them; point to the state labour department, EPFO and ESIC sites.", NO_FEES],
+    rules: [
+      "Thresholds and wage rates vary by state and law: never state a headcount threshold, wage rate or limit as fact (contract labour, for one, starts at 20 workers in some states and 50 in Maharashtra). Write \"check the threshold for your state\" and point to the state labour department's site, epfindia.gov.in and esic.gov.in.",
+      "In Laws and codes, name all four labour codes, each with one plain line on what it covers for this business: the Code on Wages, the Industrial Relations Code, the Code on Social Security and the Occupational Safety, Health and Working Conditions Code. Tell the customer to confirm which of their provisions are in force in their state.",
+      "Use the customer's answers read in code (given above): every item they did NOT tick under What you already have is a gap in the Audit checklist and in Gaps ranked by risk.",
+      NO_FEES,
+    ],
     notes: LEGAL_OFFICIAL,
   },
   {

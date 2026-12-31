@@ -262,11 +262,19 @@ async function pdfToJpg(files: File[], o: Opts, onProgress: Progress): Promise<C
   return { files: out, summary: `${plural(pages.length, "page")} turned into ${plural(pages.length, "JPG image")} at ${dpi} dpi` };
 }
 
+/** Every page gave empty text: the PDF is pictures of pages (a scan), with no text layer to copy (batch 6, F118). */
+export class NoTextLayer extends Error {
+  constructor() {
+    super("This PDF has no text layer (it is a scan). Use OCR to read scanned pages. You were not charged.");
+    this.name = "NoTextLayer";
+  }
+}
+
 async function pdfToText(files: File[], _o: Opts, onProgress: Progress): Promise<ConvertResult> {
   const { text, pages, read } = await pdfText(files[0], 300, onProgress);
   const words = text.replace(/--- Page \d+ ---/g, "").trim();
   if (!words) {
-    throw new Error("No text found. This PDF is probably a scan (pictures of pages). Use the OCR app to read scanned pages.");
+    throw new NoTextLayer();
   }
   const name = `${base(files[0].name)}.txt`;
   return {

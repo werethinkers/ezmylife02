@@ -135,6 +135,7 @@ export const apps = [
     guide: "Cover market size, why now, traction quality, unit economics (CAC, LTV, margins), competition, moat, team, use of funds and valuation. Push back on vague claims with a follow-up. Match the chosen toughness.",
     deliverable: "a scored rehearsal report",
     sections: ["Overall verdict (would you take a second meeting? score out of 100)", "Answer-by-answer scores (table: question, score out of 10, what was missing)", "Your three weakest answers rewritten", "Red flags an investor would note", "One-page prep sheet: numbers to memorise and stories to tell"],
+    rules: ["The answer-by-answer table has one row for every answer the founder gave, in order. Numbers to memorise come only from the startup summary and their answers; a rewritten answer uses only those facts, with [your figure] or [your example] where one is missing. Never add a date, a meeting or an investor name they did not give."],
   },
   {
     id: "competitor-teardown",

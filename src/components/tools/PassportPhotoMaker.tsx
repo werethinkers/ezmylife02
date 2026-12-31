@@ -9,6 +9,7 @@ import { PHOTO_ACCEPT, edgeBackgroundMask, mmToPx, photoProblem, pngWithDpi } fr
 import { GooglePhotosButton } from "@/components/GooglePhotosPicker";
 import { makePhotoSheetPdf, sheetFit, type Paper } from "@/apps/output/photoSheet";
 import { saveFile } from "@/apps/output/save";
+import { useToolsCatalog } from "@/hooks/useToolsCatalog";
 
 type PhotoSize = {
   name: string;
@@ -93,9 +94,20 @@ const backgroundColors: Record<BackgroundColor, string> = {
   custom: "#FFFFFF",
 };
 
-export const PassportPhotoMaker = () => {
+/** The size each app opens on, for the apps that are this photo maker under their own name. */
+const START_SIZE: Record<string, string> = {
+  "pan-card-resize": "PAN Card (25x35mm)",
+};
+/** The line under the heading, for those apps. */
+const SUBTITLE: Record<string, string> = {
+  "pan-card-resize": "Make a PAN card photo at 25 x 35 mm, ready to upload or print",
+};
+
+export const PassportPhotoMaker = ({ toolId }: { toolId?: string } = {}) => {
+  const { data: catalog = [] } = useToolsCatalog();
+  const title = (toolId && catalog.find((t) => t.id === toolId)?.name) || (toolId === "pan-card-resize" ? "PAN Card Photo Resize" : "Passport Photo Maker");
   const [image, setImage] = useState<string | null>(null);
-  const [selectedSize, setSelectedSize] = useState<PhotoSize>(photoSizes[0]);
+  const [selectedSize, setSelectedSize] = useState<PhotoSize>(() => photoSizes.find((s) => s.name === START_SIZE[toolId ?? ""]) ?? photoSizes[0]);
   const [backgroundColor, setBackgroundColor] = useState<BackgroundColor>("white");
   const [customColor, setCustomColor] = useState("#FFFFFF");
   const [copies, setCopies] = useState(4);
@@ -227,8 +239,8 @@ export const PassportPhotoMaker = () => {
     <div className="px-4 py-6 md:py-8">
       <div className="max-w-4xl mx-auto space-y-6">
         <div className="space-y-1">
-          <h1 className="font-display text-2xl font-extrabold md:text-3xl">Passport Photo Maker</h1>
-          <p className="text-muted-foreground">Create passport, visa, and ID photos in standard sizes</p>
+          <h1 className="font-display text-2xl font-extrabold md:text-3xl">{title}</h1>
+          <p className="text-muted-foreground">{SUBTITLE[toolId ?? ""] ?? "Create passport, visa, and ID photos in standard sizes"}</p>
         </div>
 
         {!image ? (

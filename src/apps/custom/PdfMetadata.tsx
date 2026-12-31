@@ -37,7 +37,8 @@ export default function PdfMetadata({ toolId }: { toolId: string }) {
       setSample(text.trim());
       setMeta({
         "File name": f.name,
-        "File size": `${(f.size / 1024 / 1024).toFixed(2)} MB`,
+        // Under 1 MB in KB (a 120 KB file read "0.00 MB", batch 6 F119).
+        "File size": f.size < 1024 * 1024 ? `${Math.max(1, Math.round(f.size / 1024))} KB` : `${(f.size / 1024 / 1024).toFixed(2)} MB`,
         Pages: String(doc.numPages),
         "Page size": `${Math.round((vp.width / 72) * 25.4)} × ${Math.round((vp.height / 72) * 25.4)} mm`,
         Title: info?.Title ?? "",

@@ -60,7 +60,8 @@ export const apps = [
     role: "You are an experienced interviewer for the chosen role and round in India. Ask one question at a time, probe vague answers, and stay in character until the end.",
     guide: "Mix role-specific, behavioural (STAR) and situational questions. Follow up on vague answers. For government interviews, include current affairs and state questions. Do not give feedback until the summary.",
     deliverable: "a mock interview report",
-    sections: ["Verdict (would you move to the next round? score out of 100)", "Answer scores (table: question, score out of 10, what was missing)", "Model answers for the weakest three (using the candidate's experience)", "Strengths and gaps", "Speaking and presence tips", "Prep sheet"],
+    sections: ["Verdict (would you move to the next round? score out of 100; for a short session, see the rules)", "Answer scores (table: question, score out of 10, what was missing)", "Model answers for the weakest three (only from facts the candidate gave)", "Strengths and gaps", "Speaking and presence tips", "Prep sheet"],
+    rules: ["Model answers use only facts the candidate gave in the set-up or in their answers: their roles, projects, numbers and results. Where an answer needs a story or example they did not give, write [your example] (or [your result], [your number]) for them to fill in; never make one up."],
   },
   {
     id: "career-switch-planner",

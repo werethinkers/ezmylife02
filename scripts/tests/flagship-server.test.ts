@@ -163,6 +163,21 @@ async function main() {
     check("8b no raw provider text", !/RESOURCE_EXHAUSTED|Quota exceeded|AI request failed/.test(m), m);
   }
 
+  // 8c-8e (batch 6, F115): a busy moment with no stated wait is tried once more by itself; if still busy, the advice
+  // is a minute, never "about 15 minutes"; a 503 is the same.
+  world = { gateway: [gatewayBusy(), { status: 200, body: { choices: [{ message: { content: "second try" } }] } }], gemini: [geminiNoQuota], signedIn: true };
+  check("8c busy once -> retried by itself and answered", (await chat([{ role: "user", content: "hi" }])) === "second try");
+  world = { gateway: [gatewayBusy()], gemini: [geminiNoQuota], signedIn: true };
+  try {
+    await chat([{ role: "user", content: "hi" }]);
+    check("8d busy twice throws", false);
+  } catch (e) {
+    const m = e instanceof ModelError ? e.message : String(e);
+    check("8d busy twice -> try again in a minute", /busy right now\. Please try again in a minute\. You were not charged/.test(m) && !/15 minutes/.test(m), m);
+  }
+  world = { gateway: [{ status: 503, body: "unavailable" }, { status: 200, body: { choices: [{ message: { content: "after 503" } }] } }], gemini: [geminiNoQuota], signedIn: true };
+  check("8e 503 once -> retried by itself", (await chat([{ role: "user", content: "hi" }])) === "after 503");
+
   // 9. Direct image() with a gateway success never touches Gemini.
   world = { gateway: [okGateway], gemini: [geminiNoQuota], signedIn: true };
   calls = [];
@@ -426,7 +441,7 @@ I'm a product manager with 5 years in payments. I work with engineering, design 
   f = await post({ tool_id: "freelancer-money-studio", action: "final", inputs: { "Income in the last 6–12 months (per month)": "80k, 90k", "Personal spending per month (₹)": "55000" } }, [blank, say("# Plan\n\nDone")]);
   check("22c an empty answer is asked for once more in other words and the result returned", f.res.status === 200 && f.gw.length === 2 && JSON.stringify(f.gw[1]).includes("came back empty") && f.data.output === "# Plan\n\nDone", { status: f.res.status, n: f.gw.length, data: f.data });
   f = await post({ tool_id: "freelancer-money-studio", action: "final", inputs: { "Income in the last 6–12 months (per month)": "80k, 90k", "Personal spending per month (₹)": "55000" } }, [blank, blank]);
-  check("22d two empty answers -> a real error, not \"busy\", not charged", f.res.status === 502 && /empty answer/.test(String(f.data.error)) && !f.completes.includes(true), { status: f.res.status, data: f.data });
+  check("22d two empty answers (RECITATION) -> \"can't work from this text\", not \"busy\", not charged", f.res.status === 422 && /can't work from this text/.test(String(f.data.error)) && !f.completes.includes(true), { status: f.res.status, data: f.data });
   f = await post({ tool_id: "carousel-studio", action: "final", inputs: { Topic: "GST" } }, [say("# Pack\n\nLate fee is ₹50 a day [check]")]);
   check("19f carousel: 7 to 10 slides asked for, [check] never printed", JSON.stringify(f.gw[0]).includes("Every carousel has 7 to 10 slides") && f.data.output === "# Pack\n\nLate fee is ₹50 a day", f.data.output);
   f = await post({ tool_id: "consumer-complaint-builder", action: "final", inputs: { Story: "Laptop broken" } }, [say("# Complaint\n\nI emailed you on [date].")]);
@@ -444,7 +459,7 @@ I'm a product manager with 5 years in payments. I work with engineering, design 
   check("20a coding coach: an empty reply is asked for again another way, code block kept", f.res.status === 200 && f.gw.length === 2 && JSON.stringify(f.gw[1]).includes("never repeat published text") && JSON.stringify(f.gw[1]).includes("```python") && f.data.output === "Good start. Time is O(n log n). What about an empty list?", { status: f.res.status, n: f.gw.length, data: f.data });
   check("20b a reply that arrived uses one turn", coachTurns === 1, coachTurns);
   f = await post({ tool_id: "coding-interview-coach", action: "turn", ticket, messages: talk }, [empty]);
-  check("20c no reply at all -> an error, and no turn used up", f.res.status >= 500 && f.gw.length >= 2 && coachTurns === 1 && !/busy/i.test(String(f.data.error)), { status: f.res.status, coachTurns, error: f.data.error });
+  check("20c no reply at all -> an error, and no turn used up", f.res.status >= 422 && f.gw.length >= 2 && coachTurns === 1 && !/busy/i.test(String(f.data.error)), { status: f.res.status, coachTurns, error: f.data.error });
   f = await post({ tool_id: "coding-interview-coach", action: "turn", ticket, messages: talk }, [gatewayBusy(30)]);
   check("20d busy is said at once, not asked again", f.res.status === 429 && f.gw.length === 1 && coachTurns === 1, { status: f.res.status, n: f.gw.length });
   coachTurns = 20;
