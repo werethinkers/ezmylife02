@@ -6,6 +6,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useToolsCatalog } from "@/hooks/useToolsCatalog";
 import { cn } from "@/lib/utils";
 import { AppShell } from "../shell/AppShell";
+import { EDIT_COL, PREVIEW_COL, SPLIT } from "../shell/Workspace";
 import { HistoryList } from "../shell/HistoryList";
 import { StepLabel } from "../shell/StepLabel";
 import { useAppStore } from "../lib/store";
@@ -104,8 +105,8 @@ export default function InterviewApp({ toolId, def }: { toolId: string; def: Int
 
   return (
     <AppShell toolId={toolId} intro={def.intro} steps={def.steps} related={def.related} syncState={r.store.syncState} wide>
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,6fr)_minmax(0,6fr)]">
-        <div className="space-y-4">
+      <div className={SPLIT} data-busy={busy === "final" || undefined}>
+        <div className={cn(EDIT_COL, "lg:col-span-6")} data-pane="edit">
           {!started ? (
             <form
               className={card}
@@ -215,7 +216,7 @@ export default function InterviewApp({ toolId, def }: { toolId: string; def: Int
             onDelete={r.remove}
           />
         </div>
-        <div id={`${toolId}-output`} className="min-w-0 scroll-mt-24">
+        <div id={`${toolId}-output`} data-pane="preview" className={cn(PREVIEW_COL, "lg:col-span-6")}>
           {busy === "final" || !r.output ? (
             <YouGet items={def.youGet} working={busy === "final"} />
           ) : (

@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useToolsCatalog } from "@/hooks/useToolsCatalog";
 import { AppShell } from "../shell/AppShell";
+import { EDIT_COL, PREVIEW_COL, SPLIT } from "../shell/Workspace";
 import { OutputPanel } from "../shell/OutputPanel";
 import { OutputChoice } from "../output/OutputChoice";
 import { HistoryList, addHistory, type HistoryItem } from "../shell/HistoryList";
@@ -103,8 +104,8 @@ export default function VisionApp({ toolId, def }: { toolId: string; def: Vision
 
   return (
     <AppShell toolId={toolId} intro={def.intro} steps={def.steps} related={def.related} syncState={store.syncState}>
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
-        <div className="space-y-4">
+      <div className={SPLIT} data-busy={busy || undefined}>
+        <div className={EDIT_COL} data-pane="edit">
           <div className="rounded-2xl border-2 border-ink bg-card p-4">
             <button
               type="button"
@@ -160,16 +161,16 @@ export default function VisionApp({ toolId, def }: { toolId: string; def: Vision
             onDelete={(id) => store.update((d) => ({ history: (d.history ?? []).filter((h) => h.id !== id) }))}
           />
         </div>
-        <div className="min-w-0">
+        <div className={PREVIEW_COL} data-pane="preview">
           {busy ? (
             <div className="flex min-h-[280px] items-center justify-center rounded-2xl border-2 border-ink bg-card text-sm text-muted-foreground">
               <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Reading your document…
             </div>
           ) : fields ? (
-            <div className="rounded-2xl border-2 border-ink bg-card">
+            <div className="panel-surface rounded-3xl" data-output-ready="">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/50 px-4 py-2.5">
                 <p className="text-sm font-semibold">{fields.document_type ? `Detected: ${fields.document_type}` : "Extracted fields"}</p>
-                <div className="flex gap-1">
+                <div className="flex gap-1" data-export="">
                   <Button size="sm" variant="ghost" className="h-8 gap-1.5" onClick={() => downloadText(fieldsCsv(fields), `${def.fileName}.csv`, "text/csv")}>
                     <Download className="h-3.5 w-3.5" /> CSV
                   </Button>

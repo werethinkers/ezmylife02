@@ -1,14 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Link } from "react-router-dom";
-import { Check, Copy, Download, FileText, Loader2, MessageCircle, RotateCcw, ShieldCheck, Sparkles, Wand2 } from "lucide-react";
+import { Check, Copy, Download, FileText, Loader2, MessageCircle, Sparkles } from "lucide-react";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
-import { useToolsCatalog, type CatalogTool } from "@/hooks/useToolsCatalog";
+import { useToolsCatalog } from "@/hooks/useToolsCatalog";
 import { useToolPricing } from "@/hooks/useToolPricing";
-import { useModernTheme } from "@/components/modern/theme";
-import { resolveToolMedia } from "@/lib/toolMedia";
 import { cn } from "@/lib/utils";
-import { AmbientGlow, CONTROL, LABEL, SyncChip, UNBOUNDED, WorksWellWith, initialsOf } from "../flagship/studioUi";
+import { CONTROL, LABEL } from "../flagship/studioUi";
+import { AppShell } from "../shell/AppShell";
+import { EDIT_COL, EXAMPLE_BTN, FormHead, MAIN_CTA, PREVIEW_COL, PreviewHead, SPLIT, TEXT_BTN, exportBtn } from "../shell/Workspace";
 import { useWorkspace } from "../lib/workspace";
 import { docFromCalc } from "../output/buildDoc";
 import { usePreparedPdf } from "../output/usePreparedPdf";
@@ -24,11 +22,9 @@ import type { CalcOutput } from "../types";
 import { emi } from "../defs/calculators";
 
 /*
- * EMI Calculator's own screen — the refined neo-brutalist look (ambient glow, dark gradient
- * "Your answer" card, homepage-style sliders, visual-first cross-sell) instead of the generic
- * CalcApp engine every other calculator still uses. All the maths (`emi.calc`) and the field
- * list, sample and related apps come from src/apps/defs/calculators.ts — only this file's own
- * layout and styling are new.
+ * EMI Calculator's own screen (sliders and quick amounts on the left, the answer, its split and the year-by-year
+ * table on the right) instead of the generic CalcApp engine. All the maths (`emi.calc`) and the field list, sample
+ * and related apps come from src/apps/defs/calculators.ts.
  */
 
 type Values = Record<string, string>;
@@ -51,8 +47,6 @@ const AMOUNT_CHIPS = [
   { label: "₹25L", value: "2500000" },
   { label: "₹50L", value: "5000000" },
 ];
-
-const PILL = "inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-white/20";
 
 function NumberWithSlider({
   label,
@@ -108,57 +102,10 @@ function NumberWithSlider({
   );
 }
 
-function CrossSellCard({ tool }: { tool: CatalogTool }) {
-  const media = useMemo(() => resolveToolMedia(tool.id, tool.category, tool), [tool]);
-  const [imgFailed, setImgFailed] = useState(false);
-  const [iconFailed, setIconFailed] = useState(false);
-  const hasPreview = !!media.previewImageUrl && !imgFailed;
-  return (
-    <Link
-      to={`/tool/${tool.id}`}
-      className="group relative flex min-h-[200px] w-[85%] shrink-0 snap-start flex-col justify-between overflow-hidden rounded-2xl text-white transition hover:-translate-y-0.5 sm:w-auto sm:shrink"
-    >
-      <div className="absolute inset-0">
-        {hasPreview ? (
-          <img
-            src={media.previewImageUrl!}
-            alt=""
-            loading="lazy"
-            onError={() => setImgFailed(true)}
-            className={cn("h-full w-full", media.previewFit === "contain" ? "bg-[#111111] object-contain p-2" : "object-cover")}
-          />
-        ) : (
-          <>
-            <div className="h-full w-full bg-gradient-to-br from-[#18181B] via-[#111111] to-[#1F1523]" />
-            <div className="pointer-events-none absolute -right-8 -top-8 h-28 w-28 rounded-full bg-[#F472D0]/25 blur-2xl" aria-hidden />
-          </>
-        )}
-        {hasPreview && <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/40 to-black/10" aria-hidden />}
-      </div>
-      <div className="relative flex items-center justify-between p-4">
-        <span className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-white/10 text-xs font-bold">
-          {media.iconUrl && !iconFailed ? (
-            <img src={media.iconUrl} alt="" loading="lazy" onError={() => setIconFailed(true)} className="h-full w-full object-cover" />
-          ) : (
-            initialsOf(tool.name)
-          )}
-        </span>
-        <span className="truncate rounded-full bg-white/10 px-2 py-0.5 text-[10px] font-semibold text-white/70">{tool.category}</span>
-      </div>
-      <div className="relative p-4 pt-0">
-        <p className="font-bold">{tool.name}</p>
-        <p className="mt-1 line-clamp-2 text-xs text-white/70">{tool.description}</p>
-        <span className="relative mt-3 inline-flex w-fit items-center gap-1 rounded-full bg-white px-3 py-1 text-xs font-bold text-[#111111]">Try it →</span>
-      </div>
-    </Link>
-  );
-}
-
 export default function EmiCalculator({ toolId }: { toolId: string }) {
   const { data: catalog = [] } = useToolsCatalog();
   const tool = catalog.find((t) => t.id === toolId);
   const appName = tool?.name ?? "EMI Calculator";
-  const { dark } = useModernTheme();
   const { creditCost } = useToolPricing(toolId);
   const store = useAppStore<{ history: HistoryItem[]; savedAt?: number }>(toolId, { history: [] });
   const [values, setValues] = useState<Values>(() => ({ ...blank(), ...emi.sample }));
@@ -265,246 +212,209 @@ export default function EmiCalculator({ toolId }: { toolId: string }) {
   const tenureMax = values.unit === "Months" ? 360 : 30;
 
   return (
-    <div className={cn("ez-modern", dark && "dark")}>
-      <div className="relative overflow-hidden bg-[#FAF7F2] dark:bg-[#0D0D0F]">
-        <AmbientGlow />
-        <div className="relative mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
-          {/* Hero */}
-          <header>
-            <span data-app-title className="inline-flex items-center rounded-full border border-black/15 bg-[#C8E967] px-3 py-1 text-xs font-bold uppercase text-[#111111]">
-              CALCULATOR · {creditCost === 0 ? "FREE" : `${creditCost} CREDIT${creditCost === 1 ? "" : "S"}`}
-            </span>
-            <h1 data-app-title className="mt-3 text-2xl font-extrabold leading-tight tracking-tight text-[#111111] dark:text-white sm:text-3xl" style={UNBOUNDED}>
-              {appName}
-            </h1>
-            <p data-app-title className="mt-1.5 max-w-2xl text-[16px] text-black/60 dark:text-white/60">{emi.intro}</p>
-            <div className="mt-2 flex flex-wrap items-center gap-3 text-xs text-black/50 dark:text-white/50">
-              <SyncChip state={store.syncState} />
-              <span className="flex items-center gap-1.5">
-                <ShieldCheck className="h-3.5 w-3.5 text-emerald-500" /> Credits only when it works
-              </span>
-            </div>
-          </header>
-
-          {/* Workspace */}
-          <div className="mt-6 grid grid-cols-1 items-stretch gap-6 lg:grid-cols-12">
-            <div className="flex flex-col gap-4 lg:col-span-5">
-              <div className="flex h-full flex-col justify-between rounded-3xl border border-black/[0.08] bg-white p-6 shadow-[0_10px_35px_rgba(0,0,0,0.04)] dark:border-white/10 dark:bg-[#16161A] sm:p-7">
-                <div>
-                  <p className="text-[15px] font-bold text-[#111111] dark:text-white" style={UNBOUNDED}>
-                    Enter your numbers
-                  </p>
-                  <div className="mt-3 flex flex-wrap gap-1.5">
-                    {AMOUNT_CHIPS.map((c) => (
-                      <button
-                        key={c.label}
-                        type="button"
-                        onClick={() => set("amount", c.value)}
-                        className={cn(
-                          "rounded-full border px-3 py-1.5 text-xs font-semibold transition",
-                          values.amount === c.value
-                            ? "border-[#111111] bg-[#111111] text-white dark:border-white dark:bg-white dark:text-[#111111]"
-                            : "border-black/10 bg-[#F3F4F6] text-[#111111] hover:border-[#111111] dark:border-white/15 dark:bg-[#1F1F24] dark:text-white dark:hover:border-white",
-                        )}
-                      >
-                        {c.label}
-                      </button>
-                    ))}
-                  </div>
-                  <div className="mt-4 space-y-5">
-                    <NumberWithSlider label="Loan amount (₹)" value={values.amount} onChange={(v) => set("amount", v)} min={50000} max={10000000} step={10000} prefix="₹" />
-                    <NumberWithSlider label="Interest rate (% a year)" value={values.rate} onChange={(v) => set("rate", v)} min={1} max={20} step={0.1} suffix="%" />
-                    <div className="grid grid-cols-2 gap-3">
-                      <NumberWithSlider label="Tenure" value={values.tenure} onChange={(v) => set("tenure", v)} min={1} max={tenureMax} step={1} />
-                      <div>
-                        <label className={LABEL}>Tenure in</label>
-                        <select
-                          value={values.unit || "Years"}
-                          onChange={(e) => set("unit", e.target.value)}
-                          className={cn("mt-1.5 h-10 w-full px-3 text-sm font-semibold text-[#111111] outline-none dark:text-white", CONTROL)}
-                        >
-                          <option>Years</option>
-                          <option>Months</option>
-                        </select>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-                <div className="mt-5 flex flex-wrap items-center gap-2">
-                  <Button
+    <AppShell toolId={toolId} intro={emi.intro} related={emi.related} syncState={store.syncState}>
+      <div className={SPLIT} data-busy={busy || undefined}>
+        <div className={EDIT_COL} data-pane="edit">
+          <FormHead title="Enter your numbers">
+            <button
+              type="button"
+              className={EXAMPLE_BTN}
+              onClick={() => {
+                activeId.current = null;
+                setValues({ ...blank(), ...emi.sample });
+              }}
+            >
+              Fill an example
+            </button>
+            <button
+              type="button"
+              className={TEXT_BTN}
+              onClick={() => {
+                activeId.current = null;
+                setValues(blank());
+              }}
+            >
+              Clear
+            </button>
+          </FormHead>
+          <div className="panel-surface rounded-2xl p-4 sm:p-5">
+            <div>
+                <div className="flex flex-wrap gap-1.5">
+                {AMOUNT_CHIPS.map((c) => (
+                  <button
+                    key={c.label}
                     type="button"
-                    variant="ghost"
-                    size="sm"
-                    className="gap-1.5 rounded-full text-[#111111] hover:bg-black/5 dark:text-white dark:hover:bg-white/10"
-                    onClick={() => {
-                      activeId.current = null;
-                      setValues({ ...blank(), ...emi.sample });
-                    }}
-                  >
-                    <Wand2 className="h-3.5 w-3.5" /> Fill in an example
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    className="gap-1.5 rounded-full text-[#111111] hover:bg-black/5 dark:text-white dark:hover:bg-white/10"
-                    onClick={() => {
-                      activeId.current = null;
-                      setValues(blank());
-                    }}
-                  >
-                    <RotateCcw className="h-3.5 w-3.5" /> Clear
-                  </Button>
-                </div>
-              </div>
-              <HistoryList
-                items={store.data.history ?? []}
-                onOpen={(h) => {
-                  activeId.current = h.id;
-                  if (h.inputs) setValues({ ...blank(), ...h.inputs });
-                }}
-                onDelete={(id) => store.update((d) => ({ history: (d.history ?? []).filter((h) => h.id !== id) }))}
-              />
-            </div>
-
-            <div className="min-w-0 lg:col-span-7" aria-live="polite">
-              <div className="flex h-full flex-col justify-between rounded-2xl bg-gradient-to-br from-[#18181B] via-[#111111] to-[#1F1523] p-6 text-white">
-                <div>
-                  <p className="text-[15px] font-bold" style={UNBOUNDED}>
-                    Your answer
-                  </p>
-                  {!ok ? (
-                    <p className="mt-4 rounded-xl border border-white/15 bg-white/5 p-6 text-center text-sm text-white/60">{out.error}</p>
-                  ) : (
-                    <>
-                      {main && (
-                        <div className="mt-4 rounded-xl border border-white/10 bg-white/5 p-4">
-                          <p className="text-xs font-semibold text-white/60">{main.label}</p>
-                          <div className="mt-1 flex flex-wrap items-baseline gap-2">
-                            <p className="text-3xl font-extrabold tracking-tight text-[#FACC15] sm:text-4xl" style={UNBOUNDED}>
-                              {main.value}
-                            </p>
-                            <span className="rounded-full border border-white/15 bg-white/10 px-2 py-0.5 text-[10px] font-semibold text-white/70">Reducing balance</span>
-                          </div>
-                        </div>
-                      )}
-                      {rest.length > 0 && (
-                        <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
-                          {rest.map((r) => (
-                            <div key={r.label} className="rounded-xl border border-white/10 bg-white/[0.06] p-3.5">
-                              <p className="text-[11px] font-semibold text-white/50">{r.label}</p>
-                              <p className="mt-1 text-base font-bold tabular-nums">{r.value}</p>
-                            </div>
-                          ))}
-                        </div>
-                      )}
-                      {out.split && splitTotal > 0 && (
-                        <div className="mt-4">
-                          <div className="flex h-3 overflow-hidden rounded-full bg-white/10" role="img" aria-label={out.split.map((s) => `${s.label} ${Math.round((s.value / splitTotal) * 100)}%`).join(", ")}>
-                            {out.split.map((s, i) => (
-                              <div key={s.label} style={{ width: `${(Math.max(0, s.value) / splitTotal) * 100}%`, backgroundColor: i === 0 ? "#C8E967" : "#F472D0" }} />
-                            ))}
-                          </div>
-                          <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-xs text-white/70">
-                            {out.split.map((s, i) => (
-                              <span key={s.label} className="flex items-center gap-1.5">
-                                <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: i === 0 ? "#C8E967" : "#F472D0" }} />
-                                {s.label} · {Math.round((Math.max(0, s.value) / splitTotal) * 100)}%
-                              </span>
-                            ))}
-                          </div>
-                        </div>
-                      )}
-                      {out.note && <p className="mt-3 text-xs text-white/50">{out.note}</p>}
-                    </>
-                  )}
-                </div>
-                {ok && (
-                  <div className="mt-5 flex flex-wrap gap-2">
-                    <button type="button" className={PILL} onClick={() => void copy()}>
-                      {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />} {copied ? "Copied" : "Copy"}
-                    </button>
-                    <button type="button" className={PILL} onClick={savePdf}>
-                      {statementPdf.state === "making" && !statementPdf.previous ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <FileText className="h-3.5 w-3.5" />} PDF
-                    </button>
-                    <button type="button" className={PILL} onClick={whatsapp}>
-                      <MessageCircle className="h-3.5 w-3.5" /> WhatsApp
-                    </button>
-                    {out.table && (
-                      <button type="button" className={PILL} onClick={csv}>
-                        <Download className="h-3.5 w-3.5" /> CSV
-                      </button>
+                    onClick={() => set("amount", c.value)}
+                    className={cn(
+                      "rounded-full border px-3 py-1.5 text-xs font-semibold transition",
+                      values.amount === c.value
+                        ? "border-transparent bg-[#111111] text-white dark:bg-limePill dark:text-black"
+                        : "border-black/10 bg-cream hover:border-black/40 dark:border-white/15 dark:bg-black/30 dark:hover:border-white/50",
                     )}
-                    <button
-                      type="button"
-                      className="inline-flex items-center gap-1.5 rounded-full bg-[#F472D0] px-5 py-2.5 text-xs font-semibold text-[#111111] transition hover:bg-[#F472D0]/90 disabled:opacity-60"
-                      onClick={() => void explain()}
-                      disabled={busy}
+                  >
+                    {c.label}
+                  </button>
+                ))}
+              </div>
+              <div className="mt-4 space-y-5">
+                <NumberWithSlider label="Loan amount (₹)" value={values.amount} onChange={(v) => set("amount", v)} min={50000} max={10000000} step={10000} prefix="₹" />
+                <NumberWithSlider label="Interest rate (% a year)" value={values.rate} onChange={(v) => set("rate", v)} min={1} max={20} step={0.1} suffix="%" />
+                <div className="grid grid-cols-2 gap-3">
+                  <NumberWithSlider label="Tenure" value={values.tenure} onChange={(v) => set("tenure", v)} min={1} max={tenureMax} step={1} />
+                  <div>
+                    <label className={LABEL}>Tenure in</label>
+                    <select
+                      value={values.unit || "Years"}
+                      onChange={(e) => set("unit", e.target.value)}
+                      className={cn("mt-1.5 h-10 w-full px-3 text-sm font-semibold text-[#111111] outline-none dark:text-white", CONTROL)}
                     >
-                      {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
-                      Explain in plain words · {creditCost} credit{creditCost === 1 ? "" : "s"}
-                    </button>
+                      <option>Years</option>
+                      <option>Months</option>
+                    </select>
                   </div>
-                )}
+                </div>
               </div>
             </div>
           </div>
+          <HistoryList
+            items={store.data.history ?? []}
+            onOpen={(h) => {
+              activeId.current = h.id;
+              if (h.inputs) setValues({ ...blank(), ...h.inputs });
+            }}
+            onDelete={(id) => store.update((d) => ({ history: (d.history ?? []).filter((h) => h.id !== id) }))}
+          />
+        </div>
 
-          {/* Full-width year-by-year breakdown */}
-          {ok && out.table && out.table.rows.length > 0 && (
-            <div className="mt-6">
-              <h2 className="mb-3 text-[15px] font-bold text-[#111111] dark:text-white" style={UNBOUNDED}>
-                Year-by-year breakdown
-              </h2>
-              <section className="overflow-hidden rounded-3xl border border-black/[0.08] bg-white shadow-[0_10px_35px_rgba(0,0,0,0.04)] dark:border-white/10 dark:bg-[#16161A]">
-                <div className="overflow-x-auto">
-                  <table className="w-full min-w-[480px] text-sm">
-                    <thead className="bg-[#FAF7F2] text-left text-xs dark:bg-white/5">
-                      <tr>
-                        {out.table.columns.map((c, i) => (
-                          <th key={c} className={cn("px-4 py-3 font-bold text-[#111111] dark:text-white", i > 0 && "text-right")}>
-                            {c}
-                          </th>
-                        ))}
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-black/[0.08] dark:divide-white/10">
-                      {rows.map((r, i) => (
-                        <tr key={i} className="hover:bg-black/[0.02] dark:hover:bg-white/[0.03]">
-                          {r.map((cell, j) => (
-                            <td key={j} className={cn("px-4 py-2.5 text-[#111111]/80 dark:text-white/80", j > 0 && "text-right tabular-nums")}>
-                              {cell}
-                            </td>
-                          ))}
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
+        <div className={PREVIEW_COL} data-pane="preview">
+          <div className="panel-surface space-y-4 rounded-3xl p-4 sm:p-5" data-output-ready={ok || undefined}>
+            <PreviewHead title="Your answer">
+              {ok && (
+                <div className="flex flex-wrap items-center gap-1.5" data-export="">
+              <button type="button" className={exportBtn()} onClick={() => void copy()}>
+                {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />} {copied ? "Copied" : "Copy"}
+              </button>
+              <button type="button" className={exportBtn()} onClick={savePdf}>
+                {statementPdf.state === "making" && !statementPdf.previous ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <FileText className="h-3.5 w-3.5" />} PDF
+              </button>
+              <button type="button" className={exportBtn()} onClick={whatsapp}>
+                <MessageCircle className="h-3.5 w-3.5" /> WhatsApp
+              </button>
+              {out.table && (
+                <button type="button" className={exportBtn()} onClick={csv}>
+                  <Download className="h-3.5 w-3.5" /> CSV
+                </button>
+              )}
                 </div>
-                {out.table.rows.length > 10 && (
-                  <div className="flex justify-center border-t border-black/10 p-3 dark:border-white/10">
-                    <button
-                      type="button"
-                      onClick={() => setAllRows((s) => !s)}
-                      className="rounded-full border border-black/15 px-4 py-1.5 text-xs font-semibold text-[#111111] transition hover:bg-black/5 dark:border-white/20 dark:text-white dark:hover:bg-white/10"
-                    >
-                      {allRows ? "Show fewer" : `Show all ${out.table.rows.length} rows`}
-                    </button>
+              )}
+            </PreviewHead>
+            <div className="bento-dark rounded-2xl p-5 text-white" aria-live="polite">
+            {!ok ? (
+              <p className="mt-4 rounded-xl border border-white/15 bg-white/5 p-6 text-center text-sm text-white/60">{out.error}</p>
+            ) : (
+              <>
+                {main && (
+                  <div className="rounded-xl border border-white/10 bg-white/5 p-4">
+                    <p className="text-xs font-semibold text-white/60">{main.label}</p>
+                    <div className="mt-1 flex flex-wrap items-baseline gap-2">
+                      <p className="font-display text-3xl font-extrabold text-limePill sm:text-4xl">
+                        {main.value}
+                      </p>
+                      <span className="rounded-full border border-white/15 bg-white/10 px-2 py-0.5 text-[10px] font-semibold text-white/70">Reducing balance</span>
+                    </div>
                   </div>
                 )}
-              </section>
+                {rest.length > 0 && (
+                  <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
+                    {rest.map((r) => (
+                      <div key={r.label} className="rounded-xl border border-white/10 bg-white/[0.06] p-3.5">
+                        <p className="text-[11px] font-semibold text-white/50">{r.label}</p>
+                        <p className="mt-1 text-base font-bold tabular-nums">{r.value}</p>
+                      </div>
+                    ))}
+                  </div>
+                )}
+                {out.split && splitTotal > 0 && (
+                  <div className="mt-4">
+                    <div className="flex h-3 overflow-hidden rounded-full bg-white/10" role="img" aria-label={out.split.map((s) => `${s.label} ${Math.round((s.value / splitTotal) * 100)}%`).join(", ")}>
+                      {out.split.map((s, i) => (
+                        <div key={s.label} style={{ width: `${(Math.max(0, s.value) / splitTotal) * 100}%`, backgroundColor: i === 0 ? "#C8E967" : "#F472D0" }} />
+                      ))}
+                    </div>
+                    <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-xs text-white/70">
+                      {out.split.map((s, i) => (
+                        <span key={s.label} className="flex items-center gap-1.5">
+                          <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: i === 0 ? "#C8E967" : "#F472D0" }} />
+                          {s.label} · {Math.round((Math.max(0, s.value) / splitTotal) * 100)}%
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                )}
+                {out.note && <p className="mt-3 text-xs text-white/50">{out.note}</p>}
+              </>
+            )}
             </div>
+            {ok && (
+              <button
+                type="button"
+                className={cn("mt-4", MAIN_CTA)}
+                onClick={() => void explain()}
+                disabled={busy}
+              >
+                {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
+                Explain in plain words · {creditCost} credit{creditCost === 1 ? "" : "s"}
+              </button>
+            )}
+          </div>
+
+          {ok && out.table && out.table.rows.length > 0 && (
+            <section className="panel-surface overflow-hidden rounded-3xl" aria-label="Year-by-year breakdown">
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[480px] text-sm">
+                  <thead className="bg-[#FAF7F2] text-left text-xs dark:bg-white/5">
+                    <tr>
+                      {out.table.columns.map((c, i) => (
+                        <th key={c} className={cn("px-4 py-3 font-bold text-[#111111] dark:text-white", i > 0 && "text-right")}>
+                          {c}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-black/[0.08] dark:divide-white/10">
+                    {rows.map((r, i) => (
+                      <tr key={i} className="hover:bg-black/[0.02] dark:hover:bg-white/[0.03]">
+                        {r.map((cell, j) => (
+                          <td key={j} className={cn("px-4 py-2.5 text-[#111111]/80 dark:text-white/80", j > 0 && "text-right tabular-nums")}>
+                            {cell}
+                          </td>
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              {out.table.rows.length > 10 && (
+                <div className="flex justify-center border-t border-black/10 p-3 dark:border-white/10">
+                  <button
+                    type="button"
+                    onClick={() => setAllRows((s) => !s)}
+                    className="rounded-full border border-black/15 px-4 py-1.5 text-xs font-semibold text-[#111111] transition hover:bg-black/5 dark:border-white/20 dark:text-white dark:hover:bg-white/10"
+                  >
+                    {allRows ? "Show fewer" : `Show all ${out.table.rows.length} rows`}
+                  </button>
+                </div>
+              )}
+            </section>
           )}
 
           {explanation && (
-            <div id={`${toolId}-explain`} className="mt-6 scroll-mt-24">
+            <div id={`${toolId}-explain`} className="scroll-mt-[var(--tool-top,6rem)]">
               <OutputPanel toolId={toolId} text={explanation} title={appName} fileName={`${emi.fileName}-explained`} sendTo={emi.related} pdfDoc={statement ?? undefined} />
             </div>
           )}
-
-          {emi.related && emi.related.length > 0 && <WorksWellWith ids={emi.related} cols={3} />}
         </div>
       </div>
-    </div>
+    </AppShell>
   );
 }

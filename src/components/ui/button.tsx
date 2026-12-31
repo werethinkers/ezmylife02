@@ -5,23 +5,23 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-xl border-2 border-foreground text-sm font-bold ring-offset-background transition-[transform,box-shadow,background-color] duration-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
+  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-full border border-transparent text-sm font-bold ring-offset-background transition-[transform,box-shadow,background-color,border-color] duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
   {
     variants: {
       variant: {
         default:
-          "fx-sheen bg-pink text-ink shadow-block-sm hover:-translate-x-px hover:-translate-y-px hover:shadow-block active:translate-x-0.5 active:translate-y-0.5 active:shadow-none",
+          "fx-sheen bg-pinkCta text-black shadow-[0_10px_24px_-10px_rgba(244,114,208,0.65)] hover:-translate-y-0.5 hover:bg-pink-hover active:translate-y-0",
         destructive:
-          "bg-destructive text-destructive-foreground shadow-block-sm hover:-translate-x-px hover:-translate-y-px hover:shadow-block active:translate-x-0.5 active:translate-y-0.5 active:shadow-none",
+          "bg-destructive text-destructive-foreground hover:-translate-y-0.5 hover:opacity-90 active:translate-y-0",
         outline:
-          "fx-sheen bg-card text-foreground shadow-block-sm hover:-translate-x-px hover:-translate-y-px hover:bg-sun hover:shadow-block active:translate-x-0.5 active:translate-y-0.5 active:shadow-none",
-        secondary: "bg-sand text-secondary-foreground hover:bg-sun",
-        ghost: "border-transparent hover:border-foreground/15 hover:bg-foreground/5",
-        link: "border-transparent text-primary underline underline-offset-4 decoration-2 hover:decoration-pink",
+          "border-black/15 bg-card text-foreground hover:-translate-y-0.5 hover:border-black/30 active:translate-y-0 dark:border-white/15 dark:hover:border-white/30",
+        secondary: "bg-black/[0.06] text-foreground hover:bg-limePill hover:text-black dark:bg-white/10 dark:hover:bg-limePill dark:hover:text-black",
+        ghost: "hover:bg-foreground/5",
+        link: "text-foreground underline underline-offset-4 decoration-2 hover:decoration-pink",
       },
       size: {
         default: "h-11 px-5 py-2",
-        sm: "h-9 rounded-lg px-3 text-[13px]",
+        sm: "h-9 px-3.5 text-[13px]",
         lg: "h-12 px-7 text-base",
         icon: "h-10 w-10",
       },

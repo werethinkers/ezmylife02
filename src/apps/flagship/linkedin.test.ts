@@ -1031,7 +1031,7 @@ test("18d. the page is wired for keyboards and screen readers, and other apps ke
   const css = readFileSync("src/index.css", "utf8");
   assert.ok(/@keyframes li-pin/.test(css) && /prefers-reduced-motion: reduce\) \{ \.li-panel:not\(\[hidden\]\) \{ animation: none/.test(css), "slide-fade, off for reduced motion");
   const app = readFileSync("src/apps/engines/AnalyseApp.tsx", "utf8");
-  assert.ok(/LI \? \(/.test(app) && /<div className="grid gap-5 lg:grid-cols-\[minmax\(0,5fr\)_minmax\(0,7fr\)\]">/.test(app), "LinkedIn gets the stepped layout, every other analyse app the classic one");
+  assert.ok(/LI \? \(/.test(app) && /<div className=\{SPLIT\}/.test(app), "LinkedIn gets the stepped layout, every other analyse app the classic one");
   assert.ok(/makeoverHero=\{LI\}/.test(app), "the new header is opt-in");
 });
 
@@ -1099,8 +1099,8 @@ test("19d. inline Copy: explicit readable colours in both states (no yellow unde
 
 test("19e. Revise bar: dark card, legible disabled button, the exact credit cost", () => {
   const panel = readFileSync("src/apps/shell/OutputPanel.tsx", "utf8");
-  assert.ok(/dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100/.test(panel), "dark card");
-  assert.ok(/disabled:opacity-100/.test(panel) && /dark:disabled:bg-zinc-800 dark:disabled:text-zinc-400/.test(panel) && /dark:disabled:border-zinc-700/.test(panel), "disabled button");
+  assert.ok(/bg-cream px-4 py-4 dark:border-white\/10 dark:bg-black\/30/.test(panel), "dark card");
+  assert.ok(/disabled:opacity-100/.test(panel) && /dark:disabled:bg-white\/10 dark:disabled:text-zinc-300/.test(panel) && /dark:disabled:border-white\/15/.test(panel), "disabled button");
   assert.ok(/Revising costs \$\{creditCost\} credit/.test(panel) && !/same as the first run/.test(panel), "exact cost, not 'the app's price again, same as the first run'");
 });
 
@@ -1127,8 +1127,8 @@ test("19g. one set of job-post boxes: the form's step 4; the result only shows t
 test("19h. the report flows in the page (no box that scrolls inside the card); the tab bar is opaque; the green bar has no step numbers", () => {
   const panel = readFileSync("src/apps/shell/OutputPanel.tsx", "utf8");
   assert.ok(/!flowing && "sm:max-h-\[70vh\] sm:overflow-y-auto"/.test(panel) && /flowing=\{toolId === LINKEDIN_APP\}/.test(readFileSync("src/apps/flagship/parts.tsx", "utf8")), "no nested scroll for this app; other apps keep theirs");
-  assert.ok(/relative z-20 flex gap-1 border-b-2[^"]*bg-white[^"]*dark:bg-zinc-900/.test(panel) && /px-4 pb-4 pt-6 sm:px-6/.test(panel), "opaque tab bar above a padded body");
-  assert.ok(/plainHeader \? "Your result"/.test(panel) && /\{!plainHeader && <span/.test(panel), "'Your result' and 'Save or share' without 3 and 4");
+  assert.ok(/relative z-20 flex gap-1\.5[^"]*bg-white [^"]*dark:bg-surfaceDark /.test(panel) && /px-4 pb-4 pt-5 sm:px-5/.test(panel), "opaque tab bar above a padded body");
+  assert.ok(/plainHeader \? "Your result"/.test(panel) && !/aria-hidden>[34]<\/span>/.test(panel), "'Your result' and 'Save or share' without 3 and 4");
   assert.ok(/plainHeader=\{toolId === LINKEDIN_APP\}/.test(readFileSync("src/apps/flagship/parts.tsx", "utf8")), "only this app");
 });
 
@@ -1259,7 +1259,7 @@ test("20i. page copy: LinkedIn follow-up example, PDF line, one toolbar, same mo
   const panel = readFileSync("src/apps/shell/OutputPanel.tsx", "utf8");
   assert.ok(/plainHeader \? "Download PDF" : "PDF"/.test(panel) && /plainHeader \? "Share" : "WhatsApp"/.test(panel) && /onClick=\{plainHeader \? shareWhatsApp : whatsapp\}/.test(panel), "actions act, tabs preview");
   const shell = readFileSync("src/apps/shell/AppShell.tsx", "utf8");
-  assert.ok(/\{!user && <li[^>]*>100 free credits for new accounts/.test(shell) && /RelatedApps ids=\{related\} monograms/.test(shell) && /line-clamp-2/.test(shell), "no offer for signed-in people; monograms; two-line names");
+  assert.ok(/!user && <span[^>]*>100 free credits for new accounts/.test(shell) && /RelatedApps ids=\{related\} monograms/.test(shell) && /line-clamp-2/.test(shell), "no offer for signed-in people; monograms; two-line names");
   assert.ok(/!media\.iconUrl|initialsOnly/.test(readFileSync("src/components/store/AppIcon.tsx", "utf8")));
 });
 

@@ -24,7 +24,7 @@ export function ShareButton({ path, className, label = "Copy link to this page" 
       aria-label={label}
       title={label}
       className={cn(
-        "flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-zinc-200 bg-white text-zinc-600 transition hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800",
+        "flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-black/[0.06] transition hover:bg-black/10 dark:bg-white/10 dark:hover:bg-white/20",
         className,
       )}
     >

@@ -7,6 +7,7 @@ import { Label } from "@/components/ui/label";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { AppShell } from "../shell/AppShell";
+import { EDIT_COL, PREVIEW_COL, SPLIT } from "../shell/Workspace";
 import { runApp, NeedsCredits, errorText } from "../lib/api";
 import { cropToAspect } from "@/lib/cropToAspect";
 import { dataUrlToBlob, downloadBlob, imageToDataUrl, slug } from "../lib/files";
@@ -72,9 +73,10 @@ export default function ImageGenApp({ toolId, def }: { toolId: string; def: Imag
 
   return (
     <AppShell toolId={toolId} intro={def.intro} steps={def.steps} related={def.related}>
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+      <div className={SPLIT} data-busy={busy || undefined}>
         <form
-          className="space-y-4 rounded-2xl border-2 border-ink bg-card p-4 sm:p-5"
+          data-pane="edit"
+          className={cn(EDIT_COL, "panel-surface space-y-4 rounded-3xl p-4 sm:p-5")}
           onSubmit={(e) => {
             e.preventDefault();
             void generate();
@@ -95,7 +97,7 @@ export default function ImageGenApp({ toolId, def }: { toolId: string; def: Imag
             <p className="text-xs font-medium">Style</p>
             <div className="flex flex-wrap gap-1.5">
               {def.styles.map((s) => (
-                <button key={s} type="button" aria-pressed={style === s} onClick={() => setStyle(s)} className={cn("rounded-full border px-3 py-1 text-xs", style === s ? "border-primary bg-primary/10" : "border-border text-muted-foreground hover:border-ink")}>
+                <button key={s} type="button" aria-pressed={style === s} onClick={() => setStyle(s)} className={cn("rounded-full border px-3 py-1 text-xs", style === s ? "border-transparent bg-limePill text-black" : "border-border text-muted-foreground hover:border-ink")}>
                   {s}
                 </button>
               ))}
@@ -105,7 +107,7 @@ export default function ImageGenApp({ toolId, def }: { toolId: string; def: Imag
             <p className="text-xs font-medium">Shape</p>
             <div className="flex flex-wrap gap-1.5">
               {def.aspects.map((a) => (
-                <button key={a} type="button" aria-pressed={aspect === a} onClick={() => setAspect(a)} className={cn("rounded-full border px-3 py-1 text-xs", aspect === a ? "border-primary bg-primary/10" : "border-border text-muted-foreground hover:border-ink")}>
+                <button key={a} type="button" aria-pressed={aspect === a} onClick={() => setAspect(a)} className={cn("rounded-full border px-3 py-1 text-xs", aspect === a ? "border-transparent bg-limePill text-black" : "border-border text-muted-foreground hover:border-ink")}>
                   {a}
                 </button>
               ))}
@@ -146,8 +148,8 @@ export default function ImageGenApp({ toolId, def }: { toolId: string; def: Imag
           <p className="text-[11px] text-muted-foreground">Each image is one AI generation (charged only if an image comes back). Images may not be perfect — try again with more detail.</p>
         </form>
 
-        <div className="min-w-0 space-y-4">
-          <div className="flex min-h-[320px] items-center justify-center overflow-hidden rounded-2xl border border-border/60 bg-muted/20">
+        <div data-pane="preview" className={PREVIEW_COL}>
+          <div className="panel-surface flex min-h-[320px] items-center justify-center overflow-hidden rounded-3xl" data-output-ready={(!busy && !!current) || undefined}>
             {busy ? (
               <p className="flex items-center gap-2 text-sm text-muted-foreground">
                 <Loader2 className="h-4 w-4 animate-spin" /> Creating your image (10–30 s)…
@@ -155,7 +157,7 @@ export default function ImageGenApp({ toolId, def }: { toolId: string; def: Imag
             ) : current ? (
               <div className="w-full">
                 <img src={current} alt={prompt} className="max-h-[70vh] w-full object-contain" />
-                <div className="flex justify-end gap-2 border-t border-border/50 p-2">
+                <div className="flex justify-end gap-2 border-t border-border/50 p-3" data-export="">
                   <Button size="sm" variant="outline" className="gap-1.5" onClick={() => save(current, prompt)}>
                     <Download className="h-3.5 w-3.5" /> Download
                   </Button>

@@ -1,26 +1,35 @@
 import { useToolPricing } from "@/hooks/useToolPricing";
 import { useWallet } from "@/hooks/useWallet";
+import { useAuth } from "@/contexts/AuthContext";
 import { Zap, AlertTriangle } from "lucide-react";
+import { creditsShort, rupeesFor } from "@/components/modern/styles";
+import { cn } from "@/lib/utils";
 
 interface Props {
   toolId: string;
   className?: string;
   /** Compact pill (default) or descriptive sentence */
   variant?: "pill" | "sentence";
+  /** Just "25 cr", for a narrow place. */
+  short?: boolean;
 }
 
-export const CreditCostBadge = ({ toolId, className = "", variant = "pill" }: Props) => {
+const PILL = "inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-0.5 text-[11px] font-bold";
+
+export const CreditCostBadge = ({ toolId, className = "", variant = "pill", short }: Props) => {
   const { creditCost, isLoading } = useToolPricing(toolId);
   const { total } = useWallet();
+  const { user } = useAuth();
   if (isLoading) return null;
   if (creditCost === 0) {
     return (
-      <span className={`inline-flex items-center gap-1 rounded-full border-2 border-ink bg-lime px-2 py-0.5 text-xs font-bold text-ink ${className}`}>
+      <span className={cn(PILL, "bg-limePill text-black", className)}>
         Free
       </span>
     );
   }
-  const insufficient = total < creditCost;
+  // Only a warning for someone who has a balance to compare with.
+  const insufficient = !!user && total < creditCost;
 
   if (variant === "sentence") {
     return (
@@ -37,13 +46,10 @@ export const CreditCostBadge = ({ toolId, className = "", variant = "pill" }: Pr
   }
   return (
     <span
-      className={`inline-flex items-center gap-1 rounded-full border-2 border-ink px-2 py-0.5 text-xs font-bold text-ink ${
-        insufficient ? "bg-coral" : "bg-sun"
-      } ${className}`}
+      className={cn(PILL, insufficient ? "bg-orangeCta/15 text-orange-800 dark:text-orange-300" : "bg-black/[0.07] dark:bg-white/10", className)}
       title={insufficient ? `You have ${total} credits; this needs ${creditCost}` : undefined}
     >
-      <Zap className="h-3 w-3" />
-      {creditCost} credit{creditCost === 1 ? "" : "s"}
+      {short ? creditsShort(creditCost) : `${creditCost} credit${creditCost === 1 ? "" : "s"} · ₹${rupeesFor(creditCost).toLocaleString("en-IN")}`}
     </span>
   );
 };

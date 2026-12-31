@@ -54,7 +54,7 @@ function BusinessApp() {
   }), [setParams]);
 
   if (!ready) return <Shell><div className="grid min-h-[50vh] place-items-center"><Loader2 className="h-8 w-8 animate-spin" /></div></Shell>;
-  if (error) return <Shell><div className="mx-auto max-w-lg p-8"><div className="rounded-2xl border-[1.5px] border-[#111111] bg-coral p-4 text-center shadow-[4px_4px_0_#111111]"><p className="font-bold">Could not open your business</p><p className="mt-1 text-sm">{error}</p><Button className="mt-4" onClick={() => void refresh()}>Try again</Button></div></div></Shell>;
+  if (error) return <Shell><div className="mx-auto max-w-lg p-8"><div className="rounded-2xl border border-black/10 dark:border-white/15 bg-coral p-4 text-center shadow-soft"><p className="font-bold">Could not open your business</p><p className="mt-1 text-sm">{error}</p><Button className="mt-4" onClick={() => void refresh()}>Try again</Button></div></div></Shell>;
   if (!db) return <Navigate to="/business" replace />;
 
   const s = db.ws.settings;
@@ -183,7 +183,7 @@ function BizHeader() {
               </DropdownMenuContent>
             </DropdownMenu>
           ) : (
-            <Link to="/auth" state={{ from: "/business/app" }} className="rounded-full border-[1.5px] border-[#111111] bg-[#111111] px-4 py-1.5 text-sm font-semibold text-white transition hover:opacity-90 dark:bg-white dark:text-[#111111]">
+            <Link to="/auth" state={{ from: "/business/app" }} className="rounded-full border border-black/10 dark:border-white/15 bg-[#111111] px-4 py-1.5 text-sm font-semibold text-white transition hover:opacity-90 dark:bg-white dark:text-[#111111]">
               Sign in
             </Link>
           )}
@@ -263,9 +263,9 @@ function NewMenu({ round }: { round?: boolean }) {
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         {round ? (
-          <button type="button" className="-mt-6 grid h-14 w-14 place-items-center rounded-full border-[1.5px] border-[#111111] bg-[#F472D0] shadow-[3px_3px_0_#111111]" aria-label="New"><Plus className="h-7 w-7 text-[#111111]" /></button>
+          <button type="button" className="-mt-6 grid h-14 w-14 place-items-center rounded-full border border-black/10 dark:border-white/15 bg-[#F472D0] shadow-soft" aria-label="New"><Plus className="h-7 w-7 text-[#111111]" /></button>
         ) : (
-          <button type="button" className="inline-flex items-center gap-1.5 rounded-full border-[1.5px] border-[#111111] bg-[#F472D0] px-5 py-2 text-sm font-semibold text-[#111111] shadow-[3px_3px_0_#111111] transition-transform hover:-translate-y-0.5"><Plus className="h-4 w-4" /> New</button>
+          <button type="button" className="inline-flex items-center gap-1.5 rounded-full border border-black/10 dark:border-white/15 bg-[#F472D0] px-5 py-2 text-sm font-semibold text-[#111111] shadow-soft transition-transform hover:-translate-y-0.5"><Plus className="h-4 w-4" /> New</button>
         )}
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className={cn("ez-modern biz-app w-56 rounded-2xl border border-black/10 bg-white dark:border-white/10 dark:bg-[#16161A]", dark && "dark")}>

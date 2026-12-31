@@ -18,29 +18,23 @@ export function OutputChoice({
   toolId,
   className,
   compact,
-  tone = "block",
 }: {
   toolId: string;
   className?: string;
   compact?: boolean;
-  /** "soft" is the refined neo-brutalist look (no thick ink border) — opt-in, so every other
-   * caller keeps today's bordered look unchanged. */
+  /** Kept for callers that still pass it; there is one look now. */
   tone?: "block" | "soft";
 }) {
   const formats = formatsFor(toolId);
   const [choice, setChoice] = useOutputChoice(toolId);
   if (formats.length < 2) return null;
-  const soft = tone === "soft";
   return (
     <fieldset className={cn("min-w-0", className)}>
-      <legend className={cn("mb-2 text-sm font-semibold", soft && "text-[#111111] dark:text-white")}>Open first as</legend>
+      <legend className={"mb-2 text-xs font-semibold"}>Open first as</legend>
       <div className={cn("grid gap-2", "grid-cols-2")} role="radiogroup" aria-label="Open first as">
         {formats.map((f) => {
           const Icon = ICON[f];
           const on = f === choice;
-          // The selected block card is solid lime in light and dark mode alike, so its text is
-          // always dark — inheriting dark mode's white made it unreadable.
-          const onLime = on && !soft;
           return (
             <button
               key={f}
@@ -50,17 +44,14 @@ export function OutputChoice({
               onClick={() => setChoice(f)}
               className={cn(
                 "flex min-w-0 items-start gap-2 rounded-xl px-2.5 py-2 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                soft
-                  ? on
-                    ? "border-[1.5px] border-[#111111] bg-[#C8E967]/30 dark:border-white/70 dark:bg-white/10"
-                    : "border border-black/12 bg-[#FAF7F2] dark:border-white/15 dark:bg-[#1F1F24]"
-                  : cn("border-2 border-ink", on ? "bg-[#C8E967] shadow-block-sm" : "bg-card hover:bg-sand"),
+                // The chosen card is solid lime in light and dark mode alike, so its text is always black.
+                on ? "bg-limePill text-black ring-1 ring-black/15" : "border border-black/10 bg-cream hover:border-black/30 dark:border-white/15 dark:bg-black/30 dark:hover:border-white/40",
               )}
             >
-              <Icon className={cn("mt-0.5 h-4 w-4 shrink-0", onLime ? "text-[#111111] dark:text-[#111111]" : soft && "text-[#111111] dark:text-white")} aria-hidden />
+              <Icon className={"mt-0.5 h-4 w-4 shrink-0"} aria-hidden />
               <span className="min-w-0">
-                <span className={cn("block text-[13px] font-bold leading-tight", onLime ? "text-[#111111] dark:text-[#111111]" : soft && "text-[#111111] dark:text-white")}>{FORMAT_TEXT[f].label}</span>
-                {!compact && <span className={cn("block text-[11px] leading-snug", onLime ? "text-[#111111]/75 dark:text-[#111111]/75" : "text-muted-foreground")}>{FORMAT_TEXT[f].line}</span>}
+                <span className={"block text-[13px] font-bold leading-tight"}>{FORMAT_TEXT[f].label}</span>
+                {!compact && <span className={cn("block text-[11px] leading-snug", on ? "text-black/75" : "text-muted-foreground")}>{FORMAT_TEXT[f].line}</span>}
               </span>
             </button>
           );

@@ -20,7 +20,7 @@ export function FieldInput({
   controlClassName,
   labelClassName,
   hintClassName,
-  variant = "block",
+  variant = "soft",
   error,
   labelAside,
   note,
@@ -211,7 +211,7 @@ export function RowsEditor({
   columns,
   rows,
   onChange,
-  variant = "block",
+  variant = "soft",
 }: {
   columns: RowColumn[];
   rows: Rows;

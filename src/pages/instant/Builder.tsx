@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { CONTAINER_CLASS } from "@/components/Container";
 import { Navigate, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { ArrowLeft, ArrowRight, Check, ChevronDown, Eye, Loader2, PencilLine, RotateCcw, Eraser } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -315,7 +316,7 @@ export function BuilderInner({ product, onBack }: { product: Product; onBack: ()
       <PageSeo title={`Create a ${product.name} | EZYOURLIFE`} description={product.description} path={`/make/${product.id}`} />
       <header className="sticky top-0 z-40 border-b-2 border-ink bg-card">
         <div className="container mx-auto px-4 h-16 flex items-center gap-3">
-          <button type="button" onClick={onBack} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border-2 border-ink bg-card shadow-[2px_2px_0_0_hsl(var(--ink))] hover:bg-sun" aria-label="Back to the design"><ArrowLeft className="h-5 w-5" /></button>
+          <button type="button" onClick={onBack} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border-2 border-ink bg-card shadow-soft hover:bg-sun" aria-label="Back to the design"><ArrowLeft className="h-5 w-5" /></button>
           <div className="min-w-0 flex-1">
             <p className="truncate font-bold">{product.glyph} {product.name}</p>
             <p className="truncate text-xs text-muted-foreground">{published ? `Live at ${pageUrlFor(published.slug).replace("https://", "")}` : `${needCredits ? `${fmtCredits(needCredits)}, paid once${user ? ` · you have ${fmtCredits(balance)}` : ""}` : "Free"} · online for a year`}</p>
@@ -323,13 +324,13 @@ export function BuilderInner({ product, onBack }: { product: Product; onBack: ()
           <Button className="hidden h-11 md:inline-flex" disabled={!!busy || !draftReady} onClick={() => publish()}>{busy ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Check className="h-4 w-4 mr-2" />}{busy ?? cta}</Button>
         </div>
       </header>
-      <div className="mx-auto max-w-7xl px-4 pt-5">
+      <div className={cn(CONTAINER_CLASS, "pt-5")}>
         <FlowSteps flow={isSite ? "website" : "card"} step={2} className="max-w-3xl" />
       </div>
 
       {/* grid-cols-1 on the section is what keeps it phone-wide: without it the column grows to its widest
           child's minimum width and the whole page ends up wider than the screen. overflow-x-clip is the safety net. */}
-      <div className="mx-auto grid max-w-7xl grid-cols-1 gap-8 overflow-x-clip px-4 py-6 pb-32 md:grid-cols-[minmax(0,1fr)_420px] md:pb-10">
+      <div className={cn(CONTAINER_CLASS, "grid grid-cols-1 gap-8 overflow-x-clip py-6 pb-32 md:grid-cols-[minmax(0,1fr)_420px] md:pb-10")}>
         <section className={cn("grid grid-cols-1 gap-6 content-start min-w-0", tab === "preview" && "hidden md:grid")} aria-label="Edit">
           <div className="grid gap-2">
             <h1 className="font-display text-2xl font-extrabold md:text-3xl">{product.name}</h1>
@@ -354,7 +355,7 @@ export function BuilderInner({ product, onBack }: { product: Product; onBack: ()
 
           {/* Local business websites: "Find my business on Google Maps" fills the form's own fields from the listing. */}
           {product.category === "business" && (
-            <div className="rounded-3xl border-2 border-ink bg-card p-4 shadow-[2px_2px_0_0_hsl(var(--ink))] md:p-5">
+            <div className="rounded-3xl border-2 border-ink bg-card p-4 shadow-soft md:p-5">
               <FindBusinessOnMaps
                 idPrefix={`make-${product.id}`}
                 look="block"
@@ -380,7 +381,7 @@ export function BuilderInner({ product, onBack }: { product: Product; onBack: ()
               const filled = st.fields.filter((f) => { const v = content[f.id]; return Array.isArray(v) ? v.length > 0 : v != null && String(v).trim() !== ""; }).length;
               const isLast = i === product.steps.length - 1;
               return (
-                <div key={st.title} id={`step-${i}`} className={cn("scroll-mt-24 rounded-3xl border-2 bg-card transition-shadow", errs ? "border-destructive" : "border-ink", isOpen ? "shadow-block" : "shadow-[2px_2px_0_0_hsl(var(--ink))]")}>
+                <div key={st.title} id={`step-${i}`} className={cn("scroll-mt-24 rounded-3xl border-2 bg-card transition-shadow", errs ? "border-destructive" : "border-ink", isOpen ? "shadow-block" : "shadow-soft")}>
                   <button type="button" aria-expanded={isOpen} aria-controls={`step-body-${i}`} onClick={() => openStep(isOpen ? -1 : i)}
                     className="flex w-full items-center gap-3 rounded-3xl px-4 py-4 text-left md:px-5">
                     <span className={cn("flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border-2 border-ink text-sm font-bold tabular-nums", errs ? "bg-destructive text-white" : isOpen ? "bg-ink text-cream" : filled === st.fields.length && filled > 0 ? "bg-lime" : "bg-card")}>

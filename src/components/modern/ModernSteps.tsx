@@ -15,17 +15,17 @@ export function ModernSteps({ flow, step, className }: { flow: Flow; step: 1 | 2
             key={t}
             aria-current={now ? "step" : undefined}
             className={cn(
-              "flex min-w-0 items-center gap-2 rounded-xl border px-3 py-2 text-xs font-semibold",
+              "flex min-w-0 items-center gap-2 rounded-full border px-3 py-2 text-xs font-semibold",
               now
-                ? "border-orange-500 bg-orange-50 text-orange-900 dark:border-orange-700 dark:bg-orange-950/40 dark:text-orange-200"
-                : "border-zinc-200 bg-white text-zinc-600 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400",
+                ? "border-transparent bg-[#111111] text-white dark:bg-limePill dark:text-black"
+                : "border-black/[0.08] bg-white/80 text-black/65 dark:border-white/10 dark:bg-white/5 dark:text-white/65",
             )}
           >
             <span
               aria-hidden
               className={cn(
                 "flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[10px] font-bold",
-                now ? "bg-primary text-primary-foreground" : done ? "bg-emerald-600 text-white" : "bg-zinc-100 text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400",
+                now ? "step-pulse bg-limePill text-black dark:bg-black dark:text-limePill" : done ? "bg-limePill text-black" : "bg-black/[0.07] dark:bg-white/10",
               )}
             >
               {done ? <Check className="h-3 w-3" /> : n}

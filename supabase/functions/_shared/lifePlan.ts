@@ -15,10 +15,12 @@ const FIELD = {
   emergency: "Emergency savings now (₹)",
   assets: "What you own: FDs, PF, PPF, mutual funds, shares, gold, property",
   loans: "Loans: type, balance, rate",
+  family: "Family",
+  insurance: "Insurance: life cover, health cover",
   goals: "Goals with year and today's cost",
 } as const;
 
-export const ASSUMED = { education: 8, general: 6, retirementSpend: 6, longReturn: 10, midReturn: 8, shortReturn: 6, pfReturn: 8, retireYears: 25 } as const;
+export const ASSUMED = { education: 8, general: 6, retirementSpend: 6, longReturn: 10, midReturn: 8, shortReturn: 6, pfReturn: 8, retireYears: 25, retireAge: 60 } as const;
 
 /** Return assumed by time left: conservative, and lower as the goal gets closer. */
 export const returnFor = (years: number) => (years >= 7 ? ASSUMED.longReturn : years >= 3 ? ASSUMED.midReturn : ASSUMED.shortReturn);
@@ -74,6 +76,36 @@ export function retirement(goals: string, ageField: string, assets: string): Ret
   return { age, retireAge, years, monthlyToday, monthlyThen, corpus, pfToday, pfThen, gap, sip: sipFor(gap, returnFor(years), years * 12) };
 }
 
+/** "Employer health cover ₹5 lakh, term plan ₹50 lakh" -> the life and health cover in rupees; null where none is written. */
+export function readCover(text: string): { life: number | null; health: number | null } {
+  const out: { life: number | null; health: number | null } = { life: null, health: null };
+  let kind: "life" | "health" | null = null;
+  for (const part of text.split(/[;\n+]|,(?!\d)|\s+(?:and|aur)\s+/i)) {
+    if (/health|medical|mediclaim|hospital|floater|top-?up/i.test(part)) kind = "health";
+    else if (/\bterm\b|life|\blic\b|endowment|\bulip\b/i.test(part)) kind = "life";
+    else if (/premium/i.test(part)) continue;
+    const amount = Math.max(0, ...rupeeList(part));
+    if (kind && amount) out[kind] = (out[kind] ?? 0) + amount;
+  }
+  return out;
+}
+
+export interface LifeCover { yearly: number; years: number; retireAge: number; assumedAge: boolean; need: number; life: number; lifeGiven: boolean; health: number | null; gap: number }
+
+/** Life cover by income replacement: take-home for every working year left. null when income or age is missing. */
+export function lifeCover(inputs: Record<string, unknown> | undefined): LifeCover | null {
+  const income = rupees(inputs?.[FIELD.income]);
+  const age = ageOf(String(inputs?.[FIELD.age] ?? ""));
+  if (!income || !age) return null;
+  const at = String(inputs?.[FIELD.goals] ?? "").match(/retire\w*\s*(?:at|by)?\s*(\d{2})\b/i);
+  const retireAge = at ? +at[1] : ASSUMED.retireAge;
+  const years = Math.max(0, retireAge - age);
+  const cover = readCover(String(inputs?.[FIELD.insurance] ?? ""));
+  const need = income * 12 * years;
+  const life = cover.life ?? 0;
+  return { yearly: income * 12, years, retireAge, assumedAge: !at, need, life, lifeGiven: cover.life !== null, health: cover.health, gap: Math.max(0, need - life) };
+}
+
 /** "Home loan ₹38 lakh at 8.6%, 16 years left" -> the EMI it needs; null when a part is missing. */
 export function loanEmi(text: string): { balance: number; rate: number; years: number; emi: number } | null {
   const rate = text.match(/(\d+(?:\.\d+)?)\s*%/);
@@ -121,6 +153,18 @@ export function lifeFacts(inputs: Record<string, unknown> | undefined, today = n
     const over = goals.filter((g) => g.sip > surplus).map((g) => g.name);
     if (ret && ret.sip > surplus) over.push("Retirement");
     lines.push(`All goal SIPs together: ${inr(totalSip)} a month against a surplus of ${inr(surplus)}.${totalSip > surplus ? ` That is ${inr(totalSip - surplus)} more than the surplus: say so plainly and show which goals to delay, shrink or fund later.` : ""}${over.length ? ` Each of these needs more than the whole surplus on its own: ${over.join(", ")}.` : ""}`);
+  }
+  // Batch 7 (Dec 31 2026): the insurance check promised the cover needed and the gap but gave neither, and wrote
+  // ₹50 lakh of cover as ₹50,000,000.
+  const cover = lifeCover(inputs);
+  if (cover) {
+    const family = String(inputs?.[FIELD.family] ?? "").trim();
+    lines.push(
+      `Life cover by income replacement (show this in "Insurance check" as a table: cover needed, cover now, gap): take-home ${inr(income!)} × 12 = ${inr(cover.yearly)} a year × ${cover.years} working years left to ${cover.retireAge}${cover.assumedAge ? " (an assumed retirement age; say so)" : ""} = ${inr(cover.need)} needed. Life cover now: ${cover.lifeGiven ? inr(cover.life) : `${inr(0)} (none was listed; ask them to check)`}. Gap: ${inr(cover.gap)}${cover.gap ? "" : ", so the cover is enough by this method"}. Assumption to state: growth on the payout is taken to match rises in income. The EMIs are paid out of this income, so the loans are not added again.` +
+        (cover.years === 0 ? " They are at or past retirement, so there is no income left to replace." : "") +
+        (!family || /\bsingle\b|unmarried|no dependents?/i.test(family) ? " Say that life cover matters only if someone depends on their income." : ""),
+    );
+    if (cover.health) lines.push(`Health cover now: ${inr(cover.health)}.`);
   }
   for (const l of loans) {
     lines.push(`Loan check: ${inr(l.balance)} at ${l.rate}% over ${l.years} years needs an EMI of about ${inr(l.emi)}.`);

@@ -1,8 +1,12 @@
-import { useState } from "react";
+import { Suspense, lazy, useState } from "react";
+import { customizePath, designPath } from "@/lib/promoPath";
 import { cn } from "@/lib/utils";
 import type { DesignLite } from "./designLite";
+import { designFacts } from "./cardFacts";
 import { ShowcaseCard } from "./ShowcaseCard";
-import { CARD_PHOTO, KIND_GRADIENT, creditsLabel } from "./styles";
+import { CARD_PHOTO, KIND_GRADIENT, creditsShort, stageGradient } from "./styles";
+
+const DesignPreview = lazy(() => import("./DesignPreview"));
 
 /**
  * What fills a design card: the phone picture of the real design, or, without one, the top of the
@@ -16,7 +20,7 @@ export function DesignMedia({ d, inCard, className }: { d: DesignLite; inCard?: 
     <div className={cn("relative h-full w-full", className)}>
       {t ? (
         <div className="flex h-full w-full flex-col text-left" style={{ background: t.bg, color: t.tx, fontFamily: t.body }}>
-          <div className="flex items-center gap-1.5 px-3 pb-2 pt-12" style={{ borderBottom: `1px solid ${t.line}` }}>
+          <div className="flex items-center gap-1.5 px-3 pb-2 pt-3" style={{ borderBottom: `1px solid ${t.line}` }}>
             <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-[4px] text-[8px] font-bold" style={{ background: t.tx, color: t.bg }}>
               {d.sampleTitle[0]}
             </span>
@@ -52,21 +56,36 @@ export function DesignMedia({ d, inCard, className }: { d: DesignLite; inCard?: 
   );
 }
 
-/** A ready-made website or card design. The card shows the design (/make/…); the button starts making it (/create/…). */
-export function DesignCard({ d, rank, chip, className }: { d: DesignLite; rank?: number; chip?: string; className?: string }) {
+/** A panel in the design's colours; the picture of the design sits on it. */
+export const designBackdrop = (d: DesignLite) =>
+  d.colors ? stageGradient(d.colors[0], d.colors[2]) : d.site ? "linear-gradient(145deg, #8B5CF6, #4F46E5)" : "linear-gradient(145deg, #F43F5E, #C026D3)";
+
+/** A ready-made website or card design. The card leads to its landing page, "Quick preview" opens the live sample in the side drawer, the button starts making it. */
+export function DesignCard({ d, className }: { d: DesignLite; className?: string }) {
+  const [preview, setPreview] = useState(false);
+  const facts = designFacts(d);
   return (
-    <ShowcaseCard
-      media={<DesignMedia d={d} inCard />}
-      title={d.name}
-      price={d.credits ? `${creditsLabel(d.credits)}, paid once` : "Free"}
-      chip={chip ?? (d.seasonal ? `${d.categoryName} · ${d.seasonal}` : d.categoryName)}
-      rank={rank}
-      gradient={d.site ? KIND_GRADIENT.website : KIND_GRADIENT.card}
-      action={d.site ? "Build it" : "Make it"}
-      to={`/make/${d.id}`}
-      actionTo={`/make/${d.id}`}
-      label={`${d.name}: see the design`}
-      className={className}
-    />
+    <>
+      <ShowcaseCard
+        media={<DesignMedia d={d} inCard />}
+        title={d.name}
+        facts={facts}
+        price={d.credits > 0 ? `${creditsShort(d.credits)} · ${facts.days}` : "Free"}
+        free={d.credits <= 0}
+        live={facts.live}
+        colors={d.colors}
+        line={d.tagline}
+        page={designPath(d)}
+        preview={{ label: "Quick preview", onClick: () => setPreview(true), name: `Quick preview of ${d.name}` }}
+        open={{ label: facts.cta, to: customizePath(d), name: `${facts.cta}: ${d.name}` }}
+        label={d.name}
+        className={className}
+      />
+      {preview && (
+        <Suspense fallback={null}>
+          <DesignPreview d={d} onClose={() => setPreview(false)} />
+        </Suspense>
+      )}
+    </>
   );
 }

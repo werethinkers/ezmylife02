@@ -1,10 +1,14 @@
 import { useParams, useNavigate, Navigate } from "react-router-dom";
+import { CONTAINER_CLASS } from "@/components/Container";
 import { useEffect, useLayoutEffect, useMemo, useState, useCallback, useRef } from "react";
 import { createPortal } from "react-dom";
 import { tools, getToolUrl } from "@/data/tools";
 import { supabase } from "@/integrations/supabase/client";
 import { ModernHeader } from "@/components/modern/ModernHeader";
-import { useModernTheme } from "@/components/modern/theme";
+import { useModernTheme, usePageTint } from "@/components/modern/theme";
+import { Aurora } from "@/components/modern/motion/Aurora";
+import { BTN_QUIET } from "@/components/modern/styles";
+import { ToolBar, useToolPanes } from "@/components/tools/ToolBar";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { ArrowLeft, Loader2, AlertCircle, Maximize2, Minimize2 } from "lucide-react";
@@ -15,15 +19,10 @@ import { BulkButton } from "@/apps/bulk/BulkButton";
 import { NextApps } from "@/apps/shell/NextApps";
 import { FieldMemory } from "@/apps/shell/FieldMemory";
 import { logActivity } from "@/lib/activityLogger";
-import { useToolMedia } from "@/hooks/useToolMedia";
 import { PageSeo } from "@/components/seo/PageSeo";
 import { Logo } from "@/components/brand/Logo";
-import { FlowSteps } from "@/components/brand/FlowSteps";
-import { AppIcon } from "@/components/store/AppIcon";
 import { GiveGet } from "@/components/brand/GiveGet";
-import { ToolHero } from "@/components/tools/ToolHero";
-import { heroShotsFor } from "@/data/heroShots";
-import { appInfo, goalOf } from "@/data/goals";
+import { appInfo } from "@/data/goals";
 import { appIntroOf } from "@/data/appKind";
 import { appSeoDescription, appSeoKeywords, appSeoTitle, sentence } from "@/lib/appSeo";
 import { AppAbout } from "@/components/tools/AppAbout";
@@ -31,10 +30,8 @@ import { MoreCategoryApps } from "@/components/tools/MoreCategoryApps";
 import { LINKEDIN_APP } from "@/apps/flagship/linkedin";
 import { isDeveloperApp } from "@/lib/devApps";
 import DeveloperApp from "@/apps/hosted/DeveloperApp";
-import { STUDIO_IDS, studioTabOf } from "@/data/studios";
 import { hasRefinedChrome } from "@/data/refinedTools";
 import { ModernFooter } from "@/components/modern/ModernFooter";
-import { SupportFab } from "@/components/brand/SupportFab";
 import { useStaticToolName } from "@/hooks/useStaticToolName";
 import { useAuth } from "@/contexts/AuthContext";
 import { hasDraft } from "@/apps/lib/store";
@@ -49,15 +46,8 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 
-// Soft, Home-style border/shadow for controls inside the tool frame (overrides the shared
-// components' default thick ink border + hard offset shadow, which read as too heavy here).
-const SOFT_BTN = "border border-zinc-200 shadow-sm hover:translate-x-0 hover:translate-y-0 hover:shadow-sm active:translate-x-0 active:translate-y-0 active:shadow-sm dark:border-zinc-800";
-
-// Lightweight, borderless-looking utility pill for the refined pages' top row (Bulk mode, Full
-// screen) — zero shadow, so it reads as part of the editorial hero rather than a separate bar.
-const PILL_BTN =
-  "rounded-full border border-black/10 bg-white/80 px-3.5 py-1.5 text-xs font-medium text-[#111111] shadow-none hover:bg-white hover:shadow-none dark:border-white/15 dark:bg-white/5 dark:text-white dark:hover:bg-white/10";
-
+// The page's own buttons in the bar (Bulk mode, Full screen): just the icon on a phone.
+const BAR_BTN = cn(BTN_QUIET, "h-9 border-0 px-3 py-0 shadow-none max-sm:w-9 max-sm:px-0 max-sm:[&_span]:sr-only");
 
 interface CatalogTool {
   name: string;
@@ -81,6 +71,7 @@ const ToolViewer = () => {
   const [catalogChecked, setCatalogChecked] = useState(false);
   const [redirecting, setRedirecting] = useState(false);
   const { dark } = useModernTheme();
+  usePageTint(dark);
   // The running app is drawn into ONE persistent DOM node (via a portal) that is moved between the page and the
   // full-screen frame. Moving the node never unmounts the app, so the form, the generated result and the active tab
   // survive entering and leaving full screen. The frame itself is a portal on <body>: a `position: fixed` element
@@ -101,36 +92,28 @@ const ToolViewer = () => {
   const isNativeTool = toolId ? hasNativeImplementation(toolId) : false;
   // Apps published by outside developers (ids start with "dev-") run in a sandbox: src/apps/hosted.
   const isHosted = isDeveloperApp(toolId);
-  // Studio-branded tools get the refined modern-look chrome (sub-header, footer, support FAB,
-  // "Studios" nav highlight); every other tool page keeps today's look untouched.
-  const isStudioTool = !!toolId && STUDIO_IDS.has(toolId);
-  // EMI Calculator and every document-generator ("doc" engine) tool get the same refined chrome
-  // as Studio tools (sub-header, footer, support FAB) for their neo-brutalist redesign, without
-  // joining the generated Studios list (they aren't Studios).
+  // Studios, document apps and the two in data/refinedTools.ts list related apps and explain themselves in their own frame.
   const toolEngine = toolId ? APPS[toolId]?.engine : undefined;
   const refinedChrome = hasRefinedChrome(toolId ?? "", toolEngine);
   const { user } = useAuth();
   const [confirmLeave, setConfirmLeave] = useState(false);
 
-  // The page hero with the tall preview. Apps without store pictures keep the plain header they had.
-  const heroShots = useMemo(() => (isHosted ? [] : heroShotsFor(toolId, "app")), [toolId, isHosted]);
-  const hasHero = heroShots.length > 0;
-
   const hasLoggedRef = useRef(false);
 
-  // The sub-header shows the app's name. It is the page's <h1> unless the app draws its own (engine
-  // apps, most image tools), so every app page has exactly one. Watched live: apps load lazily.
+  // The bar shows the app's name. It is the page's <h1> unless the app draws its own, so every app page has exactly
+  // one (an app's own title block, data-app-title, is hidden here). Watched live: apps load lazily.
   const mainRef = useRef<HTMLElement>(null);
   const [appHasH1, setAppHasH1] = useState(false);
+  const panes = useToolPanes(mainRef, toolId, !isLoading && !isFullscreen);
   useEffect(() => {
     const el = mainRef.current;
     if (!el) return;
-    const check = () => setAppHasH1([...el.querySelectorAll("h1")].some((h) => !h.closest("[aria-hidden='true']") && !(hasHero && h.closest("[data-app-title]"))));
+    const check = () => setAppHasH1([...el.querySelectorAll("h1")].some((h) => !h.closest("[aria-hidden='true']") && !h.closest("[data-app-title]")));
     check();
     const mo = new MutationObserver(check);
     mo.observe(el, { childList: true, subtree: true });
     return () => mo.disconnect();
-  }, [toolId, isLoading, isFullscreen, hasHero]);
+  }, [toolId, isLoading, isFullscreen]);
 
   // Check if tool has a dedicated route or uploaded files in the catalog
   useEffect(() => {
@@ -246,7 +229,6 @@ const ToolViewer = () => {
   const toolTitle = tool?.title || catalogInfo?.name || staticName || toolId || "Tool";
   const toolDescription = tool?.description || catalogInfo?.description || "";
   const toolCategory = tool?.category || catalogInfo?.category || "";
-  const { iconUrl: resolvedIconUrl } = useToolMedia(toolId, toolCategory);
 
   const backTo = toolTitle && toolTitle !== toolId ? `/promo/${toolTitle.toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "")}` : "/ai-apps";
   const goBack = () => navigate(backTo);
@@ -260,9 +242,10 @@ const ToolViewer = () => {
   // Error state - truly not found
   if (error) {
     return (
-      <div className="min-h-screen bg-background">
-        <div className={cn("ez-modern", dark && "dark")}><ModernHeader /></div>
-        <main id="main-content" className="flex flex-col items-center justify-center min-h-[80vh] gap-4">
+      <div className={cn("ez-modern ez-page min-h-screen", dark && "dark")}>
+        <Aurora />
+        <ModernHeader />
+        <main id="main-content" className="flex min-h-[80vh] flex-col items-center justify-center gap-4 px-4 text-center">
           <AlertCircle className="h-16 w-16 text-destructive" />
           <h1 className="text-2xl font-bold text-foreground">We couldn't find that app</h1>
           <p className="text-muted-foreground">It may have been renamed. Browse the apps to find it.</p>
@@ -301,12 +284,12 @@ const ToolViewer = () => {
   // Full-screen frame: a bar with the name and "Exit full screen", and the app below it filling the rest.
   const fullscreenFrame = (
     <div
-      className={cn("fixed inset-0 z-50 flex flex-col bg-background text-foreground", refinedChrome && "ez-modern", refinedChrome && dark && "dark")}
+      className={cn("ez-modern fixed inset-0 z-50 flex flex-col bg-background text-foreground", dark && "dark")}
       role="dialog"
       aria-modal="true"
       aria-label={`${toolTitle}, full screen`}
     >
-      <div className="z-30 flex h-14 shrink-0 items-center justify-between border-b-2 border-ink bg-background px-4">
+      <div className="z-30 flex h-14 shrink-0 items-center justify-between border-b border-black/10 bg-background px-4 dark:border-white/10">
         <div className="flex min-w-0 items-center gap-3">
           <Logo compact />
           <span className="truncate text-sm font-bold text-foreground">{toolTitle}</span>
@@ -316,7 +299,7 @@ const ToolViewer = () => {
           <span className="hidden sm:inline">Exit full screen</span>
         </Button>
       </div>
-      <div className="min-h-0 flex-1 overflow-auto">
+      <div data-tool-page="" className="min-h-0 flex-1 overflow-auto [--tool-top:1rem]">
         <div ref={fullscreenSlotRef} className={isNativeTool && !uploadedToolUrl ? "min-h-full pb-8" : "h-full min-h-[500px]"} />
       </div>
     </div>
@@ -341,10 +324,8 @@ const ToolViewer = () => {
       }
     : undefined;
 
-  const studioTab = isStudioTool ? studioTabOf(toolId ?? "") : undefined;
-
   return (
-    <div className={cn("min-h-screen flex flex-col overflow-x-clip", refinedChrome && "ez-modern", refinedChrome && dark && "dark")}>
+    <div className={cn("ez-modern ez-page flex min-h-screen flex-col overflow-x-clip antialiased [--tool-top:9.5rem] max-lg:[--tool-top:8rem]", dark && "dark")}>
       <PageSeo
         title={appSeoTitle(seoName, catalogInfo?.description || tool?.description || "")}
         description={seoDesc}
@@ -352,84 +333,37 @@ const ToolViewer = () => {
         path={`/tool/${toolId}`}
         jsonLd={seoJsonLd}
       />
-      {!isFullscreen && <div className={cn("ez-modern", dark && "dark")}><ModernHeader /></div>}
-      {isFullscreen ? null : refinedChrome ? (
-        // The refined pages fold this into one editorial hero: a plain breadcrumb back-link and
-        // lightweight utility pills, with no icon/title or progress bar — the app's own hero below
-        // (icon, H1, eyebrow pill) already carries those, so nothing is said twice.
-        <div className="relative z-20 bg-[#FAF7F2] dark:bg-[#0D0D0F]">
-          <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 pt-4 sm:px-6 lg:px-8">
-            <button
-              type="button"
-              onClick={onBackClick}
-              className="-my-2 flex min-w-0 items-center gap-1.5 py-2 text-sm text-black/50 transition hover:text-[#111111] dark:text-white/50 dark:hover:text-white"
-            >
-              <ArrowLeft className="h-3.5 w-3.5 shrink-0" />
-              <span className="truncate">Business apps{toolCategory ? ` / ${toolCategory}` : ""}</span>
-            </button>
-            <div className="flex items-center gap-2">
-              {toolId && <BulkButton toolId={toolId} className={PILL_BTN} />}
-              <Button onClick={toggleFullscreen} variant="outline" size="sm" aria-label="Full screen" className={cn("h-auto", PILL_BTN)}>
-                <Maximize2 className="h-3.5 w-3.5" />
-                <span className="hidden sm:inline">Full screen</span>
-              </Button>
-            </div>
-          </div>
-        </div>
-      ) : (
-        <div className="z-20 shrink-0 border-b border-zinc-200 bg-card dark:border-zinc-800">
-          <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-2.5 sm:px-6 lg:px-8">
-            <div className="flex min-w-0 items-center gap-3">
-              <Button onClick={onBackClick} variant="outline" size="sm" className={cn("h-9 shrink-0", SOFT_BTN)} aria-label="Back to what this app does">
-                <ArrowLeft className="h-4 w-4" />
-                <span className="hidden sm:inline">Back</span>
-              </Button>
-              <AppIcon toolId={toolId ?? ""} category={toolCategory} name={toolTitle} size="sm" className="h-9 w-9 sm:h-10 sm:w-10" />
-              <div className="min-w-0">
-                {appHasH1 || hasHero ? (
-                  <p className="truncate font-bold leading-tight">{toolTitle}</p>
-                ) : (
-                  <h1 className="truncate font-sans text-base font-bold leading-tight tracking-normal">{toolTitle}</h1>
-                )}
-                <p className="truncate text-xs text-muted-foreground">
-                  {studioTab ? studioTab.tab.label : toolCategory ? `${goalOf(toolCategory).name} · ${toolCategory}` : "App"}
-                </p>
-              </div>
-            </div>
-            <div className="flex items-center gap-2">
-              {toolId && <BulkButton toolId={toolId} className={SOFT_BTN} />}
-              <Button onClick={toggleFullscreen} variant="outline" size="sm" aria-label="Full screen" className={cn("h-9", SOFT_BTN)}>
-                <Maximize2 className="h-3.5 w-3.5" />
-                <span className="hidden text-xs sm:inline">Full screen</span>
-              </Button>
-            </div>
-          </div>
-          <div className="mx-auto max-w-7xl px-4 pb-3 sm:px-6 lg:px-8">
-            <FlowSteps flow="app" step={2} className="max-w-3xl" />
-          </div>
-        </div>
+      <Aurora />
+      {!isFullscreen && (
+        <>
+          <ModernHeader stickyFrom="lg" />
+          <ToolBar
+            toolId={toolId ?? ""}
+            title={toolTitle}
+            heading={!appHasH1}
+            onBack={onBackClick}
+            panes={panes}
+            priced={!isHosted}
+            actions={
+              <>
+                {toolId && <BulkButton toolId={toolId} className={BAR_BTN} />}
+                <Button onClick={toggleFullscreen} variant="outline" size="sm" aria-label="Full screen" title="Full screen" className={BAR_BTN}>
+                  <Maximize2 className="h-3.5 w-3.5" aria-hidden />
+                  <span className="max-xl:sr-only">Full screen</span>
+                </Button>
+              </>
+            }
+          />
+        </>
       )}
 
-      {hasHero && !isFullscreen && !isLoading && (
-        <ToolHero
-          toolId={toolId!}
-          name={seoName}
-          intro={seoIntro}
-          category={seoCategory}
-          typeLabel={isStudioTool ? "Studio" : "Business app"}
-          shots={heroShots}
-          heading={!appHasH1}
-          onStart={() => mainRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })}
-        />
-      )}
-
-      <main id="main-content" ref={mainRef} data-tool-hero={hasHero ? "" : undefined} className="flex-1 scroll-mt-16">
+      <main id="main-content" ref={mainRef} data-tool-page="" data-mobile-pane={panes.split ? panes.pane : undefined} className="flex-1 scroll-mt-[var(--tool-top)]">
       {/* Older apps don't carry the shared app frame, so show what they do in plain words here.
           Refined-chrome native tools (e.g. tool-1) build their own version of this inside their
           own screen, so they're excluded here too even though they aren't an engine app. */}
       {!isFullscreen && isNativeTool && !uploadedToolUrl && toolCategory && !hasEngineApp(toolId ?? "") && !refinedChrome && (
-        <div className="mx-auto w-full max-w-4xl px-4 pt-6">
-          <GiveGet give={appInfo(toolCategory, toolId).give} get={appInfo(toolCategory, toolId).get} time={null} className={cn("max-w-2xl", SOFT_BTN)} />
+        <div className={cn(CONTAINER_CLASS, "pt-5")}>
+          <GiveGet give={appInfo(toolCategory, toolId).give} get={appInfo(toolCategory, toolId).get} time={null} className="max-w-2xl" />
         </div>
       )}
 
@@ -445,7 +379,7 @@ const ToolViewer = () => {
 
       <div
         className={cn(
-          isNativeTool && !uploadedToolUrl ? "min-h-[calc(100vh-7rem)] pb-24 md:pb-8" : "h-[calc(100vh-7rem)] min-h-[500px]",
+          isNativeTool && !uploadedToolUrl ? "min-h-[calc(100vh-14rem)] pb-10" : "h-[calc(100vh-7rem)] min-h-[500px]",
           (isLoading || isFullscreen) && "hidden",
         )}
       >
@@ -464,18 +398,13 @@ const ToolViewer = () => {
       />}
 
       {!isFullscreen && toolId && !isHosted && seoCategory && !isLoading && (
-        <AppAbout toolId={toolId} name={seoName} description={seoIntro} category={seoCategory} wide={refinedChrome} accordion={toolId === LINKEDIN_APP} />
+        <AppAbout toolId={toolId} name={seoName} description={seoIntro} category={seoCategory} wide accordion={toolId === LINKEDIN_APP} />
       )}
       {!isFullscreen && toolId === LINKEDIN_APP && seoCategory && !isLoading && <MoreCategoryApps toolId={toolId} category={seoCategory} />}
 
       </main>
 
-      {refinedChrome && !isLoading && !isFullscreen && (
-        <>
-          <ModernFooter />
-          <SupportFab />
-        </>
-      )}
+      {!isLoading && !isFullscreen && <ModernFooter />}
 
       <AlertDialog open={confirmLeave} onOpenChange={setConfirmLeave}>
         <AlertDialogContent>

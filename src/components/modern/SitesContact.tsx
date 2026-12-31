@@ -28,12 +28,12 @@ export function SitesContact() {
       <div className="flex flex-col justify-between gap-5 md:flex-row md:items-center">
         <div className="max-w-xl">
           <h3 className="font-display text-xl font-bold">Need one customised for your venture?</h3>
-          <p className="mt-1.5 text-sm text-zinc-600 dark:text-zinc-400">
+          <p className="mt-1.5 text-sm text-black/65 dark:text-white/65">
             Please contact the team. Tell us about your sites and we will tailor Site Watch with your own branding, roles and detections.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <button type="button" onClick={() => setShown("wa")} className={cn(BTN_PRIMARY, "bg-emerald-600 hover:bg-emerald-700")}>
+          <button type="button" onClick={() => setShown("wa")} className={BTN_PRIMARY}>
             Chat on WhatsApp
           </button>
           <button type="button" onClick={() => setShown("em")} className={BTN_OUTLINE}>
@@ -42,9 +42,9 @@ export function SitesContact() {
         </div>
       </div>
       {shown && (
-        <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-zinc-200 bg-zinc-50 p-4 dark:border-zinc-800 dark:bg-zinc-950">
+        <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-black/[0.06] bg-cream p-4 dark:border-white/10 dark:bg-black/30">
           <div className="text-sm">
-            <span className="text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">{label}</span>
+            <span className="text-xs font-semibold uppercase tracking-wider text-black/60 dark:text-white/60">{label}</span>
             <br />
             <code className="font-mono">{value}</code>
           </div>

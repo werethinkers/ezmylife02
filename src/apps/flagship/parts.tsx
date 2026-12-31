@@ -47,7 +47,7 @@ function brandContextFrom(text: string, logos?: LogoState): BrandContext {
   };
 }
 
-export const card = "rounded-2xl border-2 border-ink bg-card p-4 shadow-block sm:p-5";
+export const card = "panel-surface rounded-3xl p-4 sm:p-5";
 
 export function emptyValues(fields: Field[]): FormValues {
   const v: FormValues = {};
@@ -148,19 +148,18 @@ export function YouGet({ items, working, title = "What you get" }: { items: stri
     return () => clearInterval(t);
   }, [working, items.length]);
   return (
-    // While working the card turns sand, which stays light in dark mode too, so its text goes ink.
-    <div className={cn(card, working && "bg-sand text-ink")} aria-live="polite">
+    <div className="bento-dark rounded-3xl p-5 text-white sm:p-6" aria-live="polite">
       <p className="flex items-center gap-2 text-[15px] font-bold">
-        {working ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
+        {working ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4 text-limePill" />}
         {working ? "Writing your result — usually 20 to 60 seconds" : title}
       </p>
       <ul className="mt-3 space-y-1.5 text-sm">
         {items.map((s, i) => (
-          <li key={s} className={cn("flex items-start gap-2", working && i > done && "text-zinc-600")}>
+          <li key={s} className={cn("flex items-start gap-2", working && i > done && "text-white/50")}>
             {working && i === done ? (
               <Loader2 className="mt-0.5 h-4 w-4 shrink-0 animate-spin" />
             ) : (
-              <Check className={cn("mt-0.5 h-4 w-4 shrink-0", working && i > done ? "opacity-30" : "text-teal")} />
+              <Check className={cn("mt-0.5 h-4 w-4 shrink-0", working && i > done ? "opacity-30" : "text-limePill")} />
             )}
             {s}
           </li>

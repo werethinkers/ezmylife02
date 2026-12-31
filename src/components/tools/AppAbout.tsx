@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { CONTAINER_CLASS } from "@/components/Container";
 import { APPS } from "@/apps/registry";
 import { appInfo, goalOf } from "@/data/goals";
 import { appGiveGetOf } from "@/data/appKind";
@@ -75,7 +76,7 @@ export function AppAbout({
   }
 
   return (
-    <section aria-label={`About ${name}`} className="mx-auto w-full max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
+    <section aria-label={`About ${name}`} className={cn(CONTAINER_CLASS, "py-12")}>
       <h2 className="font-display text-2xl font-bold text-[#111111] dark:text-white">About {name}</h2>
       <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2">
         {detail.sections.map((s) => (
@@ -151,7 +152,7 @@ function AboutAccordion({ toolId, name, sections, faqs }: { toolId: string; name
   const ids = [...sections.map((_, i) => `s-${i}`), ...faqs.map((_, i) => `f-${i}`)];
   const toggle = (id: string) => setOpen((o) => ({ ...o, [id]: !o[id] }));
   return (
-    <section aria-label={`About ${name}`} className="mx-auto w-full max-w-7xl px-4 py-12">
+    <section aria-label={`About ${name}`} className={cn(CONTAINER_CLASS, "py-12")}>
       <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
         <h2 className="font-display text-[28px] font-bold leading-tight text-[#111111] dark:text-[#F4F4F7] sm:text-[32px]">About {name}</h2>
         <div className="flex gap-2.5">
@@ -182,7 +183,7 @@ function AboutAccordion({ toolId, name, sections, faqs }: { toolId: string; name
               <button
                 type="button"
                 onClick={() => window.dispatchEvent(new CustomEvent("ez:fill-example", { detail: { toolId } }))}
-                className={cn("mt-5 min-h-12 rounded-full border-2 border-[#111111] bg-[#F472D0] px-6 text-[17px] font-bold text-[#111111] shadow-[3px_3px_0_#111111] hover:brightness-105 dark:shadow-[3px_3px_0_#0A0A0C]", FOCUS)}
+                className={cn("mt-5 min-h-12 rounded-full border border-black/10 bg-[#F472D0] px-6 text-[17px] font-bold text-[#111111] shadow-soft hover:brightness-105", FOCUS)}
               >
                 Use this example in the form
               </button>

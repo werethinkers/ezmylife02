@@ -31,6 +31,28 @@ export function rupeeList(text: string): number[] {
 /** 123456.7 -> "₹1,23,457". */
 export const inr = (n: number): string => `${n < 0 ? "−" : ""}₹${Math.round(Math.abs(n)).toLocaleString("en-IN")}`;
 
+const RUPEE = "(?:₹|\\bRs\\.?|\\bINR)\\s?";
+const WORDS = "(\\d[\\d,]*(?:\\.\\d+)?)\\s*(lakhs?|lacs?|crores?|cr)\\b";
+
+/** The digits to print beside "₹50 lakh": the words win when the digits are out by a factor of ten. */
+function digitsFor(digits: string, words: string): string {
+  const a = parseFloat(digits.replace(/,/g, ""));
+  const w = rupees(words);
+  if (!w || !a) return digits;
+  const off = Math.log10(a / w);
+  const tenfold = Math.round(off) !== 0 && Math.abs(off - Math.round(off)) < 0.005;
+  return tenfold ? Math.round(w).toLocaleString("en-IN") : digits;
+}
+
+/** Rupee figures in a finished result, written the Indian way: "₹50,000,000 (₹50 lakh)" → "₹50,00,000 (₹50 lakh)",
+ *  "₹5,000,000" → "₹50,00,000". */
+export function indianMoney(md: string): string {
+  return md
+    .replace(new RegExp(`(${RUPEE})(\\d[\\d,]*\\d)(\\s*\\(\\s*(?:${RUPEE})?)${WORDS}`, "gi"), (_, r, d, mid, n, u) => `${r}${digitsFor(d, `${n} ${u}`)}${mid}${n} ${u}`)
+    .replace(new RegExp(`(${RUPEE})${WORDS}(\\s*\\(\\s*(?:${RUPEE})?)(\\d[\\d,]*\\d)(?=\\s*\\))`, "gi"), (_, r, n, u, mid, d) => `${r}${n} ${u}${mid}${digitsFor(d, `${n} ${u}`)}`)
+    .replace(new RegExp(`(${RUPEE})(\\d{1,3}(?:,\\d{3}){2,})(?![\\d,]*\\d)`, "gi"), (_, r, d) => `${r}${Number(d.replace(/,/g, "")).toLocaleString("en-IN")}`);
+}
+
 /** A plain number from a form field ("3", "4.5"); null when blank or not a number. */
 export function num(v: unknown): number | null {
   const t = String(v ?? "").replace(/,/g, "").trim();

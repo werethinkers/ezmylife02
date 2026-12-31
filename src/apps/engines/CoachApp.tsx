@@ -7,6 +7,7 @@ import { Markdown } from "@/components/common/Markdown";
 import { useToolsCatalog } from "@/hooks/useToolsCatalog";
 import { cn } from "@/lib/utils";
 import { AppShell } from "../shell/AppShell";
+import { EDIT_COL, PREVIEW_COL, SPLIT } from "../shell/Workspace";
 import { HistoryList } from "../shell/HistoryList";
 import { StepLabel } from "../shell/StepLabel";
 import { useAppStore } from "../lib/store";
@@ -184,8 +185,9 @@ export default function CoachApp({ toolId, def }: { toolId: string; def: CoachDe
 
   return (
     <AppShell toolId={toolId} intro={def.intro} steps={def.steps} related={def.related} syncState={r.store.syncState} priceNote="per session" wide>
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
-        <div className="space-y-4">
+      <div className={SPLIT} data-busy={busy === "wrap" || undefined}>
+        {/* The conversation is the work here, so it gets the wide side. */}
+        <div className={cn(EDIT_COL, "lg:col-span-7")} data-pane="edit">
           {!ticket && !messages.length ? (
             <>
             {handoff && <HandoffBanner className="mb-3" fromName={handoff.fromName} stillNeeded={handoff.stillNeeded} onDismiss={() => setHandoff(null)} />}
@@ -303,7 +305,7 @@ export default function CoachApp({ toolId, def }: { toolId: string; def: CoachDe
           )}
           <HistoryList items={r.history} activeId={r.activeId} onOpen={r.open} onDelete={r.remove} />
         </div>
-        <div id={`${toolId}-output`} className="min-w-0 scroll-mt-24">
+        <div id={`${toolId}-output`} data-pane="preview" className={cn(PREVIEW_COL, "lg:col-span-5")}>
           {busy === "wrap" || !r.output ? (
             <YouGet items={def.youGet} working={busy === "wrap"} title="What each session gives you" />
           ) : (

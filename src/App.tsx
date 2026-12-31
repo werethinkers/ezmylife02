@@ -1,3 +1,4 @@
+import { CONTAINER_CLASS } from "@/components/Container";
 import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -7,7 +8,7 @@ import { AuthProvider } from "@/contexts/AuthContext";
 import { ProtectedRoute } from "@/components/ProtectedRoute";
 import { PageLoading, RouteBoundary } from "@/components/RouteBoundary";
 import { LegacyShell } from "@/components/modern/LegacyShell";
-import { LEGACY_PATHS, useModernTheme } from "@/components/modern/theme";
+import { LEGACY_PATHS, followsTheme, useModernTheme } from "@/components/modern/theme";
 import { ToolAccessGuard } from "@/components/ToolAccessGuard";
 import { AnimatePresence, motion } from "framer-motion";
 import { Suspense, lazy, useEffect, useLayoutEffect, useState, type ReactNode } from "react";
@@ -19,7 +20,8 @@ import { MobileDock } from "@/components/MobileDock";
 import { SkipLink } from "@/components/SkipLink";
 import { cn } from "@/lib/utils";
 import { featureRoutes } from "./featureRoutes";
-import { isModernPath } from "@/components/modern/modernPaths";
+import { MotionLayer } from "@/components/modern/motion/MotionLayer";
+import { CommandSearchProvider } from "@/components/modern/CommandSearch";
 import { prefetchStartupData } from "@/lib/startupData";
 // The home page is part of the main bundle: lazy-loading it made the first visit wait for a second
 // download after the app script, before anything on "/" could draw.
@@ -29,10 +31,6 @@ const Guide = lazy(() => import("@/components/guide/Guide").then((m) => ({ defau
 
 const CreditPromptHost = lazy(() => import("@/components/wallet/CreditPromptHost"));
 const DedicatedBulk = lazy(() => import("@/apps/bulk/DedicatedBulk"));
-
-/** A page that follows the visitor's light/dark choice: the modern pages, the older ones inside them, and an app's
- *  own /tool/<id> page. Everything else is the cream block look, which has no dark mode. */
-const followsTheme = (pathname: string) => isModernPath(pathname) || pathname.startsWith("/tool/");
 
 // While a page's code loads: the page's own background straight away (the modern pages in the visitor's light
 // or dark choice, cream elsewhere, so never a flash of the other one), and a skeleton only after a short delay
@@ -47,11 +45,13 @@ const DelayedFallback = () => {
     return () => clearTimeout(t);
   }, []);
   return (
-    <div className={cn("min-h-screen", modern && dark ? "dark bg-[#0F1115]" : modern ? "bg-[#F7F6F2]" : "bg-background")} aria-busy="true" aria-label="Loading">
+    <div className={cn("min-h-screen", modern && dark ? "dark bg-[#0B0B0C]" : "bg-background")} aria-busy="true" aria-label="Loading">
       {show && (
         <div className="animate-pulse">
-          <div className="h-16 border-b border-zinc-200 dark:border-zinc-800" />
-          <div className="mx-auto max-w-7xl space-y-6 px-4 py-12 sm:px-6 lg:px-8">
+          <div className={CONTAINER_CLASS}>
+            <div className="mt-2.5 h-[54px] rounded-full bg-zinc-200/60 dark:bg-zinc-800/60" />
+          </div>
+          <div className={cn(CONTAINER_CLASS, "space-y-6 py-12")}>
             <div className="h-5 w-40 rounded-full bg-zinc-200 dark:bg-zinc-800" />
             <div className="h-10 w-2/3 max-w-xl rounded-xl bg-zinc-200 dark:bg-zinc-800" />
             <div className="h-4 w-1/2 max-w-md rounded bg-zinc-200 dark:bg-zinc-800" />
@@ -161,11 +161,11 @@ function AfterFirstPaint({ children }: { children: ReactNode }) {
   return ready ? <>{children}</> : null;
 }
 
+// Opacity only: a transform here would become the box that every position:fixed layer inside a page is placed in.
 const pageVariants = {
-  initial: { opacity: 0, y: 4 },
+  initial: { opacity: 0 },
   animate: {
     opacity: 1,
-    y: 0,
     transition: {
       duration: 0.1,
       ease: [0.25, 0.46, 0.45, 0.94] as const,
@@ -389,7 +389,6 @@ const AnimatedRoutes = () => {
         animate="animate"
         exit="exit"
         variants={pageVariants}
-        className="will-change-transform"
       >
         <RouteBoundary>
           <Suspense fallback={<DelayedFallback />}>
@@ -410,7 +409,9 @@ const App = () => (
         <Toaster />
         <Sonner />
         <AuthProvider>
+          <CommandSearchProvider>
           <QuickLookProvider>
+            <MotionLayer />
             <AnimatedRoutes />
             <MobileDock />
             {/* Helpers every page has but no page needs to draw: loaded once the first screen is up. */}
@@ -422,6 +423,7 @@ const App = () => (
               </Suspense>
             </AfterFirstPaint>
           </QuickLookProvider>
+          </CommandSearchProvider>
         </AuthProvider>
       </BrowserRouter>
     </TooltipProvider>

@@ -64,7 +64,7 @@ function BusinessHome() {
           <div className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-gradient-to-r from-[#18181B] to-[#111111] px-5 py-3.5 text-white">
             <p className="text-sm text-white/70">Continue with <span style={UNBOUNDED} className="font-bold text-white">{workspaces[0].name}</span></p>
             <div className="flex flex-wrap gap-2">
-              <Link to="/business/app" className="inline-flex items-center gap-1.5 rounded-full border-[1.5px] border-[#111111] bg-[#F472D0] px-4 py-1.5 text-sm font-semibold text-[#111111] transition-transform hover:-translate-y-0.5">
+              <Link to="/business/app" className="inline-flex items-center gap-1.5 rounded-full border border-black/10 dark:border-white/15 bg-[#F472D0] px-4 py-1.5 text-sm font-semibold text-[#111111] transition-transform hover:-translate-y-0.5">
                 Open {workspaces[0].name} <ArrowRight className="h-4 w-4" />
               </Link>
               <Link to="/business?new=1" className="inline-flex items-center rounded-full border border-white/25 px-4 py-1.5 text-sm font-semibold text-white/90 transition hover:bg-white/10">+ Add another business</Link>
@@ -168,7 +168,7 @@ function TypeSearch({ onPick }: { onPick: (t: BizType) => void }) {
     <div className="mt-6 max-w-2xl">
       <label htmlFor="biz-q" className="font-bold">What is your business?</label>
       <div className="relative mt-2">
-        <div className={cn("flex items-center gap-1.5 rounded-full bg-white p-1.5 dark:bg-[#16161A]", "border-[1.5px] border-[#111111] shadow-[4px_4px_0_#111111] dark:border-white/80")}>
+        <div className={cn("flex items-center gap-1.5 rounded-full bg-white p-1.5 dark:bg-[#16161A]", "border border-black/10 shadow-soft dark:border-white/80")}>
           <Search className="ml-2.5 h-5 w-5 shrink-0 text-muted-foreground" aria-hidden />
           <input
             id="biz-q"
@@ -275,7 +275,7 @@ function Setup({ t, onBack }: { t: BizType; onBack: () => void }) {
         </div>
       </div>
 
-      <form className="mt-6 space-y-5 rounded-2xl border-[1.5px] border-[#111111] bg-white p-5 shadow-[4px_4px_0_#111111] dark:bg-[#16161A] sm:p-8" onSubmit={(e) => { e.preventDefault(); void go(); }}>
+      <form className="mt-6 space-y-5 rounded-2xl border border-black/10 dark:border-white/15 bg-white p-5 shadow-soft dark:bg-[#16161A] sm:p-8" onSubmit={(e) => { e.preventDefault(); void go(); }}>
         <h2 style={UNBOUNDED} className="text-xl font-bold">A few details</h2>
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label="Business name"><Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Sweet Crumbs Bakery" autoFocus /></Field>
@@ -298,7 +298,7 @@ function Setup({ t, onBack }: { t: BizType; onBack: () => void }) {
             <HardDrive className="mt-0.5 h-4 w-4 shrink-0" /><span>You are not signed in, so this is saved on this device only. <Link to="/auth" state={{ from: "/business" }} className="font-semibold underline">Sign in</Link> to keep it safe, use it on any phone, and put your website live. You can move it to your account later.</span>
           </p>
         )}
-        <button type="submit" disabled={busy} className="inline-flex items-center gap-1.5 rounded-full border-[1.5px] border-[#111111] bg-[#F472D0] px-6 py-3 text-base font-semibold text-[#111111] shadow-[3px_3px_0_#111111] transition-transform hover:-translate-y-0.5 disabled:pointer-events-none disabled:opacity-50">
+        <button type="submit" disabled={busy} className="inline-flex items-center gap-1.5 rounded-full border border-black/10 dark:border-white/15 bg-[#F472D0] px-6 py-3 text-base font-semibold text-[#111111] shadow-soft transition-transform hover:-translate-y-0.5 disabled:pointer-events-none disabled:opacity-50">
           {busy ? "Setting up…" : "Open my business"} <ArrowRight className="h-4 w-4" />
         </button>
       </form>

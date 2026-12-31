@@ -1,4 +1,6 @@
-import { useSyncExternalStore } from "react";
+import { useEffect, useSyncExternalStore } from "react";
+import { useLocation } from "react-router-dom";
+import { isModernPath as canBeDark } from "./modernPaths";
 
 /*
  * Light or dark for the modern look. The choice is remembered in this browser and shared by every
@@ -40,6 +42,36 @@ export function toggleModernTheme() {
 export function useModernTheme() {
   const dark = useSyncExternalStore(subscribe, () => mode === "dark", () => false);
   return { dark, toggle: toggleModernTheme };
+}
+
+const PAGE_BG = { light: "#FAF7F2", dark: "#0B0B0C" } as const;
+
+/** Tints the browser bar and the page behind the scroll edge to match, while the page is on screen. */
+export function usePageTint(dark: boolean) {
+  useEffect(() => {
+    const root = document.documentElement;
+    const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+    const before = { bg: root.style.backgroundColor, scheme: root.style.colorScheme, themeColor: meta?.content };
+    const bg = dark ? PAGE_BG.dark : PAGE_BG.light;
+    root.style.backgroundColor = bg;
+    root.style.colorScheme = dark ? "dark" : "light";
+    if (meta) meta.content = bg;
+    return () => {
+      root.style.backgroundColor = before.bg;
+      root.style.colorScheme = before.scheme;
+      if (meta && before.themeColor != null) meta.content = before.themeColor;
+    };
+  }, [dark]);
+}
+
+/** A page that follows the light/dark choice: the modern pages, the older ones inside them, and an app's own page. */
+export const followsTheme = (pathname: string) => canBeDark(pathname) || pathname.startsWith("/tool/");
+
+/** Classes for a menu, dialog or drawer, which open outside the page and so do not inherit its theme. */
+export function useOverlayTheme(): string {
+  const { dark } = useModernTheme();
+  const { pathname } = useLocation();
+  return dark && followsTheme(pathname) ? "ez-modern dark" : "ez-modern";
 }
 
 /**

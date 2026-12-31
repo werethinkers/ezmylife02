@@ -32,7 +32,7 @@ const countText = (apps: number, designs: number) =>
 /** Row of cards: a single-row peek-scroll strip on mobile, a plain grid from md up. Each card needs
  *  an explicit width (not just a minimum), or it sizes to its own content and can push the page wider
  *  than the screen instead of scrolling cleanly within this row. */
-const ROW_CLASS = "flex snap-x snap-mandatory gap-3.5 overflow-x-auto px-4 pb-2 -mx-4 no-scrollbar md:mx-0 md:grid md:grid-cols-3 md:gap-4 md:overflow-visible md:px-0 md:pb-0 lg:gap-5 2xl:grid-cols-4";
+const ROW_CLASS = "flex snap-x snap-mandatory gap-3.5 overflow-x-auto px-4 pb-2 -mx-4 no-scrollbar md:mx-0 md:grid md:grid-cols-2 md:gap-4 lg:grid-cols-3 md:overflow-visible md:px-0 md:pb-0 lg:gap-5 2xl:grid-cols-4";
 const ITEM_CLASS = "w-[82%] shrink-0 snap-center sm:w-[55%] md:w-auto md:shrink md:snap-none";
 
 const Explore = () => {

@@ -1,4 +1,5 @@
 @import "./fonts.css";
+@import "./editorial.css";
 
 @tailwind base;
 @tailwind components;
@@ -34,64 +35,63 @@ html {
 }
 
 /*
- * EZYOURLIFE design base — one bright look for everyone.
- * Warm cream page, white cards, thick ink outlines with a hard offset shadow, and one
- * colour per business goal (pink, sun, teal, sky, lime) plus coral for warnings.
+ * EZYOURLIFE design base: the editorial bento look (docs/design.md).
+ * Warm cream page with a dot grid, frosted white cards with hairline borders and soft shadows, and
+ * three accents: lime for labels and highlights, pink for the main action, orange for small headings.
  */
 @layer base {
-  :root {
-    --background: 42 50% 96.1%;         /* #FAF7F0 warm cream page */
-    --foreground: 0 0% 6.7%;            /* #111111 ink */
+  :root, .ez-modern {
+    --background: 37.5 44.4% 96.5%;     /* #FAF7F2 cream page */
+    --foreground: 60 2.6% 7.6%;         /* #141413 */
 
-    --card: 0 0% 100%;                  /* #FFFFFF */
-    --card-foreground: 0 0% 6.7%;
+    --card: 0 0% 100%;
+    --card-foreground: 60 2.6% 7.6%;
     --popover: 0 0% 100%;
-    --popover-foreground: 0 0% 6.7%;
+    --popover-foreground: 60 2.6% 7.6%;
 
-    --primary: 317 85.5% 70.2%;         /* #F472D0 primary CTA pink */
-    --primary-foreground: 0 0% 6.7%;    /* #111111 — never white text on the pink */
+    --primary: 317 85.5% 70.2%;         /* #F472D0 pinkCta */
+    --primary-foreground: 0 0% 6.7%;    /* #111111: never white text on the pink */
 
-    --secondary: 42 35.1% 92.7%;        /* #F3EFE6 muted surface */
-    --secondary-foreground: 0 0% 6.7%;
+    --secondary: 38 31% 93%;
+    --secondary-foreground: 60 2.6% 7.6%;
 
-    --muted: 42 35.1% 92.7%;            /* #F3EFE6 */
-    --muted-foreground: 0 0% 29.4%;     /* #4B4B4B */
+    --muted: 38 31% 93%;
+    --muted-foreground: 30 2% 35%;
 
-    --accent: 48 95.8% 53.1%;           /* #FACC15 highlight yellow: hover and selected surfaces */
-    --accent-foreground: 0 0% 6.7%;
+    --accent: 38 28% 92%;               /* hover and focus surfaces in menus */
+    --accent-foreground: 60 2.6% 7.6%;
 
     --destructive: 4 76% 48%;
     --destructive-foreground: 0 0% 100%;
 
-    --border: 0 0% 6.7%;                /* #111111 */
-    --input: 0 0% 6.7%;
-    --ring: 317 85.5% 70.2%;            /* #F472D0 focus ring */
+    --border: 37 14% 88%;               /* black at 9% on cream */
+    --input: 36 13% 84%;
+    --ring: 317 85.5% 70.2%;
 
     --radius: 0.875rem;
 
     /* Brand palette */
     --ink: 0 0% 6.7%;                   /* #111111 */
-    --cream: 42 50% 96.1%;              /* #FAF7F0 */
-    --sand: 42 35.1% 92.7%;             /* #F3EFE6 */
+    --cream: 37.5 44.4% 96.5%;          /* #FAF7F2 */
+    --sand: 38 31% 93%;
     --pink: 317 85.5% 70.2%;            /* #F472D0 */
-    --pink-hover: 317 75.4% 63.3%;      /* #E85BC1 */
-    --sun: 48 95.8% 53.1%;              /* #FACC15 */
-    --teal: 169 70% 45%;
-    --sky: 220 100% 78%;
-    --lime: 75 74.7% 65.9%;             /* #C8E967 */
-    --coral: 15 100% 67%;
-    /* Aliases matching the task's own token names, same values as --sun / --lime above. */
-    --accent-yellow: 48 95.8% 53.1%;
+    --pink-hover: 317 80% 65%;
+    --sun: 47 96% 62%;                  /* the middle level in scores and statuses, between lime and coral */
+    --teal: 169 55% 55%;
+    --sky: 214 90% 80%;
+    --lime: 75 74.7% 65.9%;             /* #C8E967 limePill */
+    --coral: 21 90% 62%;
+    --accent-yellow: 47 96% 62%;
     --accent-lime: 75 74.7% 65.9%;
 
     --font-display: 'Unbounded', 'Hind', system-ui, sans-serif;
     --font-body: 'Hind', system-ui, -apple-system, 'Segoe UI', sans-serif;
 
-    --shadow-block-sm: 3px 3px 0 0 hsl(var(--ink));
-    --shadow-block: 5px 5px 0 0 hsl(var(--ink));
-    --shadow-block-lg: 7px 7px 0 0 hsl(var(--ink));
+    --shadow-block-sm: 0 6px 18px -10px rgba(17, 17, 17, 0.14);
+    --shadow-block: 0 12px 32px -14px rgba(17, 17, 17, 0.16);
+    --shadow-block-lg: 0 24px 48px -18px rgba(17, 17, 17, 0.22);
 
-    /* Older names kept so existing pages still resolve, now flat brand colours. */
+    /* Older names kept so existing pages still resolve. */
     --gradient-hero: linear-gradient(hsl(var(--ink)), hsl(var(--ink)));
     --gradient-card: linear-gradient(hsl(var(--card)), hsl(var(--card)));
     --gradient-accent: linear-gradient(hsl(var(--pink)), hsl(var(--pink)));
@@ -102,89 +102,53 @@ html {
     --shadow-xl: var(--shadow-block-lg);
     --shadow-glow: var(--shadow-block);
 
-    --sidebar-background: 39 100% 96%;
-    --sidebar-foreground: 0 0% 7%;
+    --sidebar-background: 37.5 44.4% 96.5%;
+    --sidebar-foreground: 60 2.6% 7.6%;
     --sidebar-primary: 0 0% 7%;
-    --sidebar-primary-foreground: 39 100% 96%;
-    --sidebar-accent: 47 100% 50%;
+    --sidebar-primary-foreground: 37.5 44.4% 96.5%;
+    --sidebar-accent: 75 74.7% 65.9%;
     --sidebar-accent-foreground: 0 0% 7%;
-    --sidebar-border: 0 0% 7%;
-    --sidebar-ring: 221 100% 55%;
+    --sidebar-border: 37 14% 88%;
+    --sidebar-ring: 317 85.5% 70.2%;
 
     color-scheme: light;
   }
 
   /*
-   * The modern look: Home, Business apps, Websites & cards and Studios (src/components/modern/).
-   * Same neo-brutalist brand palette as the base theme above — warm cream page, white cards, thick
-   * ink borders and hard offset shadows, pink CTAs, yellow highlights — just with Space Grotesk /
-   * Inter type instead of Unbounded / Hind. ModernPage puts these classes on its wrapper.
+   * .ez-modern marks the parts of the site that follow the visitor's light/dark choice (ModernPage, app
+   * pages, their menus and dialogs). Light is the same as :root; .dark swaps the surfaces.
    */
   .ez-modern {
-    --background: 42 50% 96.1%;         /* #FAF7F0 */
-    --foreground: 0 0% 6.7%;            /* #111111 */
-    --card: 0 0% 100%;                  /* #FFFFFF */
-    --card-foreground: 0 0% 6.7%;
-    --popover: 0 0% 100%;
-    --popover-foreground: 0 0% 6.7%;
-    --primary: 317 85.5% 70.2%;         /* #F472D0 */
-    --primary-foreground: 0 0% 6.7%;
-    --secondary: 42 35.1% 92.7%;        /* #F3EFE6 */
-    --secondary-foreground: 0 0% 6.7%;
-    --muted: 42 35.1% 92.7%;            /* #F3EFE6 */
-    --muted-foreground: 0 0% 29.4%;     /* #4B4B4B */
-    --accent: 48 95.8% 53.1%;           /* #FACC15 */
-    --accent-foreground: 0 0% 6.7%;
-    --border: 0 0% 6.7%;                /* #111111 */
-    --input: 0 0% 6.7%;
-    --ring: 317 85.5% 70.2%;            /* #F472D0 */
-
-    --font-display: 'Space Grotesk', 'Inter', 'Hind', system-ui, sans-serif;
-    --font-body: 'Inter', 'Hind', system-ui, -apple-system, 'Segoe UI', sans-serif;
-
-    --shadow-block-sm: 2px 2px 0 0 #111111;
-    --shadow-block: 3px 3px 0 0 #111111;
-    --shadow-block-lg: 5px 5px 0 0 #111111;
-
     background-color: hsl(var(--background));
     color: hsl(var(--foreground));
     font-family: var(--font-body);
-    color-scheme: light;
   }
 
   .ez-modern.dark {
-    --background: 30 21.1% 7.5%;        /* #17130F dark warm near-black page */
-    --foreground: 44 42.9% 93.1%;       /* #F5F1E6 cream text */
-    --card: 30 21.4% 11%;               /* #221C16 */
-    --card-foreground: 44 42.9% 93.1%;
-    --popover: 30 21.4% 11%;
-    --popover-foreground: 44 42.9% 93.1%;
-    --secondary: 30 20% 13.7%;          /* #2A231C */
-    --secondary-foreground: 44 42.9% 93.1%;
-    --muted: 30 20% 13.7%;
-    --muted-foreground: 38 14.5% 67.5%; /* #B8AFA0 */
-    --accent: 48 95.8% 53.1%;           /* same yellow as light mode */
-    --accent-foreground: 0 0% 6.7%;
-    --border: 44 42.9% 93.1%;           /* white-ish border, swapped for black on dark */
-    --input: 44 42.9% 93.1%;
-    /* A black offset shadow would vanish against a dark page, so dark mode gets a light one instead. */
-    --shadow-block-sm: 2px 2px 0 0 #f5f1e6;
-    --shadow-block: 3px 3px 0 0 #f5f1e6;
-    --shadow-block-lg: 5px 5px 0 0 #f5f1e6;
+    --background: 240 4.3% 4.5%;        /* #0B0B0C */
+    --foreground: 48 23.8% 95.9%;       /* #F7F6F2 */
+    --card: 60 4% 9.8%;                 /* #1A1A18 surfaceDark */
+    --card-foreground: 48 23.8% 95.9%;
+    --popover: 60 4% 9.8%;
+    --popover-foreground: 48 23.8% 95.9%;
+    --secondary: 60 3% 13.5%;
+    --secondary-foreground: 48 23.8% 95.9%;
+    --muted: 60 3% 13.5%;
+    --muted-foreground: 40 3% 67%;
+    --accent: 60 3% 17%;
+    --accent-foreground: 48 23.8% 95.9%;
+    --border: 60 2% 18%;
+    --input: 60 2% 23%;
+    --sand: 60 3% 13.5%;
+    --shadow-block-sm: 0 8px 22px -12px rgba(0, 0, 0, 0.6);
+    --shadow-block: 0 14px 36px -14px rgba(0, 0, 0, 0.65);
+    --shadow-block-lg: 0 26px 56px -18px rgba(0, 0, 0, 0.8);
     color-scheme: dark;
   }
 
   .ez-modern ::selection {
-    background: hsl(var(--accent));
-    color: hsl(var(--accent-foreground));
-  }
-
-  /* My Business (/business/app): wrapped in .ez-modern for its dark-mode toggle, but its own
-     refined neo-brutalist look keeps the brand's Unbounded display font rather than ez-modern's
-     Space Grotesk, so every existing `font-display` class in src/pages/business/ still resolves
-     to Unbounded. */
-  .ez-modern.biz-app {
-    --font-display: 'Unbounded', 'Hind', system-ui, sans-serif;
+    background: #C8E967;
+    color: #111111;
   }
 }
 
@@ -193,8 +157,16 @@ html {
     @apply border-border;
   }
 
+  /* A solid brand colour keeps black text in dark mode too, unless the element names its own colour. */
+  .ez-modern.dark :is(.bg-lime, .bg-sun, .bg-sky, .bg-coral, .bg-pink) {
+    color: #111111;
+  }
+
   body {
     @apply bg-background text-foreground antialiased;
+    overflow-x: hidden;
+    background-image: radial-gradient(rgba(17, 17, 17, 0.045) 1px, transparent 1px);
+    background-size: 24px 24px;
     font-family: var(--font-body);
     font-size: 16px;
     line-height: 1.6;
@@ -208,7 +180,7 @@ html {
   }
 
   ::selection {
-    background: hsl(var(--sun));
+    background: hsl(var(--lime));
     color: hsl(var(--ink));
   }
 }
@@ -238,12 +210,9 @@ html {
     background-image: none;
   }
 
-  .glass {
-    @apply bg-card border-2 border-foreground;
-  }
-
+  .glass,
   .glass-strong {
-    @apply bg-card border-2 border-foreground;
+    @apply bg-card border border-border;
   }
 
   .glow {
@@ -254,9 +223,29 @@ html {
     box-shadow: var(--shadow-block-sm);
   }
 
-  /* Bold block surfaces */
+  /* The older outlined look, softened in one place: thick ink outlines become hairlines and hard offset shadows
+     become soft ones, so pages written for it match the rest without being edited one by one. */
+  .border-2:is([class*="border-ink"], [class*="border-foreground"]) {
+    border-width: 1px;
+  }
+  .border-t-2:is([class*="border-ink"], [class*="border-foreground"]) {
+    border-top-width: 1px;
+  }
+  .border-b-2:is([class*="border-ink"], [class*="border-foreground"]) {
+    border-bottom-width: 1px;
+  }
+  .border-l-2:is([class*="border-ink"], [class*="border-foreground"]) {
+    border-left-width: 1px;
+  }
+  .border-r-2:is([class*="border-ink"], [class*="border-foreground"]) {
+    border-right-width: 1px;
+  }
+  [class*="_0_0_hsl(var(--ink))]"] {
+    box-shadow: var(--shadow-block-sm);
+  }
+
   .block-card {
-    @apply rounded-2xl border-2 border-foreground;
+    @apply rounded-3xl border border-border;
     box-shadow: var(--shadow-block);
   }
 
@@ -267,17 +256,16 @@ html {
   }
 
   .block-lift {
-    transition: transform 0.12s ease, box-shadow 0.12s ease;
+    transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.26s ease;
   }
 
   .block-lift:hover {
-    transform: translate(-2px, -2px);
-    box-shadow: 7px 7px 0 0 hsl(var(--ink));
+    transform: translateY(-3px);
+    box-shadow: var(--shadow-block-lg);
   }
 
   .block-lift:active {
-    transform: translate(2px, 2px);
-    box-shadow: 1px 1px 0 0 hsl(var(--ink));
+    transform: scale(0.985);
   }
 
   .marker {
@@ -343,7 +331,7 @@ html {
   }
 
   .card-hover:hover {
-    transform: translate(-2px, -2px);
+    transform: translateY(-3px);
     box-shadow: var(--shadow-block-lg);
   }
 
@@ -381,10 +369,10 @@ html {
 
   @keyframes pulseGlow {
     0%, 100% { 
-      box-shadow: 3px 3px 0 0 hsl(var(--ink));
+      box-shadow: var(--shadow-block-sm);
     }
     50% { 
-      box-shadow: 6px 6px 0 0 hsl(var(--ink));
+      box-shadow: var(--shadow-block-lg);
     }
   }
 
@@ -562,37 +550,16 @@ html {
  * progressive (no support = shown as before).
  * ─────────────────────────────────────────────────────────────────────────── */
 @layer base {
-  /* Graph-paper dots that drift slowly behind every page. Faint, so text stays crisp. */
-  body::before {
-    content: "";
-    position: fixed;
-    inset: -48px;
-    z-index: -1;
-    pointer-events: none;
-    background-image: radial-gradient(hsl(var(--ink) / 0.09) 1.2px, transparent 1.6px);
-    background-size: 24px 24px;
-    animation: fx-drift 60s linear infinite;
-  }
-
-  /* Cards lift with a springier ease and the ink shadow grows under them. */
-  .block-lift {
-    transition: transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.28s cubic-bezier(0.34, 1.56, 0.64, 1);
-  }
-  .block-lift:hover {
-    transform: translate(-3px, -3px);
-    box-shadow: 8px 8px 0 0 hsl(var(--ink));
-  }
-
   /* Tilt + pointer sheen (TiltCard / useTilt, from 21st.dev). */
   .fx-tilt {
     position: relative;
     transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
   }
   .block-lift.fx-tilt:hover {
-    transform: perspective(900px) translate(-3px, -3px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
+    transform: perspective(900px) translateY(-3px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
   }
   .block-lift.fx-tilt:active {
-    transform: perspective(900px) translate(2px, 2px);
+    transform: perspective(900px) scale(0.985);
   }
   /* White light under the pointer: brightens the card's own colour, adds none. */
   .fx-tilt::after {
@@ -697,15 +664,15 @@ html {
     background-size: 96px 96px;
   }
   @media (forced-colors: active) {
-    .fx-grid, body::before { display: none; }
+    .fx-grid { display: none; }
+    body { background-image: none; }
   }
 
   @media (prefers-reduced-motion: reduce) {
-    body::before, .fx-grid::before, .fx-grid::after { animation: none; }
+    .fx-grid::before, .fx-grid::after { animation: none; }
   }
 }
 
-@keyframes fx-drift { to { transform: translate(24px, 24px); } }
 @keyframes fx-grid-drift { to { transform: translate(96px, 96px); } }
 @keyframes fx-scan {
   0% { opacity: 1; background-position: 130% 0; }
@@ -714,8 +681,36 @@ html {
 @keyframes fx-marker { from { background-size: 0% 100%; } }
 @keyframes fx-rise { from { opacity: 0; translate: 0 28px; scale: 0.97; } }
 
-/* An app's own title block is hidden while its page shows the big hero (src/components/tools/ToolHero.tsx), which
-   already says the name. In full screen the app sits outside [data-tool-hero], so its title comes back. */
-[data-tool-hero] [data-app-title] {
+/* On an app's page the bar over it (src/components/tools/ToolBar.tsx) says its name, so the app's own title block is hidden. */
+[data-tool-page] [data-app-title] {
   display: none;
 }
+/* A phone shows one side of an app at a time: the tab chosen in that bar (marks: src/apps/shell/panes.ts). */
+@media (max-width: 1023.98px) {
+  [data-mobile-pane="edit"] [data-pane="preview"],
+  [data-mobile-pane="preview"] [data-pane="edit"] {
+    display: none;
+  }
+}
+
+/*
+ * Dark mode for screens written in the older ink-on-paper classes. Ink text and outlines turn light, except on a
+ * solid brand colour, which stays bright in both modes and keeps its black text.
+ */
+:where(.ez-modern.dark) [class*="border-ink"] {
+  border-color: rgba(255, 255, 255, 0.16);
+}
+:where(.ez-modern.dark) :is(.text-ink, [class*="text-ink/"]):where(:not(
+  .bg-lime, .bg-sun, .bg-sky, .bg-coral, .bg-pink, .bg-primary, .bg-teal, .bg-white, .bg-limePill, .bg-pinkCta,
+  .bg-lime *, .bg-sun *, .bg-sky *, .bg-coral *, .bg-pink *, .bg-primary *, .bg-teal *, .bg-white *, .bg-limePill *, .bg-pinkCta *
+)) {
+  color: hsl(var(--foreground));
+}
+:where(.ez-modern.dark) .hover\:bg-sun:hover {
+  color: #111111;
+}
+
+/* An opened step or panel on the LinkedIn Profile Makeover page slides and fades in (src/apps/flagship/LinkedInIntake.tsx). */
+@keyframes li-pin { from { opacity: 0; transform: translateY(-4px); } }
+.li-panel:not([hidden]) { animation: li-pin 0.2s ease-out; }
+@media (prefers-reduced-motion: reduce) { .li-panel:not([hidden]) { animation: none; } }

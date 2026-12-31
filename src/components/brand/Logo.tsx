@@ -1,32 +1,50 @@
 import { cn } from "@/lib/utils";
 
-/** Concentric sun-and-pink circular brand mark for EZYOURLIFE. */
+/*
+ * The EZYOURLIFE logo, drawn as shapes: the same art as src/assets/logo.png, with its Inter lettering turned into
+ * outlines. It is sharp at any size and needs no font or image, and the lettering follows the text colour,
+ * so it reads on light and dark (the PNG has black letters only).
+ */
+const NAME =
+  "M46 17V4.63H54.43V6.88H48.73V9.65H53.99V11.85H48.73V14.75H54.44V17ZM55.9 17V15.4L60.81 8.55Q61.29 7.88 61.88 7.21Q62.46 6.55 63.05 5.88L63.25 6.77Q62.41 6.85 61.56 6.86Q60.71 6.88 59.87 6.88H55.89V4.63H65.46V6.24L60.64 12.96Q60.13 13.66 59.52 14.36Q58.92 15.06 58.3 15.75L58.1 14.87Q59 14.78 59.89 14.77Q60.78 14.75 61.66 14.75H65.47V17ZM71.03 17V12.43L66.44 4.63H69.65L71.66 8.46Q71.96 9.02 72.2 9.58Q72.44 10.14 72.68 10.91H72.15Q72.38 10.14 72.61 9.57Q72.84 9.01 73.12 8.46L75.06 4.63H78.25L73.75 12.43V17ZM84.87 17.17Q83.22 17.17 81.9 16.42Q80.58 15.68 79.81 14.26Q79.04 12.84 79.04 10.82Q79.04 8.79 79.81 7.37Q80.58 5.95 81.9 5.21Q83.22 4.47 84.87 4.47Q86.52 4.47 87.84 5.21Q89.16 5.95 89.93 7.37Q90.7 8.79 90.7 10.82Q90.7 12.85 89.93 14.27Q89.16 15.68 87.84 16.43Q86.52 17.17 84.87 17.17ZM84.87 14.76Q85.81 14.76 86.49 14.3Q87.17 13.85 87.54 12.97Q87.92 12.09 87.92 10.82Q87.92 9.54 87.54 8.66Q87.17 7.78 86.49 7.33Q85.81 6.88 84.87 6.88Q83.95 6.88 83.26 7.33Q82.58 7.78 82.2 8.67Q81.83 9.55 81.83 10.82Q81.83 12.09 82.2 12.97Q82.58 13.85 83.26 14.3Q83.95 14.76 84.87 14.76ZM97.29 17.17Q95.74 17.17 94.58 16.6Q93.42 16.04 92.77 15.02Q92.13 14 92.13 12.64V4.63H94.86V12.41Q94.86 13.1 95.17 13.63Q95.47 14.16 96.02 14.46Q96.56 14.77 97.29 14.77Q98.02 14.77 98.56 14.46Q99.11 14.16 99.41 13.63Q99.72 13.1 99.72 12.41V4.63H102.45V12.64Q102.45 14 101.8 15.02Q101.16 16.04 100 16.6Q98.83 17.17 97.29 17.17ZM104.19 17V4.63H109.14Q110.54 4.63 111.54 5.13Q112.53 5.63 113.07 6.54Q113.6 7.46 113.6 8.7Q113.6 9.95 113.06 10.84Q112.52 11.73 111.5 12.2Q110.49 12.67 109.06 12.67H105.81V10.48H108.59Q109.33 10.48 109.81 10.28Q110.29 10.09 110.53 9.69Q110.77 9.3 110.77 8.7Q110.77 8.09 110.53 7.69Q110.29 7.28 109.81 7.07Q109.32 6.87 108.59 6.87H106.92V17ZM111.03 17 108.02 11.36H110.96L114.04 17ZM115.06 17V4.63H117.8V14.75H123.05V17ZM127.07 4.63V17H124.34V4.63ZM128.81 17V4.63H137.08V6.88H131.54V10.17H136.54V12.38H131.54V17ZM138.44 17V4.63H146.87V6.88H141.17V9.65H146.43V11.85H141.17V14.75H146.88V17Z";
+const TAGLINE =
+  "M46 24.82V23.72H51.79V24.82H49.55V31H48.25V24.82ZM53.93 31V23.72H55.23V26.73H58.62V23.72H59.92V31H58.62V27.83H55.23V31ZM63.69 23.72V31H62.38V23.72ZM66.15 31V23.72H67.63L70.14 27.73Q70.3 27.98 70.48 28.3Q70.65 28.61 70.84 29Q71.03 29.39 71.22 29.86H71.07Q71.04 29.45 71.01 29.02Q70.98 28.59 70.97 28.2Q70.96 27.81 70.96 27.54V23.72H72.28V31H70.8L68.53 27.39Q68.32 27.05 68.13 26.71Q67.94 26.37 67.72 25.95Q67.5 25.52 67.19 24.92H67.37Q67.4 25.45 67.42 25.93Q67.45 26.4 67.47 26.78Q67.48 27.16 67.48 27.39V31ZM75.69 29.21V27.97Q75.92 27.59 76.15 27.26Q76.38 26.93 76.63 26.6Q76.89 26.27 77.21 25.9L79.12 23.72H80.74L77.65 27.2L77.56 27.17ZM74.75 31V23.72H76.05V25.88L76.03 27.64L76.05 28.27V31ZM79.25 31 76.93 27.58 77.75 26.6 80.79 31ZM87.6 23.72V31H86.3V23.72ZM89.74 24.82V23.72H95.53V24.82H93.29V31H91.99V24.82ZM115.99 31H114.15V29.87H115.93Q116.69 29.87 117.2 29.59Q117.71 29.31 117.97 28.75Q118.23 28.19 118.23 27.35Q118.23 26.52 117.97 25.97Q117.71 25.41 117.21 25.13Q116.71 24.85 115.96 24.85H114.12V23.72H116.04Q117.13 23.72 117.9 24.16Q118.68 24.6 119.1 25.41Q119.52 26.22 119.52 27.35Q119.52 28.49 119.1 29.31Q118.68 30.12 117.89 30.56Q117.1 31 115.99 31ZM114.84 23.72V31H113.53V23.72ZM124.87 31.1Q123.91 31.1 123.16 30.65Q122.4 30.21 121.96 29.37Q121.53 28.54 121.53 27.37Q121.53 26.19 121.96 25.35Q122.4 24.52 123.16 24.07Q123.91 23.63 124.87 23.63Q125.82 23.63 126.58 24.07Q127.33 24.52 127.77 25.35Q128.2 26.19 128.2 27.37Q128.2 28.54 127.77 29.38Q127.33 30.21 126.58 30.65Q125.82 31.1 124.87 31.1ZM124.87 29.93Q125.46 29.93 125.92 29.63Q126.37 29.34 126.63 28.77Q126.89 28.19 126.89 27.37Q126.89 26.53 126.63 25.96Q126.37 25.38 125.92 25.09Q125.46 24.8 124.87 24.8Q124.27 24.8 123.82 25.09Q123.36 25.39 123.1 25.96Q122.84 26.53 122.84 27.37Q122.84 28.19 123.1 28.77Q123.36 29.34 123.82 29.63Q124.27 29.93 124.87 29.93ZM130.44 31V23.72H131.91L134.43 27.73Q134.59 27.98 134.76 28.3Q134.94 28.61 135.13 29Q135.32 29.39 135.51 29.86H135.36Q135.32 29.45 135.3 29.02Q135.27 28.59 135.26 28.2Q135.24 27.81 135.24 27.54V23.72H136.57V31H135.09L132.82 27.39Q132.61 27.05 132.41 26.71Q132.22 26.37 132 25.95Q131.78 25.52 131.47 24.92H131.65Q131.68 25.45 131.71 25.93Q131.74 26.4 131.75 26.78Q131.77 27.16 131.77 27.39V31ZM139.03 31V23.72H143.76V24.82H140.34V26.78H143.51V27.87H140.34V29.9H143.78V31Z";
+const ARROW = "M100.53 27.4H107.93M104.93 24.4L107.93 27.4L104.93 30.4";
+
+/** The two rings. They keep their own colours in light and dark. */
+const RINGS = (
+  <>
+    <circle cx="50" cy="50" r="44" fill="#FFC200" stroke="#111111" strokeWidth="4.5" />
+    <circle cx="50" cy="50" r="19.5" fill="#FF7AEF" stroke="#111111" strokeWidth="4.5" />
+  </>
+);
+
+/** The round yellow and pink mark on its own. */
 export function LogoMark({ className }: { className?: string }) {
   return (
-    <svg
-      viewBox="0 0 100 100"
-      aria-hidden="true"
-      className={cn("h-9 w-9 shrink-0", className)}
-    >
-      <circle cx="50" cy="50" r="44" fill="#FFC200" stroke="#111111" strokeWidth="4.5" />
-      <circle cx="50" cy="50" r="19.5" fill="#FF7AEF" stroke="#111111" strokeWidth="4.5" />
+    <svg viewBox="0 0 100 100" aria-hidden="true" className={cn("h-9 w-9 shrink-0", className)}>
+      {RINGS}
     </svg>
   );
 }
 
-/** The EZYOURLIFE logo: concentric sun/pink mark, bold name, and "THINK IT → DONE" tagline. */
-export function Logo({ className, compact = false, mark = true }: { className?: string; compact?: boolean; /** The round mark before the name (the modern pages show the name alone). */ mark?: boolean }) {
+/** The full logo: mark, name and "THINK IT → DONE". `compact` leaves the tagline out, for tight bars. Size it by height. */
+export function Logo({ className, compact = false }: { className?: string; compact?: boolean }) {
   return (
-    <span className={cn("inline-flex items-center gap-2.5 text-foreground", className)}>
-      {mark && <LogoMark className={compact ? "h-7 w-7" : "h-9 w-9"} />}
-      <span className="flex flex-col leading-none">
-        <span className="font-display text-[17px] font-extrabold tracking-tight">EZYOURLIFE</span>
-        {!compact && (
-          <span className="mt-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
-            THINK IT <span className="text-[hsl(var(--ember-ink,0_0%_40%))]">→</span> DONE
-          </span>
-        )}
-      </span>
-    </span>
+    <svg
+      viewBox="0 0 147 36"
+      role="img"
+      aria-label="EZYOURLIFE"
+      className={cn("w-auto shrink-0 text-foreground", compact ? "h-7" : "h-8 sm:h-9", className)}
+    >
+      <g transform="scale(0.36)">{RINGS}</g>
+      <path d={NAME} fill="currentColor" transform={compact ? "translate(0 7.2)" : undefined} />
+      {!compact && (
+        <g className="text-muted-foreground">
+          <path d={TAGLINE} fill="currentColor" />
+          <path d={ARROW} fill="none" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round" />
+        </g>
+      )}
+    </svg>
   );
 }

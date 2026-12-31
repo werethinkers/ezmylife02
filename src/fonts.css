@@ -1,6 +1,5 @@
 /* Self-hosted brand fonts: Unbounded (headings) and Hind (body, includes Hindi).
-   The modern look (Home, Business apps, Websites & cards, Studios; see .ez-modern in index.css)
-   uses Space Grotesk (headings) and Inter (body) instead, with Hind behind them for Hindi. */
+   Inter and Space Grotesk stay for the designs and documents that name them. */
 @font-face {
   font-family: 'Inter';
   font-style: normal;

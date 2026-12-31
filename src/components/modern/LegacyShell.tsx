@@ -6,7 +6,7 @@ import { ModernPage } from "./ModernPage";
  * inside the modern look without touching each file: this puts the modern header and footer around
  * them, hides the page's own old Navbar and SEOFooter (they check `useInLegacyShell`), and the
  * `.ez-legacy` rules in src/index.css re-colour the block-look utility classes (ink outlines,
- * yellow/pink fills, hard shadows) to the purple-and-black palette.
+ * yellow/pink fills, hard shadows) to the editorial palette.
  */
 const Ctx = createContext(false);
 export const useInLegacyShell = () => useContext(Ctx);

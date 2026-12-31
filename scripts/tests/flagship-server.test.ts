@@ -483,6 +483,29 @@ I'm a product manager with 5 years in payments. I work with engineering, design 
   check("20j scorecard doesn't mark the candidate down for the coach's figures", JSON.stringify(f.gw[0]).includes("say that the coach's figure was wrong"));
   check("20k scorecard claims no error in figures that agree, and splits a cost change into unit cost and volume", ["Never report an error, contradiction or typo in the coach's own figures", "₹30 lakh from volume"].every((x) => JSON.stringify(f.gw[0]).includes(x)));
 
+  // Batch 7 (Dec 31 2026).
+  const newsIn = { Topic: "Indian startup funding news decoded", Reader: "Founders" };
+  const kit = (issue: string) => say(`# Kit\n\n## First issue in full\n\n${issue}\n\n## Growth plan to 1,000 subscribers\n\nGrow 10% a week.`);
+  f = await post({ tool_id: "newsletter-engine", action: "final", inputs: newsIn }, [kit("[Startup name] raised [₹ amount] in a [round].")]);
+  check("24a newsletter: [₹ amount] is kept, not sent back as unfinished", f.gw.length === 1 && f.data.output.includes("[₹ amount]"), { n: f.gw.length, out: f.data.output });
+  f = await post({ tool_id: "newsletter-engine", action: "final", inputs: newsIn }, [kit("Acme raised ₹83 crore; volume fell -15%."), kit("[Startup name] raised [₹ amount]; volume changed [x%].")]);
+  check("24b newsletter: invented figures get one rewrite, and it is kept", f.gw.length === 2 && JSON.stringify(f.gw[1]).includes("₹83 crore") && f.data.output.includes("[₹ amount]") && f.completes.filter(Boolean).length === 1, { n: f.gw.length, out: f.data.output });
+  f = await post({ tool_id: "newsletter-engine", action: "section", section: "First issue in full", previous: "# Kit\n\n## First issue in full\n\nx" }, [say("## First issue in full\n\n[Startup name]")]);
+  check("24c a section made again gets the app's own rules", JSON.stringify(f.gw[0]).includes("never invent news"), JSON.stringify(f.gw[0]).slice(0, 400));
+  const lifeIn = { "Your age": "35–44", "Take-home income per month (₹)": "145000", "Insurance: life cover, health cover": "Employer health cover ₹5 lakh, term plan ₹50 lakh", "Goals with year and today's cost": "Retire at 58 with ₹70k/month today's money" };
+  f = await post({ tool_id: "financial-life-planner", action: "final", inputs: lifeIn }, [say("# Plan\n\n## Insurance check\n\nNeeded ₹3,13,20,000. Cover now ₹50,000,000 (₹50 lakh). Gap ₹2,63,20,000.")]);
+  check("24d life planner: cover printed as ₹50,00,000 (₹50 lakh)", f.gw.length === 1 && f.data.output.includes("₹50,00,000 (₹50 lakh)") && JSON.stringify(f.gw[0]).includes("₹3,13,20,000 needed"), f.data.output);
+
+  coachTurns = 0;
+  ticket = await begin("mock-interview-coach");
+  const mockTalk = [{ role: "assistant", content: "Tell me about a time you disagreed with your manager. What happened?" }, { role: "user", content: "I usually just talk to them." }];
+  const report = (a: string) => say(`# Report\n\n## Model answers for the weakest three\n\n### 1. A time you disagreed with your manager\n\n${a}\n\n## Prep sheet\n\n- Practise`);
+  f = await post({ tool_id: "mock-interview-coach", action: "wrap", ticket, messages: mockTalk }, [report("In my last role I disagreed with my manager about a launch. We ran a test and I won."), report("In [the situation], [who disagreed] wanted something else. I [what you did], and [result].")]);
+  check("24e mock interview: a made-up story is sent back for a STAR template", f.gw.length === 2 && JSON.stringify(f.gw[0]).includes("STAR template with blanks") && f.data.output.includes("[the situation]") && !f.data.output.includes("I won"), { n: f.gw.length, out: f.data.output });
+  ticket = await begin("investor-q-a-rehearsal");
+  f = await post({ tool_id: "investor-q-a-rehearsal", action: "wrap", ticket, inputs: { "Short summary: problem, solution, traction, ask": "Our village operators test in 10 minutes for ₹150." }, messages: talk }, [say("# Report\n\n- **Cost per test:** ₹150")]);
+  check("24f investor prep sheet: the ₹150 is a price", f.data.output.includes("**Price per test:** ₹150"), f.data.output);
+
   console.error = quiet;
   console.log(`\n${passed} passed, ${failed} failed`);
   if (failed) process.exit(1);

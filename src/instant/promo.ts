@@ -98,8 +98,22 @@ const P: Record<Family, FamilyPromo> = {
   },
 };
 
+/** A memorial page is a celebration card in the code only: no gifts, confetti or surprise in its words. */
+const MEMORIAL: FamilyPromo = {
+  eyebrow: "Memorial page",
+  audience: "for someone you miss",
+  features: [
+    { icon: "🕯️", title: "Light a candle", text: "Family and friends tap to light a candle in their memory." },
+    { icon: "📸", title: "Photos and words", text: "Their life dates, your tribute and the photos you choose." },
+    { icon: "🤍", title: "Quiet and dignified", text: "Calm colours and type. No music and no noise." },
+    { icon: "💬", title: "Easy to share", text: "Send one link to family and friends on WhatsApp." },
+  ],
+  steps: [["Pick a look", "Each one is quiet and simple."], ["Add your tribute", "Their name, life dates, your words and photos."], ["Share the link", "Pay once and send it to family and friends."]],
+  faqs: PERSONAL_FAQ,
+};
+
 export function promoFor(p: Product) {
-  const f = P[p.family];
+  const f = p.opts.opening === "candle" ? MEMORIAL : P[p.family];
   return { ...f, headline: p.name, pitch: p.description || p.tagline };
 }
 

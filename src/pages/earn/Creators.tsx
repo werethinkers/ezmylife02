@@ -1,13 +1,14 @@
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowRight, BadgeIndianRupee, Globe, IdCard, Instagram, LayoutDashboard, Link2, Mail } from "lucide-react";
+import { ArrowRight, BadgeIndianRupee, Check, Globe, IdCard, Instagram, Link2, Mail } from "lucide-react";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { Slider } from "@/components/ui/slider";
 import { PageSeo } from "@/components/seo/PageSeo";
 import { ToolCard } from "@/components/modern/ToolCard";
 import { ModernPage } from "@/components/modern/ModernPage";
-import { SectionHead } from "@/components/modern/ui";
-import { BTN_OUTLINE, BTN_PRIMARY, CARD, FOCUS_RING } from "@/components/modern/styles";
+import { CtaBand, SectionHead } from "@/components/modern/ui";
+import { Kinetic } from "@/components/modern/motion/Kinetic";
+import { BTN_BASE, BTN_PRIMARY, CARD, CARD_DARK, CARD_MOTION, EYEBROW, FOCUS_RING, HERO_PANEL, STICKER, TEXT_FAINT, TEXT_SOFT } from "@/components/modern/styles";
 import { useToolsCatalog } from "@/hooks/useToolsCatalog";
 import { useAppCountLabel } from "@/lib/appCount";
 import { seoFor } from "@/lib/seo/pages";
@@ -37,6 +38,8 @@ const FAQ = [
   { q: "Does it cost me anything?", a: "No. Your website and visiting card are free, and sharing your link costs nothing." },
   { q: "Who does it suit?", a: "Creators whose followers run or are starting a business: makeup artists and academies, social media managers, food and city pages, photographers, and business owners who post. If most of your followers are students, tell us and we will be honest about whether it fits." },
 ];
+
+const GHOST = cn(BTN_BASE, "bg-white/10 px-5 py-3 text-sm font-bold text-white hover:bg-white/20");
 
 const DASH = ["Clicks", "Buyers", "Refund requests", "Your commission"];
 
@@ -78,51 +81,51 @@ function EarningsEstimate() {
   const words = inWords(followers);
 
   return (
-    <div className={cn("space-y-5 p-5 shadow-soft md:p-6", CARD)}>
+    <div className={cn("space-y-5 p-6", CARD)}>
       <div>
-        <h3 className="text-xl font-bold">What could I earn?</h3>
-        <p className="mt-1 text-[15px] text-zinc-600 dark:text-zinc-400">
+        <h2 className="font-display text-base font-bold">What could I earn?</h2>
+        <p className={cn("mt-1 text-xs", TEXT_FAINT)}>
           Slide to try it. This counts only the ₹{KIT.inr} kit, at {COMMISSION_PCT}% commission.
         </p>
       </div>
 
       <div className="space-y-2">
         <div className="flex flex-col gap-0.5 sm:flex-row sm:items-baseline sm:justify-between sm:gap-3">
-          <label htmlFor="est-followers" className="text-[15px] font-semibold">Your followers</label>
+          <label htmlFor="est-followers" className="text-sm font-semibold">Your followers</label>
           <span className="font-display text-lg font-bold sm:text-right">
             {followers.toLocaleString("en-IN")}
-            {words && <span className="ml-1.5 text-[13px] font-semibold text-zinc-500 dark:text-zinc-400">({words})</span>}
+            {words && <span className="ml-1.5 font-sans text-xs font-semibold text-black/60 dark:text-white/60">({words})</span>}
           </span>
         </div>
         <Slider id="est-followers" min={0} max={POS_MAX} step={1} value={[pos]} onValueChange={(v) => setPos(v[0])} aria-label="Your followers" />
-        <div className="flex justify-between text-xs text-zinc-500 dark:text-zinc-400"><span>1,000</span><span>2 crore</span></div>
+        <div className={cn("flex justify-between text-xs", TEXT_FAINT)}><span>1,000</span><span>2 crore</span></div>
       </div>
 
       <div className="space-y-2">
         <div className="flex items-baseline justify-between gap-3">
-          <label htmlFor="est-conversion" className="text-[15px] font-semibold">Conversion rate</label>
+          <label htmlFor="est-conversion" className="text-sm font-semibold">Conversion rate</label>
           <span className="font-display text-lg font-bold">{conversion}%</span>
         </div>
         <Slider id="est-conversion" min={1} max={10} step={0.5} value={[conversion]} onValueChange={(v) => setConversion(v[0])} aria-label="Conversion rate" />
-        <div className="flex justify-between text-xs text-zinc-500 dark:text-zinc-400"><span>1%</span><span>10%</span></div>
+        <div className={cn("flex justify-between text-xs", TEXT_FAINT)}><span>1%</span><span>10%</span></div>
         {conversion !== STANDARD_CONVERSION_PCT && (
-          <p className="rounded-lg border border-orange-200 bg-orange-50 px-3 py-2 text-[13px] text-orange-900 dark:border-orange-900 dark:bg-orange-950/50 dark:text-orange-200" role="status">
+          <p className="rounded-xl bg-limePill/30 px-3 py-2 text-xs dark:bg-limePill/15" role="status">
             {STANDARD_CONVERSION_PCT}% is the industry standard for a creator's link. Slide wherever you like and check the maths yourself.
           </p>
         )}
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2">
-        <div className="rounded-xl border border-zinc-200 bg-zinc-50 p-3 dark:border-zinc-800 dark:bg-zinc-800/60">
-          <div className="text-[13px] font-semibold text-zinc-600 dark:text-zinc-400">People who buy</div>
+        <div className="rounded-2xl bg-cream p-3 text-center dark:bg-black/25">
+          <div className="text-xs opacity-70">People who buy</div>
           <div className="mt-1 font-display text-xl font-bold md:text-2xl">{buyers.toLocaleString("en-IN")}</div>
         </div>
-        <div className="rounded-xl border border-orange-200 bg-orange-50 p-3 dark:border-orange-900 dark:bg-orange-950/40">
-          <div className="text-[13px] font-semibold text-zinc-600 dark:text-zinc-400">You could earn about</div>
+        <div className="rounded-2xl bg-limePill p-3 text-center text-black">
+          <div className="text-xs opacity-75">You could earn about</div>
           <div className="mt-1 font-display text-xl font-bold md:text-2xl">{inr(earn)}</div>
         </div>
       </div>
-      <p className="text-[13px] text-zinc-500 dark:text-zinc-400">
+      <p className={cn("text-xs", TEXT_FAINT)}>
         An estimate only. Real sales depend on your posts, and a refunded sale earns nothing. Your own commission is the one we agree with you.
       </p>
     </div>
@@ -141,164 +144,153 @@ export default function Creators() {
     <ModernPage main section="earn" className="overflow-x-clip">
       <PageSeo {...seoFor("/creators", countLabel)} />
 
-      {/* Hero */}
-      <Container as="section" className="grid gap-10 pb-12 pt-8 md:pt-14 lg:grid-cols-12 lg:items-center lg:gap-12">
-        <div className="min-w-0 lg:col-span-7">
-          <span className="inline-flex items-center rounded-full bg-orange-100 px-3 py-1 text-[13px] font-bold text-orange-900 dark:bg-orange-950 dark:text-orange-300">For creators</span>
-          <h1 className="mt-5 font-display text-[2.1rem] font-extrabold leading-[1.08] sm:text-5xl xl:text-[3.6rem]">
-            Share EZYOURLIFE.{" "}
-            <span className="text-transparent bg-clip-text bg-gradient-to-r from-orange-600 via-amber-500 to-rose-500">Earn on every sale.</span>
-          </h1>
-          <p className="mt-5 max-w-2xl text-lg leading-relaxed text-zinc-600 dark:text-zinc-400">
-            If your followers run shops, salons or small businesses, give them our ₹{KIT.inr} kit: a website, a visiting card and {KIT.credits.toLocaleString("en-IN")} credits.
-            You get your own link, and commission on every sale it brings.
-          </p>
-          <div className="mt-7 flex flex-col gap-3 sm:flex-row">
-            <Link to="/influencer" className={cn(BTN_PRIMARY, "h-12 px-6 text-base")}>
-              Join free
-            </Link>
-            <a href="#how" className={cn(BTN_OUTLINE, "h-12 px-6 text-base")}>
-              How it works
-            </a>
-          </div>
-          <p className="mt-4 text-[15px] text-zinc-600 dark:text-zinc-400">
-            Already joined?{" "}
-            <Link to="/influencer" className={cn("font-semibold text-zinc-900 underline underline-offset-4 dark:text-zinc-100", FOCUS_RING)}>
-              Open your dashboard
-            </Link>
-          </p>
-        </div>
-
-        <div className="min-w-0 lg:col-span-5">
-          <div className={cn("flex flex-col gap-4 p-5 shadow-soft md:p-6", CARD)}>
-            <div className="flex items-center gap-2">
-              <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-orange-100 dark:bg-orange-950">
-                <LayoutDashboard className="h-4 w-4 text-orange-600 dark:text-orange-400" aria-hidden />
-              </span>
-              <h2 className="text-lg font-bold">Your dashboard</h2>
+      <Container className="space-y-10 pb-4 pt-8">
+        {/* Hero */}
+        <section className={cn(CARD_DARK, HERO_PANEL, "spotlight-card tilt-card motion-card gap-7 p-7 sm:p-10")}>
+          <div className="min-w-0 space-y-4 lg:col-span-7">
+            <span className={STICKER}>Earn as a creator</span>
+            <Kinetic as="h1" className="font-display text-3xl font-extrabold leading-tight sm:text-5xl">
+              Share EZYOURLIFE. <span className="grad-text">Earn on every sale.</span>
+            </Kinetic>
+            <p className="max-w-xl text-sm text-white/75 sm:text-base">
+              If your followers run shops, salons or small businesses, give them our ₹{KIT.inr} kit: a website, a visiting card and {KIT.credits.toLocaleString("en-IN")} credits.
+              You get your own link, and commission on every sale it brings.
+            </p>
+            <div className="flex flex-wrap gap-3 pt-1">
+              <Link to="/influencer" className={BTN_PRIMARY}>
+                Join free
+              </Link>
+              <a href="#how" className={GHOST}>
+                How it works
+              </a>
             </div>
-            <dl className="grid grid-cols-2 gap-3">
-              {DASH.map((k) => (
-                <div key={k} className="rounded-xl border border-zinc-200 bg-zinc-50 p-3 dark:border-zinc-800 dark:bg-zinc-800/60">
-                  <dt className="text-[13px] font-semibold text-zinc-600 dark:text-zinc-400">{k}</dt>
-                  <dd className="mt-1 font-display text-2xl font-bold">—</dd>
+            <p className="text-sm text-white/70">
+              Already joined?{" "}
+              <Link to="/influencer" className={cn("rounded font-semibold text-white underline underline-offset-4", FOCUS_RING)}>
+                Open your dashboard
+              </Link>
+            </p>
+          </div>
+
+          <div className="min-w-0 space-y-3 rounded-2xl border border-white/10 bg-white/[0.06] p-5 lg:col-span-5">
+            <h2 className="flex items-center gap-2 font-sans text-[11px] font-bold uppercase tracking-wider text-limePill">
+              <span className="live-dot-pulse" aria-hidden /> Your dashboard
+            </h2>
+            <dl className="grid grid-cols-2 gap-3 text-xs">
+              {DASH.map((k, i) => (
+                <div key={k} className="kpi-tile-motion rounded-xl bg-white/[0.07] p-3">
+                  <dt className="text-white/65">{k}</dt>
+                  <dd className={cn("mt-1 font-display text-lg font-bold", i % 2 ? "text-pinkCta" : "text-limePill")}>—</dd>
                 </div>
               ))}
             </dl>
-            <p className="text-[14px] text-zinc-600 dark:text-zinc-400">Your own numbers show here, live, with the commission on each sale.</p>
+            <p className="flex items-center justify-between gap-3 rounded-xl bg-white/[0.07] p-3 text-xs">
+              <span>Your own link and a free website</span>
+              <span className="shrink-0 rounded-full bg-limePill px-2 py-0.5 text-[10px] font-bold uppercase text-black">Included</span>
+            </p>
+            <p className="text-xs text-white/65">Your own numbers show here, live, with the commission on each sale.</p>
           </div>
-        </div>
-      </Container>
+        </section>
 
-      <Container as="section" className="py-12 md:py-16">
-        <SectionHead eyebrow="What you get" title="Everything you need to earn" />
-        <ul className={TEXT_CARD_CAROUSEL}>
-          {GETS.map((g) => (
-            <li key={g.h} className={cn("flex flex-col gap-2 p-5", CARD, TEXT_CARD)}>
-              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-orange-100 dark:bg-orange-950">
-                <g.Icon className="h-5 w-5 text-orange-600 dark:text-orange-400" aria-hidden />
-              </span>
-              <h3 className="whitespace-normal break-words text-lg font-bold">{g.h}</h3>
-              <p className="whitespace-normal break-words text-[15px] text-zinc-600 dark:text-zinc-400">{g.d}</p>
-            </li>
-          ))}
-        </ul>
-      </Container>
+        <section>
+          <SectionHead title="Everything you need to earn" />
+          <ul className={TEXT_CARD_CAROUSEL}>
+            {GETS.map((g, i) => (
+              <li key={g.h} className={cn("flex flex-col gap-2 p-6", CARD, CARD_MOTION, TEXT_CARD)}>
+                <span className="flex items-center justify-between">
+                  <span className={EYEBROW}>0{i + 1}</span>
+                  <g.Icon className="h-4 w-4 text-black/45 dark:text-white/45" aria-hidden />
+                </span>
+                <h3 className="font-display text-lg font-bold">{g.h}</h3>
+                <p className={cn("text-sm", TEXT_SOFT)}>{g.d}</p>
+              </li>
+            ))}
+          </ul>
+        </section>
 
-      <section className="border-y border-zinc-200 bg-zinc-50 py-12 dark:border-zinc-800 dark:bg-zinc-950/40 md:py-16">
-        <Container>
+        <section>
           <SectionHead title="What your followers get" line={`One payment of ₹${KIT.inr}, made for each kind of business.`} />
-          <div className="flex flex-col gap-6 rounded-3xl border-[1.5px] border-foreground bg-primary p-5 text-primary-foreground md:flex-row md:items-center md:justify-between md:p-8">
-            <ul className="space-y-2 text-[16px]">
+          <div className={cn(CARD_DARK, "spotlight-card grid gap-6 p-6 sm:p-8 md:grid-cols-2 md:items-center")}>
+            <ul className="space-y-2.5 text-sm">
               {KIT.items.map((i) => (
-                <li key={i.name} className="flex gap-2">
-                  <span aria-hidden>✓</span>
+                <li key={i.name} className="flex gap-2.5">
+                  <Check className="mt-0.5 h-4 w-4 shrink-0 text-limePill" aria-hidden />
                   <span>
-                    {i.name} <span className="text-primary-foreground/75">(worth {i.worth})</span>
+                    {i.name} <span className="text-white/65">(worth {i.worth})</span>
                   </span>
                 </li>
               ))}
-              <li className="flex gap-2">
-                <span aria-hidden>✓</span>
+              <li className="flex gap-2.5">
+                <Check className="mt-0.5 h-4 w-4 shrink-0 text-limePill" aria-hidden />
                 <span>{KIT.credits.toLocaleString("en-IN")} credits for every app in the store</span>
               </li>
             </ul>
-            <div className="flex flex-col gap-3">
+            <div className="flex flex-col items-start gap-4">
               <div className="flex flex-wrap gap-2">
                 {TRADES.map((t) => (
-                  <span key={t.key} className="rounded-full border border-primary-foreground/30 bg-primary-foreground/10 px-3 py-1 text-sm font-semibold backdrop-blur">
+                  <span key={t.key} className="rounded-full bg-white/10 px-3 py-1 text-xs font-semibold">
                     {t.label}
                   </span>
                 ))}
               </div>
-              <Link to="/kit" className={cn(BTN_OUTLINE, "self-start border-primary-foreground/40 bg-primary-foreground/10 text-primary-foreground hover:bg-primary-foreground/20")}>
-                See the kit <ArrowRight className="h-4 w-4" />
+              <Link to="/kit" className={BTN_PRIMARY}>
+                See the kit <ArrowRight className="h-4 w-4" aria-hidden />
               </Link>
             </div>
           </div>
-          {kitApps.length > 0 && (
-            <div className="mt-10">
-              <SectionHead title="Apps they use most" line="Included with their credits" />
-              <div className={APPS_CAROUSEL}>
-                {kitApps.map((t) => (
-                  <ToolCard key={t.id} tool={t} className={APPS_CARD} />
-                ))}
-              </div>
+        </section>
+
+        {kitApps.length > 0 && (
+          <section>
+            <SectionHead title="Apps they use most" line="Included with their credits" />
+            <div className={APPS_CAROUSEL}>
+              {kitApps.map((t) => (
+                <ToolCard key={t.id} tool={t} className={APPS_CARD} />
+              ))}
             </div>
-          )}
-        </Container>
-      </section>
+          </section>
+        )}
 
-      <Container as="section" id="how" className="scroll-mt-24 py-12 md:py-16">
-        <SectionHead title="How it works" />
-        <ol className={TEXT_CARD_CAROUSEL}>
-          {STEPS.map((s, i) => (
-            <li key={s.h} className={cn("flex flex-col gap-2 p-5", CARD, TEXT_CARD)}>
-              <span className="flex h-10 w-10 items-center justify-center rounded-full bg-orange-100 font-display text-base font-extrabold text-orange-700 dark:bg-orange-950 dark:text-orange-300" aria-hidden>
-                {i + 1}
-              </span>
-              <h3 className="whitespace-normal break-words text-lg font-bold leading-snug">{s.h}</h3>
-              <p className="whitespace-normal break-words text-[15px] text-zinc-600 dark:text-zinc-400">{s.d}</p>
-            </li>
-          ))}
-        </ol>
-        <div className="mx-auto mt-10 max-w-2xl">
-          <EarningsEstimate />
-        </div>
-      </Container>
-
-      <Container as="section" className="py-12 md:py-16">
-        <SectionHead title="Questions" />
-        <div className="max-w-3xl">
-          <Accordion type="single" collapsible className="space-y-3">
-            {FAQ.map((f) => (
-              <AccordionItem key={f.q} value={f.q} className={cn("rounded-xl px-4", CARD)}>
-                <AccordionTrigger className="text-left text-[16px] font-bold hover:no-underline">{f.q}</AccordionTrigger>
-                <AccordionContent className="text-[15px] text-zinc-600 dark:text-zinc-400">{f.a}</AccordionContent>
-              </AccordionItem>
+        <section id="how" className="scroll-mt-28">
+          <SectionHead title="How it works" />
+          <ol className={TEXT_CARD_CAROUSEL}>
+            {STEPS.map((s, i) => (
+              <li key={s.h} className={cn("flex flex-col gap-2 p-6", CARD, CARD_MOTION, TEXT_CARD)}>
+                <span className={EYEBROW}>Step {i + 1}</span>
+                <h3 className="font-display text-lg font-bold">{s.h}</h3>
+                <p className={cn("text-sm", TEXT_SOFT)}>{s.d}</p>
+              </li>
             ))}
-          </Accordion>
-        </div>
-      </Container>
+          </ol>
+        </section>
 
-      <Container as="section" id="message" className="scroll-mt-24 py-12 md:py-16">
-        <div className="flex flex-col gap-6 rounded-3xl bg-zinc-950 p-6 text-white shadow-soft-xl dark:bg-zinc-900 md:flex-row md:items-center md:justify-between md:p-10">
-          <div className="min-w-0 md:max-w-xl">
-            <h2 className="font-display text-2xl font-extrabold leading-tight md:text-3xl">Rather talk to us first?</h2>
-            <p className="mt-2 text-[16px] text-zinc-300">Send the word CREATOR with your name and your Instagram. We reply with a preview of your free website.</p>
+        <section className="grid items-start gap-5 lg:grid-cols-2">
+          <EarningsEstimate />
+          <div>
+            <h2 className="mb-3 font-display text-lg font-bold">Questions</h2>
+            <Accordion type="single" collapsible className="space-y-3">
+              {FAQ.map((f) => (
+              <AccordionItem key={f.q} value={f.q} className={cn("rounded-2xl border-0 px-5", CARD, "!rounded-2xl")}>
+                <AccordionTrigger className="text-left text-sm font-bold hover:no-underline">{f.q}</AccordionTrigger>
+                <AccordionContent className={cn("text-sm", TEXT_SOFT)}>{f.a}</AccordionContent>
+              </AccordionItem>
+              ))}
+            </Accordion>
           </div>
-          <div className="flex w-full flex-col gap-3 md:w-80 md:shrink-0">
+        </section>
+
+        <section id="message" className="scroll-mt-28">
+          <CtaBand title="Rather talk to us first?" line={`Send the word CREATOR with your name and your Instagram. We reply with a preview of your free website. ${SUPPORT_EMAIL}`}>
             {INSTAGRAM_HANDLE && (
-              <a href={instagramDm(INSTAGRAM_HANDLE)} target="_blank" rel="noopener noreferrer" className={cn(BTN_PRIMARY, "h-12 w-full")}>
-                <Instagram className="h-4 w-4" /> DM @{INSTAGRAM_HANDLE}
+              <a href={instagramDm(INSTAGRAM_HANDLE)} target="_blank" rel="noopener noreferrer" className={BTN_PRIMARY}>
+                <Instagram className="h-4 w-4" aria-hidden /> DM @{INSTAGRAM_HANDLE}
               </a>
             )}
-            <a href={mailHref} className={cn(INSTAGRAM_HANDLE ? BTN_OUTLINE : BTN_PRIMARY, "h-12 w-full", INSTAGRAM_HANDLE && "border-white/25 bg-transparent text-white hover:bg-white/10")}>
-              <Mail className="h-4 w-4" /> Write to us
+            <a href={mailHref} className={INSTAGRAM_HANDLE ? GHOST : BTN_PRIMARY}>
+              <Mail className="h-4 w-4" aria-hidden /> Write to us
             </a>
-            <p className="text-center text-[13px] text-zinc-400">{SUPPORT_EMAIL}</p>
-          </div>
-        </div>
+          </CtaBand>
+        </section>
       </Container>
     </ModernPage>
   );

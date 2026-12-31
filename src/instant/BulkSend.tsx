@@ -303,7 +303,7 @@ export function BulkSend({ product, content, link, lang = "en", pageId, ready = 
 
           {pageId ? (
             // Stays at the bottom of the screen while scrolling a long list.
-            <div className="sticky bottom-2 z-10 grid gap-1 rounded-2xl border-2 border-ink bg-card p-2 shadow-[3px_3px_0_0_hsl(var(--ink))]">
+            <div className="sticky bottom-2 z-10 grid gap-1 rounded-2xl border-2 border-ink bg-card p-2 shadow-soft">
               <Button className="h-14 text-base" disabled={sendCount === 0 || !ready} onClick={() => { setConsent(false); setConfirmOpen(true); }}>
                 {ready ? <Send className="h-5 w-5 mr-2" /> : <Loader2 className="h-5 w-5 mr-2 animate-spin" />}
                 {ready ? <>Send to {sendCount.toLocaleString("en-IN")} · {fmtCredits(need)}</> : "Getting the preview ready…"}
@@ -349,7 +349,7 @@ export function BulkSend({ product, content, link, lang = "en", pageId, ready = 
 function ModeOption({ active, disabled, onClick, icon, title, price, text }: { active: boolean; disabled?: boolean; onClick: () => void; icon: React.ReactNode; title: string; price: string; text: string }) {
   return (
     <button type="button" role="radio" aria-checked={active} aria-disabled={disabled} onClick={onClick}
-      className={cn("grid gap-1 rounded-2xl border-2 p-3 text-left", active ? "border-ink bg-sun/40 shadow-[2px_2px_0_0_hsl(var(--ink))]" : "border-ink/30 bg-card hover:border-ink", disabled && "cursor-not-allowed opacity-60 hover:border-ink/30")}>
+      className={cn("grid gap-1 rounded-2xl border-2 p-3 text-left", active ? "border-ink bg-sun/40 shadow-soft" : "border-ink/30 bg-card hover:border-ink", disabled && "cursor-not-allowed opacity-60 hover:border-ink/30")}>
       <span className="flex items-center justify-between gap-2 font-bold"><span className="flex items-center gap-2">{icon}{title}</span><span className="text-sm">{price}</span></span>
       <span className="text-xs text-muted-foreground">{text}</span>
     </button>

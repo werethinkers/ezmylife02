@@ -4,11 +4,11 @@ import { Wrench, Send, CheckCircle, Clock } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
-import { BTN_OUTLINE, BTN_PRIMARY } from "@/components/modern/styles";
+import { BTN_OUTLINE, BTN_PRIMARY, CARD } from "@/components/modern/styles";
 import { Container } from "@/components/Container";
 
 const field =
-  "w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3.5 py-2.5 text-base placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-orange-500 sm:text-sm dark:border-zinc-800 dark:bg-zinc-950/60";
+  "w-full rounded-2xl border border-black/10 bg-cream px-4 py-2.5 text-base placeholder:text-black/45 focus:outline-none focus:ring-2 focus:ring-pinkCta sm:text-sm dark:border-white/10 dark:bg-black/30 dark:placeholder:text-white/45";
 
 /** "Can't find the app you need?" request form. Drawn in the modern look: it sits on the home and business-apps pages. */
 const RequestToolSection = () => {
@@ -40,23 +40,23 @@ const RequestToolSection = () => {
   };
 
   return (
-    <section className="border-t border-zinc-200/80 py-16 sm:py-20 dark:border-zinc-800/80">
+    <section>
       <Container>
-        <div className="mx-auto max-w-4xl">
-          <div className="relative overflow-hidden rounded-[28px] border border-border bg-card shadow-soft-sm">
+        <div>
+          <div className={cn(CARD, "relative overflow-hidden")}>
             <div className="relative grid md:grid-cols-2">
               {/* Left side - Message */}
-              <div className="flex flex-col justify-center space-y-5 border-b border-border bg-secondary/60 p-6 md:border-b-0 md:border-r md:p-10">
-                <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-border bg-card text-foreground shadow-soft-sm">
+              <div className="flex flex-col justify-center space-y-4 border-b border-black/[0.07] p-6 md:border-b-0 md:border-r md:p-10 dark:border-white/10">
+                <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-limePill text-black">
                   <Wrench className="h-6 w-6" aria-hidden />
                 </div>
-                <h2 className="font-display text-2xl font-bold leading-tight tracking-tight md:text-3xl">Can't find the app you need?</h2>
-                <p className="leading-relaxed text-zinc-600 dark:text-zinc-400">
+                <h2 className="font-display text-xl font-bold leading-tight sm:text-2xl">Can't find the app you need?</h2>
+                <p className="leading-relaxed text-black/65 dark:text-white/65">
                   Tell us what you're looking for and we'll build it for you within{" "}
-                  <span className="font-semibold text-zinc-900 dark:text-zinc-100">24–48 hours</span>. Custom-built, just for you.
+                  <span className="font-semibold text-foreground">24–48 hours</span>. Custom-built, just for you.
                 </p>
-                <div className="flex items-center gap-2 pt-1 text-sm text-zinc-500 dark:text-zinc-400">
-                  <Clock className="h-4 w-4 text-orange-600 dark:text-orange-400" aria-hidden />
+                <div className="flex items-center gap-2 pt-1 text-sm text-black/65 dark:text-white/65">
+                  <Clock className="h-4 w-4 text-orangeCta" aria-hidden />
                   <span>24–48 hour turnaround</span>
                 </div>
               </div>
@@ -79,7 +79,7 @@ const RequestToolSection = () => {
                         <CheckCircle className="h-16 w-16 text-emerald-600 dark:text-emerald-400" aria-hidden />
                       </motion.div>
                       <h3 className="font-display text-xl font-bold">Request received</h3>
-                      <p className="text-sm text-zinc-600 dark:text-zinc-400">
+                      <p className="text-sm text-black/65 dark:text-white/65">
                         We'll review your request and get back to you within 24–48 hours.
                       </p>
                       <button
@@ -105,7 +105,7 @@ const RequestToolSection = () => {
                       className="space-y-4"
                     >
                       <div className="space-y-1.5">
-                        <label htmlFor="request-name" className="text-xs font-semibold text-zinc-700 dark:text-zinc-300">Your name</label>
+                        <label htmlFor="request-name" className="text-xs font-semibold text-black/75 dark:text-white/75">Your name</label>
                         <input
                           id="request-name"
                           placeholder="Asha Verma"
@@ -117,7 +117,7 @@ const RequestToolSection = () => {
                         />
                       </div>
                       <div className="space-y-1.5">
-                        <label htmlFor="request-email" className="text-xs font-semibold text-zinc-700 dark:text-zinc-300">Email</label>
+                        <label htmlFor="request-email" className="text-xs font-semibold text-black/75 dark:text-white/75">Email</label>
                         <input
                           id="request-email"
                           type="email"
@@ -130,7 +130,7 @@ const RequestToolSection = () => {
                         />
                       </div>
                       <div className="space-y-1.5">
-                        <label htmlFor="request-description" className="text-xs font-semibold text-zinc-700 dark:text-zinc-300">Describe the app you need</label>
+                        <label htmlFor="request-description" className="text-xs font-semibold text-black/75 dark:text-white/75">Describe the app you need</label>
                         <textarea
                           id="request-description"
                           placeholder="I need an app that can…"

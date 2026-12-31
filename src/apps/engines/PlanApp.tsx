@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { AlertTriangle, ArrowLeft, ArrowRight, Check, Loader2, RotateCcw, ShieldCheck, Sparkles, Wand2 } from "lucide-react";
+import { AlertTriangle, ArrowRight, Loader2, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
@@ -13,9 +13,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { useToolsCatalog } from "@/hooks/useToolsCatalog";
-import { useModernTheme } from "@/components/modern/theme";
 import { useRefreshWallet } from "@/hooks/useWallet";
-import { GUIDE_DOCK_EVENT, GUIDE_DOCK_ID } from "@/components/guide/dock";
 import { tidyMarkdown } from "../output/tidyMarkdown";
 import { PITCH_DECK_APP, cleanDeckText } from "../../../supabase/functions/_shared/pitchDeck";
 import { DeckStylePicker } from "../pitchdeck/DeckStylePicker";
@@ -26,9 +24,9 @@ import { prefillFrom } from "../lib/handoffPrefill";
 import { ensureThemeFonts } from "../pitchdeck/SlideCard";
 import { resolveTheme, type DeckStyle } from "../pitchdeck/themes";
 import { useDeckStyle } from "../pitchdeck/useDeckStyle";
-import { AppIcon } from "@/components/store/AppIcon";
-import { CreditCostBadge } from "@/components/tools/CreditCostBadge";
 import { cn } from "@/lib/utils";
+import { AppShell } from "../shell/AppShell";
+import { EDIT_COL, EXAMPLE_BTN, FormHead, FormSection, MAIN_CTA, PREVIEW_COL, PREVIEW_STICKY, PreviewFrame, SPLIT, TEXT_BTN } from "../shell/Workspace";
 import { HistoryList } from "../shell/HistoryList";
 import { FieldInput } from "../shell/Fields";
 import { NeedsCredits, errorText, failureText } from "../lib/api";
@@ -40,8 +38,9 @@ import { runFlagship } from "../flagship/api";
 import { LiveMarketData } from "@/components/live/LiveMarketData";
 import type { MarketData } from "@/lib/mindcase";
 import { ResultView, emptyValues, inputsOf, missingFields, numberErrors } from "../flagship/parts";
-import { AmbientGlow, CONTROL, HINT, LABEL, SyncChip, UNBOUNDED, WhatYouGet, WorksWellWith, fieldLabelParts } from "../flagship/studioUi";
+import { WhatYouGet, fieldLabelParts } from "../flagship/studioUi";
 import { OutputChoice } from "../output/OutputChoice";
+import { formatsFor } from "../output/choice";
 import { useResults } from "../flagship/useResults";
 import type { LogoState } from "../output/logoConcepts";
 
@@ -63,8 +62,6 @@ const LIVE_DATA_PAGE: Record<string, number> = { [PITCH_DECK_APP]: 1, "market-si
 export default function PlanApp({ toolId, def }: { toolId: string; def: PlanDef }) {
   const { data: catalog = [] } = useToolsCatalog();
   const appName = catalog.find((t) => t.id === toolId)?.name ?? "Result";
-  const appCategory = catalog.find((t) => t.id === toolId)?.category;
-  const { dark } = useModernTheme();
   const refreshWallet = useRefreshWallet();
   const r = useResults(toolId);
   const draft = r.draft as { values?: FormValues; page?: number } | undefined;
@@ -77,6 +74,8 @@ export default function PlanApp({ toolId, def }: { toolId: string; def: PlanDef 
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [confirmRegenerate, setConfirmRegenerate] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
+  // "Result format" opens by itself with the last questions, until the person opens or closes it.
+  const [formatOpen, setFormatOpen] = useState<boolean | null>(null);
   // Another app's result sent here ("Use in…"): fills this form (see ../lib/handoffPrefill.ts) and says so.
   const [handoff, setHandoff] = useState<{ fromName: string; stillNeeded?: string } | null>(null);
   // Live competitor / market rows fetched for this form (sent with the request; the server labels them as live data).
@@ -156,15 +155,6 @@ export default function PlanApp({ toolId, def }: { toolId: string; def: PlanDef 
     setHandoff({ fromName: h.fromName, stillNeeded: p.stillNeeded });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [toolId]);
-
-  // Gives the guide (Tik) its place in this page's header, so it sits in the layout instead of floating over the
-  // result, the Revise button or the footer links. (Same hand-off AppShell does for the other app screens.)
-  useEffect(() => {
-    window.dispatchEvent(new Event(GUIDE_DOCK_EVENT));
-    return () => {
-      window.setTimeout(() => window.dispatchEvent(new Event(GUIDE_DOCK_EVENT)), 0);
-    };
-  }, []);
 
   // Autosaves Step 1 / Step 2 inputs (debounced) so leaving by accident — the header "← Back",
   // closing the tab, a crash — and reopening this app restores them, same as a saved result.
@@ -279,267 +269,186 @@ export default function PlanApp({ toolId, def }: { toolId: string; def: PlanDef 
     }
   };
 
+  const goToPage = (i: number) => {
+    if (i <= page) return setPage(i);
+    // Moving ahead checks everything on the way, the same as pressing Next through it.
+    const between = def.fields.filter((f) => def.pages.slice(page, i).some((p) => p.keys.includes(f.key)));
+    const bad = validate(between, false);
+    if (!bad.length) return setPage(i);
+    setPage(Math.max(0, def.pages.findIndex((p) => p.keys.includes(bad[0].key))));
+    scrollToField(bad[0].key);
+  };
+  const make = () => {
+    if (r.output) return setConfirmRegenerate(true);
+    void generate();
+  };
+  const pageDone = (i: number) => {
+    const fields = def.fields.filter((f) => def.pages[i].keys.includes(f.key));
+    return i < page || (fields.some((f) => str(f.key).trim()) && !missingFields(fields, values).length && !fields.some((f) => fieldErrors[f.key]));
+  };
+  const offersFormats = isDeck || formatsFor(toolId).length > 1;
+
   return (
-    <div className={cn("ez-modern", dark && "dark")}>
-      {/* overflow-x-clip, not overflow-hidden: hidden makes this a scroll container, which stops the sticky "What you get" panel from sticking. */}
-      <div className="relative overflow-x-clip bg-[#FAF7F2] dark:bg-[#0D0D0F]">
-        <AmbientGlow />
-
-        <div className="relative mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
-          {/* Hero */}
-          <header className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-            <div data-app-title className="flex min-w-0 items-start gap-3 sm:gap-4">
-              <AppIcon toolId={toolId} category={appCategory} name={appName} size="sm" />
-              <div className="min-w-0">
-                <h1 className="text-2xl font-extrabold leading-tight tracking-tight text-[#111111] dark:text-white sm:text-3xl" style={UNBOUNDED}>
-                  {appName}
-                </h1>
-                <p className="mt-1.5 max-w-2xl text-[16px] text-black/60 dark:text-white/60">{def.intro}</p>
-              </div>
-            </div>
-            <div className="flex flex-wrap items-center gap-2 sm:justify-end">
-              <CreditCostBadge toolId={toolId} className="!border-[1.5px] !border-[#111111] !bg-[#FACC15] dark:!border-white/70" />
-              <SyncChip state={r.store.syncState} />
-              <span id={GUIDE_DOCK_ID} className="inline-flex" />
-            </div>
-          </header>
-
-          {def.steps && def.steps.length > 0 && (
-            <div className="mt-4 flex flex-wrap items-center gap-2">
-              <ol
-                aria-label="How to use it"
-                className="flex flex-wrap gap-2 text-[13px] font-semibold text-[#111111] sm:flex-nowrap sm:snap-x sm:overflow-x-auto sm:pb-1 sm:no-scrollbar dark:text-white"
-              >
-                {def.steps.map((s, i) => {
-                  // The last step is "get the result": done once there is one, current while the
-                  // form is still on an earlier page. Keeps this row, the top progress bar and the
-                  // "page X of Y" count all agreeing on where the person actually is.
-                  const stepIndex = r.output ? def.steps.length - 1 : Math.min(page, def.steps.length - 1);
-                  const done = i < stepIndex;
-                  const current = i === stepIndex;
-                  return (
-                    <li
-                      key={s}
-                      aria-current={current ? "step" : undefined}
-                      className={cn(
-                        "flex shrink-0 snap-start items-center gap-2 rounded-full border px-3 py-1.5",
-                        current
-                          ? "border-[#111111] bg-[#FACC15] dark:border-white/70 dark:bg-[#FACC15]/90 dark:text-[#111111]"
-                          : done
-                            ? "border-[#111111]/30 bg-[#C8E967]/30 dark:border-white/25 dark:bg-white/10"
-                            : "border-black/10 bg-white text-black/55 dark:border-white/15 dark:bg-[#16161A] dark:text-white/50",
-                      )}
-                    >
-                      <span
-                        className={cn(
-                          "flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11px] font-bold",
-                          current ? "bg-[#111111] text-white dark:bg-white dark:text-[#111111]" : done ? "bg-[#111111] text-white dark:bg-white/70 dark:text-[#111111]" : "bg-black/10 text-black/50 dark:bg-white/10 dark:text-white/50",
-                        )}
-                      >
-                        {done ? <Check className="h-3 w-3" /> : i + 1}
-                      </span>
-                      {s}
-                    </li>
-                  );
-                })}
-              </ol>
-              <span className="flex shrink-0 items-center gap-1.5 text-xs text-black/50 dark:text-white/50">
-                <ShieldCheck className="h-4 w-4 text-emerald-500" /> Credits only when it works
-              </span>
-            </div>
-          )}
-
-          {/* Workspace */}
-          <div className={cn("mt-6 grid gap-6", showPreview ? "grid-cols-1 lg:grid-cols-12 items-stretch" : "grid-cols-1 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]")}>
-            <div className={cn("space-y-4", showPreview && "lg:col-span-7")}>
-              {handoff && <HandoffBanner fromName={handoff.fromName} stillNeeded={handoff.stillNeeded} onDismiss={() => setHandoff(null)} />}
-              <form
-                ref={formRef}
-                className="rounded-2xl border-[1.5px] border-[#111111] bg-white p-6 shadow-[4px_4px_0_#111111] dark:border-white/20 dark:bg-[#16161A] dark:shadow-[4px_4px_0_rgba(255,255,255,0.12)]"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  if (!last) return next();
-                  if (r.output) return setConfirmRegenerate(true);
-                  void generate();
-                }}
-              >
-                <div className="mb-3 flex items-center justify-between gap-2">
-                  <p className="text-[15px] font-bold text-[#111111] dark:text-white">{def.pages[page]?.title}</p>
-                  <span className="text-xs font-semibold text-black/40 dark:text-white/40">
-                    {page + 1} of {def.pages.length}
-                  </span>
-                </div>
-                <div className="mb-5 flex gap-1.5" aria-hidden>
-                  {def.pages.map((p, i) => (
-                    <span key={p.title} className={cn("h-1.5 flex-1 rounded-full", i <= page ? "bg-[#F472D0]" : "bg-black/10 dark:bg-white/10")} />
-                  ))}
-                </div>
-
-                {/* No row gap: each field is three subgrid rows (label, box, help), so the two boxes in a
-                    half-width pair sit on the same line whether a label or helper wraps or not. */}
-                <div className="grid grid-cols-1 gap-x-4 gap-y-0 sm:grid-cols-2">
-                  {pageFields.map((f: Field) => {
-                    const { label, hint, prefix, suffix } = fieldLabelParts(f);
-                    return (
-                      <FieldInput
-                        key={f.key}
-                        field={{ ...f, label, help: f.help ?? hint }}
-                        idPrefix={toolId}
-                        value={values[f.key]}
-                        onChange={(x) => setField(f.key, x)}
-                        controlClassName={CONTROL}
-                        labelClassName={LABEL}
-                        hintClassName={HINT}
-                        error={fieldErrors[f.key]}
-                        prefix={prefix}
-                        suffix={suffix}
-                        subgrid
-                      />
-                    );
-                  })}
-                </div>
-
-                {formError && (
-                  <div
-                    role="alert"
-                    className="mt-4 flex items-start gap-2 rounded-xl border-[1.5px] border-red-600/60 bg-red-50 px-3 py-2.5 text-sm text-red-700 dark:border-red-400/50 dark:bg-red-950/40 dark:text-red-300"
-                  >
-                    <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-                    <span>{formError}</span>
-                  </div>
-                )}
-
-                {page === 0 && def.sample && (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    className="mt-3 gap-1.5 text-[#111111] hover:bg-black/5 dark:text-white dark:hover:bg-white/10"
-                    disabled={!!busy}
-                    onClick={() => {
-                      touchedRef.current = true;
-                      setValues({ ...values, ...def.sample });
-                      // The example fills every required field, so any "This is needed." marks and the red banner
-                      // left by an earlier Next / Make click are stale now.
-                      setFieldErrors({});
-                      setFormError(null);
-                    }}
-                  >
-                    <Wand2 className="h-3.5 w-3.5" /> Fill in an example
-                  </Button>
-                )}
-
-                {livePage === page && (
-                  <LiveMarketData className="mt-5" value={liveData} onChange={setLiveData} disabled={!!busy} />
-                )}
-
-                {last && isDeck && <DeckStylePicker className="mt-5" style={deckStyle} onChange={changeDeckStyle} startup={str("startup")} oneLiner={str("oneLiner")} />}
-
-                {last && <OutputChoice toolId={toolId} className="mt-5" />}
-
-                <div className="mt-5 flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      className="gap-1.5 text-[#111111] hover:bg-black/5 dark:text-white dark:hover:bg-white/10"
-                      onClick={() => (isDirty ? setConfirmReset(true) : startAgain())}
-                      disabled={!!busy}
-                    >
-                      <RotateCcw className="h-3.5 w-3.5" /> Start again
-                    </Button>
-                    {page > 0 && (
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        className="gap-1.5 text-[#111111] hover:bg-black/5 dark:text-white dark:hover:bg-white/10"
-                        onClick={() => setPage((p) => p - 1)}
-                        disabled={!!busy}
-                      >
-                        <ArrowLeft className="h-4 w-4" /> Previous step
-                      </Button>
-                    )}
-                  </div>
-                  {last ? (
-                    <Button
-                      type="submit"
-                      className="gap-2 rounded-full border-[1.5px] border-[#111111] bg-[#F472D0] px-5 text-[#111111] shadow-[3px_3px_0_#111111] hover:bg-[#F472D0]/90 dark:border-white/70"
-                      disabled={!!busy}
-                    >
-                      {busy === "final" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
-                      {r.output ? "Make a new version" : def.cta} · {def.credits} credits
-                    </Button>
-                  ) : (
-                    <Button type="submit" className="gap-1.5 rounded-full border-[1.5px] border-[#111111] bg-[#111111] px-5 text-white hover:opacity-90 dark:border-white/70">
-                      Next <ArrowRight className="h-4 w-4" />
-                    </Button>
-                  )}
-                </div>
-              </form>
-              <HistoryList
-                items={r.history}
-                activeId={r.activeId}
-                onOpen={(h) => {
-                  // A deck saved earlier may carry a "Key message:" label or "[placeholder: …]": repair it as it opens.
-                  r.open(isDeck ? { ...h, output: cleanDeckText(h.output) } : h);
-                  if (h.inputs) {
-                    setValues({ ...emptyValues(def.fields), ...h.inputs });
-                    // The saved deck's answers replace the form: earlier "This is needed." marks no longer apply.
+    <AppShell toolId={toolId} intro={def.intro} related={def.related} syncState={r.store.syncState}>
+      <div className={SPLIT} data-busy={busy === "final" || undefined}>
+        <div className={EDIT_COL} data-pane="edit">
+          {handoff && <HandoffBanner fromName={handoff.fromName} stillNeeded={handoff.stillNeeded} onDismiss={() => setHandoff(null)} />}
+          <form
+            ref={formRef}
+            className="scroll-mt-[var(--tool-top,6rem)] space-y-3"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!last) return next();
+              make();
+            }}
+          >
+            <FormHead>
+              {def.sample && (
+                <button
+                  type="button"
+                  className={EXAMPLE_BTN}
+                  disabled={!!busy}
+                  onClick={() => {
+                    touchedRef.current = true;
+                    setValues({ ...values, ...def.sample });
+                    // The example fills every required field, so any "This is needed." marks and the red banner
+                    // left by an earlier Next / Make click are stale now.
                     setFieldErrors({});
                     setFormError(null);
-                  }
-                }}
-                onDelete={r.remove}
-              />
-            </div>
-            <div id={`${toolId}-output`} className={cn("min-w-0 scroll-mt-24", showPreview && "lg:sticky lg:top-24 lg:col-span-5 lg:self-start")}>
-              {runError && !busy && <RunFailed className="mb-4" message={runError} onRetry={() => void generate()} />}
-              {showPreview ? (
-                <WhatYouGet
-                  items={def.youGet}
-                  working={busy === "final"}
-                  sampleStyle={
-                    deckLook
-                      ? {
-                          colors: [deckLook.accent, deckLook.accent2, deckLook.bg, deckLook.text],
-                          heading: { name: deckLook.headingName, css: deckLook.headingFont },
-                          body: { name: deckLook.bodyName, css: deckLook.bodyFont },
-                          caption: `Sample output preview — ${deckLook.name} theme${deckLook.customAccent ? " with your brand colour" : ""}`,
-                        }
-                      : undefined
-                  }
-                />
-              ) : (
-                <>
-                {isDeck && <PlaceholderFill className="mb-4" text={r.output} onApply={(next) => r.edit(next)} />}
-                <ResultView
-                  toolId={toolId}
-                  def={def}
-                  text={r.output}
-                  title={appName}
-                  fileName={`${def.fileName}-${slug(titleFor())}`}
-                  onRefine={(i) => void generate(i)}
-                  refining={busy === "refine"}
-                  onEdit={r.edit}
-                  refineChips={refineChips}
-                  resultId={r.activeId}
-                  logoState={r.activeId ? logos[r.activeId] : undefined}
-                  onLogoStateChange={(id, state) => setLogos((m) => ({ ...m, [id]: state }))}
-                  category={typeof values.category === "string" ? values.category : undefined}
-                  deck={deckCtx}
-                  onSectionPatched={(next) => {
-                    r.setOutput(next);
-                    r.save(titleFor(), next, values);
                   }}
-                />
-                </>
+                >
+                  Fill an example
+                </button>
               )}
-            </div>
-          </div>
+              <button type="button" className={TEXT_BTN} disabled={!!busy} onClick={() => (isDirty ? setConfirmReset(true) : startAgain())}>
+                Start again
+              </button>
+            </FormHead>
 
-          {def.related && def.related.length > 0 && <WorksWellWith ids={def.related} />}
+            {def.pages.map((p, i) => (
+              <FormSection key={p.title} id={`${toolId}-page-${i}`} n={i + 1} title={p.title} done={pageDone(i)} open={i === page} onToggle={() => goToPage(i)}>
+                {i === page && (
+                  <>
+                    {/* No row gap: each field is three subgrid rows (label, box, help), so the two boxes in a
+                        half-width pair sit on the same line whether a label or helper wraps or not. */}
+                    <div className="grid grid-cols-1 gap-x-4 gap-y-0 sm:grid-cols-2">
+                      {pageFields.map((f: Field) => {
+                        const { label, hint, prefix, suffix } = fieldLabelParts(f);
+                        return (
+                          <FieldInput
+                            key={f.key}
+                            field={{ ...f, label, help: f.help ?? hint }}
+                            idPrefix={toolId}
+                            value={values[f.key]}
+                            onChange={(x) => setField(f.key, x)}
+                            error={fieldErrors[f.key]}
+                            prefix={prefix}
+                            suffix={suffix}
+                            subgrid
+                          />
+                        );
+                      })}
+                    </div>
+                    {livePage === page && <LiveMarketData className="mt-3" value={liveData} onChange={setLiveData} disabled={!!busy} />}
+                    {!last && (
+                      <div className="mt-2 flex justify-end">
+                        <Button type="submit" variant="outline" size="sm" className="gap-1.5" disabled={!!busy}>
+                          Next <ArrowRight className="h-4 w-4" aria-hidden />
+                        </Button>
+                      </div>
+                    )}
+                  </>
+                )}
+              </FormSection>
+            ))}
+
+            {offersFormats && (
+              <FormSection
+                id={`${toolId}-format`}
+                n={def.pages.length + 1}
+                title={isDeck ? "Look and format" : "Result format"}
+                done
+                open={formatOpen ?? last}
+                onToggle={() => setFormatOpen(!(formatOpen ?? last))}
+              >
+                {isDeck && <DeckStylePicker className="mb-5" style={deckStyle} onChange={changeDeckStyle} startup={str("startup")} oneLiner={str("oneLiner")} />}
+                <OutputChoice toolId={toolId} />
+              </FormSection>
+            )}
+
+            {formError && (
+              <div role="alert" className="flex items-start gap-2 rounded-2xl border border-red-600/40 bg-red-50 px-3.5 py-2.5 text-sm text-red-700 dark:border-red-400/40 dark:bg-red-950/40 dark:text-red-300">
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+                <span>{formError}</span>
+              </div>
+            )}
+
+            {/* Before the last section this makes the result from what is filled in, and opens the section that still needs something. */}
+            <button type={last ? "submit" : "button"} onClick={last ? undefined : make} className={MAIN_CTA} disabled={!!busy}>
+              {busy === "final" ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Sparkles className="h-4 w-4" aria-hidden />}
+              {r.output ? "Make a new version" : def.cta} · {def.credits} credits
+            </button>
+          </form>
+          <HistoryList
+            items={r.history}
+            activeId={r.activeId}
+            onOpen={(h) => {
+              // A deck saved earlier may carry a "Key message:" label or "[placeholder: …]": repair it as it opens.
+              r.open(isDeck ? { ...h, output: cleanDeckText(h.output) } : h);
+              if (h.inputs) {
+                setValues({ ...emptyValues(def.fields), ...h.inputs });
+                // The saved deck's answers replace the form: earlier "This is needed." marks no longer apply.
+                setFieldErrors({});
+                setFormError(null);
+              }
+            }}
+            onDelete={r.remove}
+          />
+        </div>
+        <div id={`${toolId}-output`} data-pane="preview" className={cn(PREVIEW_COL, showPreview && PREVIEW_STICKY)}>
+          {runError && !busy && <RunFailed message={runError} onRetry={() => void generate()} />}
+          {showPreview ? (
+            <PreviewFrame>
+              <WhatYouGet
+                items={def.youGet}
+                working={busy === "final"}
+                sampleStyle={
+                  deckLook
+                    ? {
+                        colors: [deckLook.accent, deckLook.accent2, deckLook.bg, deckLook.text],
+                        heading: { name: deckLook.headingName, css: deckLook.headingFont },
+                        body: { name: deckLook.bodyName, css: deckLook.bodyFont },
+                        caption: `Sample output preview — ${deckLook.name} theme${deckLook.customAccent ? " with your brand colour" : ""}`,
+                      }
+                    : undefined
+                }
+              />
+            </PreviewFrame>
+          ) : (
+            <>
+              {isDeck && <PlaceholderFill text={r.output} onApply={(next) => r.edit(next)} />}
+              <ResultView
+                toolId={toolId}
+                def={def}
+                text={r.output}
+                title={appName}
+                fileName={`${def.fileName}-${slug(titleFor())}`}
+                onRefine={(i) => void generate(i)}
+                refining={busy === "refine"}
+                onEdit={r.edit}
+                refineChips={refineChips}
+                resultId={r.activeId}
+                logoState={r.activeId ? logos[r.activeId] : undefined}
+                onLogoStateChange={(id, state) => setLogos((m) => ({ ...m, [id]: state }))}
+                category={typeof values.category === "string" ? values.category : undefined}
+                deck={deckCtx}
+                onSectionPatched={(next) => {
+                  r.setOutput(next);
+                  r.save(titleFor(), next, values);
+                }}
+              />
+            </>
+          )}
         </div>
       </div>
 
@@ -586,6 +495,6 @@ export default function PlanApp({ toolId, def }: { toolId: string; def: PlanDef 
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </div>
+    </AppShell>
   );
 }

@@ -1,4 +1,5 @@
 import { useId, useState } from "react";
+import { CONTAINER_CLASS } from "@/components/Container";
 import { Link } from "react-router-dom";
 import { APPS } from "@/apps/registry";
 import { useToolsCatalog } from "@/hooks/useToolsCatalog";
@@ -17,7 +18,7 @@ export function MoreCategoryApps({ toolId, category }: { toolId: string; categor
   const apps = catalog.filter((t) => t.category === category && t.is_live && t.id !== toolId && !related.has(t.id)).slice(0, MAX);
   if (!apps.length) return null;
   return (
-    <section className="mx-auto w-full max-w-7xl px-4 pb-12">
+    <section className={cn(CONTAINER_CLASS, "pb-12")}>
       <div className={cn(SURFACE, "overflow-hidden")}>
         <h3 className="m-0">
           <button

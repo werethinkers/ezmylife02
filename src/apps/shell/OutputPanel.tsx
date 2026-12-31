@@ -43,12 +43,10 @@ function plainText(md: string): string {
     .trim();
 }
 
-/** The result header's buttons. The header strip is lime in light and dark mode alike, so its text,
- *  icons and hover stay ink: the theme's foreground (near-white in dark mode) made them unreadable there. */
-const BAR_BTN = "min-h-[44px] min-w-[44px] gap-1.5 text-ink focus-visible:ring-ink";
-const BAR_GHOST = `${BAR_BTN} hover:border-ink/60 hover:bg-ink/10`;
-/** The selected format's button (pink, or sand while editing): an ink border to match. */
-const BAR_ON = `${BAR_BTN} border-ink text-ink hover:text-ink`;
+/** The export strip's buttons: grey pills that turn lime, and the chosen format's in ink (lime on dark). */
+const BAR_BTN = "h-auto min-h-9 gap-1.5 rounded-full border-0 px-3 py-1.5 text-xs font-semibold shadow-none max-sm:min-h-11";
+const BAR_GHOST = `${BAR_BTN} bg-black/[0.06] text-foreground hover:bg-limePill hover:text-black dark:bg-white/10 dark:hover:bg-limePill dark:hover:text-black`;
+const BAR_ON = `${BAR_BTN} bg-[#111111] text-white hover:bg-[#111111] hover:opacity-90 dark:bg-limePill dark:text-black dark:hover:bg-limePill`;
 
 /** Most mail clients cut a mailto body somewhere past 2,000 characters. */
 const MAILTO_BODY_LIMIT = 1800;
@@ -264,17 +262,13 @@ export function OutputPanel({
   };
 
   return (
-    <div className={cn("overflow-hidden rounded-2xl border-2 border-ink bg-card shadow-block", className)}>
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-ink bg-lime px-4 py-2.5 text-ink">
-        <p className="flex min-w-0 items-center gap-2 text-[15px] font-bold">
-          {!plainHeader && <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 border-ink bg-sun text-xs text-ink" aria-hidden>3</span>}
-          <span className="truncate">{plainHeader ? "Your result" : `Your result · ${title}`}</span>
+    <div data-output-ready="" className={cn("panel-surface overflow-hidden rounded-3xl", className)}>
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-black/[0.07] px-4 py-3 dark:border-white/10 sm:px-5">
+        <p className="flex min-w-0 items-center gap-2 text-xs font-bold uppercase tracking-wider">
+          <span className="h-2 w-2 shrink-0 rounded-full bg-emerald-500" aria-hidden />
+          <span className="truncate">{plainHeader ? "Your result" : "Live output preview"}</span>
         </p>
-        <div className="flex flex-wrap items-center gap-1.5" aria-label="Save or share">
-          <span className="mr-1 hidden items-center gap-1.5 text-xs font-bold lg:inline-flex">
-            {!plainHeader && <span className="flex h-5 w-5 items-center justify-center rounded-full border-2 border-ink bg-sand text-[10px] text-ink" aria-hidden>4</span>}
-            Save or share:
-          </span>
+        <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Save or share" data-export="">
 
           {/* Always visible, on every screen size: the two most-used actions. */}
           {offersPdf && (
@@ -484,7 +478,7 @@ export function OutputPanel({
 
       {offersPdf && !editing && (
         // Opaque and above the report, so the first lines of the report can never run under a tab label.
-        <div className="relative z-20 flex gap-1 border-b-2 border-ink/10 bg-white px-4 pt-3 dark:border-zinc-800 dark:bg-zinc-900 sm:px-6" role="tablist" aria-label="Show the result as">
+        <div className="no-scrollbar relative z-20 flex gap-1.5 overflow-x-auto bg-white px-4 pt-3 dark:bg-surfaceDark sm:px-5" role="tablist" aria-label="Show the result as">
           {(hasDeck ? DECK_VIEWS : VIEWS).map((v) => (
             <button
               key={v}
@@ -493,8 +487,8 @@ export function OutputPanel({
               aria-selected={view === v}
               onClick={() => setView(v)}
               className={cn(
-                "-mb-0.5 rounded-t-lg border-2 border-b-0 px-3 py-1 text-xs font-bold",
-                view === v ? "border-ink bg-card dark:border-zinc-600" : "border-transparent text-muted-foreground hover:text-foreground",
+                "min-h-8 shrink-0 whitespace-nowrap rounded-full px-3 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary",
+                view === v ? "bg-limePill text-black" : "text-black/65 hover:bg-black/[0.05] dark:text-white/65 dark:hover:bg-white/10",
               )}
             >
               {VIEW_LABEL[v]}
@@ -504,7 +498,7 @@ export function OutputPanel({
       )}
       {/* Mobile has no inner scrollbox; from sm up, a result beside its form keeps one so it can't stretch the page past the
           form. A `flowing` result (below the form) never scrolls twice. */}
-      <div className={cn("px-4 pb-4 pt-6 sm:px-6", !flowing && "sm:max-h-[70vh] sm:overflow-y-auto")}>
+      <div className={cn("px-4 pb-4 pt-5 sm:px-5", !flowing && "sm:max-h-[70vh] sm:overflow-y-auto")}>
         {view === "slides" && hasDeck && !editing ? (
           <SlidesView slides={deckSlides!} theme={deckTheme!} name={deckName} style={deck!.style} onStyleChange={deck!.onStyleChange} onDownloadPptx={() => void downloadPptx()} pptxBusy={pptxBusy} />
         ) : showPdf ? (
@@ -521,7 +515,7 @@ export function OutputPanel({
       </div>
 
       {onRefine && (
-        <div className="space-y-2 border-t-2 border-ink bg-sand px-4 py-3 text-ink dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100">
+        <div className="space-y-2.5 border-t border-black/[0.07] bg-cream px-4 py-4 dark:border-white/10 dark:bg-black/30 sm:px-5">
           {refineChips && refineChips.length > 0 && (
             <div className="flex flex-wrap gap-1.5">
               {refineChips.map((c) => (
@@ -530,7 +524,7 @@ export function OutputPanel({
                   type="button"
                   disabled={refining}
                   onClick={() => refine(c)}
-                  className="rounded-full border-2 border-ink bg-white px-2.5 py-1 text-xs font-semibold text-ink transition-colors hover:bg-sun disabled:opacity-50 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700"
+                  className="chip-pop min-h-8 rounded-full border border-black/10 bg-white px-3 text-xs font-semibold hover:bg-limePill hover:text-black disabled:opacity-50 dark:border-white/15 dark:bg-surfaceDark dark:hover:bg-limePill dark:hover:text-black"
                 >
                   {c}
                 </button>
@@ -549,20 +543,20 @@ export function OutputPanel({
               onChange={(e) => setInstruction(e.target.value)}
               placeholder="Ask for changes — e.g. make it shorter, add a Hindi version"
               disabled={refining}
-              className="h-9 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
+              className="h-10 rounded-full bg-white px-4 dark:bg-surfaceDark"
               aria-label="Change request"
             />
             <Button
               type="submit"
               size="sm"
-              className="h-9 gap-1.5 disabled:border-zinc-400 disabled:bg-zinc-300 disabled:text-zinc-700 disabled:opacity-100 dark:disabled:border-zinc-700 dark:disabled:bg-zinc-800 dark:disabled:text-zinc-400"
+              className="h-10 gap-1.5 disabled:border disabled:border-black/10 disabled:bg-black/[0.06] disabled:text-zinc-600 disabled:opacity-100 disabled:shadow-none dark:disabled:border-white/15 dark:disabled:bg-white/10 dark:disabled:text-zinc-300"
               disabled={refining || !instruction.trim()}
             >
               {refining ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Wand2 className="h-3.5 w-3.5" />}
               Revise
             </Button>
           </form>
-          <p className="flex items-start gap-1.5 text-xs font-semibold text-zinc-800 dark:text-zinc-300">
+          <p className="flex items-start gap-1.5 text-xs font-medium text-black/65 dark:text-white/65">
             <Coins className="mt-px h-3.5 w-3.5 shrink-0" aria-hidden />
             {priceLoading ? "Each change rewrites the whole result and costs the app's price again." : `Revising costs ${creditCost} credit${creditCost === 1 ? "" : "s"}.`}
           </p>

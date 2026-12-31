@@ -19,11 +19,11 @@ export interface NavSection {
 
 export const NAV_SECTIONS: NavSection[] = [
   { id: "home", to: "/", label: "Home", short: "Home", Icon: Home, color: "hsl(var(--lime))" },
-  { id: "apps", to: "/ai-apps", label: "Business apps", short: "Apps", Icon: LayoutGrid, color: "hsl(var(--pink))" },
+  { id: "apps", to: "/ai-apps", label: "Tools", short: "Tools", Icon: LayoutGrid, color: "hsl(var(--pink))" },
   { id: "studios", to: "/studios", label: "Studios", short: "Studios", Icon: Sparkles, color: "hsl(var(--pink))" },
   { id: "websites", to: "/websites", label: "Websites", short: "Websites", Icon: Globe, color: "hsl(var(--teal))" },
-  { id: "cards", to: "/cards", label: "Cards & invites", short: "Cards", Icon: Mail, color: "hsl(var(--sun))" },
-  { id: "prices", to: "/credits", label: "Prices", short: "Prices", Icon: Wallet, color: "hsl(var(--sky))" },
+  { id: "cards", to: "/cards", label: "Cards & Invites", short: "Cards", Icon: Mail, color: "hsl(var(--sun))" },
+  { id: "prices", to: "/credits", label: "Credits", short: "Credits", Icon: Wallet, color: "hsl(var(--sky))" },
   { id: "earn", to: "/creators", label: "Earn with us", short: "Earn", Icon: HandCoins, color: "hsl(var(--sun))" },
   { id: "about", to: "/about", label: "About", short: "About", Icon: Info, color: "hsl(var(--coral))" },
 ];
@@ -73,7 +73,7 @@ export const FOOTER_EARN_LINKS: FooterLink[] = [
 export const FOOTER_COMPANY_LINKS: FooterLink[] = [
   { to: "/about", label: "About us" },
   { to: "/about#contact", label: "Talk to us" },
-  { to: "/credits", label: "Prices and credits" },
+  { to: "/credits", label: "Credits and prices" },
   { to: "/refund-policy", label: "Refund policy" },
   { to: "/terms", label: "Terms and conditions" },
   { to: "/privacy", label: "Privacy policy" },

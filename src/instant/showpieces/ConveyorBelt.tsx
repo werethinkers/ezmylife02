@@ -733,7 +733,7 @@ export function SushiConveyorMenu({
   const roving = active ?? center;
   const tiers = legendEntries(items, legend);
   const g = geo;
-  const control = "inline-flex size-8 items-center justify-center rounded-full border border-[color:var(--line)] bg-[color:var(--sf)] text-[color:var(--mu)] shadow-sm outline-none transition-colors hover:text-[color:var(--tx)] focus-visible:ring-2 focus-visible:ring-[color:var(--ac)] motion-reduce:transition-none";
+  const control = "inline-flex size-8 items-center justify-center rounded-full border border-[color:var(--line)] bg-[color:var(--sf)] text-[color:var(--mu)] shadow-[2px_2px_0_0_hsl(0_0%_7%)] outline-none transition-colors hover:text-[color:var(--tx)] focus-visible:ring-2 focus-visible:ring-[color:var(--ac)] motion-reduce:transition-none";
 
   const header = (eyebrow || heading || tiers.length > 0) && (
     <div className={wide ? "flex flex-col items-start gap-4 text-left" : "flex flex-col items-center gap-2 px-2 text-center"}>
@@ -861,7 +861,7 @@ export function SushiConveyorMenu({
               <span ref={(node) => { shadows.current[i] = node; }} className="absolute inset-x-[5%] bottom-[-9%] top-[16%] rounded-[50%] bg-black" style={{ filter: `blur(${Math.max(2, g.d * 0.045).toFixed(1)}px)` }} />
             </span>
             <span ref={(node) => { lifts.current[i] = node; }} data-lift className="absolute inset-0">
-              <span aria-hidden="true" data-placeholder className={`absolute rounded-[50%] border border-[color:var(--line)] bg-[color:var(--sf)] ${broken ? "inset-[3%] shadow-sm" : "inset-[6%]"}`}>
+              <span aria-hidden="true" data-placeholder className={`absolute rounded-[50%] border border-[color:var(--line)] bg-[color:var(--sf)] ${broken ? "inset-[3%] shadow-[2px_2px_0_0_hsl(0_0%_7%)]" : "inset-[6%]"}`}>
                 <span className="absolute inset-[30%] rounded-[50%] bg-[color-mix(in_srgb,var(--mu)_20%,transparent)]" />
               </span>
               {!broken && (
@@ -1056,7 +1056,7 @@ function DishDialog({ themeStyle, themeClass, uid, item, index, total, labels, r
     <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby={titleId} data-dish-dialog style={themeStyle} className={`${themeClass ?? ""} fixed inset-0 z-[3000] flex items-center justify-center overflow-y-auto p-4 text-[color:var(--tx)] sm:p-8`} onKeyDown={onKeyDown}>
       <div aria-hidden="true" className={`absolute inset-0 bg-[color-mix(in_srgb,var(--bg)_80%,transparent)] backdrop-blur-md transition-opacity duration-300 motion-reduce:transition-none ${shown ? "opacity-100" : "opacity-0"}`} onClick={dismiss} />
       <div className="relative grid w-full max-w-[52rem] items-center gap-6 p-5 sm:grid-cols-[minmax(0,1fr)_minmax(0,19rem)] sm:gap-10 sm:p-8">
-        <div aria-hidden="true" className={`absolute inset-0 rounded-[2rem] border border-[color:var(--line)] bg-[color:var(--sf)] shadow-2xl transition-[opacity,scale] duration-300 motion-reduce:transition-none ${shown ? "scale-100 opacity-100" : "scale-[0.97] opacity-0"}`} />
+        <div aria-hidden="true" className={`absolute inset-0 rounded-[2rem] border border-[color:var(--line)] bg-[color:var(--sf)] shadow-[7px_7px_0_0_hsl(0_0%_7%)] transition-[opacity,scale] duration-300 motion-reduce:transition-none ${shown ? "scale-100 opacity-100" : "scale-[0.97] opacity-0"}`} />
         <button ref={closeRef} type="button" onClick={dismiss} className={`absolute right-3 top-3 z-10 inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium text-[color:var(--mu)] outline-none transition-[opacity,color] duration-300 hover:text-[color:var(--tx)] focus-visible:ring-2 focus-visible:ring-[color:var(--ac)] motion-reduce:transition-none ${shown ? "opacity-100" : "opacity-0"}`}>
           {labels.close}
           <svg aria-hidden="true" viewBox="0 0 16 16" className="size-3.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9" /></svg>
@@ -1086,7 +1086,7 @@ function DishDialog({ themeStyle, themeClass, uid, item, index, total, labels, r
           )}
           <div className="mt-2 flex flex-wrap items-center justify-center gap-4 sm:justify-start">
             <p className="text-2xl font-semibold tabular-nums tracking-tight">{item.price}</p>
-            <button type="button" data-add onClick={add} className="inline-flex items-center gap-2 rounded-full bg-[color:var(--tx)] px-5 py-2.5 text-sm font-medium text-[color:var(--bg)] shadow-sm outline-none transition-[translate,box-shadow] hover:-translate-y-px hover:shadow-md focus-visible:ring-2 focus-visible:ring-[color:var(--ac)] focus-visible:ring-offset-2 focus-visible:ring-offset-[color:var(--bg)] motion-reduce:transition-none">
+            <button type="button" data-add onClick={add} className="inline-flex items-center gap-2 rounded-full bg-[color:var(--tx)] px-5 py-2.5 text-sm font-medium text-[color:var(--bg)] shadow-[2px_2px_0_0_hsl(0_0%_7%)] outline-none transition-[translate,box-shadow] hover:-translate-y-px hover:shadow-[3px_3px_0_0_hsl(0_0%_7%)] focus-visible:ring-2 focus-visible:ring-[color:var(--ac)] focus-visible:ring-offset-2 focus-visible:ring-offset-[color:var(--bg)] motion-reduce:transition-none">
               {added
                 ? <svg aria-hidden="true" viewBox="0 0 16 16" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><path d="M3.5 8.5l3 3 6-7" /></svg>
                 : <svg aria-hidden="true" viewBox="0 0 16 16" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M8 3.5v9M3.5 8h9" /></svg>}

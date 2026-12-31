@@ -272,8 +272,8 @@ export function BeforeYouStart({
         disabled={busy}
         aria-disabled={!ready || busy ? true : undefined}
         className={cn(
-          "mt-1.5 flex min-h-[62px] items-center justify-center gap-2 rounded-full border-2 border-[#111111] px-5 font-display text-[19px] font-bold transition-[filter] hover:brightness-105",
-          ready ? "bg-[#F472D0] text-[#111111] shadow-[4px_4px_0_#111111] dark:shadow-[4px_4px_0_#0A0A0C]" : "bg-black/10 text-[#3F3F46] shadow-[4px_4px_0_rgba(0,0,0,0.12)] dark:bg-[#2A2A31] dark:text-[#D4D4DC] dark:shadow-[4px_4px_0_#0A0A0C]",
+          "mt-1.5 flex min-h-[56px] items-center justify-center gap-2 rounded-full px-5 text-base font-extrabold transition",
+          ready ? "cta-crazy magnetic-btn text-[#111111]" : "bg-black/10 text-[#3F3F46] dark:bg-[#2A2A31] dark:text-[#D4D4DC]",
           FOCUS,
         )}
       >

@@ -8,6 +8,7 @@ import { Progress } from "@/components/ui/progress";
 import { useToolsCatalog } from "@/hooks/useToolsCatalog";
 import { cn } from "@/lib/utils";
 import { AppShell } from "../shell/AppShell";
+import { EDIT_COL, PREVIEW_COL, SPLIT } from "../shell/Workspace";
 import { HistoryList } from "../shell/HistoryList";
 import { StepLabel } from "../shell/StepLabel";
 import { NeedsCredits, errorText, failureText } from "../lib/api";
@@ -829,7 +830,7 @@ export default function AnalyseApp({ toolId, def }: { toolId: string; def: Analy
               {history}
             </div>
 
-            <aside className="flex min-w-0 flex-[1_1_360px] flex-col gap-4 lg:sticky lg:top-24 lg:self-start">
+            <aside className="flex min-w-0 flex-[1_1_360px] flex-col gap-4 lg:sticky lg:top-[var(--tool-top,6rem)] lg:self-start">
               <WhatYouGet items={def.youGet} working={busy === "final"} score={scoreStale ? undefined : scoreNow} stale={scoreStale} />
               <BeforeYouStart
                 hasProfile={hasProfile}
@@ -847,7 +848,7 @@ export default function AnalyseApp({ toolId, def }: { toolId: string; def: Analy
             </aside>
           </div>
           {/* The finished report sits below, at full width: its Before | After view and tables need the room. */}
-          <div id={`${toolId}-output`} className="mt-8 min-w-0 scroll-mt-24">
+          <div id={`${toolId}-output`} className="mt-8 min-w-0 scroll-mt-[var(--tool-top,6rem)]">
             {failNote && !busy && <RunFailed className="mb-4" message={failNote} onRetry={() => void run()} />}
             {busy !== "final" && r.output ? resultEl : null}
           </div>
@@ -855,8 +856,8 @@ export default function AnalyseApp({ toolId, def }: { toolId: string; def: Analy
           {showResult && !editInputs && <div className="mt-6">{history}</div>}
         </>
       ) : (
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
-        <div className="space-y-4">
+      <div className={SPLIT} data-busy={busy === "final" || undefined}>
+        <div className={EDIT_COL} data-pane="edit">
           <form
             className={card}
             onSubmit={(e) => {
@@ -936,10 +937,10 @@ export default function AnalyseApp({ toolId, def }: { toolId: string; def: Analy
           </form>
           {history}
         </div>
-        <div id={`${toolId}-output`} className="min-w-0 scroll-mt-24">
+        <div id={`${toolId}-output`} data-pane="preview" className={PREVIEW_COL}>
           {failNote && !busy && <RunFailed className="mb-4" message={failNote} onRetry={() => void run()} />}
           {busy === "final" || !r.output ? (
-            <div className="space-y-4 lg:sticky lg:top-24">
+            <div className="space-y-4 lg:sticky lg:top-[var(--tool-top,6rem)]">
               {isTax && (
                 <Suspense fallback={null}>
                   <TaxLivePanel values={values} className="hidden lg:block" />

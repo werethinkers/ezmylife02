@@ -1,0 +1,427 @@
+/*
+ * The editorial bento look: surfaces, gradients and motion shared by every page.
+ * Plain classes (no @layer), imported before Tailwind's utilities, so a utility on the same element always wins.
+ * Colours and fonts are the tokens in index.css; how to use these classes: docs/design.md.
+ *
+ * Motion is progressive: anything that starts hidden only does so under html.motion-on, which
+ * src/components/modern/motion/MotionLayer.tsx sets when the visitor has not asked for reduced motion.
+ */
+
+.font-display, .ez-modern :is(h1, h2, h3, h4) { letter-spacing: -0.03em; }
+
+/* ── Page backdrop ─────────────────────────────────────────────────────────── */
+.ez-page {
+  position: relative;
+  isolation: isolate;
+  background-color: #FAF7F2;
+  background-image: radial-gradient(rgba(17, 17, 17, 0.045) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+.ez-page.dark, .dark .ez-page {
+  background-color: #0B0B0C;
+  background-image: radial-gradient(rgba(255, 255, 255, 0.055) 1px, transparent 1px);
+}
+/* Taller than the screen: MotionLayer drifts this box up by at most half a screen, and its clipped bottom edge must stay
+   out of sight. The lights are therefore placed in vh, from the top of the screen. */
+.aurora-wrap { position: fixed; inset: 0 0 -60vh; z-index: -1; overflow: hidden; pointer-events: none; }
+.aurora-blob {
+  position: absolute;
+  border-radius: 9999px;
+  filter: blur(90px);
+  opacity: 0.34;
+  animation: floatBlob 16s ease-in-out infinite alternate;
+}
+.dark .aurora-blob { opacity: 0.22; }
+.blob-1 { width: 460px; height: 460px; background: #F472D0; top: -140px; left: -100px; }
+.blob-2 { width: 420px; height: 420px; background: #C8E967; top: 18vh; right: -120px; animation-delay: -5s; }
+.blob-3 { width: 380px; height: 380px; background: #EA580C; bottom: calc(60vh - 140px); left: 28%; animation-delay: -10s; }
+@keyframes floatBlob {
+  0% { transform: translate(0, 0) scale(1); }
+  50% { transform: translate(35px, -25px) scale(1.08); }
+  100% { transform: translate(-25px, 30px) scale(0.95); }
+}
+
+/* The lights fade into the page colour before the footer starts, so none is cut off along its top edge. This sits over the
+   aurora and under the content, so the footer itself must not make a stacking context (no z-index, filter or blur on it). */
+.site-footer { position: relative; }
+.ez-page .site-footer::before {
+  content: "";
+  position: absolute;
+  inset: -180px 0 0;
+  z-index: -1;
+  pointer-events: none;
+  background: linear-gradient(to bottom, rgba(250, 247, 242, 0), #FAF7F2 170px);
+}
+.ez-page.dark .site-footer::before, .dark .ez-page .site-footer::before {
+  background: linear-gradient(to bottom, rgba(11, 11, 12, 0), #0B0B0C 170px);
+}
+
+/* ── Surfaces ──────────────────────────────────────────────────────────────── */
+.card-surface, .panel-surface {
+  position: relative;
+  background: rgba(255, 255, 255, 0.86);
+  border: 1px solid rgba(17, 17, 17, 0.09);
+  box-shadow: 0 12px 32px -14px rgba(17, 17, 17, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.26s ease, border-color 0.26s ease;
+}
+/* The frosted blur makes an element the box its position:fixed children are placed in, so a panel that holds an app
+   uses .panel-surface (same look, no blur). Phones skip the blur: many blurred cards make scrolling stutter. */
+@media (min-width: 768px) {
+  .card-surface { -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
+}
+.card-surface:hover {
+  border-color: rgba(17, 17, 17, 0.22);
+  box-shadow: 0 24px 48px -18px rgba(17, 17, 17, 0.16), 0 0 0 1px rgba(244, 114, 208, 0.15);
+}
+.dark .card-surface, .dark .panel-surface {
+  background: rgba(22, 22, 24, 0.82);
+  border-color: rgba(255, 255, 255, 0.1);
+  box-shadow: 0 14px 36px -14px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+.dark .card-surface:hover {
+  border-color: rgba(200, 233, 103, 0.35);
+  box-shadow: 0 26px 56px -18px rgba(0, 0, 0, 0.8), 0 0 28px -10px rgba(200, 233, 103, 0.2);
+}
+.bento-dark {
+  position: relative;
+  background: radial-gradient(120% 120% at 10% 0%, #27242C 0%, #111113 58%, #09090B 100%);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 22px 50px -18px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  animation: obsidianPulse 6s ease-in-out infinite alternate;
+}
+@keyframes obsidianPulse {
+  0% { box-shadow: 0 22px 50px -18px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(200, 233, 103, 0.08); }
+  100% { box-shadow: 0 26px 56px -16px rgba(0, 0, 0, 0.65), 0 0 28px -8px rgba(244, 114, 208, 0.25); }
+}
+
+/* Light under the pointer (--mx / --my are set by MotionLayer). */
+.spotlight-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.25s ease;
+  background: radial-gradient(320px circle at var(--mx, 50%) var(--my, 50%), rgba(244, 114, 208, 0.16), transparent 65%);
+}
+.dark .spotlight-card::before {
+  background: radial-gradient(320px circle at var(--mx, 50%) var(--my, 50%), rgba(200, 233, 103, 0.15), transparent 65%);
+}
+.spotlight-card:hover::before { opacity: 1; }
+
+/* ── Type and buttons ──────────────────────────────────────────────────────── */
+.grad-text {
+  background: linear-gradient(95deg, #141413 10%, #EA580C 52%, #E11D9A 92%);
+  background-size: 220% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: gradFlow 6s ease-in-out infinite alternate;
+}
+.dark .grad-text, .bento-dark .grad-text {
+  background-image: linear-gradient(95deg, #FFFFFF 10%, #C8E967 52%, #F472D0 92%);
+}
+@keyframes gradFlow { 0% { background-position: 0% 50%; } 100% { background-position: 100% 50%; } }
+
+.cta-crazy {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(110deg, #F472D0 0%, #FF9CE3 35%, #C8E967 70%, #F472D0 100%);
+  background-size: 220% 100%;
+  color: #111111;
+  transition: background-position 0.45s ease, transform 0.2s ease, box-shadow 0.2s ease;
+  box-shadow: 0 10px 26px -8px rgba(244, 114, 208, 0.65);
+}
+.cta-crazy:hover {
+  background-position: 100% 0;
+  transform: translateY(-2px);
+  box-shadow: 0 16px 32px -8px rgba(200, 233, 103, 0.65);
+}
+.cta-crazy::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(110deg, transparent 25%, rgba(255, 255, 255, 0.48) 50%, transparent 75%);
+  transform: translateX(-140%) skewX(-20deg);
+  animation: ctaGlint 4.6s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+  pointer-events: none;
+}
+@keyframes ctaGlint {
+  0%, 62% { transform: translateX(-140%) skewX(-20deg); }
+  88%, 100% { transform: translateX(150%) skewX(-20deg); }
+}
+.magnetic-btn {
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), background-position 0.45s ease, box-shadow 0.22s ease;
+}
+
+.sticker-tilt { transform: rotate(-2.5deg); animation: stickerFloat 4.2s ease-in-out infinite; }
+.sticker-tilt:hover { animation: none; transform: rotate(0deg) scale(1.04); transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1); }
+@keyframes stickerFloat {
+  0%, 100% { transform: rotate(-2.5deg) translateY(0); }
+  50% { transform: rotate(-1.2deg) translateY(-5px); }
+}
+.float-pill-slow { animation: pillFloat 5.2s ease-in-out 0.6s infinite; }
+@keyframes pillFloat { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+.float-bob { animation: pillFloat 3.4s ease-in-out infinite; }
+
+.glow-ring-flow {
+  background-size: 240% 240%;
+  animation: ringFlow 5s ease infinite;
+  transition: transform 0.35s cubic-bezier(0.22, 1.25, 0.36, 1), box-shadow 0.35s ease;
+}
+.glow-ring-flow:focus-within {
+  transform: translateY(-2px) scale(1.01);
+  box-shadow: 0 22px 44px -14px rgba(244, 114, 208, 0.45), 0 0 0 2px rgba(200, 233, 103, 0.55);
+}
+@keyframes ringFlow { 0%, 100% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } }
+
+.marquee-track { display: flex; width: max-content; animation: marqueeScroll 28s linear infinite; }
+.marquee-track:hover, .marquee-track:focus-within { animation-play-state: paused; }
+@keyframes marqueeScroll { to { transform: translateX(-50%); } }
+
+/* ── Small springs ─────────────────────────────────────────────────────────── */
+.nav-link { transition: transform 0.22s cubic-bezier(0.22, 1.25, 0.36, 1), background-color 0.22s ease, color 0.22s ease; }
+.nav-link:hover { transform: translateY(-1px); }
+.nav-link:active { transform: scale(0.96); }
+.chip-pop { transition: transform 0.24s cubic-bezier(0.22, 1.35, 0.36, 1), background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease; }
+.chip-pop:hover { transform: translateY(-2px) scale(1.03); }
+.chip-pop:active { transform: scale(0.95); }
+.kpi-tile-motion { transition: transform 0.28s cubic-bezier(0.22, 1.3, 0.36, 1), border-color 0.22s ease, box-shadow 0.25s ease; }
+.kpi-tile-motion:hover { transform: translateY(-3px) scale(1.02); box-shadow: 0 12px 24px -10px rgba(0, 0, 0, 0.14); }
+.dropdown-pop { transform-origin: top right; animation: dropPop 0.24s cubic-bezier(0.22, 1.35, 0.36, 1); }
+@keyframes dropPop { from { opacity: 0; transform: translateY(-6px) scale(0.95); } }
+.drawer-slide { animation: drawerSlideIn 0.3s cubic-bezier(0.16, 1, 0.3, 1); }
+@keyframes drawerSlideIn { from { transform: translateX(100%); opacity: 0.5; } }
+.modal-pop { animation: modalPopIn 0.26s cubic-bezier(0.16, 1, 0.3, 1); }
+@keyframes modalPopIn { from { transform: scale(0.93) translateY(10px); opacity: 0; } }
+.accordion-spring { transform-origin: top center; animation: accSpring 0.32s cubic-bezier(0.16, 1, 0.3, 1); }
+@keyframes accSpring { from { opacity: 0; transform: translateY(-8px) scaleY(0.96); } }
+.fade-in { animation: pageSpringIn 0.48s cubic-bezier(0.16, 1, 0.3, 1); }
+@keyframes pageSpringIn { from { opacity: 0; transform: translateY(18px) scale(0.985); filter: blur(3px); } }
+
+/* ── Cards in motion ───────────────────────────────────────────────────────── */
+.motion-card {
+  position: relative;
+  overflow: hidden;
+  transition: transform 0.34s cubic-bezier(0.22, 1.25, 0.36, 1), box-shadow 0.3s ease, border-color 0.25s ease;
+}
+.motion-card:active { transform: scale(0.985) !important; }
+.motion-card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  background: linear-gradient(115deg, transparent 20%, rgba(255, 255, 255, 0.32) 48%, transparent 72%);
+  transform: translateX(-130%) skewX(-18deg);
+  transition: transform 0.72s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.dark .motion-card::after { background: linear-gradient(115deg, transparent 20%, rgba(200, 233, 103, 0.14) 48%, transparent 72%); }
+.motion-card:hover::after { transform: translateX(130%) skewX(-18deg); }
+.motion-card .card-thumb-stage { overflow: hidden; }
+.motion-card .card-thumb-stage > * { transition: transform 0.45s cubic-bezier(0.16, 1, 0.3, 1); }
+.motion-card:hover .card-thumb-stage > * { transform: scale(1.06); }
+.motion-card .card-arrow { transition: transform 0.25s cubic-bezier(0.22, 1.25, 0.36, 1); }
+.motion-card:hover .card-arrow { transform: translate(2.5px, -2.5px); }
+.motion-card .card-badge { transition: transform 0.28s cubic-bezier(0.22, 1.25, 0.36, 1); }
+.motion-card:hover .card-badge { transform: scale(1.06); }
+
+/* ── The catalogue card (ShowcaseCard) ─────────────────────────────────────── */
+/* Six pastel stages. Cards that sit side by side take them in turn, so no two neighbours match in a row of 2, 3, 4 or 5;
+   a .stage-* class picks one by hand. --dot-1 and --dot-2 are the stage's own strong colours (the dots of a studio). */
+.stage-peach, .ez-card { --stage-from: #FFEDD5; --stage-to: #FED7AA; --dot-1: #EA580C; --dot-2: #FDE047; }
+.stage-lavender, .ez-card:nth-child(6n + 2) { --stage-from: #EFE8FF; --stage-to: #E2D5FF; --dot-1: #8B5CF6; --dot-2: #F472D0; }
+.stage-mint, .ez-card:nth-child(6n + 3) { --stage-from: #DCFCE7; --stage-to: #C6F6D5; --dot-1: #10B981; --dot-2: #C8E967; }
+.stage-sky, .ez-card:nth-child(6n + 4) { --stage-from: #E0F2FE; --stage-to: #BAE6FD; --dot-1: #0284C7; --dot-2: #C8E967; }
+.stage-rose, .ez-card:nth-child(6n + 5) { --stage-from: #FCE7F3; --stage-to: #FBCFE8; --dot-1: #F472D0; --dot-2: #7C3AED; }
+.stage-butter, .ez-card:nth-child(6n + 6) { --stage-from: #FEF3C7; --stage-to: #FDE68A; --dot-1: #F59E0B; --dot-2: #EA580C; }
+.dark .stage-peach, .dark .ez-card { --stage-from: rgba(234, 88, 12, 0.26); --stage-to: rgba(251, 146, 60, 0.14); }
+.dark .stage-lavender, .dark .ez-card:nth-child(6n + 2) { --stage-from: rgba(139, 92, 246, 0.25); --stage-to: rgba(167, 139, 250, 0.14); }
+.dark .stage-mint, .dark .ez-card:nth-child(6n + 3) { --stage-from: rgba(16, 185, 129, 0.24); --stage-to: rgba(52, 211, 153, 0.13); }
+.dark .stage-sky, .dark .ez-card:nth-child(6n + 4) { --stage-from: rgba(14, 165, 233, 0.24); --stage-to: rgba(56, 189, 248, 0.14); }
+.dark .stage-rose, .dark .ez-card:nth-child(6n + 5) { --stage-from: rgba(244, 114, 208, 0.26); --stage-to: rgba(236, 72, 153, 0.14); }
+.dark .stage-butter, .dark .ez-card:nth-child(6n + 6) { --stage-from: rgba(245, 158, 11, 0.24); --stage-to: rgba(251, 191, 36, 0.14); }
+.card-stage { --doodle-paper: #FFFFFF; background: linear-gradient(135deg, var(--stage-from) 0%, var(--stage-to) 100%); }
+.dark .card-stage { --doodle-paper: #2B2B31; }
+
+.ez-card {
+  position: relative;
+  background: rgba(255, 255, 255, 0.92);
+  border: 1px solid rgba(17, 17, 17, 0.08);
+  box-shadow: 0 10px 28px -12px rgba(17, 17, 17, 0.09);
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.28s ease, border-color 0.25s ease;
+}
+@media (min-width: 768px) {
+  .ez-card { -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
+}
+.dark .ez-card {
+  background: rgba(22, 22, 24, 0.88);
+  border-color: rgba(255, 255, 255, 0.1);
+  box-shadow: 0 14px 36px -14px rgba(0, 0, 0, 0.65);
+}
+.ez-card:hover { border-color: rgba(17, 17, 17, 0.2); box-shadow: 0 24px 46px -16px rgba(17, 17, 17, 0.16); }
+.dark .ez-card:hover {
+  border-color: rgba(200, 233, 103, 0.38);
+  box-shadow: 0 26px 52px -18px rgba(0, 0, 0, 0.85), 0 0 24px -10px rgba(200, 233, 103, 0.2);
+}
+.ez-card.spotlight-card::before { z-index: 20; }
+
+.preview-frame { transition: transform 0.36s cubic-bezier(0.22, 1.25, 0.36, 1), box-shadow 0.3s ease; }
+/* On the dark stages the ink is pale, so the fills step back and the lines on them stay readable. */
+.dark .doodle-el [fill^="#"] { fill-opacity: 0.5; }
+.doodle-el { transition: transform 0.42s cubic-bezier(0.22, 1.25, 0.36, 1); }
+.cta-arrow { transition: transform 0.22s cubic-bezier(0.22, 1.25, 0.36, 1); }
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .ez-card:hover { transform: translateY(-6px); }
+  .ez-card:hover .preview-frame { transform: translateY(-3px) scale(1.025); box-shadow: 0 20px 36px -12px rgba(0, 0, 0, 0.32); }
+  .ez-card:hover .d-tl { transform: translate(-3px, -4px) rotate(-10deg) scale(1.1); }
+  .ez-card:hover .d-tr { transform: translate(4px, -4px) rotate(10deg) scale(1.1); }
+  .ez-card:hover .d-bl { transform: translate(-4px, 3px) rotate(8deg) scale(1.08); }
+  .ez-card:hover .d-mid { transform: translateY(-4px) scale(1.08); }
+  .ez-card:hover .cta-arrow { transform: translate(2.5px, -2.5px); }
+}
+.live-dot {
+  display: inline-block;
+  flex-shrink: 0;
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  background: #22C55E;
+  animation: liveDotRing 2s ease-out infinite;
+}
+@keyframes liveDotRing {
+  0% { box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.75); }
+  70%, 100% { box-shadow: 0 0 0 7px rgba(34, 197, 94, 0); }
+}
+
+/* ── Page showpieces ───────────────────────────────────────────────────────── */
+.live-dot-pulse {
+  display: inline-block;
+  flex-shrink: 0;
+  width: 7px;
+  height: 7px;
+  border-radius: 9999px;
+  background: #C8E967;
+  animation: liveRing 2s ease-out infinite;
+}
+.step-pulse { animation: liveRing 2.2s ease-out infinite; }
+@keyframes liveRing {
+  0% { box-shadow: 0 0 0 0 rgba(200, 233, 103, 0.75); }
+  70%, 100% { box-shadow: 0 0 0 8px rgba(200, 233, 103, 0); }
+}
+.pipeline-step {
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background-color: rgba(255, 255, 255, 0.07);
+  transition: transform 0.28s cubic-bezier(0.22, 1.25, 0.36, 1), border-color 0.28s ease;
+  animation: pipelinePulse 4.5s ease-in-out infinite;
+}
+.pipeline-step:hover { transform: translateX(4px); }
+.pipeline-step-2 { animation-delay: 1.5s; }
+.pipeline-step-3 { animation-delay: 3s; }
+@keyframes pipelinePulse {
+  0%, 100% { background-color: rgba(255, 255, 255, 0.07); border-color: rgba(255, 255, 255, 0.08); box-shadow: none; }
+  20%, 32% { background-color: rgba(200, 233, 103, 0.14); border-color: rgba(200, 233, 103, 0.55); box-shadow: 0 0 22px -6px rgba(200, 233, 103, 0.45); }
+}
+.browser-float {
+  animation: browserLevitate 5.4s ease-in-out infinite;
+  transition: transform 0.38s cubic-bezier(0.22, 1.25, 0.36, 1), box-shadow 0.35s ease;
+}
+.browser-float:hover { animation-play-state: paused; box-shadow: 0 28px 54px -18px rgba(0, 0, 0, 0.45); }
+@keyframes browserLevitate {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  50% { transform: translateY(-7px) rotate(-0.7deg); }
+}
+.occasion-card {
+  transition: transform 0.32s cubic-bezier(0.22, 1.35, 0.36, 1), box-shadow 0.28s ease, border-color 0.22s ease;
+  animation: occasionSway 5s ease-in-out infinite;
+}
+.occasion-card:nth-child(even) { animation-delay: 1.2s; animation-direction: reverse; }
+.occasion-card:hover {
+  animation: none;
+  transform: translateY(-5px) rotate(-1.5deg) scale(1.03);
+  box-shadow: 0 18px 34px -14px rgba(244, 114, 208, 0.35);
+}
+@keyframes occasionSway {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  50% { transform: translateY(-4px) rotate(0.8deg); }
+}
+.term-cursor {
+  display: inline-block;
+  width: 7px;
+  height: 13px;
+  margin-left: 3px;
+  vertical-align: -2px;
+  border-radius: 1px;
+  background: #C8E967;
+  animation: cursorBlink 1.05s steps(2, start) infinite;
+}
+@keyframes cursorBlink { 0%, 100% { opacity: 1; } 50% { opacity: 0; } }
+
+/* ── Entrances ─────────────────────────────────────────────────────────────── */
+.motion-on .hero-stagger > * { animation: heroRise 0.62s cubic-bezier(0.16, 1, 0.3, 1) 0.04s backwards; }
+.motion-on .hero-stagger > *:nth-child(2) { animation-delay: 0.12s; }
+.motion-on .hero-stagger > *:nth-child(3) { animation-delay: 0.2s; }
+.motion-on .hero-stagger > *:nth-child(4) { animation-delay: 0.28s; }
+.motion-on .hero-stagger > *:nth-child(n + 5) { animation-delay: 0.36s; }
+/* An element that also moves all the time keeps its own animation after the entrance. */
+.motion-on .hero-stagger > .glow-ring-flow { animation: heroRise 0.62s cubic-bezier(0.16, 1, 0.3, 1) 0.28s backwards, ringFlow 5s ease infinite; }
+.motion-on .hero-stagger > .sticker-tilt { animation: heroRise 0.62s cubic-bezier(0.16, 1, 0.3, 1) 0.04s backwards, stickerFloat 4.2s ease-in-out 0.66s infinite; }
+@keyframes heroRise { from { opacity: 0; transform: translateY(18px); } }
+
+/* data-seen is set by MotionLayer as the element scrolls into view; --reveal-i staggers the ones that arrive together. */
+.motion-on .card-reveal:not([data-seen]), .motion-on .reveal-el:not([data-seen]) { opacity: 0; }
+.motion-on .card-reveal[data-seen] { animation: cardRise 0.68s cubic-bezier(0.22, 1.25, 0.36, 1) calc(var(--reveal-i, 0) * 65ms) backwards; }
+.motion-on .reveal-el[data-seen] { animation: sectionRise 0.6s cubic-bezier(0.16, 1, 0.3, 1) backwards; }
+.motion-on .bento-dark.card-reveal[data-seen] {
+  animation: cardRise 0.68s cubic-bezier(0.22, 1.25, 0.36, 1) calc(var(--reveal-i, 0) * 65ms) backwards, obsidianPulse 6s ease-in-out infinite alternate;
+}
+@keyframes cardRise { from { opacity: 0; transform: translateY(28px) scale(0.95) rotateX(6deg); } }
+@keyframes sectionRise { from { opacity: 0; transform: translateY(24px) scale(0.975); } }
+
+/* Headings: each word rises from behind a mask (src/components/modern/motion/Kinetic.tsx). */
+.word-clip { display: inline-block; max-width: 100%; overflow: hidden; vertical-align: bottom; padding-bottom: 0.2em; margin-bottom: -0.2em; }
+.word-rise { display: inline-block; max-width: 100%; transition: transform 0.65s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.48s ease; }
+.motion-on .heading-kinetic:not([data-seen]) .word-rise { opacity: 0; transform: translateY(115%) rotate(2.5deg); }
+.heading-kinetic { transition: letter-spacing 0.3s ease; }
+@media (hover: hover) { .heading-kinetic:hover { letter-spacing: -0.015em; } }
+
+/* ── Page-wide extras (MotionLayer) ────────────────────────────────────────── */
+.scroll-progress {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 60;
+  width: 100%;
+  height: 3px;
+  transform: scaleX(0);
+  transform-origin: 0 50%;
+  background: linear-gradient(90deg, #F472D0, #C8E967, #EA580C);
+  pointer-events: none;
+}
+.cursor-aura {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 0;
+  width: 340px;
+  height: 340px;
+  border-radius: 9999px;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(circle, rgba(244, 114, 208, 0.14) 0%, rgba(200, 233, 103, 0.09) 42%, transparent 72%);
+  transform: translate3d(-999px, -999px, 0);
+  transition: opacity 0.35s ease;
+  will-change: transform;
+}
+.cursor-aura.dark { background: radial-gradient(circle, rgba(200, 233, 103, 0.11) 0%, rgba(244, 114, 208, 0.08) 45%, transparent 72%); }
+
+@media (prefers-reduced-motion: reduce) {
+  .aurora-blob, .bento-dark, .grad-text, .cta-crazy::before, .sticker-tilt, .float-pill-slow, .float-bob, .glow-ring-flow, .marquee-track,
+  .live-dot, .live-dot-pulse, .step-pulse, .pipeline-step, .browser-float, .occasion-card, .term-cursor { animation: none !important; }
+  .motion-card::after { display: none; }
+}
+@media print {
+  .aurora-wrap, .scroll-progress, .cursor-aura { display: none; }
+  .motion-on .card-reveal, .motion-on .reveal-el, .motion-on .word-rise { opacity: 1 !important; transform: none !important; }
+}

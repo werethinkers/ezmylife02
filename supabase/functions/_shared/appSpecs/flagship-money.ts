@@ -22,7 +22,8 @@ export const flagshipMoney: Record<string, AppSpec> = {
       "Do not recommend specific stocks, funds, policies or lenders by name to buy, and do not promise returns. Explain options by type and show the maths with the customer's own numbers and clearly stated assumed rates.",
       "State the inflation and return rates you assume in a table at the top, and keep them conservative.",
       "Where figures worked out in code are given above (marked \"Worked out in code\"), use them exactly and only explain them; never redo the arithmetic or show a different figure for the same thing.",
-      "Use one retirement spending figure throughout, and show the retirement corpus and SIP working as given. Where the goal SIPs add up to more than the monthly surplus, or the EMIs given don't match the loans listed, say so plainly."
+      "Use one retirement spending figure throughout, and show the retirement corpus and SIP working as given. Where the goal SIPs add up to more than the monthly surplus, or the EMIs given don't match the loans listed, say so plainly.",
+      "The insurance check shows the life cover needed, the cover now and the gap as worked out above, in a table with the working under it. Write rupees with Indian digit grouping (₹50,00,000 is ₹50 lakh; ₹1,00,00,000 is ₹1 crore), never ₹5,000,000."
     ],
     "notes": [
       "money"
@@ -273,7 +274,8 @@ export const flagshipMoney: Record<string, AppSpec> = {
       "Do not recommend specific stocks, funds, policies or lenders by name to buy, and do not promise returns. Explain options by type and show the maths with the customer's own numbers and clearly stated assumed rates.",
       "Do not state tax rates, thresholds or due dates; point to the official sites.",
       "Where figures worked out in code are given above (marked \"Worked out in code\"), use them exactly and only explain them; never redo the arithmetic or show a different figure for the same thing.",
-      "The salary is the personal bucket: average income × the personal share. Never add work costs on top of the salary, and state the pricing check once, as given above."
+      "The salary is the personal bucket: average income × the personal share. Never add work costs on top of the salary, and state the pricing check once, as given above.",
+      "The monthly money routine pays the salary figure into the personal account and nothing more. Where personal spending is higher than the salary, no step pays the full spending from it: say how much to cut, as given above."
     ],
     "notes": [
       "money",

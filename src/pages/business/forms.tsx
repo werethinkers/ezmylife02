@@ -26,7 +26,7 @@ export function FormHost({ form, onClose }: { form: FormOpen | null; onClose: ()
   const P = FORMS[form.kind];
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className={cn("ez-modern biz-app max-h-[92vh] w-[calc(100vw-1.5rem)] max-w-2xl overflow-y-auto rounded-2xl border-[1.5px] border-[#111111] bg-white p-5 shadow-[4px_4px_0_#111111] dark:bg-[#16161A] sm:p-6", dark && "dark")}>
+      <DialogContent className={cn("ez-modern biz-app max-h-[92vh] w-[calc(100vw-1.5rem)] max-w-2xl overflow-y-auto rounded-2xl border border-black/10 dark:border-white/15 bg-white p-5 shadow-soft dark:bg-[#16161A] sm:p-6", dark && "dark")}>
         <P form={form} onDone={onClose} recs={db.recs} s={db.ws.settings} />
       </DialogContent>
     </Dialog>

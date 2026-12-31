@@ -6,6 +6,7 @@ import { useToolsCatalog } from "@/hooks/useToolsCatalog";
 import { useToolPricing } from "@/hooks/useToolPricing";
 import { cn } from "@/lib/utils";
 import { AppShell } from "../shell/AppShell";
+import { EDIT_COL, PREVIEW_COL, SPLIT } from "../shell/Workspace";
 import { OutputPanel } from "../shell/OutputPanel";
 import { useWorkspace } from "../lib/workspace";
 import { docFromCalc } from "../output/buildDoc";
@@ -150,8 +151,8 @@ export default function CalcApp({ toolId, def }: { toolId: string; def: CalcDef 
 
   return (
     <AppShell toolId={toolId} intro={def.intro} steps={def.steps} related={def.related} syncState={store.syncState}>
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
-        <div className="space-y-4">
+      <div className={SPLIT} data-busy={busy || undefined}>
+        <div className={EDIT_COL} data-pane="edit">
           <form className="rounded-2xl border-2 border-ink bg-card p-4 shadow-block sm:p-5" onSubmit={(e) => e.preventDefault()}>
             <StepLabel n={2}>Enter your numbers</StepLabel>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -197,17 +198,17 @@ export default function CalcApp({ toolId, def }: { toolId: string; def: CalcDef 
           />
         </div>
 
-        <div className="min-w-0 space-y-4">
-          <section className="rounded-2xl border-2 border-ink bg-card p-4 shadow-block sm:p-5" aria-live="polite">
+        <div className={PREVIEW_COL} data-pane="preview">
+          <section className="panel-surface rounded-3xl p-4 sm:p-5" aria-live="polite" data-output-ready={ok || undefined}>
             <StepLabel n={3}>Your answer</StepLabel>
             {!ok ? (
               <p className="rounded-xl border-2 border-dashed border-ink/40 bg-sand/60 p-6 text-center text-sm text-muted-foreground">{out.error}</p>
             ) : (
               <>
                 {main && (
-                  <div className="rounded-xl border-2 border-ink bg-sun/40 p-4">
-                    <p className="text-sm font-semibold text-ink/80">{main.label}</p>
-                    <p className="font-display text-3xl font-extrabold tracking-tight sm:text-4xl">{main.value}</p>
+                  <div className="bento-dark rounded-2xl p-5 text-white">
+                    <p className="text-xs font-semibold text-white/65">{main.label}</p>
+                    <p className="mt-1 font-display text-3xl font-extrabold text-limePill sm:text-4xl">{main.value}</p>
                   </div>
                 )}
                 {rest.length > 0 && (
@@ -240,7 +241,7 @@ export default function CalcApp({ toolId, def }: { toolId: string; def: CalcDef 
                   </div>
                 )}
                 {out.note && <p className="mt-3 text-sm text-muted-foreground">{out.note}</p>}
-                <div className="mt-4 flex flex-wrap gap-2">
+                <div className="mt-4 flex flex-wrap gap-2" data-export="">
                   <Button type="button" size="sm" variant="outline" className="gap-1.5" onClick={() => void copy()}>
                     {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />} {copied ? "Copied" : "Copy"}
                   </Button>
@@ -300,7 +301,7 @@ export default function CalcApp({ toolId, def }: { toolId: string; def: CalcDef 
           )}
 
           {explanation && (
-            <div id={`${toolId}-explain`} className="scroll-mt-24">
+            <div id={`${toolId}-explain`} className="scroll-mt-[var(--tool-top,6rem)]">
               <OutputPanel toolId={toolId} text={explanation} title={appName} fileName={`${def.fileName}-explained`} sendTo={def.related} pdfDoc={statement ?? undefined} />
             </div>
           )}

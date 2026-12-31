@@ -7,7 +7,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "sonner";
 import { Briefcase, Copy, Download, Plus, Trash2 } from "lucide-react";
-import { useReportInvalidInput } from "@/apps/shell/UsageGate";
+import { useDeferredCharge } from "@/apps/shell/UsageGate";
 
 const employmentTypes = [
   "Full-time",
@@ -49,9 +49,9 @@ export const JobPostGenerator = () => {
   const [skills, setSkills] = useState("");
   const [applicationEmail, setApplicationEmail] = useState("");
   const [generatedPost, setGeneratedPost] = useState("");
-  // Retest Dec 29: until the form can make a post (title, company, a salary range that isn't upside down), typing
-  // doesn't start the paid use, so a post blocked by its own checks costs nothing.
-  useReportInvalidInput(!jobTitle.trim() || !companyName.trim() || (!!salaryMin && !!salaryMax && Number(salaryMin) > Number(salaryMax)));
+  // Batch 7: the paid use starts when a post is made, after the checks below. It used to start on typing as soon as
+  // title and company were filled, so a post then blocked by its salary range had already cost 2 credits.
+  const startPaidUse = useDeferredCharge(true);
 
   const addItem = (setter: React.Dispatch<React.SetStateAction<string[]>>, items: string[]) => {
     setter([...items, ""]);
@@ -69,8 +69,8 @@ export const JobPostGenerator = () => {
     setter(newItems);
   };
 
-  const generateJobPost = () => {
-    if (!jobTitle || !companyName) {
+  const generateJobPost = async () => {
+    if (!jobTitle.trim() || !companyName.trim()) {
       toast.error("Please fill in job title and company name");
       return;
     }
@@ -79,6 +79,7 @@ export const JobPostGenerator = () => {
       toast.error("Salary Min is more than Salary Max. Please fix the range.");
       return;
     }
+    if (startPaidUse && !(await startPaidUse())) return;
 
     const filteredResponsibilities = responsibilities.filter(r => r.trim());
     const filteredRequirements = requirements.filter(r => r.trim());

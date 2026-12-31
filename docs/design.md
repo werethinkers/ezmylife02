@@ -1,57 +1,72 @@
 # EZYOURLIFE design guide
 
-The site has two looks while it moves over. The **modern look** (below, under "Modern look") is the
-approved design for Home (`/`), Business apps (`/ai-apps`), Websites and cards (`/websites`, `/cards`,
-`/create`), Studios (`/studios`), Prices (`/credits`), About (`/about`), Sign in/up (`/auth`), For creators
-(`/creators`) and List your app (`/list-your-app`). Every other page keeps the bright **block look** described
-next. New pages in those areas use the modern look; elsewhere, keep the block look until that page is moved over.
+The whole site has one look, the **editorial bento look**, in light and dark. The older pages take it from the shared
+colour tokens in `src/index.css`. A few private or stand-alone pages still draw their own older look (`/kit`, the creator
+dashboard, the admin pages).
 
 ## Look
 
-- **Page:** warm cream background (`bg-background`), white cards (`bg-card`).
-- **Outlines:** thick ink borders (`border-2 border-ink`) with a hard offset shadow (`shadow-block-sm`, `shadow-block`, `shadow-block-lg`). No soft blurs, glows or gradients.
-- **Fonts:** Unbounded for headings (`font-display`), Hind for body text (also covers Hindi). Both are self-hosted in `public/fonts` (see `src/fonts.css`).
-- **Colours:** one per business goal. Use them as solid fills with ink text.
-  - Get customers → `bg-pink`
-  - Run your business → `bg-sun`
-  - Photos & content → `bg-teal`
-  - Smart helpers → `bg-sky`
-  - Learn & grow → `bg-lime`
-  - Warnings → `bg-coral`
-  - Websites → `bg-teal`, Cards → `bg-sun`
-- **Emphasis:** the highlighter mark (`.marker`) or a tilted sun box, not gradient text.
-- **Ready-made pieces:** `.block-card` (outlined card) and `.block-lift` (lifts on hover).
+Cream page with a dot grid and soft colour glows, white glass cards with big corners, one black "obsidian" card per section
+at most, lime for what is selected, pink for the one main button.
 
-## Modern look
+- **Where it lives:** `src/components/modern/`, with surfaces and motion in `src/editorial.css`. Wrap a page in
+  `<ModernPage section="…">` (header, footer, glows, light/dark) and add its path to `modernPaths.ts` so the phone tab bar matches.
+- **Colours:** page `#FAF7F2` (`cream`) / `#111110` (`creamDark`); cards white / `#1A1A18` (`surfaceDark`); accents
+  `limePill` `#C8E967`, `pinkCta` `#F472D0`, `orangeCta` `#EA580C` (small labels only). Quiet text is `TEXT_SOFT` or `TEXT_FAINT`.
+- **Fonts:** Unbounded for headings (`font-display`), Hind for everything else and for Hindi.
+- **Class names** (`styles.ts`): `CARD`, `CARD_DARK`, `CARD_MOTION`, `TILE`, `HERO_PANEL`, `STICKER`, `EYEBROW`, `LIME_CHIP`,
+  `QUIET_CHIP`, `BTN_PRIMARY` (pink, one per view), `BTN_INK`, `BTN_OUTLINE`, `BTN_QUIET`, `pillClass`, `PILL_ROW`.
+- **Pieces:** `ShowcaseCard` (see "The catalogue card"), `SectionHead`, `PageHeader`, `CtaBand`, `EmptyState`,
+  `SearchField`, `ShowMore`, and `SidePanel` / `PopModal` in `Overlay.tsx` for every drawer and dialog.
+- **`.card-surface` holds no `position: fixed` children** (its blur traps them). Use `.panel-surface` for a box with an app inside.
+- **Dark mode:** every colour needs its `dark:` partner. `dark:` looks for a parent marked dark, so an element that carries the
+  `dark` class itself (an overlay) needs `[&.dark]:` instead. The choice is remembered in the browser (`ez.theme.v1`).
+- **Motion:** by class name, run by one `MotionLayer`: `card-reveal`, `spotlight-card`, `tilt-card`, `magnetic-btn`, `<Kinetic>`
+  headings, `<CountUp>` numbers. It is off for people who ask for reduced motion, and nothing may depend on it.
+- **Real numbers only:** counts, prices and packs come from the live data. No sample figures.
 
-Calm paper page, hairline borders, soft shadows, one orange accent, and a dark mode.
+## Page width
 
-- **Where it lives:** `src/components/modern/`. Wrap a page in `<ModernPage section="…">` (header, footer, light/dark),
-  and add its path to `MODERN_PATHS` in `src/components/modern/theme.ts` so the phone tab bar matches.
-  `<ModernPage chrome={false}>` drops the header and footer for a focused page that draws its own (sign in/up).
-- **Don't use shadcn's `<Button>`:** its default and outline variants hardcode the block look's colours
-  (`bg-pink`, `border-foreground`, `hover:bg-sun`), not the `.ez-modern` tokens, so they stay pink with a thick
-  border on a modern page. Use a plain `<button>`/`<a>`/`<Link>` with `BTN_PRIMARY`, `BTN_INK` or `BTN_OUTLINE`
-  from `styles.ts` instead. `Input`, `Textarea`, `Label`, `Tabs` and `Accordion` are token-based and fine as-is.
-- **Colours:** page `#F7F6F2` (light) / `#0F1115` (dark); cards white / `zinc-900`; borders `zinc-200` / `zinc-800`;
-  text `zinc-900` / `zinc-100`, quieter text `zinc-600` / `zinc-400`; accent orange `#EA580C` (`orange-600`) for buttons
-  and fills, `orange-700` / `orange-400` for small orange text so it stays readable. Each goal has a gradient
-  (`GOAL_GRADIENT` in `styles.ts`) used for badges and for app cards without a picture.
-- **Fonts:** Space Grotesk for headings (`font-display`), Inter for body text, both self-hosted in `public/fonts`
-  with Hind behind them for Hindi. The `.ez-modern` class in `src/index.css` switches the fonts and the colour tokens,
-  so the rest of the site is untouched.
-- **Shadows:** use `shadow-soft-*`. The plain `shadow-sm/lg/…` names are the block look's hard ink shadows.
-- **Pieces:** `ShowcaseCard` (picture fills the card, price and name on a dark fade, one white button), `ToolCard`
-  (apps and studios, opens Quick Look), `DesignCard` (websites and cards: card shows the design, button starts it),
-  `HeroShowcaseCarousel` (`src/components/store/`, the tall preview beside a landing page's hero: an app, studio, website or
-  card's store pictures with the headline cropped off; the crop per picture layout is in `src/data/heroShots.ts`),
-  `SectionHead`, `PageHeader`, `CtaBand`, `EmptyState`, `ModernSteps` (the 4-step flow), and the class names in
-  `styles.ts` (`BTN_PRIMARY`, `BTN_INK`, `BTN_OUTLINE`, `pillClass`, `subPillClass`, `CARD`).
-- **Dark mode:** every colour needs its `dark:` partner. The visitor's choice is remembered in the browser
-  (`ez.theme.v1`). Menus that open outside the page (dropdowns, popovers) take `ez-modern` (and `dark`) on their content
-  so they match.
-- **Emphasis:** gradient text (orange → amber → rose) is allowed in this look, for one phrase in a hero heading.
-- **Same words rules:** everything under "Words" below still applies: sentence case, real numbers only, true prices.
+The header, every section and the footer share one width, `CONTAINER_CLASS` in `src/components/Container.tsx` (1440px at most, padding
+included). Do not put a narrower `max-w-*` on a page; give long text its own. Something that runs from edge to edge, like the moving strip on
+Home, goes outside the container.
+
+## The catalogue card
+
+One card for every app, studio, website and card: `ShowcaseCard`, filled by `ToolCard` and `DesignCard`. Change it there, never on one page.
+
+- **Stage:** six pastels (`.card-stage` in `src/editorial.css`) that go round by the card's place in its grid (`:nth-child`), so neighbours
+  never match. Put cards straight into the grid, with no wrapper round each one.
+- **What it says** (`src/components/modern/cardFacts.ts`): category pill, badge, three chips and which doodles. It is worked out from real
+  data: the price lists tell which apps run in the browser, are sheets, calculators or converters; the product tells its hosting days and looks.
+  One-of-a-kind apps have their chips in `OWN_CHIPS`. Only write what the app does: "Stays on Your Device" is for apps that upload nothing.
+- **Doodles** (`CardDoodles.tsx`): `ART` holds the drawings, `SETS` puts three together for a subject. A new item gets its set from the
+  words in its id or name, else from its category, so check the match when you add one. Narrow rules go before wide ones.
+- **Actions:** picture, name and "View page" go to the landing page, "Quick preview" opens the side drawer, the button goes straight in.
+
+## Landing pages
+
+Every app, studio, website and card has its own page: `/promo/<name>` (`src/pages/PromoPage.tsx`) and `/make/<id>`
+(`src/pages/instant/ProductPromo.tsx`). They share the parts in `src/components/modern/landing.tsx`. Link to them with the helpers
+in `src/lib/promoPath.ts`: an app's address uses its name, because pages written in Admin are stored under it.
+
+- **One hero for all four:** `LandingHero` in `landing.tsx`, a light `CARD` right under the header (no breadcrumb or step pills over it).
+  Left: three pills (kind, "By EZYOURLIFE", pink category) and share, the name, two or three lines of text, four lime ticks, then the
+  pink button with the price beside it. Right: the phone, with its label and "Slide 1/5" on top, words, one pink button, and dots under it.
+  Change it there, never on one page only.
+- **Apps and studios:** slide 1 is the app's catalogue picture, framed on its photo or document (`CARD_FOCUS`), then up to four store
+  pictures. Ticks are only what is true of the app (`SPLIT_ENGINES`, `exportLine`). Text written in Admin
+  (`tool_promo_pages`) is used when there is any, except closing lines that claim users nobody counted.
+- **Websites and cards:** the slides and the sample message come from the design's own sample (`src/instant/landing.ts`), the selling
+  words from `src/instant/promo.ts`, the looks from the product's own `themes`. The live sample runs the real page.
+- `/make/<id>?design=<look>` skips the landing page and opens the builder; that is what "Customize" uses.
+
+## App screens
+
+`src/pages/ToolViewer.tsx` draws one bar for every app (`ToolBar`: back, name, price, Input → Preview → Export). The app itself is
+built from `src/apps/shell/Workspace.tsx`: the form on the left as sections that open and close, the live result on the right
+(`OutputPanel`) with Copy, PDF, Word and WhatsApp, then "Pairs well with". On a phone the two sides are tabs. Mark the sides with
+`data-pane="edit"` and `data-pane="preview"`; `src/apps/shell/panes.ts` lists the other marks the bar reads.
 
 ## Words
 
@@ -71,7 +86,7 @@ Every app, website and card shows the same steps with `<FlowSteps flow="app|webs
 | | 1 | 2 | 3 | 4 |
 |---|---|---|---|---|
 | App | See what it does (`/promo/…`) | Use it (`/tool/…`) | Get your result | Save or share |
-| Website | Pick a design (`/make/…`) | Add your details (`/create/…`) | Pay once | Go live |
+| Website | Pick a design (`/make/…`) | Add your details (`/make/…?design=`) | Pay once | Go live |
 | Card | Pick a design | Add your details | Pay once | Send it |
 
 Pair it with `<GiveGet give="…" get="…" />` so the purpose is clear at a glance.

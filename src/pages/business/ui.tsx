@@ -23,7 +23,7 @@ export const UNBOUNDED = { fontFamily: "'Unbounded', 'Hind', system-ui, sans-ser
 /** Soft hairline border used on data/operational cards (not the heavy focal border-ink). */
 export const softBorder = "border border-black/[0.08] dark:border-white/[0.1]";
 export const softCard = cn("bg-white dark:bg-[#16161A]", softBorder);
-export const focalCls = "border-[1.5px] border-[#111111] shadow-[4px_4px_0_#111111]";
+export const focalCls = "border border-black/10 dark:border-white/15 shadow-soft";
 export const fieldFill = "bg-[#F3F4F6] dark:bg-[#1F1F24] border border-black/10 dark:border-white/10";
 
 /* ---------- Opening things from anywhere ---------- */

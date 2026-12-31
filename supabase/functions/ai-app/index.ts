@@ -7,7 +7,7 @@ import { chat, image, parseJson, ModelError, type ChatMessage, type Part } from 
 import { APP_SPECS, COMMON_RULES } from "../_shared/appSpecs.ts";
 import { cacheKey, cachedAnswer, saveAnswer } from "../_shared/answerCache.ts";
 import { cleanPlaceholders, fixDaysAfter, fixWeekdays } from "../_shared/outputGuard.ts";
-import { nameProblems } from "../_shared/nameCheck.ts";
+import { docProblems, fixDoc } from "../_shared/bizFixes.ts";
 
 const FLASH_DEFAULT = "google/gemini-3.5-flash-lite";
 // Every ratio the Gemini image API takes (4:5 is offered by Image Creator and 3D Images).
@@ -18,8 +18,6 @@ const ASPECT_RATIOS = new Set(["1:1", "16:9", "9:16", "4:3", "3:4", "3:2", "2:3"
 const SAFETY_MESSAGE: Record<string, string> = {
   "ai-face-generator": "We can't generate faces of real people or celebrities. Try describing the age, features and style instead of naming someone real.",
 };
-/** Apps whose result is printed or sent under the business name, so its spelling is checked. */
-const EXACT_NAME_APPS = new Set(["tool-16"]);
 const MAX_FIELD = 6000;
 const MAX_INPUTS = 40_000;
 const MAX_CONTEXT = 30_000;
@@ -159,30 +157,27 @@ Deno.serve(
         maxTokens: spec.maxTokens ?? 8192,
         json: spec.kind === "json",
       });
-      // Campaign Manager: the business name on a flyer or a message is spelled exactly as they typed it, or the
-      // result is redone once. The redo is kept only if it is better; the run is still charged once.
-      if (EXACT_NAME_APPS.has(toolId)) {
-        const name = body.inputs?.["Business name"];
-        const problems = nameProblems(text, name);
-        if (problems.length) {
-          try {
-            const retry = await chat(
-              [
-                ...messages,
-                { role: "assistant", content: text.slice(0, 20_000) },
-                { role: "user", content: `Fix this and return the WHOLE result again, otherwise unchanged: ${problems.join("; ")}. Write the business name as "${String(name).trim()}" everywhere.` },
-              ],
-              { model, maxTokens: spec.maxTokens ?? 8192 },
-            );
-            if (retry.trim() && nameProblems(retry, name).length < problems.length) text = retry;
-          } catch {
-            // Keep the first result rather than fail the whole request over the retry.
-          }
+      // Campaign Manager's business name and Loyalty Program's tiers and earning rule are checked, and the result
+      // redone once when they are wrong. The redo is kept only if it is better; the run is still charged once.
+      const problems = docProblems(toolId, text, body.inputs);
+      if (problems.length) {
+        try {
+          const retry = await chat(
+            [
+              ...messages,
+              { role: "assistant", content: text.slice(0, 20_000) },
+              { role: "user", content: `Fix this and return the WHOLE result again, otherwise unchanged: ${problems.join("; ")}.` },
+            ],
+            { model, maxTokens: spec.maxTokens ?? 8192 },
+          );
+          if (retry.trim() && docProblems(toolId, retry, body.inputs).length < problems.length) text = retry;
+        } catch {
+          // Keep the first result rather than fail the whole request over the retry.
         }
       }
       // Instruction-style blanks ("[placeholder: bank name]") become plain labels (fresh run Dec 23, F004).
       // "(7 days after Step 2)" is worked out again from the dates (Customer Follow-up, batch 4 follow-up).
-      const output = spec.kind === "json" ? parseJson(text) : fixDaysAfter(fixWeekdays(cleanPlaceholders(text)));
+      const output = spec.kind === "json" ? parseJson(text) : fixDoc(toolId, fixDaysAfter(fixWeekdays(cleanPlaceholders(text))), body.inputs);
       if (key) await saveAnswer(key, toolId, output, userId);
       return json({ ok: true, output });
     } catch (e) {

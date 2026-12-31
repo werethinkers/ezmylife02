@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { cn } from "@/lib/utils";
 import { AppShell } from "../shell/AppShell";
+import { EDIT_COL, PREVIEW_COL, SPLIT } from "../shell/Workspace";
 import { FieldInput } from "../shell/Fields";
 import { ResultPlaceholder, StepLabel } from "../shell/StepLabel";
 import { useAppStore, uid } from "../lib/store";
@@ -118,8 +119,8 @@ export default function ConvertApp({ toolId, def }: { toolId: string; def: Conve
 
   return (
     <AppShell toolId={toolId} intro={def.intro} steps={def.steps} related={def.related} syncState={store.syncState}>
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
-        <div className="space-y-4">
+      <div className={SPLIT} data-busy={busy || undefined}>
+        <div className={EDIT_COL} data-pane="edit">
           <div className="rounded-2xl border-2 border-ink bg-card p-4 shadow-block sm:p-5">
             <StepLabel n={2}>Add {def.acceptLabel}</StepLabel>
             <button
@@ -241,7 +242,7 @@ export default function ConvertApp({ toolId, def }: { toolId: string; def: Conve
           )}
         </div>
 
-        <div id={`${toolId}-output`} className="min-w-0 scroll-mt-24">
+        <div id={`${toolId}-output`} data-pane="preview" className={PREVIEW_COL}>
           {busy ? (
             <div className="space-y-3 rounded-2xl border-2 border-ink bg-card p-6" aria-busy="true" aria-live="polite">
               <p className="flex items-center gap-2 text-sm text-muted-foreground">
@@ -258,7 +259,7 @@ export default function ConvertApp({ toolId, def }: { toolId: string; def: Conve
               </Button>
             </div>
           ) : result ? (
-            <div className="rounded-2xl border-2 border-ink bg-card p-4 shadow-block sm:p-5">
+            <div className="panel-surface rounded-3xl p-4 sm:p-5" data-output-ready="" data-export="">
               <StepLabel n={3}>Download {def.outputLabel}</StepLabel>
               <p className="text-sm font-semibold" role="status">{result.summary}.</p>
               {result.files.length === 1 && <p className="text-xs text-muted-foreground">The download started by itself. Use the button if it didn't.</p>}

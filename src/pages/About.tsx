@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { motion, MotionConfig } from "framer-motion";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -8,11 +7,9 @@ import { SEOHead } from "@/components/SEOHead";
 import { useToast } from "@/hooks/use-toast";
 import {
   ArrowRight,
-  Sparkles,
   Search,
   MousePointerClick,
   Wand2,
-  Rocket,
   Target,
   Users,
   Mail,
@@ -25,7 +22,11 @@ import founderArinjay from "@/assets/founder-arinjay.jpg";
 import { useAppCountLabel } from "@/lib/appCount";
 import { seoFor } from "@/lib/seo/pages";
 import { ModernPage } from "@/components/modern/ModernPage";
-import { BTN_OUTLINE, BTN_PRIMARY, CARD, EYEBROW, FOCUS_RING } from "@/components/modern/styles";
+import {
+  BTN_OUTLINE, BTN_PRIMARY, CARD, CARD_DARK, CARD_MOTION, EYEBROW, FOCUS_RING, QUIET_CHIP, STICKER, TEXT_FAINT, TEXT_SOFT,
+} from "@/components/modern/styles";
+import { SectionHead } from "@/components/modern/ui";
+import { Kinetic } from "@/components/modern/motion/Kinetic";
 import { cn } from "@/lib/utils";
 import { Container } from "@/components/Container";
 
@@ -36,13 +37,6 @@ const contactSchema = z.object({
   email: z.string().trim().email("Invalid email address").max(255),
   message: z.string().trim().min(10, "Message must be at least 10 characters").max(1000),
 });
-
-const fadeUp = {
-  initial: { opacity: 0, y: 24 },
-  whileInView: { opacity: 1, y: 0 },
-  viewport: { once: true, margin: "-80px" },
-  transition: { duration: 0.6, ease: [0.22, 1, 0.36, 1] },
-} as const;
 
 const STATS = [
   { value: "LIVE_COUNT", label: "AI apps live today" },
@@ -68,15 +62,6 @@ const STEPS = [
     text: "Can't find what you need? Ask for a custom AI app and we'll build it.",
   },
 ];
-
-// Below md: a single-row snap-scroll strip so cards peek in from the right; at md+ this is the same grid the page used before.
-// Cards get an actual width (w-[85vw] max-w-[340px]), not just a min-width: a flex item with only a
-// min-width and no width/basis sizes itself to its content's unwrapped (max-content) width, which is
-// wider than the screen for the long "Our vision" copy — that's what was clipping its text before.
-// md+: the grid spans the page width like every other grid, and md:overflow-visible stops the row clipping the
-// right-hand cards' offset shadows.
-const PILLARS_CAROUSEL = "flex overflow-x-auto snap-x snap-mandatory items-stretch gap-4 pb-3 -mx-4 px-4 scroll-px-4 no-scrollbar md:grid md:gap-5 md:pb-0 md:mx-0 md:overflow-visible md:px-0 md:grid-cols-3";
-const PILLAR_CARD = "w-[85vw] max-w-[340px] shrink-0 snap-start whitespace-normal break-words md:w-auto md:max-w-none md:min-w-0 h-auto self-stretch";
 
 const FOUNDERS = [
   {
@@ -125,7 +110,7 @@ const About = () => {
   };
 
   return (
-    <MotionConfig reducedMotion="user">
+    <>
       <ModernPage main section="about" className="overflow-x-clip">
         <SEOHead
           {...seoFor("/about", countLabel)}
@@ -160,309 +145,167 @@ const About = () => {
           ]}
         />
 
-        {/* ───────── Hero ───────── */}
-        <section className="relative overflow-hidden">
-          <div aria-hidden className="pointer-events-none absolute -top-24 left-1/2 h-72 w-[42rem] max-w-full -translate-x-1/2 rounded-full bg-orange-500/15 blur-3xl" />
-
-          <Container className="relative pt-16 pb-16 md:pt-28 md:pb-24">
-            <motion.div
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.6 }}
-              className="mx-auto max-w-4xl text-center"
-            >
-              <div className="inline-flex items-center gap-2 rounded-full border border-zinc-200 bg-white px-3 py-1.5 shadow-soft-sm dark:border-zinc-800 dark:bg-zinc-900">
-                <Sparkles className="h-4 w-4 text-orange-600 dark:text-orange-400" aria-hidden />
-                <span className="text-sm font-medium text-orange-900 dark:text-orange-400">About EZYOURLIFE</span>
-              </div>
-
-              <h1 className="mt-6 font-display text-4xl font-bold leading-[1.05] tracking-tight sm:text-5xl md:text-7xl">
-                AI shouldn't feel complicated.
-                <br />
-                <span className="text-transparent bg-clip-text bg-gradient-to-r from-orange-600 via-amber-500 to-rose-500">It should feel useful.</span>
-              </h1>
-
-              <p className="mx-auto mt-6 max-w-2xl text-lg leading-relaxed text-zinc-600 dark:text-zinc-400 md:text-xl">
-                EZYOURLIFE is an app store for small businesses in India: practical, task-specific AI apps in one place,
-                ready to use in your browser.
-              </p>
-
-              <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row">
-                <Link to="/ai-apps" className={cn(BTN_PRIMARY, "group h-12 px-6 shadow-soft-lg")}>
-                  Explore AI Apps
-                  <ArrowRight className="ml-2 h-4 w-4 transition-transform group-hover:translate-x-1" />
-                </Link>
-                <a href="#contact" className={cn(BTN_OUTLINE, "h-12 bg-white/60 px-6 backdrop-blur dark:bg-zinc-900/60")}>
-                  Talk to us
-                </a>
-              </div>
-            </motion.div>
-
-            <motion.div
-              initial={{ opacity: 0, y: 24 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.6, delay: 0.15 }}
-              className="mt-14 overflow-hidden rounded-3xl border border-zinc-200 shadow-soft-lg dark:border-zinc-800 md:mt-20"
-            >
-              <dl className="grid grid-cols-2 gap-px bg-zinc-200 dark:bg-zinc-800 md:grid-cols-4">
-                {STATS.map((s) => ({ ...s, value: s.value === "LIVE_COUNT" ? countLabel : s.value })).map((s) => (
-                  <div key={s.label} className="flex flex-col-reverse justify-end gap-1 bg-white p-5 text-center dark:bg-zinc-900 md:p-7">
-                    <dt className="text-xs leading-snug text-zinc-600 dark:text-zinc-400 sm:text-sm">{s.label}</dt>
-                    <dd className="font-display text-3xl font-bold tracking-tight md:text-5xl">
-                      <span className="text-transparent bg-clip-text bg-gradient-to-r from-orange-600 via-amber-500 to-rose-500">{s.value}</span>
-                    </dd>
-                  </div>
-                ))}
-              </dl>
-            </motion.div>
-          </Container>
-        </section>
-
-        {/* ───────── Story ───────── */}
-        <section className="py-20 md:py-28">
-          <Container>
-            <div className="grid gap-10 lg:grid-cols-12 lg:gap-16">
-              <motion.div {...fadeUp} className="self-start lg:sticky lg:top-28 lg:col-span-5">
-                <span className={EYEBROW}>Our story</span>
-                <h2 className="mt-4 font-display text-3xl font-bold leading-tight md:text-5xl">
-                  From scattered tools to{" "}
-                  <span className="text-transparent bg-clip-text bg-gradient-to-r from-orange-600 via-amber-500 to-rose-500">one marketplace.</span>
-                </h2>
-              </motion.div>
-
-              <div className="space-y-10 lg:col-span-7">
-                <motion.div {...fadeUp} className="max-w-3xl space-y-5 text-lg leading-relaxed text-zinc-600 dark:text-zinc-400">
-                  <p>
-                    At <span className="font-semibold text-zinc-900 dark:text-zinc-100">EZYOURLIFE</span>, we are building an AI-powered
-                    app marketplace designed to make digital work faster, simpler, and more accessible for everyone.
-                  </p>
-                  <p>
-                    The idea comes from a simple belief: AI should not feel complicated. It should feel useful. Today,
-                    people use multiple apps for writing, research, productivity, business tasks, automation, and
-                    everyday workflows. But most of these apps are scattered, expensive, or difficult to discover.
-                  </p>
-                  <p>
-                    EZYOURLIFE brings practical AI apps into one unified platform where you can discover, use, and even
-                    request custom AI apps based on your needs.
-                  </p>
-                </motion.div>
-
-                <ol className="grid gap-4 sm:grid-cols-3">
-                  {STEPS.map((step, i) => (
-                    <motion.li
-                      key={step.title}
-                      {...fadeUp}
-                      transition={{ ...fadeUp.transition, delay: i * 0.08 }}
-                      className={cn("relative p-5", CARD)}
-                    >
-                      <span className="absolute right-4 top-4 font-display text-sm font-semibold text-zinc-600 dark:text-zinc-300">
-                        0{i + 1}
-                      </span>
-                      <div className="mb-4 flex h-11 w-11 items-center justify-center rounded-xl bg-orange-100 dark:bg-orange-950">
-                        <step.icon className="h-5 w-5 text-orange-600 dark:text-orange-400" aria-hidden />
-                      </div>
-                      <h3 className="text-lg font-semibold">{step.title}</h3>
-                      <p className="mt-1.5 text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">{step.text}</p>
-                    </motion.li>
-                  ))}
-                </ol>
-              </div>
+        <Container className="space-y-10 pb-4 pt-8">
+          {/* ───────── Hero ───────── */}
+          <section className="hero-stagger mx-auto max-w-3xl space-y-4 text-center">
+            <span className={STICKER}>About EZYOURLIFE</span>
+            <Kinetic as="h1" className="font-display text-3xl font-extrabold leading-tight sm:text-5xl">
+              AI shouldn't feel complicated. <span className="grad-text">It should feel useful.</span>
+            </Kinetic>
+            <p className={cn("mx-auto max-w-2xl text-sm sm:text-base", TEXT_SOFT)}>
+              EZYOURLIFE is an app store for small businesses in India: practical, task-specific AI apps in one place,
+              ready to use in your browser.
+            </p>
+            <div className="flex flex-wrap justify-center gap-3 pt-1">
+              <Link to="/ai-apps" className={BTN_PRIMARY}>
+                Explore AI apps
+              </Link>
+              <a href="#contact" className={cn(BTN_OUTLINE, "py-3")}>
+                Talk to us
+              </a>
             </div>
-          </Container>
-        </section>
+          </section>
 
-        {/* ───────── Founders ───────── */}
-        <section className="border-y border-zinc-200 bg-zinc-50 py-20 dark:border-zinc-800 dark:bg-zinc-950/40 md:py-28">
-          <Container>
-            <motion.div {...fadeUp} className="mx-auto mb-14 max-w-2xl text-center">
-              <span className={EYEBROW}>The team</span>
-              <h2 className="mt-4 font-display text-3xl font-bold md:text-5xl">Meet the Founders</h2>
-              <p className="mt-4 text-lg text-zinc-600 dark:text-zinc-400">
-                Two brothers building the future of AI, one app at a time.
-              </p>
-            </motion.div>
+          <dl className="grid grid-cols-2 gap-4 md:grid-cols-4">
+            {STATS.map((s) => ({ ...s, value: s.value === "LIVE_COUNT" ? countLabel : s.value })).map((s) => (
+              <div key={s.label} className="card-surface kpi-tile-motion flex flex-col-reverse justify-end gap-1 rounded-2xl p-5 text-center">
+                <dt className={cn("text-xs", TEXT_SOFT)}>{s.label}</dt>
+                <dd className="font-display text-2xl font-bold sm:text-3xl">{s.value}</dd>
+              </div>
+            ))}
+          </dl>
 
-            <div className="mx-auto grid max-w-5xl gap-8 md:grid-cols-2">
-              {FOUNDERS.map((f, i) => (
-                <motion.article
-                  key={f.name}
-                  {...fadeUp}
-                  transition={{ ...fadeUp.transition, delay: i * 0.1 }}
-                  className={cn("group overflow-hidden transition-shadow duration-300 hover:shadow-soft-xl", CARD)}
-                >
-                  <div className="relative aspect-square overflow-hidden bg-zinc-100 dark:bg-zinc-800">
-                    <img
-                      src={f.photo}
-                      alt={f.alt}
-                      loading="lazy"
-                      className="h-full w-full object-cover object-top transition-transform duration-700 motion-safe:group-hover:scale-[1.03]"
-                    />
-                    <div aria-hidden className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/10 to-transparent" />
-                    <div className="absolute inset-x-0 bottom-0 p-6">
-                      <span className="inline-block rounded-full border border-white/25 bg-white/15 px-3 py-1 text-xs font-medium text-white backdrop-blur-md">
-                        {f.role}
-                      </span>
-                      <h3 className="mt-2 text-2xl font-bold text-white md:text-3xl">{f.name}</h3>
-                    </div>
-                  </div>
-
-                  <div className="space-y-4 p-6">
-                    <ul className="flex flex-wrap gap-2" aria-label={`${f.name} highlights`}>
-                      {f.tags.map((t) => (
-                        <li
-                          key={t}
-                          className="rounded-full border border-orange-200 bg-orange-50 px-3 py-1 text-xs font-medium text-orange-900 dark:border-orange-900 dark:bg-orange-950/50 dark:text-orange-200"
-                        >
-                          {t}
-                        </li>
-                      ))}
-                    </ul>
-                    <p className="leading-relaxed text-zinc-600 dark:text-zinc-400">{f.bio}</p>
-                  </div>
-                </motion.article>
-              ))}
-            </div>
-          </Container>
-        </section>
-
-        {/* ───────── What makes us different ───────── */}
-        <section className="py-20 md:py-28">
-          <Container>
-            <motion.div {...fadeUp} className="mx-auto mb-14 max-w-2xl text-center">
-              <span className={EYEBROW}>Why EZYOURLIFE</span>
-              <h2 className="mt-4 font-display text-3xl font-bold md:text-5xl">Built different, on purpose.</h2>
-            </motion.div>
-
-            <div className={PILLARS_CAROUSEL}>
-              {/* Vision */}
-              <motion.div
-                {...fadeUp}
-                className={cn("relative overflow-hidden rounded-3xl border-[1.5px] border-foreground bg-primary p-8 text-primary-foreground shadow-soft-xl md:col-span-2 md:p-10", PILLAR_CARD)}
-              >
-                <div aria-hidden className="absolute -right-16 -top-16 h-64 w-64 rounded-full bg-white/15 blur-3xl" />
-                <div className="relative">
-                  <div className="mb-6 flex h-12 w-12 items-center justify-center rounded-2xl border border-black/15 bg-white/30 backdrop-blur">
-                    <Rocket className="h-6 w-6" aria-hidden />
-                  </div>
-                  <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary-foreground/80">Our vision</p>
-                  <p className="mt-3 max-w-3xl font-display text-2xl font-semibold leading-snug md:text-3xl">
-                    To democratize AI for students, professionals, businesses, creators, and anyone who wants to save
-                    time and work smarter.
-                  </p>
-                  <p className="mt-5 max-w-2xl leading-relaxed text-primary-foreground/85">
-                    We believe the future of AI is not one super app doing everything. It's an ecosystem of focused,
-                    task-specific AI apps that unlock productivity in everyday life.
-                  </p>
-                </div>
-              </motion.div>
-
-              {/* Speed */}
-              <motion.div
-                {...fadeUp}
-                transition={{ ...fadeUp.transition, delay: 0.08 }}
-                className={cn("flex flex-col p-8", CARD, PILLAR_CARD)}
-              >
-                <Clock className="h-6 w-6 text-orange-600 dark:text-orange-400" aria-hidden />
-                <p className="mt-6 font-display text-5xl font-bold tracking-tight md:mt-auto md:pt-6">
-                  <span className="text-transparent bg-clip-text bg-gradient-to-r from-orange-600 via-amber-500 to-rose-500">24–48</span>
-                  <span className="ml-1 text-2xl text-zinc-500 dark:text-zinc-400">hrs</span>
+          {/* ───────── Story and philosophy ───────── */}
+          <section className="grid grid-cols-1 gap-5 md:grid-cols-2">
+            <div className={cn("space-y-2.5 p-7", CARD, CARD_MOTION)}>
+              <span className={EYEBROW}>Our story</span>
+              <h2 className="font-display text-xl font-bold">From scattered tools to one marketplace.</h2>
+              <div className={cn("space-y-3 text-sm leading-relaxed", TEXT_SOFT)}>
+                <p>
+                  At <span className="font-semibold text-foreground">EZYOURLIFE</span>, we are building an AI-powered app
+                  marketplace designed to make digital work faster, simpler, and more accessible for everyone.
                 </p>
-                <h3 className="mt-3 text-lg font-semibold">From request to live app</h3>
-                <p className="mt-2 text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">
+                <p>
+                  The idea comes from a simple belief: AI should not feel complicated. It should feel useful. Today,
+                  people use multiple apps for writing, research, productivity, business tasks, automation, and
+                  everyday workflows. But most of these apps are scattered, expensive, or difficult to discover.
+                </p>
+                <p>
+                  EZYOURLIFE brings practical AI apps into one unified platform where you can discover, use, and even
+                  request custom AI apps based on your needs.
+                </p>
+              </div>
+            </div>
+            <div className={cn("space-y-2.5 p-7", CARD_DARK, CARD_MOTION)}>
+              <span className="text-xs font-bold uppercase tracking-wider text-limePill">Our vision</span>
+              <h2 className="font-display text-xl font-bold">Built different, on purpose.</h2>
+              <div className="space-y-3 text-sm leading-relaxed text-white/75">
+                <p>
+                  To democratize AI for students, professionals, businesses, creators, and anyone who wants to save time
+                  and work smarter.
+                </p>
+                <p>
+                  We believe the future of AI is not one super app doing everything. It's an ecosystem of focused,
+                  task-specific AI apps that unlock productivity in everyday life.
+                </p>
+              </div>
+            </div>
+          </section>
+
+          <section aria-labelledby="steps-h">
+            <SectionHead id="steps-h" title="How it works" />
+            <ol className="grid gap-5 sm:grid-cols-3">
+              {STEPS.map((step, i) => (
+                <li key={step.title} className={cn("space-y-2 p-6", CARD, CARD_MOTION)}>
+                  <span className="flex items-center justify-between">
+                    <span className={EYEBROW}>Step {i + 1}</span>
+                    <step.icon className="h-4 w-4 text-black/45 dark:text-white/45" aria-hidden />
+                  </span>
+                  <h3 className="font-display text-lg font-bold">{step.title}</h3>
+                  <p className={cn("text-sm", TEXT_SOFT)}>{step.text}</p>
+                </li>
+              ))}
+            </ol>
+          </section>
+
+          {/* ───────── What makes us different ───────── */}
+          <section aria-labelledby="why-h">
+            <SectionHead id="why-h" eyebrow="Why EZYOURLIFE" title="Focused apps, made fast" />
+            <div className="grid gap-5 md:grid-cols-3">
+              <div className={cn("space-y-2 p-6", CARD, CARD_MOTION)}>
+                <Clock className="h-5 w-5 text-orangeCta" aria-hidden />
+                <h3 className="font-display text-lg font-bold">Live in 24–48 hours</h3>
+                <p className={cn("text-sm", TEXT_SOFT)}>
                   If an AI app isn't on the platform yet, our team can build and deploy it within 24 to 48 hours.
                 </p>
-              </motion.div>
-
-              {/* Purpose-built */}
-              <motion.div {...fadeUp} className={cn("p-8", CARD, PILLAR_CARD)}>
-                <div className="mb-5 flex h-11 w-11 items-center justify-center rounded-xl bg-orange-100 dark:bg-orange-950">
-                  <Target className="h-5 w-5 text-orange-600 dark:text-orange-400" aria-hidden />
-                </div>
-                <h3 className="text-lg font-semibold">One app, one job</h3>
-                <p className="mt-2 text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">
+              </div>
+              <div className={cn("space-y-2 p-6", CARD, CARD_MOTION)}>
+                <Target className="h-5 w-5 text-orangeCta" aria-hidden />
+                <h3 className="font-display text-lg font-bold">One app, one job</h3>
+                <p className={cn("text-sm", TEXT_SOFT)}>
                   Each app is built to finish a specific task. No prompt-writing, just structured output you can use.
                 </p>
-              </motion.div>
-
-              {/* Creators */}
-              <motion.div
-                {...fadeUp}
-                transition={{ ...fadeUp.transition, delay: 0.08 }}
-                className={cn("p-8", CARD, PILLAR_CARD)}
-              >
-                <div className="mb-5 flex h-11 w-11 items-center justify-center rounded-xl bg-orange-100 dark:bg-orange-950">
-                  <Users className="h-5 w-5 text-orange-600 dark:text-orange-400" aria-hidden />
-                </div>
-                <h3 className="text-lg font-semibold">Open to creators</h3>
-                <p className="mt-2 text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">
+              </div>
+              <div className={cn("space-y-2 p-6", CARD, CARD_MOTION)}>
+                <Users className="h-5 w-5 text-orangeCta" aria-hidden />
+                <h3 className="font-display text-lg font-bold">Open to creators</h3>
+                <p className={cn("text-sm", TEXT_SOFT)}>
                   We're opening the ecosystem so developers and creators can launch their own AI apps on EZYOURLIFE
                   through a revenue-sharing model.
                 </p>
-              </motion.div>
-
-              {/* CTA */}
-              <motion.div {...fadeUp} transition={{ ...fadeUp.transition, delay: 0.16 }} className={PILLAR_CARD}>
-                <Link
-                  to="/ai-apps"
-                  className={cn("group flex h-full flex-col justify-between rounded-3xl border border-orange-200 p-8 shadow-soft-sm transition-all hover:border-orange-400 hover:shadow-soft-lg dark:border-orange-900 dark:hover:border-orange-700", FOCUS_RING)}
-                >
-                  <Sparkles className="h-6 w-6 text-orange-600 dark:text-orange-400" aria-hidden />
-                  <div className="mt-10">
-                    <h3 className="text-2xl font-bold leading-tight">Explore {countLabel} live AI apps</h3>
-                    <span className="mt-3 inline-flex items-center text-sm font-semibold text-orange-900 dark:text-orange-400">
-                      Browse the store
-                      <ArrowRight className="ml-1.5 h-4 w-4 transition-transform group-hover:translate-x-1" />
-                    </span>
-                  </div>
-                </Link>
-              </motion.div>
+              </div>
             </div>
-          </Container>
-        </section>
+          </section>
 
-        {/* ───────── Contact ───────── */}
-        <section id="contact" className="scroll-mt-20 pb-20 md:pb-28">
-          <Container>
-            <motion.div
-              {...fadeUp}
-              className={cn("grid overflow-hidden shadow-soft-xl lg:grid-cols-5", CARD)}
-            >
-              <div className="relative overflow-hidden border-[1.5px] border-foreground bg-primary p-8 text-primary-foreground md:p-10 lg:col-span-2">
-                <div aria-hidden className="absolute -bottom-20 -left-20 h-72 w-72 rounded-full bg-white/10 blur-3xl" />
-                <div className="relative flex h-full flex-col">
-                  <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary-foreground/80">Get in touch</p>
-                  <h2 className="mt-3 font-display text-3xl font-bold leading-tight md:text-4xl">Let's build something useful.</h2>
-                  <p className="mt-4 leading-relaxed text-primary-foreground/85">
-                    Questions, feedback, or an AI app you wish existed? Tell us.
-                  </p>
-
-                  <div className="mt-8 space-y-4 lg:mt-auto lg:pt-10">
-                    <a
-                      href={`mailto:${SUPPORT_EMAIL}`}
-                      className={cn("flex items-center gap-3 rounded-2xl border border-black/15 bg-white/30 p-4 backdrop-blur transition-colors hover:bg-white/45", FOCUS_RING)}
-                    >
-                      <Mail className="h-5 w-5 shrink-0" aria-hidden />
-                      <span className="min-w-0">
-                        <span className="block text-xs text-primary-foreground/75">Email us</span>
-                        <span className="block truncate font-medium">{SUPPORT_EMAIL}</span>
-                      </span>
-                    </a>
-                    <div className="flex items-center gap-3 rounded-2xl border border-black/15 bg-white/30 p-4 backdrop-blur">
-                      <Clock className="h-5 w-5 shrink-0" aria-hidden />
-                      <span>
-                        <span className="block text-xs text-primary-foreground/75">Quick response</span>
-                        <span className="block font-medium">We typically reply within 24 hours</span>
-                      </span>
+          {/* ───────── Founders ───────── */}
+          <section aria-labelledby="founders-h">
+            <SectionHead id="founders-h" eyebrow="The team" title="Meet the founders" line="Two brothers building the future of AI, one app at a time." />
+            <div className="grid gap-5 md:grid-cols-2">
+              {FOUNDERS.map((f) => (
+                <article key={f.name} className={cn("overflow-hidden p-6", CARD, CARD_MOTION)}>
+                  <div className="flex items-center gap-4">
+                    <img src={f.photo} alt={f.alt} loading="lazy" className="h-24 w-24 shrink-0 rounded-2xl object-cover object-top sm:h-28 sm:w-28" />
+                    <div className="min-w-0">
+                      <span className={EYEBROW}>{f.role}</span>
+                      <h3 className="mt-1 font-display text-xl font-bold">{f.name}</h3>
                     </div>
                   </div>
+                  <ul className="mt-4 flex flex-wrap gap-2" aria-label={`${f.name} highlights`}>
+                    {f.tags.map((t) => (
+                      <li key={t} className={QUIET_CHIP}>{t}</li>
+                    ))}
+                  </ul>
+                  <p className={cn("mt-3 text-sm leading-relaxed", TEXT_SOFT)}>{f.bio}</p>
+                </article>
+              ))}
+            </div>
+          </section>
+
+          {/* ───────── Contact ───────── */}
+          <section id="contact" className="grid scroll-mt-28 gap-5 lg:grid-cols-5">
+            <div className={cn("spotlight-card flex flex-col gap-3 p-7 lg:col-span-2", CARD_DARK)}>
+              <h2 className="font-display text-2xl font-bold">Let's build something useful.</h2>
+              <p className="text-sm text-white/70">Questions, feedback, or an AI app you wish existed? Tell us.</p>
+              <div className="mt-auto space-y-3 pt-4">
+                <a href={`mailto:${SUPPORT_EMAIL}`} className={cn("flex items-center gap-3 rounded-xl bg-white/[0.07] p-3.5 transition hover:bg-white/[0.12]", FOCUS_RING)}>
+                  <Mail className="h-5 w-5 shrink-0 text-limePill" aria-hidden />
+                  <span className="min-w-0">
+                    <span className="block text-xs text-white/65">Email us</span>
+                    <span className="block truncate text-sm font-semibold">{SUPPORT_EMAIL}</span>
+                  </span>
+                </a>
+                <div className="flex items-center gap-3 rounded-xl bg-white/[0.07] p-3.5">
+                  <Clock className="h-5 w-5 shrink-0 text-limePill" aria-hidden />
+                  <span>
+                    <span className="block text-xs text-white/65">Quick response</span>
+                    <span className="block text-sm font-semibold">We typically reply within 24 hours</span>
+                  </span>
                 </div>
               </div>
-
-              <div className="p-8 md:p-10 lg:col-span-3">
-                <h3 className="text-2xl font-bold">Send us a message</h3>
-                <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
-                  This opens your email app with your message ready to send.
-                </p>
+            </div>
+            <div className={cn("p-7 lg:col-span-3", CARD)}>
+              <h3 className="font-display text-lg font-bold">Send us a message</h3>
+              <p className={cn("mt-1 text-sm", TEXT_SOFT)}>This opens your email app with your message ready to send.</p>
                 <form onSubmit={handleSubmit} className="mt-6 space-y-5" noValidate>
                   <div className="grid gap-5 sm:grid-cols-2">
                     <div className="space-y-2">
@@ -505,19 +348,24 @@ const About = () => {
                       className="min-h-[160px] rounded-xl"
                       maxLength={1000}
                     />
-                    <p className="text-right text-xs text-zinc-500 dark:text-zinc-400">{formData.message.length}/1000</p>
+                    <p className={cn("text-right text-xs", TEXT_FAINT)}>{formData.message.length}/1000</p>
                   </div>
-                  <button type="submit" className={cn(BTN_PRIMARY, "group h-12 w-full")}>
-                    <Send className="mr-2 h-4 w-4 transition-transform group-hover:translate-x-0.5" />
+                  <button type="submit" className={cn(BTN_PRIMARY, "w-full")}>
+                    <Send className="h-4 w-4" aria-hidden />
                     Send Message
                   </button>
                 </form>
-              </div>
-            </motion.div>
-          </Container>
-        </section>
+            </div>
+          </section>
+
+          <div className="text-center">
+            <Link to="/ai-apps" className={BTN_OUTLINE}>
+              Browse {countLabel} apps <ArrowRight className="h-4 w-4" aria-hidden />
+            </Link>
+          </div>
+        </Container>
       </ModernPage>
-    </MotionConfig>
+    </>
   );
 };
 

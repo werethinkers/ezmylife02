@@ -77,7 +77,7 @@ export function DeckStylePicker({
               key={t.id}
               className={cn(
                 "group relative flex min-w-0 cursor-pointer flex-col gap-1.5 rounded-xl border-2 bg-white p-2.5 text-left transition focus-within:ring-2 focus-within:ring-[#F472D0] dark:bg-[#16161A]",
-                on ? "border-[#111111] shadow-[3px_3px_0_#111111] dark:border-white dark:shadow-[3px_3px_0_rgba(255,255,255,0.25)]" : "border-black/10 hover:border-black/40 dark:border-white/15 dark:hover:border-white/50",
+                on ? "border-[#111111] shadow-soft dark:border-limePill" : "border-black/10 hover:border-black/40 dark:border-white/15 dark:hover:border-white/50",
               )}
             >
               <input type="radio" name={`${gid}-theme`} value={t.id} checked={on} onChange={() => onChange({ ...style, themeId: t.id })} className="sr-only" />

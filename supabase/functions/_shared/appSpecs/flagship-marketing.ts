@@ -285,7 +285,8 @@ export const flagshipMarketing: Record<string, AppSpec> = {
       "Respect the festival's customs; avoid religious imagery in offers that could offend.",
       "Remind the customer to check delivery cut-off dates with their courier.",
       "Use the festival date given above. If no date is given for this festival and year, don't guess one: write the date as [confirm in the calendar] and plan the countdown by days before the festival (D-14, D-7, D-day).",
-      "Price every bundle or combo below the sum of its items' prices, and show both: the items' total, the bundle price and the saving."
+      "Price every bundle or combo below the sum of its items' prices. Show the items' total and the saving only when the customer entered the price of every item in it, and add them up from those prices. For an item with no price entered, write [price of the item] and give no total and no saving; never make up an item's price.",
+      "Say about the products only what the customer wrote. Never add an ingredient, a purity, a material or a quality claim they did not enter (no \"pure desi ghee\", \"pure silver varq\", \"handmade\", \"no preservatives\")."
     ],
     "imageStyle": "Festive Indian celebration product photo, warm diyas and colours, premium look, space for text."
   }),

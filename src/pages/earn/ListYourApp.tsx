@@ -1,12 +1,13 @@
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { Check, Copy, Mail, MessageSquareText } from "lucide-react";
+import { Check, Copy, Mail } from "lucide-react";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { PageSeo } from "@/components/seo/PageSeo";
 import { ToolCard } from "@/components/modern/ToolCard";
 import { ModernPage } from "@/components/modern/ModernPage";
-import { SectionHead } from "@/components/modern/ui";
-import { BTN_OUTLINE, BTN_PRIMARY, CARD } from "@/components/modern/styles";
+import { CtaBand, SectionHead } from "@/components/modern/ui";
+import { Kinetic } from "@/components/modern/motion/Kinetic";
+import { BTN_OUTLINE, BTN_PRIMARY, BTN_QUIET, CARD, CARD_DARK, CARD_MOTION, EYEBROW, FOCUS_RING, HERO_PANEL, STICKER, TEXT_SOFT } from "@/components/modern/styles";
 import { useToolsCatalog } from "@/hooks/useToolsCatalog";
 import { useAppCountLabel } from "@/lib/appCount";
 import { seoFor } from "@/lib/seo/pages";
@@ -14,6 +15,9 @@ import { placedIn } from "@/data/placements";
 import { SUPPORT_EMAIL } from "@/data/social";
 import { cn } from "@/lib/utils";
 import { Container } from "@/components/Container";
+
+/** What a builder says to Claude to start (docs/developer-apps.md). */
+const PROMPT = "Put my app on EZYOURLIFE.";
 
 const connectorUrl = `${import.meta.env.VITE_SUPABASE_URL ?? ""}/functions/v1/mcp`;
 
@@ -50,6 +54,7 @@ export default function ListYourApp() {
   const countLabel = useAppCountLabel();
   const { data: catalog = [] } = useToolsCatalog();
   const [copied, setCopied] = useState(false);
+  const [promptCopied, setPromptCopied] = useState(false);
   // Builders' apps (ids starting "dev-") and apps marked "builders" show here by themselves.
   const listed = useMemo(() => placedIn(catalog, "builders", 14), [catalog]);
 
@@ -61,144 +66,133 @@ export default function ListYourApp() {
     setTimeout(() => setCopied(false), 2000);
   };
 
+  const copyPrompt = () => {
+    void navigator.clipboard?.writeText(PROMPT);
+    setPromptCopied(true);
+    setTimeout(() => setPromptCopied(false), 2000);
+  };
+
   return (
     <ModernPage main section="earn" className="overflow-x-clip">
       <PageSeo {...seoFor("/list-your-app", countLabel)} />
 
-      {/* Hero */}
-      <Container as="section" className="grid gap-10 pb-12 pt-8 md:pt-14 lg:grid-cols-12 lg:items-center lg:gap-12">
-        <div className="min-w-0 lg:col-span-7">
-          <span className="inline-flex items-center rounded-full bg-orange-100 px-3 py-1 text-[13px] font-bold text-orange-900 dark:bg-orange-950 dark:text-orange-300">For builders</span>
-          <h1 className="mt-5 font-display text-[2.1rem] font-extrabold leading-[1.08] sm:text-5xl xl:text-[3.6rem]">
-            Built an app?{" "}
-            <span className="text-transparent bg-clip-text bg-gradient-to-r from-orange-600 via-amber-500 to-rose-500">List it with us.</span>
-          </h1>
-          <p className="mt-5 max-w-2xl text-lg leading-relaxed text-zinc-600 dark:text-zinc-400">
-            Put your web app in the EZYOURLIFE store, next to {countLabel} business apps. People pay in credits when they use it, and you earn a share.
-          </p>
-          <div className="mt-7 flex flex-col gap-3 sm:flex-row">
-            <a href="#start" className={cn(BTN_PRIMARY, "h-12 px-6 text-base")}>
-              List your app
-            </a>
-            <a href="#message" className={cn(BTN_OUTLINE, "h-12 px-6 text-base")}>
-              Ask us first
-            </a>
-          </div>
-        </div>
-
-        <div className="min-w-0 lg:col-span-5">
-          <div className={cn("flex flex-col gap-4 p-5 shadow-soft md:p-6", CARD)}>
-            <div className="flex items-center gap-2">
-              <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-orange-100 dark:bg-orange-950">
-                <MessageSquareText className="h-4 w-4 text-orange-600 dark:text-orange-400" aria-hidden />
-              </span>
-              <h2 className="text-lg font-bold">Say this to Claude</h2>
-            </div>
-            <p className="rounded-xl border border-zinc-200 bg-zinc-50 px-4 py-3 font-display text-lg font-bold dark:border-zinc-800 dark:bg-zinc-800/60">
-              “Put my app on EZYOURLIFE.”
+      <Container className="space-y-10 pb-4 pt-8">
+        {/* Hero */}
+        <section className={cn(CARD, HERO_PANEL, "spotlight-card motion-card gap-7 p-7 sm:p-10")}>
+          <div className="min-w-0 space-y-4 lg:col-span-7">
+            <span className={STICKER}>For builders &amp; indie devs</span>
+            <Kinetic as="h1" className="font-display text-3xl font-extrabold leading-tight sm:text-5xl">
+              Built an app? <span className="grad-text">List it with us.</span>
+            </Kinetic>
+            <p className={cn("max-w-xl text-sm sm:text-base", TEXT_SOFT)}>
+              Put your web app in the EZYOURLIFE store, next to {countLabel} business apps. People pay in credits when they use it, and you earn a share.
             </p>
-            <p className="text-[15px] text-zinc-600 dark:text-zinc-400">
+            <div className="flex flex-wrap gap-3 pt-1">
+              <a href="#start" className={BTN_PRIMARY}>
+                List your app
+              </a>
+              <a href="#message" className={cn(BTN_OUTLINE, "py-3")}>
+                Not sure it fits? Ask us
+              </a>
+            </div>
+          </div>
+
+          <div className={cn(CARD_DARK, "min-w-0 space-y-3 !rounded-2xl p-5 lg:col-span-5")}>
+            <div className="flex items-center justify-between gap-3">
+              <h2 className="font-sans text-xs font-bold tracking-normal text-limePill">Say this to Claude</h2>
+              <button type="button" onClick={copyPrompt} aria-label="Copy what to say to Claude" className={cn("inline-flex min-h-8 items-center rounded-full bg-white/15 px-3 text-[11px] font-bold transition hover:bg-limePill hover:text-black", FOCUS_RING)}>
+                <span aria-live="polite">{promptCopied ? "Copied" : "Copy"}</span>
+              </button>
+            </div>
+            <p className="rounded-xl border border-white/10 bg-black/50 p-3.5 font-mono text-xs leading-relaxed text-white/85">
+              “{PROMPT}”<span className="term-cursor" aria-hidden />
+            </p>
+            <p className="text-xs leading-relaxed text-white/70">
               Claude adapts the code to our rules, sends it, fills in the store listing and runs our checks. You try it, then send it for review.
             </p>
           </div>
-        </div>
-      </Container>
+        </section>
 
-      <section id="how" className="border-y border-zinc-200 bg-zinc-50 py-12 dark:border-zinc-800 dark:bg-zinc-950/40 md:py-16">
-        <Container>
+        <section id="how" className="scroll-mt-28">
           <SectionHead title="How it works" />
           <ol className={STEPS_CAROUSEL}>
             {STEPS.map((s, i) => (
-              <li key={s.h} className={cn("flex flex-col gap-2 p-5", CARD, STEP_CARD)}>
-                <span className="flex h-10 w-10 items-center justify-center rounded-full bg-orange-100 font-display text-base font-extrabold text-orange-700 dark:bg-orange-950 dark:text-orange-300" aria-hidden>
-                  {i + 1}
-                </span>
-                <h3 className="whitespace-normal break-words text-lg font-bold leading-snug">{s.h}</h3>
-                <p className="whitespace-normal break-words text-[15px] text-zinc-600 dark:text-zinc-400">{s.d}</p>
+              <li key={s.h} className={cn("flex flex-col gap-2 p-5", CARD, CARD_MOTION, STEP_CARD)}>
+                <span className={EYEBROW}>Step {i + 1}</span>
+                <h3 className="font-display text-base font-bold">{s.h}</h3>
+                <p className={cn("text-sm", TEXT_SOFT)}>{s.d}</p>
               </li>
             ))}
           </ol>
-        </Container>
-      </section>
+        </section>
 
-      <Container as="section" className="py-12 md:py-16">
-        <SectionHead title="What fits today" line="Good fits: calculators, planners, trackers, small business tools and study tools." />
-        <div className="grid gap-8 lg:grid-cols-2">
-          <ul className="space-y-3">
-            {FITS.map((f) => (
-              <li key={f} className={cn("flex items-start gap-3 px-4 py-3 text-[16px]", CARD)}>
-                <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-emerald-100 dark:bg-emerald-950">
-                  <Check className="h-3.5 w-3.5 text-emerald-700 dark:text-emerald-300" aria-hidden />
-                </span>
-                {f}
-              </li>
-            ))}
-          </ul>
-          <Accordion type="single" collapsible className="space-y-3">
-            {FAQ.map((f) => (
-              <AccordionItem key={f.q} value={f.q} className={cn("rounded-xl px-4", CARD)}>
-                <AccordionTrigger className="text-left text-[16px] font-bold hover:no-underline">{f.q}</AccordionTrigger>
-                <AccordionContent className="text-[15px] text-zinc-600 dark:text-zinc-400">{f.a}</AccordionContent>
+        <section>
+          <SectionHead title="What fits today" line="Good fits: calculators, planners, trackers, small business tools and study tools." />
+          <div className="grid items-start gap-5 lg:grid-cols-2">
+            <ul className={cn("space-y-3 p-6 text-sm", CARD)}>
+              {FITS.map((f) => (
+                <li key={f} className="flex items-start gap-3">
+                  <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-limePill text-black">
+                    <Check className="h-3 w-3" aria-hidden />
+                  </span>
+                  {f}
+                </li>
+              ))}
+            </ul>
+            <Accordion type="single" collapsible className="space-y-3">
+              {FAQ.map((f) => (
+              <AccordionItem key={f.q} value={f.q} className={cn("rounded-2xl border-0 px-5", CARD, "!rounded-2xl")}>
+                <AccordionTrigger className="text-left text-sm font-bold hover:no-underline">{f.q}</AccordionTrigger>
+                <AccordionContent className={cn("text-sm", TEXT_SOFT)}>{f.a}</AccordionContent>
               </AccordionItem>
-            ))}
-          </Accordion>
-        </div>
-      </Container>
+              ))}
+            </Accordion>
+          </div>
+        </section>
 
-      <section id="start" className="border-y border-zinc-200 bg-zinc-50 py-12 dark:border-zinc-800 dark:bg-zinc-950/40 md:py-16">
-        <Container>
+        <section id="start" className="scroll-mt-28">
           <SectionHead title="Start here" />
-          <div className="grid gap-6 lg:grid-cols-2">
-            <div className={cn("flex min-w-0 flex-col gap-3 p-5 md:p-6", CARD)}>
-              <h3 className="text-xl font-bold">In Claude</h3>
-              <p className="text-[15px] text-zinc-600 dark:text-zinc-400">Add this address as a connector in Claude's settings, sign in, then say “Put my app on EZYOURLIFE”.</p>
-              <div className="flex flex-col gap-2 rounded-xl border border-zinc-200 bg-white p-2 dark:border-zinc-800 dark:bg-zinc-900 sm:flex-row sm:items-center">
-                <code className="min-w-0 flex-1 break-all px-2 py-1 text-[13px]">{connectorUrl}</code>
-                <button
-                  type="button"
-                  onClick={copy}
-                  aria-label="Copy connector address"
-                  className={cn(BTN_OUTLINE, "shrink-0 px-3 py-1.5 text-xs")}
-                >
+          <div className="grid gap-5 lg:grid-cols-2">
+            <div className={cn("flex min-w-0 flex-col gap-3 p-6", CARD, "spotlight-card")}>
+              <span className={EYEBROW}>In Claude</span>
+              <h3 className="font-display text-lg font-bold">Send it from Claude</h3>
+              <p className={cn("text-sm", TEXT_SOFT)}>Add this address as a connector in Claude's settings, sign in, then say “Put my app on EZYOURLIFE”.</p>
+              <div className="mt-auto flex flex-col gap-2 rounded-2xl bg-cream p-2 dark:bg-black/25 sm:flex-row sm:items-center">
+                <code className="min-w-0 flex-1 break-all px-2 py-1 text-xs">{connectorUrl}</code>
+                <button type="button" onClick={copy} aria-label="Copy connector address" className={cn(BTN_QUIET, "shrink-0")}>
                   {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />} {copied ? "Copied" : "Copy"}
                 </button>
               </div>
             </div>
-            <div className={cn("flex min-w-0 flex-col gap-3 p-5 md:p-6", CARD)}>
-              <h3 className="text-xl font-bold">On the website</h3>
-              <p className="text-[15px] text-zinc-600 dark:text-zinc-400">Sign in, open your developer page, start an app and upload your file there.</p>
+            <div className={cn("flex min-w-0 flex-col gap-3 p-6", CARD, "spotlight-card")}>
+              <span className={EYEBROW}>On the website</span>
+              <h3 className="font-display text-lg font-bold">Upload it yourself</h3>
+              <p className={cn("text-sm", TEXT_SOFT)}>Sign in, open your developer page, start an app and upload your file there.</p>
               <Link to="/developer" className={cn(BTN_PRIMARY, "mt-auto self-start")}>
                 Open my developer page
               </Link>
             </div>
           </div>
-        </Container>
-      </section>
+        </section>
 
-      {listed.length > 0 && (
-        <Container as="section" className="py-12">
-          <SectionHead title="Apps from builders" line="Already in the store" />
-          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-            {listed.map((t) => (
-              <ToolCard key={t.id} tool={t} />
-            ))}
-          </div>
-        </Container>
-      )}
+        {listed.length > 0 && (
+          <section>
+            <SectionHead title="Apps from builders" line="Already in the store" />
+            <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+              {listed.map((t) => (
+                <ToolCard key={t.id} tool={t} />
+              ))}
+            </div>
+          </section>
+        )}
 
-      <Container as="section" id="message" className="scroll-mt-24 py-12 md:py-16">
-        <div className="flex flex-col gap-6 rounded-3xl bg-zinc-950 p-6 text-white shadow-soft-xl dark:bg-zinc-900 md:flex-row md:items-center md:justify-between md:p-10">
-          <div className="min-w-0 md:max-w-xl">
-            <h2 className="font-display text-2xl font-extrabold leading-tight md:text-3xl">Not sure your app fits? Ask us.</h2>
-            <p className="mt-2 text-[16px] text-zinc-300">Send the word LIST with a link to your app or a few lines about it. We tell you what to change, if anything.</p>
-          </div>
-          <div className="flex w-full flex-col gap-3 md:w-80 md:shrink-0">
-            <a href={mailHref} className={cn(BTN_PRIMARY, "h-12 w-full")}>
-              <Mail className="h-4 w-4" /> Write to us
+        <section id="message" className="scroll-mt-28">
+          <CtaBand title="Not sure your app fits? Ask us." line={`Send the word LIST with a link to your app or a few lines about it. We tell you what to change, if anything. ${SUPPORT_EMAIL}`}>
+            <a href={mailHref} className={BTN_PRIMARY}>
+              <Mail className="h-4 w-4" aria-hidden /> Write to us
             </a>
-            <p className="text-center text-[13px] text-zinc-400">{SUPPORT_EMAIL}</p>
-          </div>
-        </div>
+          </CtaBand>
+        </section>
       </Container>
     </ModernPage>
   );

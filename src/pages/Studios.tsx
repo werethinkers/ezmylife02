@@ -1,6 +1,6 @@
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useSearchParams } from "react-router-dom";
-import { ArrowRight, FileCheck2, HardHat, ListChecks, MessageSquareText, Package, ScanEye, Search, X } from "lucide-react";
+import { HardHat, Package, ScanEye } from "lucide-react";
 import { PageSeo } from "@/components/seo/PageSeo";
 import { useToolsCatalog, type CatalogTool } from "@/hooks/useToolsCatalog";
 import { useAppCountLabel } from "@/lib/appCount";
@@ -11,27 +11,42 @@ import { cn } from "@/lib/utils";
 import { ModernPage } from "@/components/modern/ModernPage";
 import { storeImagesFor } from "@/data/storeImages";
 import { ToolCard } from "@/components/modern/ToolCard";
-import { ShowcaseCard } from "@/components/modern/ShowcaseCard";
+import { Kinetic } from "@/components/modern/motion/Kinetic";
+import { STAGE_DOTS, ShowcaseCard } from "@/components/modern/ShowcaseCard";
+import type { DoodleSet } from "@/components/modern/CardDoodles";
 import { SitesContact } from "@/components/modern/SitesContact";
-import { CtaBand, EmptyState, PageHeader, SectionHead } from "@/components/modern/ui";
-import { BTN_OUTLINE, BTN_PRIMARY, FOCUS_RING, pillClass, roundedLabel } from "@/components/modern/styles";
+import { CardSkeleton, CtaBand, EmptyState, SearchField, SectionHead, ShowMore } from "@/components/modern/ui";
+import { BTN_BASE, BTN_PRIMARY, CARD_DARK, FOCUS_RING, HERO_PANEL, HERO_TITLE, PILL_ROW, STICKER, TEXT_SOFT, pillClass } from "@/components/modern/styles";
 import { Container } from "@/components/Container";
 
-/** Studios per group before "See all" when every group is shown. */
-const PER_GROUP = 6;
-const GRID = "grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4";
+/** Studios per batch of the grid. */
+const BATCH = 18;
+const GRID = "grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3";
 
-const STEPS = [
-  { Icon: MessageSquareText, h: "Answer a few questions", d: "Plain questions about your business or your job. Speak or type." },
-  { Icon: ListChecks, h: "We do the heavy work", d: "The studio builds each part in order and shows you as it goes." },
-  { Icon: FileCheck2, h: "Take the finished result", d: "A full plan, report, set of pictures or document, ready to use or share." },
+/** Three studios that hand their work to one another: the hero's launch pipeline. */
+const PIPELINE = [
+  { id: "brand-identity-studio", gives: "Logos + palette", tone: "text-limePill" },
+  { id: "packaging-design-studio", gives: "Pre-filled handoff", tone: "text-pinkCta" },
+  { id: "productvision-360", gives: "Multi-angle shots", tone: "text-white/80" },
 ];
+const HERO_IDS = ["pitch-deck-builder", "brand-identity-studio"];
 
+interface SiteStudio {
+  id?: string;
+  name: string;
+  get: string;
+  /** Where it opens; one without it is still to come. */
+  to?: string;
+  Icon: typeof ScanEye;
+  gradient: string;
+  doodles: DoodleSet;
+  chips: string[];
+}
 /** The Sites group: apps for roads, solar plants and construction. Not in the catalogue yet, so it is listed here. */
-const SITES = [
-  { id: "site-watch", name: "Site Watch", get: "Problems spotted, tasks sent and proof of work", to: "/studios/site-watch", Icon: ScanEye, gradient: "from-emerald-700 to-green-800" },
-  { name: "Site Attendance", get: "Who was on site, when, with proof", Icon: HardHat, gradient: "from-blue-600 to-indigo-700" },
-  { name: "Material Tracker", get: "Stock counts from photos", Icon: Package, gradient: "from-amber-600 to-orange-700" },
+const SITES: SiteStudio[] = [
+  { id: "site-watch", name: "Site Watch", get: "Problems spotted, tasks sent and proof of work", to: "/studios/site-watch", Icon: ScanEye, gradient: "from-emerald-700 to-green-800", doodles: "data", chips: ["Problems spotted", "Tasks sent", "Proof of work"] },
+  { name: "Site Attendance", get: "Who was on site, when, with proof", Icon: HardHat, gradient: "from-blue-600 to-indigo-700", doodles: "team", chips: [] },
+  { name: "Material Tracker", get: "Stock counts from photos", Icon: Package, gradient: "from-amber-600 to-orange-700", doodles: "stock", chips: [] },
 ];
 
 function SiteMedia({ id, Icon, get, gradient }: { id?: string; Icon: typeof ScanEye; get: string; gradient: string }) {
@@ -46,7 +61,7 @@ function SiteMedia({ id, Icon, get, gradient }: { id?: string; Icon: typeof Scan
     );
   }
   return (
-    <div className={cn("flex h-full w-full items-start gap-2.5 bg-gradient-to-br p-3 pt-12 text-white", gradient)}>
+    <div className={cn("flex h-full w-full items-center gap-3 bg-gradient-to-br p-5 text-white", gradient)}>
       <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/20">
         <Icon className="h-5 w-5" aria-hidden />
       </span>
@@ -57,57 +72,32 @@ function SiteMedia({ id, Icon, get, gradient }: { id?: string; Icon: typeof Scan
 
 function SitesSection() {
   return (
-    <section id="sites" aria-labelledby="sites-h" className="scroll-mt-28 space-y-6">
+    <section id="sites" aria-labelledby="sites-h" className="scroll-mt-28 space-y-6 pt-4">
       <SectionHead
         id="sites-h"
         className="mb-0"
         eyebrow="New"
         title="Sites"
         line="Roads, solar plants and construction sites, watched and followed up."
-        action={<span className="shrink-0 text-xs font-semibold text-zinc-500 dark:text-zinc-400">1 studio, 2 coming soon</span>}
+        action={<span className="shrink-0 text-xs font-semibold opacity-65">1 studio, 2 coming soon</span>}
       />
       <div className={GRID}>
         {SITES.map((s) => (
           <ShowcaseCard
             key={s.name}
-            media={<SiteMedia id={"id" in s ? s.id : undefined} Icon={s.Icon} get={s.get} gradient={s.gradient} />}
+            media={<SiteMedia id={s.id} Icon={s.Icon} get={s.get} gradient={s.gradient} />}
             title={s.name}
-            chip={s.to ? "Live" : "Coming soon"}
-            action={s.to ? "Open" : "Soon"}
-            to={s.to}
-            label={s.to ? `${s.name}: open the studio` : `${s.name}, coming soon`}
+            line={`You get: ${s.get.toLowerCase()}.`}
+            facts={{ icon: s.Icon, label: "Studio · Sites", badge: s.to ? "✦ Multi-Step Output" : "✦ Coming soon", chips: s.chips, doodles: s.doodles }}
+            price={s.to ? "Live" : "Coming soon"}
+            colors={STAGE_DOTS}
+            open={s.to ? { label: "Open Studio", to: s.to, name: `Open ${s.name}` } : undefined}
+            note="Coming soon"
+            label={s.name}
           />
         ))}
       </div>
       <SitesContact />
-    </section>
-  );
-}
-
-function GroupSection({ id, label, line, tools, capped, onSeeAll }: { id: string; label: string; line: string; tools: CatalogTool[]; capped: boolean; onSeeAll: () => void }) {
-  const list = capped ? tools.slice(0, PER_GROUP) : tools;
-  return (
-    <section id={id} aria-labelledby={`${id}-h`} className="scroll-mt-28">
-      <SectionHead
-        id={`${id}-h`}
-        className="mb-5"
-        title={label}
-        line={line}
-        action={
-          capped && tools.length > PER_GROUP ? (
-            <button type="button" onClick={onSeeAll} className={cn("-my-1.5 inline-flex min-h-6 shrink-0 items-center gap-1 rounded py-1.5 text-xs font-semibold text-orange-700 underline-offset-4 hover:underline dark:text-orange-400", FOCUS_RING)}>
-              See all {tools.length} <ArrowRight className="h-3.5 w-3.5" aria-hidden />
-            </button>
-          ) : (
-            <span className="shrink-0 text-xs tabular-nums text-zinc-500 dark:text-zinc-400">{tools.length} studios</span>
-          )
-        }
-      />
-      <div className={GRID}>
-        {list.map((t) => (
-          <ToolCard key={t.id} tool={t} chip="" />
-        ))}
-      </div>
     </section>
   );
 }
@@ -126,7 +116,6 @@ const Studios = () => {
   // The live Sites studios count too, so the group pills always add up to the "All" pill.
   const liveSites = SITES.filter((s) => s.to);
   const total = groups.reduce((n, g) => n + g.tools.length, 0) + liveSites.length;
-  const label = roundedLabel(total);
 
   const q = params.get("q") ?? "";
   const query = q.trim().toLowerCase();
@@ -163,15 +152,27 @@ const Studios = () => {
       { replace: true },
     );
 
-  // Links such as /studios#sites land on that group once it is on the page.
+  // Links such as /studios#sites open that group.
   useEffect(() => {
     const id = hash.slice(1);
     if (!id) return;
-    const frame = requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView({ block: "start" }));
+    if (groups.some((g) => g.tab.id === id)) pick(id);
+    const frame = requestAnimationFrame(() => document.getElementById(id === "sites" ? "sites" : "all")?.scrollIntoView({ block: "start" }));
     return () => cancelAnimationFrame(frame);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only when the address or the loaded groups change
   }, [hash, groups.length]);
 
-  const shownGroups = tab ? groups.filter((g) => g.tab.id === tab) : groups;
+  const [limit, setLimit] = useState(BATCH);
+  useEffect(() => setLimit(BATCH), [tab, query]);
+  const activeTab = groups.find((g) => g.tab.id === tab);
+  // Everything: the favourites first, then group by group, each studio once.
+  const list = useMemo(() => {
+    if (query) return results;
+    if (activeTab) return activeTab.tools;
+    return [...new Set([...popular, ...groups.flatMap((g) => g.tools)])];
+  }, [query, results, activeTab, popular, groups]);
+  const heroStudios = HERO_IDS.map((id) => byId.get(id)).filter((x): x is CatalogTool => !!x);
+  const pipeline = PIPELINE.map((p) => ({ ...p, tool: byId.get(p.id) })).filter((p) => !!p.tool);
 
   return (
     <ModernPage section="studios">
@@ -181,136 +182,94 @@ const Studios = () => {
         jsonLd={{ "@context": "https://schema.org", "@type": "CollectionPage", name: "Studios", url: "https://ezyourlife.com/studios" }}
       />
 
-      <main className="min-h-[75vh] py-12">
-        <Container className="space-y-8">
-          <PageHeader
-            eyebrow={total > 0 ? `${label} guided studios` : "Guided studios"}
-            title="Studios"
-            line="Big jobs, finished for you. A business plan, catalogue photos, a resume, a tax plan, a family book, and now your sites. Answer a few questions and a studio does the whole job, step by step."
-            aside={
-              <form className="relative" role="search" onSubmit={(e) => e.preventDefault()}>
-                <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400" aria-hidden />
-                <input
-                  value={q}
-                  onChange={(e) => setQuery(e.target.value)}
-                  placeholder="Search: business plan, resume…"
-                  aria-label="Search studios"
-                  className="w-full rounded-xl border border-zinc-200 bg-white py-2.5 pl-10 pr-10 text-base placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-orange-500 sm:text-sm dark:border-zinc-800 dark:bg-zinc-900"
-                />
-                {q && (
-                  <button
-                    type="button"
-                    onClick={() => setQuery("")}
-                    aria-label="Clear search"
-                    className={cn("absolute right-2 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-lg text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800", FOCUS_RING)}
-                  >
-                    <X className="h-4 w-4" aria-hidden />
-                  </button>
+      <main className="min-h-[75vh] pb-4 pt-8">
+        <Container className="space-y-9">
+          <section className={cn(CARD_DARK, HERO_PANEL, "gap-7 p-7 sm:p-10")}>
+            <div className="min-w-0 space-y-4 lg:col-span-7">
+              <span className={STICKER}>{groups.length > 0 ? `${total} ` : ""}flagship studios</span>
+              <Kinetic as="h1" className={HERO_TITLE}>
+                Full creative &amp; strategy studios—without hiring an agency.
+              </Kinetic>
+              <p className="max-w-xl text-sm text-white/75 sm:text-base">
+                Big jobs, finished for you. Answer a few plain questions, watch each part being built, and take away a finished plan, report, resume or set of pictures. Then hand it to the next studio.
+              </p>
+              <div className="flex flex-wrap items-center gap-3 pt-1">
+                {heroStudios[0] && (
+                  <Link to={`/tool/${heroStudios[0].id}`} className={cn(BTN_PRIMARY, "px-5 py-2.5")}>
+                    Launch {heroStudios[0].name}
+                  </Link>
                 )}
-              </form>
-            }
-          >
-            <div className="mt-5 flex flex-wrap items-center gap-3">
-              <a href="#all" className={BTN_PRIMARY}>
-                Pick a studio <ArrowRight className="h-4 w-4" aria-hidden />
-              </a>
-              <Link to="/credits" className={BTN_OUTLINE}>
-                See prices
-              </Link>
-              <span className="text-xs font-medium text-zinc-500 dark:text-zinc-400">100 free credits to start. Pay only when you get a result.</span>
+                {heroStudios[1] && (
+                  <Link to={`/tool/${heroStudios[1].id}`} className={cn(BTN_BASE, "magnetic-btn bg-white/10 px-5 py-2.5 text-sm font-semibold text-white hover:bg-white/20")}>
+                    Try {heroStudios[1].name}
+                  </Link>
+                )}
+              </div>
             </div>
-          </PageHeader>
+            <div className="min-w-0 space-y-3 rounded-2xl border border-white/10 bg-white/[0.06] p-5 lg:col-span-5">
+              <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-limePill">
+                <span className="live-dot-pulse" aria-hidden /> Connected launch pipeline
+              </div>
+              <ol className="space-y-2.5 text-xs">
+                {(pipeline.length ? pipeline : PIPELINE.map((p) => ({ ...p, tool: undefined }))).map((p, i) => (
+                  <li key={p.id}>
+                    <Link to={`/tool/${p.id}`} className={cn("pipeline-step flex items-center justify-between gap-3 rounded-xl p-2.5", `pipeline-step-${i + 1}`, FOCUS_RING)}>
+                      <span className="min-w-0 truncate font-semibold">
+                        {i + 1}. {p.tool?.name ?? "…"}
+                      </span>
+                      <span className={cn("shrink-0 font-bold", p.tone)}>{p.gives}</span>
+                    </Link>
+                  </li>
+                ))}
+              </ol>
+            </div>
+          </section>
 
-          <ol className="grid gap-3 md:grid-cols-3" aria-label="How a studio works">
-            {STEPS.map(({ Icon, h, d }, i) => (
-              <li key={h} className="flex gap-3 rounded-2xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900">
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-orange-100 text-orange-700 dark:bg-orange-950 dark:text-orange-300">
-                  <Icon className="h-5 w-5" aria-hidden />
-                </span>
-                <div>
-                  <p className="text-sm font-semibold">
-                    {i + 1}. {h}
-                  </p>
-                  <p className="text-xs text-zinc-600 dark:text-zinc-400">{d}</p>
-                </div>
-              </li>
-            ))}
-          </ol>
-
-          <div id="all" className="scroll-mt-24 space-y-12">
-            <div className="flex flex-wrap gap-2" role="group" aria-label="Studio groups">
-              <button type="button" aria-pressed={!tab} onClick={() => pick(null)} className={pillClass(!tab)}>
-                All <span className="tabular-nums opacity-70">({total} live)</span>
-              </button>
-              {groups.map((g) => (
-                <button key={g.tab.id} type="button" aria-pressed={tab === g.tab.id} onClick={() => pick(g.tab.id)} className={pillClass(tab === g.tab.id)}>
-                  {g.tab.label} <span className="tabular-nums opacity-70">({g.tools.length})</span>
+          <div id="all" className="scroll-mt-24 space-y-9">
+            <div className="space-y-3">
+              <div className={PILL_ROW} role="group" aria-label="Studio groups">
+                <button type="button" aria-pressed={!tab} onClick={() => pick(null)} className={pillClass(!tab)}>
+                  All <span className="tabular-nums opacity-65">{total}</span>
                 </button>
-              ))}
-              <button type="button" aria-pressed={tab === "sites"} onClick={() => pick("sites")} className={pillClass(tab === "sites")}>
-                Sites <span className="opacity-70">({liveSites.length} + {SITES.length - liveSites.length} soon)</span>
-              </button>
+                {groups.map((g) => (
+                  <button key={g.tab.id} type="button" aria-pressed={tab === g.tab.id} onClick={() => pick(g.tab.id)} className={pillClass(tab === g.tab.id)}>
+                    {g.tab.label} <span className="tabular-nums opacity-65">{g.tools.length}</span>
+                  </button>
+                ))}
+                <button type="button" aria-pressed={tab === "sites"} onClick={() => pick("sites")} className={pillClass(tab === "sites")}>
+                  Sites <span className="opacity-65">{liveSites.length}</span>
+                </button>
+              </div>
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <p className={cn("text-sm", TEXT_SOFT)} aria-live="polite">
+                  {query ? `${results.length + siteResults.length} studios match “${q.trim()}”.` : activeTab ? activeTab.tab.line : "100 free credits to start. Pay only when you get a result."}
+                </p>
+                <SearchField value={q} onChange={setQuery} placeholder="Search: business plan, resume…" label="Search studios" className="bg-white sm:max-w-xs dark:bg-surfaceDark" />
+              </div>
             </div>
 
-            {groups.length === 0 && <EmptyState message="Studios are being added. Check back soon." />}
-
-            {query ? (
-              <section aria-live="polite">
-                <SectionHead
-                  className="mb-5"
-                  title={
-                    <>
-                      Results for “{q.trim()}” <span className="text-base font-normal text-zinc-500 dark:text-zinc-400">({results.length + siteResults.length})</span>
-                    </>
-                  }
-                  action={
-                    <button type="button" onClick={() => setQuery("")} className={BTN_OUTLINE}>
-                      Clear search
-                    </button>
-                  }
-                />
-                {results.length + siteResults.length > 0 ? (
-                  <div className={GRID}>
-                    {results.map((t) => (
-                      <ToolCard key={t.id} tool={t} chip={STUDIO_TABS.find((x) => x.ids.includes(t.id))?.label ?? "Studio"} />
-                    ))}
-                    {siteResults.map((s) => (
-                      <ShowcaseCard
-                        key={s.name}
-                        media={<SiteMedia id={"id" in s ? s.id : undefined} Icon={s.Icon} get={s.get} gradient={s.gradient} />}
-                        title={s.name}
-                        chip={s.to ? "Live" : "Coming soon"}
-                        action={s.to ? "Open" : "Soon"}
-                        to={s.to}
-                        label={s.to ? `${s.name}: open the studio` : `${s.name}, coming soon`}
-                      />
-                    ))}
-                  </div>
-                ) : (
-                  <EmptyState message="No studios match that search." action="Clear search" onAction={() => setQuery("")} />
-                )}
-              </section>
-            ) : (
-            <>
-            {!tab && popular.length >= 3 && (
-              <section aria-labelledby="popular-h">
-                <SectionHead id="popular-h" className="mb-5" eyebrow="The studios people open first" title="Start with a favourite" />
+            {tab !== "sites" || query ? (
+              groups.length === 0 ? (
                 <div className={GRID}>
-                  {popular.map((t) => (
-                    <ToolCard key={t.id} tool={t} chip={STUDIO_TABS.find((x) => x.ids.includes(t.id))?.label ?? "Studio"} />
+                  {[0, 1, 2].map((i) => (
+                    <CardSkeleton key={i} />
                   ))}
                 </div>
-              </section>
-            )}
+              ) : list.length > 0 ? (
+                <div>
+                  <div className={GRID} key={tab ?? "all"}>
+                    {list.slice(0, limit).map((t) => (
+                      <ToolCard key={t.id} tool={t} />
+                    ))}
+                  </div>
+                  <ShowMore shown={Math.min(limit, list.length)} total={list.length} what="studios" onMore={() => setLimit((n) => n + BATCH)} />
+                </div>
+              ) : (
+                siteResults.length === 0 && <EmptyState message="No studios match that search." action="Clear search" onAction={() => setQuery("")} />
+              )
+            ) : null}
 
-            {tab !== "sites" &&
-              shownGroups.map((g) => (
-                <GroupSection key={g.tab.id} id={g.tab.id} label={g.tab.label} line={g.tab.line} tools={g.tools} capped={!tab} onSeeAll={() => pick(g.tab.id)} />
-              ))}
-
-            {(!tab || tab === "sites") && <SitesSection />}
-            </>
-            )}
+            {(query ? siteResults.length > 0 : !tab || tab === "sites") && <SitesSection />}
           </div>
         </Container>
 
@@ -320,7 +279,7 @@ const Studios = () => {
               <Link to="/explore" className={BTN_PRIMARY}>
                 Find by business type
               </Link>
-              <Link to="/ai-apps" className={cn("inline-flex items-center rounded-xl border border-white/25 px-5 py-2.5 text-sm font-bold text-white transition hover:bg-white/10", FOCUS_RING)}>
+              <Link to="/ai-apps" className={cn(BTN_BASE, "border border-white/25 px-5 py-3 text-sm font-bold text-white hover:bg-white/10")}>
                 Browse all apps
               </Link>
             </CtaBand>

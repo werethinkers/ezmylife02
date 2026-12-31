@@ -133,7 +133,8 @@ export const flagshipCreators: Record<string, AppSpec> = {
       "Edit, colour and VFX notes"
     ],
     "rules": [
-      "The lyrics reach you as an outline: each section's label, its length and its first few words. Match scenes to the sections; never write out the lyrics. Quote at most those few opening words per section, and describe what each section is about in your own words."
+      "The lyrics reach you as an outline: each section's label, its length and its first few words. Match scenes to the sections; never write out the lyrics. Quote at most those few opening words per section, and describe what each section is about in your own words.",
+      "The shoot schedule covers 2 days: \"### Day 1\" and \"### Day 2\", each with its own table (time, scene, location, who is needed). Every storyboard scene is in one of the two days, and both days are written out in full."
     ],
     "imageStyle": "Cinematic music video still, moody colour grade, Indian setting, widescreen composition."
   }),
@@ -167,7 +168,7 @@ export const flagshipCreators: Record<string, AppSpec> = {
       "Money plan"
     ],
     "rules": [
-      "The first issue must use [placeholders] for any news facts; never invent news. For a news-type topic (funding, markets, policy, launches, deals), every company name, amount, funding round, valuation, date and statistic in the sample issue and the outlines is a [placeholder], such as [Startup name] raised [₹ amount] in a [round] led by [investor]. Never make up a round, a deal or a market statistic.",
+      "The first issue must use [placeholders] for any news facts; never invent news. For a news-type topic (funding, markets, policy, launches, deals), every company name, amount, funding round, valuation, date and statistic in the sample issue and the outlines is a [placeholder], such as [Startup name] raised [₹ amount] in a [round] led by [investor]. Never make up a round, a deal or a market statistic. In the sample issue this covers every amount, percentage, multiple, deal term and date: write [₹ amount], [x%], [x times], [liquidation preference], [tranche date], [change in deal volume], never a figure such as ₹83 crore, 2x, 31 March 2027 or -15%, not even as an example. For this app these blanks are wanted, in tables too, whatever the general rule on placeholders says; the writer fills them in from the week's real news.",
       "The welcome emails and the positioning say about the writer only what the Why you field says, in those terms. Never add years, past employers, deals, readers, results or credentials they did not give; if Why you is blank, say nothing about the writer's background."
     ]
   }),

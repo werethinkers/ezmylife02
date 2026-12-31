@@ -2,11 +2,10 @@ import type { ComponentPropsWithoutRef, ElementType, ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
 /**
- * Page width and side padding. The header, every page section and the footer use it, so their edges line up.
- * Up to 1920px wide, so big desktop screens are filled instead of getting empty strips down both sides; long text
- * keeps its own readable width inside (max-w-2xl / max-w-3xl). Below 1280px the padding is the same as before.
+ * Page width and side padding. The header, every page section and the footer use it, so their edges line up:
+ * 1440px at most, padding included, with long text keeping its own readable width inside.
  */
-export const CONTAINER_CLASS = "mx-auto w-full max-w-[1920px] px-4 sm:px-6 lg:px-8 xl:px-12 2xl:px-16";
+export const CONTAINER_CLASS = "mx-auto w-full max-w-[1440px] px-4 sm:px-6 lg:px-8";
 
 type ContainerProps<T extends ElementType> = {
   /** The element to draw, so a page keeps its landmarks (main, section, header). Default: div. */

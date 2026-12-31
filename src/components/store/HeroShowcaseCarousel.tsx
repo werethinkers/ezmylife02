@@ -31,9 +31,13 @@ const FRAME: Record<ShotLayout, { x: number; y: number; w: number }> = {
 
 const pct = (n: number) => `${n * 100}%`;
 
-function CroppedShot({ src, layout, alt, onLoad, onError }: { src: string; layout: ShotLayout; alt: string; onLoad: () => void; onError: () => void }) {
-  const { x, y, w } = FRAME[layout];
-  const h = w / CARD_RATIO;
+/** Only what is on the phone's screen, below its status bar: for a picture that is shown inside a phone frame of its own. */
+const PHONE_SCREEN = { x: 278, y: 624, w: 524 };
+
+/** One picture with its headline cropped away, filling a card of the given shape (width / height). */
+export function CroppedShot({ src, layout, alt, ratio = CARD_RATIO, screenOnly, onLoad, onError }: { src: string; layout: ShotLayout; alt: string; ratio?: number; screenOnly?: boolean; onLoad?: () => void; onError: () => void }) {
+  const { x, y, w } = screenOnly && layout === "phone" ? PHONE_SCREEN : FRAME[layout];
+  const h = w / ratio;
   const above = Math.max(0, CLEAN_TOP - y);
   const below = Math.max(0, y + h - PIC_H);
   const fade = above > 0 ? `linear-gradient(to bottom, transparent ${pct(CLEAN_TOP / PIC_H)}, black ${pct(FADE_END / PIC_H)})` : undefined;

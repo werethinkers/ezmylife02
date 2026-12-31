@@ -1,6 +1,9 @@
 import { useState } from "react";
 import { Clock, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { showPane } from "./panes";
+import { MICRO, PANEL } from "./Workspace";
+import { cn } from "@/lib/utils";
 
 export interface HistoryItem {
   id: string;
@@ -61,8 +64,8 @@ export function HistoryList({
   const shown = visibleHistory(items, limit, showAll, activeId);
   const hidden = items.length - shown.length;
   return (
-    <div className="rounded-2xl border-2 border-ink bg-card p-3">
-      <p className="flex items-center gap-1.5 px-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+    <div className={cn(PANEL, "p-3")}>
+      <p className={cn("flex items-center gap-1.5 px-1", MICRO)}>
         <Clock className="h-3.5 w-3.5" /> Recent
       </p>
       <ul className="mt-2 space-y-0.5">
@@ -70,7 +73,10 @@ export function HistoryList({
           <li key={h.id} className="group flex items-center gap-1">
             <button
               type="button"
-              onClick={() => onOpen(h)}
+              onClick={() => {
+                onOpen(h);
+                showPane("preview");
+              }}
               className={`min-w-0 flex-1 rounded-lg px-2 py-1.5 text-left text-sm transition-colors hover:bg-muted ${activeId === h.id ? "bg-muted font-medium" : ""}`}
             >
               <span className="block truncate">{h.title}</span>

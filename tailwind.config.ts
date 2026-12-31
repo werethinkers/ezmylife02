@@ -13,8 +13,7 @@ export default {
       },
     },
     extend: {
-      // Read from CSS variables so a page can switch its type: :root sets Unbounded + Hind, and the
-      // modern look (.ez-modern in index.css) sets Space Grotesk + Inter.
+      // Read from the CSS variables in index.css: Unbounded for headings, Hind for everything else.
       fontFamily: {
         display: ["var(--font-display)"],
         body: ["var(--font-body)"],
@@ -83,43 +82,33 @@ export default {
           light: "hsl(45 100% 65%)",
           dark: "hsl(35 100% 45%)",
         },
-        // Neo-brutalist rebrand: every page's literal bg-orange-*/text-orange-*/bg-amber-* class
-        // (the old #EA580C-orange "modern" primary and its gradient partner) now resolves to the
-        // brand pink (#F472D0, anchored at 600/700 — the shades this codebase's buttons use) and
-        // brand yellow (#FACC15, anchored at 500) instead, with no per-file sweep needed. zinc stays
-        // Tailwind's own neutral gray scale (still correct for text/border hierarchy); rose stays red
-        // (favourites, destructive) and emerald/green stay green (success) — explicitly kept semantic.
-        // Literal values, not CSS variables: the restored look's src/index.css (Dec 3) defines no
-        // --orange-*/--amber-* variables, and a colour that reads an undefined variable is invalid, which
-        // left every orange/amber class transparent and every gradient using them at background-image: none.
-        orange: {
-          50: "#f9f6f8", 100: "#f5eaf2", 200: "#f2d4ea", 300: "#f1b1df", 400: "#f391d7",
-          500: "#f580d4", 600: "#f472cf", 700: "#e85bc0", 800: "#de35ae", 900: "#bc2491", 950: "#7a1f60",
-        },
-        amber: {
-          50: "#fefbf0", 100: "#fef7dd", 200: "#fdf1bf", 300: "#fce897", 400: "#fcda55",
-          500: "#facc15", 600: "#e7bb08", 700: "#bd9a0f", 800: "#9a7f13", 900: "#756215", 950: "#493e12",
-        },
+        // The editorial look's named colours (docs/design.md). orange-* and amber-* are Tailwind's own scales.
+        creamDark: "#111110",
+        surfaceDark: "#1A1A18",
+        limePill: "#C8E967",
+        pinkCta: "#F472D0",
+        orangeCta: "#EA580C",
+      },
+      // border-ink and border-foreground were thick black outlines. They are now soft lines of the same colour, and
+      // border-ink/30 stays fainter than border-ink, so a chosen option still stands out from the rest.
+      borderColor: {
+        ink: "hsl(var(--ink) / calc(<alpha-value> * 0.24))",
+        foreground: "hsl(var(--foreground) / calc(<alpha-value> * 0.24))",
       },
       boxShadow: {
-        // Every shadow is a hard offset "block" shadow in ink, so older components match the new style.
-        sm: "2px 2px 0 0 hsl(0 0% 7%)",
-        DEFAULT: "3px 3px 0 0 hsl(0 0% 7%)",
-        md: "3px 3px 0 0 hsl(0 0% 7%)",
-        lg: "5px 5px 0 0 hsl(0 0% 7%)",
-        xl: "7px 7px 0 0 hsl(0 0% 7%)",
-        "2xl": "7px 7px 0 0 hsl(0 0% 7%)",
+        // Soft, low shadows everywhere. The block-* and soft-* names are older; they read theme-aware variables.
+        sm: "0 1px 3px rgba(17, 17, 17, 0.07)",
+        DEFAULT: "0 2px 8px -2px rgba(17, 17, 17, 0.1)",
+        md: "0 6px 18px -8px rgba(17, 17, 17, 0.14)",
+        lg: "0 12px 30px -12px rgba(17, 17, 17, 0.18)",
+        xl: "0 18px 42px -14px rgba(17, 17, 17, 0.22)",
+        "2xl": "0 28px 60px -18px rgba(17, 17, 17, 0.32)",
+        soft: "0 10px 30px -12px rgba(17, 17, 17, 0.08)",
+        softHover: "0 18px 40px -14px rgba(17, 17, 17, 0.14)",
         "block-sm": "var(--shadow-block-sm)",
         block: "var(--shadow-block)",
         "block-lg": "var(--shadow-block-lg)",
-        // "Soft" shadows for the modern look (named separately since "sm"/"DEFAULT"/etc. above are
-        // taken) — neo-brutalist rebrand: these are now hard offset "block" shadows too, in the
-        // theme-aware --shadow-block-* variables (black border in light mode, cream in dark mode),
-        // so every modern-look card/button that used shadow-soft-* picked this up with no file sweep.
-        // The --shadow-block-* variables src/index.css defines (the --shadow-soft-* ones are gone with the
-        // purple look; reading them gave no shadow at all).
         "soft-sm": "var(--shadow-block-sm)",
-        soft: "var(--shadow-block-sm)",
         "soft-md": "var(--shadow-block)",
         "soft-lg": "var(--shadow-block)",
         "soft-xl": "var(--shadow-block-lg)",

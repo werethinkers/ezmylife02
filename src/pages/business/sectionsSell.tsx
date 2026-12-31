@@ -222,7 +222,7 @@ export function Overview({ db }: { db: Db }) {
               {[30, 55, 40, 70, 45, 60, 35, 50, 65, 40, 55, 30, 45, 60].map((h, i) => <div key={i} className="flex-1 rounded-t-md bg-black/[0.06] dark:bg-white/10" style={{ height: `${h}%` }} />)}
             </div>
             <p className="text-sm text-muted-foreground">Your sales show here once you make bills.</p>
-            <button type="button" onClick={() => nav.form({ kind: "sale" })} className="rounded-full border-[1.5px] border-[#111111] bg-[#F472D0] px-5 py-2 text-sm font-semibold text-[#111111] shadow-[3px_3px_0_#111111] transition-transform hover:-translate-y-0.5"><Plus className="mr-1 inline h-4 w-4" /> Create your first bill</button>
+            <button type="button" onClick={() => nav.form({ kind: "sale" })} className="rounded-full border border-black/10 dark:border-white/15 bg-[#F472D0] px-5 py-2 text-sm font-semibold text-[#111111] shadow-soft transition-transform hover:-translate-y-0.5"><Plus className="mr-1 inline h-4 w-4" /> Create your first bill</button>
           </div>
         )}
       </Panel>

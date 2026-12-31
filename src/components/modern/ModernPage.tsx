@@ -1,15 +1,14 @@
-import { useEffect, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import type { SectionId } from "@/components/brand/nav";
 import { cn } from "@/lib/utils";
 import { ModernHeader } from "./ModernHeader";
 import { ModernFooter } from "./ModernFooter";
-import { useModernTheme } from "./theme";
-
-const PAGE_BG = { light: "#F7F6F2", dark: "#0F1115" } as const;
+import { useModernTheme, usePageTint } from "./theme";
+import { Aurora } from "./motion/Aurora";
 
 /**
- * A page in the modern look: header, content and footer inside the `.ez-modern` scope (tokens and
- * fonts in src/index.css), light or dark as the visitor chose. While it is on screen it also tints
+ * A page of the site: the floating header, the content and the footer over the dotted page with its aurora
+ * (tokens in src/index.css, surfaces in src/editorial.css), light or dark as the visitor chose. While it is on screen it also tints
  * the browser bar and the page behind the scroll edge to match, and puts them back when it leaves.
  * A new modern page also needs its path in MODERN_PATHS (./theme.ts) so the phone tab bar matches.
  * `chrome={false}` drops the header and footer (a focused page like sign in/up draws its own).
@@ -30,23 +29,11 @@ export function ModernPage({
 }) {
   const { dark } = useModernTheme();
 
-  useEffect(() => {
-    const root = document.documentElement;
-    const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
-    const before = { bg: root.style.backgroundColor, scheme: root.style.colorScheme, themeColor: meta?.content };
-    const bg = dark ? PAGE_BG.dark : PAGE_BG.light;
-    root.style.backgroundColor = bg;
-    root.style.colorScheme = dark ? "dark" : "light";
-    if (meta) meta.content = bg;
-    return () => {
-      root.style.backgroundColor = before.bg;
-      root.style.colorScheme = before.scheme;
-      if (meta && before.themeColor != null) meta.content = before.themeColor;
-    };
-  }, [dark]);
+  usePageTint(dark);
 
   return (
-    <div className={cn("ez-modern min-h-screen antialiased transition-colors duration-200", dark && "dark", className)}>
+    <div className={cn("ez-modern ez-page min-h-screen antialiased", dark && "dark", className)}>
+      <Aurora />
       {chrome && <ModernHeader section={section} />}
       {main ? <main id="main-content">{children}</main> : children}
       {chrome && <ModernFooter />}

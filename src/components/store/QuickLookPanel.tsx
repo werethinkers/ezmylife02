@@ -1,75 +1,44 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { useEffect, useMemo, useState } from "react";
+import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowRight, ChevronLeft, ChevronRight, Heart } from "lucide-react";
+import { ChevronLeft, ChevronRight, Heart } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { Drawer, DrawerContent, DrawerDescription, DrawerHeader, DrawerTitle } from "@/components/ui/drawer";
-import { Dialog, DialogContent } from "@/components/ui/dialog";
-import { useIsMobile } from "@/hooks/use-mobile";
-import { useToolsCatalog, type CatalogTool } from "@/hooks/useToolsCatalog";
+import { useToolsCatalog } from "@/hooks/useToolsCatalog";
 import { useToolMedia } from "@/hooks/useToolMedia";
 import { useFavorites, useToggleFavorite } from "@/hooks/useFavorites";
 import { usePricingMap } from "@/hooks/usePricingMap";
 import LoginPromptDialog from "@/components/auth/LoginPromptDialog";
-import { PERSONAS } from "@/data/personas";
-import { appInfo, goalOf, inCategory, KIND_TEXT } from "@/data/goals";
-import { appIntroOf, appKindOf, appStepsOf } from "@/data/appKind";
-import { STUDIO_IDS } from "@/data/studios";
+import { appInfo } from "@/data/goals";
+import { appIntroOf, appKindOf } from "@/data/appKind";
 import { OUTPUT_FORMAT } from "@/data/outputFormat";
 import { formatSummary } from "@/apps/output/choice";
 import { storeImagesFor } from "@/data/storeImages";
-import { AppIcon } from "./AppIcon";
 import { ShareButton } from "@/components/modern/ShareButton";
-import { MetricsStrip } from "@/components/modern/MetricsStrip";
-import { AboutCard } from "@/components/modern/AboutCard";
-import { ToolCard } from "@/components/modern/ToolCard";
-import { BTN_PRIMARY, BTN_OUTLINE, CARD, GOAL_GRADIENT } from "@/components/modern/styles";
+import { CLOSE_BTN, OverlayClose, OverlayTitle, SidePanel } from "@/components/modern/Overlay";
+import { BTN_BASE, LIME_CHIP, TEXT_SOFT, creditsLabel, rupeesFor, toolChip, toolGradient } from "@/components/modern/styles";
+import { promoPath } from "@/lib/promoPath";
 import { cn } from "@/lib/utils";
 
-/*
- * Quick Look: tap any app or studio to see it — a condensed version of its /promo/:slug landing
- * page in a sheet (bottom drawer you can swipe down on phones, side panel on desktop). Esc closes
- * it. Website and card designs have no Quick Look; their cards link straight to /make/:id.
- */
 
-interface Slide {
-  url: string;
-  caption?: string;
-}
-
-/** Gallery image or step/related tile that falls back to a gradient card instead of a broken <img>. */
-function SafeImage({ src, alt, gradient, label, className, onClick }: { src: string; alt: string; gradient: string; label?: string; className?: string; onClick?: () => void }) {
-  const [broken, setBroken] = useState(false);
-  if (broken) {
-    return (
-      <div className={cn("flex items-center justify-center bg-gradient-to-br p-4 text-center text-sm font-bold text-white", gradient, className)}>
-        {label ?? alt}
-      </div>
-    );
-  }
-  return <img src={src} alt={alt} loading="lazy" onClick={onClick} onError={() => setBroken(true)} className={className} />;
-}
-
-const slugOf = (name: string) => name.toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
-
+/** The quick preview drawer: one app's pictures, what it does, what it costs, and the way in. */
 export default function QuickLookPanel({ toolId, onClose }: { toolId: string | null; onClose: () => void }) {
-  const isMobile = useIsMobile();
-  const open = !!toolId;
-  const onOpenChange = (v: boolean) => !v && onClose();
-  return isMobile ? (
-    <Drawer open={open} onOpenChange={onOpenChange} shouldScaleBackground={false}>
-      <DrawerContent className="max-h-[92dvh] bg-[#FAF7F0]">{toolId && <QuickLookBody toolId={toolId} onClose={onClose} mobile />}</DrawerContent>
-    </Drawer>
-  ) : (
-    <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent side="right" className="w-full overflow-y-auto bg-[#FAF7F0] p-0 sm:max-w-lg">{toolId && <QuickLookBody toolId={toolId} onClose={onClose} />}</SheetContent>
-    </Sheet>
+  return (
+    <SidePanel open={!!toolId} onOpenChange={(v) => !v && onClose()} className="max-w-md px-5 sm:px-6">
+      {toolId && <QuickLookBody key={toolId} toolId={toolId} onClose={onClose} />}
+    </SidePanel>
   );
 }
 
-function QuickLookBody({ toolId, onClose, mobile }: { toolId: string; onClose: () => void; mobile?: boolean }) {
-  const navigate = useNavigate();
+function Fact({ name, value }: { name: string; value: string }) {
+  return (
+    <div className="flex justify-between gap-4">
+      <dt className="shrink-0 opacity-65">{name}</dt>
+      <dd className="text-right font-semibold">{value}</dd>
+    </div>
+  );
+}
+
+function QuickLookBody({ toolId, onClose }: { toolId: string; onClose: () => void }) {
   const { data: catalog = [] } = useToolsCatalog();
   const tool = catalog.find((t) => t.id === toolId);
   const media = useToolMedia(toolId, tool?.category);
@@ -78,12 +47,8 @@ function QuickLookBody({ toolId, onClose, mobile }: { toolId: string; onClose: (
   const { favorites } = useFavorites();
   const { toggle, loginOpen, setLoginOpen } = useToggleFavorite();
   const isFav = favorites.has(toolId);
-  const isStudio = STUDIO_IDS.has(toolId);
   const [idx, setIdx] = useState(0);
-  const [zoomed, setZoomed] = useState(false);
-  const galleryRef = useRef<HTMLDivElement | null>(null);
-
-  useEffect(() => setIdx(0), [toolId]);
+  const [broken, setBroken] = useState<ReadonlySet<string>>(new Set());
 
   const { data: shots = [] } = useQuery({
     queryKey: ["tool-media", toolId],
@@ -98,193 +63,96 @@ function QuickLookBody({ toolId, onClose, mobile }: { toolId: string; onClose: (
     staleTime: 10 * 60 * 1000,
   });
 
-  const slides: Slide[] = useMemo(() => {
-    const urls = [...(storeImagesFor(toolId)?.screenshots ?? []), media.previewImageUrl, ...shots.map((s) => s.url)].filter(Boolean) as string[];
-    return Array.from(new Set(urls)).slice(0, 6).map((url) => ({ url }));
-  }, [toolId, media.previewImageUrl, shots]);
-
-  const personas = PERSONAS.filter((p) => p.toolIds.includes(toolId));
-  const Title = mobile ? DrawerTitle : SheetTitle;
-  const Desc = mobile ? DrawerDescription : SheetDescription;
-  const Header = mobile ? DrawerHeader : SheetHeader;
-
-  const openApp = () => {
-    onClose();
-    navigate(`/tool/${toolId}`);
-  };
+  // The wide preview first (it fills the frame), then the tall store screenshots.
+  const slides = useMemo(() => {
+    const urls = [media.previewImageUrl, ...(storeImagesFor(toolId)?.screenshots ?? []), ...shots.map((s) => s.url)].filter(Boolean) as string[];
+    return Array.from(new Set(urls))
+      .filter((u) => !broken.has(u))
+      .slice(0, 6);
+  }, [toolId, media.previewImageUrl, shots, broken]);
+  useEffect(() => {
+    if (idx >= slides.length) setIdx(0);
+  }, [idx, slides.length]);
 
   if (!tool) {
-    return <div className="p-8 text-center text-sm text-zinc-500">Loading…</div>;
+    return (
+      <div className="flex items-center justify-between">
+        <OverlayTitle className="text-sm font-semibold">{catalog.length ? "This app is not in the store any more." : "Loading…"}</OverlayTitle>
+        <OverlayClose />
+      </div>
+    );
   }
 
-  const category = tool.category;
-  const goal = goalOf(category);
-  const info = appInfo(category, toolId);
-  const kind = KIND_TEXT[appKindOf(toolId, category)];
-  const intro = appIntroOf(toolId) ?? tool.description ?? "";
-  const engineSteps = appStepsOf(toolId);
-  const howSteps =
-    engineSteps && engineSteps.length >= 3
-      ? engineSteps.slice(0, 3).map((t, i) => ({ title: t, body: [`Give ${info.give}.`, "The app does the work in seconds.", `Get ${info.get}.`][i] }))
-      : [
-          { title: "Open the app", body: `${tool.name} opens in your browser. Nothing to install.` },
-          { title: `Give ${info.give}`, body: "Type it in or upload a file. Examples are filled in for you." },
-          { title: `Get ${info.get}`, body: "Check it, then copy, download or send it on WhatsApp." },
-        ];
-  const related = catalog.filter((t) => t.is_live && inCategory(t, category) && t.id !== toolId).slice(0, 6);
-  const pageSlug = slugOf(tool.name);
-  const current = slides[idx];
+  const info = appInfo(tool.category, toolId);
+  const intro = appIntroOf(toolId) ?? tool.description ?? `You give ${info.give}, you get ${info.get}.`;
+  const step = (by: number) => setIdx((i) => (i + by + slides.length) % slides.length);
+  const arrow = "absolute top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-black shadow-soft transition hover:bg-white";
 
   return (
-    <div className={cn("flex flex-col", mobile && "overflow-y-auto")}>
-      <Header className="space-y-0 p-5 pb-4 text-left sm:p-6 sm:pb-4">
-        <div className="flex items-start justify-between gap-3">
-          <div className="flex items-center gap-4">
-            <AppIcon toolId={toolId} category={category} name={tool.name} size="lg" />
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="inline-flex items-center whitespace-nowrap rounded-full bg-ember px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-zinc-950">
-                  {isStudio ? "Studio" : "Business app"}
-                </span>
-                <span className="text-xs font-semibold text-zinc-400">By EZYOURLIFE</span>
-              </div>
-              <Title className="mt-1 font-display text-xl font-bold leading-tight text-zinc-900">{tool.name}</Title>
-              <Desc className="text-sm text-zinc-500">{goal.name} · {category}</Desc>
-            </div>
-          </div>
-          <div className="flex shrink-0 items-center gap-2 md:gap-3 md:pr-8">
-            <button
-              type="button"
-              onClick={() => toggle(toolId, isFav)}
-              aria-pressed={isFav}
-              aria-label={isFav ? "Remove from saved" : "Save for later"}
-              className="flex h-9 w-9 items-center justify-center rounded-full border border-zinc-200 bg-white text-zinc-600 transition hover:bg-zinc-50"
-            >
+    <>
+      <div className="space-y-4">
+        <div className="flex items-center justify-between gap-3">
+          <span className={cn(LIME_CHIP, "min-w-0 truncate")}>{toolChip(tool)}</span>
+          <div className="flex shrink-0 items-center gap-2">
+            <button type="button" onClick={() => toggle(toolId, isFav)} aria-pressed={isFav} aria-label={isFav ? "Remove from saved" : "Save for later"} className={CLOSE_BTN}>
               <Heart className={cn("h-4 w-4", isFav && "fill-rose-500 text-rose-500")} aria-hidden />
             </button>
-            <ShareButton path={`/promo/${pageSlug}`} />
+            <ShareButton path={promoPath(tool)} className="h-8 w-8" />
+            <OverlayClose />
           </div>
         </div>
 
-        {intro && <p className="mt-3 text-[15px] leading-relaxed text-zinc-600">{intro}</p>}
-
-        <MetricsStrip
-          className="mt-4"
-          cells={[
-            { value: `${cost} credit${cost === 1 ? "" : "s"}`, label: "Pay per result" },
-            { value: formatSummary(toolId) ?? OUTPUT_FORMAT[appKindOf(toolId, category)], label: "Format" },
-            { value: "100 Free", label: "Starter credits", accent: true },
-          ]}
-        />
-
-        <div className="mt-4 flex flex-col gap-2.5 sm:flex-row md:gap-5">
-          <button type="button" onClick={openApp} className={cn(BTN_PRIMARY, "h-12 flex-1")}>
-            {isStudio ? "Launch" : "Open"} {tool.name} <ArrowRight className="h-4 w-4" aria-hidden />
-          </button>
-          {slides.length > 0 && (
-            <button
-              type="button"
-              onClick={() => galleryRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })}
-              className={cn(BTN_OUTLINE, "h-12 px-5")}
-            >
-              Preview sample
-            </button>
+        <div className={cn("relative aspect-[16/10] overflow-hidden rounded-2xl border border-black/10 bg-gradient-to-br dark:border-white/10", toolGradient(tool))}>
+          {slides[idx] && (
+            <img
+              key={slides[idx]}
+              src={slides[idx]}
+              alt={`${tool.name}, picture ${idx + 1} of ${slides.length}`}
+              onError={() => setBroken((b) => new Set(b).add(slides[idx]))}
+              className={cn("absolute inset-0 h-full w-full", slides[idx] === media.previewImageUrl ? "object-cover" : "object-contain")}
+            />
+          )}
+          {slides.length > 1 && (
+            <>
+              <button type="button" aria-label="Previous picture" onClick={() => step(-1)} className={cn(arrow, "left-2")}>
+                <ChevronLeft className="h-4 w-4" aria-hidden />
+              </button>
+              <button type="button" aria-label="Next picture" onClick={() => step(1)} className={cn(arrow, "right-2")}>
+                <ChevronRight className="h-4 w-4" aria-hidden />
+              </button>
+              <div className="absolute inset-x-0 bottom-2 flex justify-center gap-1" aria-hidden>
+                {slides.map((s, i) => (
+                  <span key={s} className={cn("h-1.5 rounded-full shadow-soft transition-all", i === idx ? "w-5 bg-limePill" : "w-1.5 bg-white/80")} />
+                ))}
+              </div>
+            </>
           )}
         </div>
-      </Header>
 
-      <div className="space-y-6 p-5 pt-2 sm:p-6 sm:pt-2">
-        {slides.length > 0 && (
-          <section ref={galleryRef} aria-label="Preview and sample outputs" className="scroll-mt-4">
-            <div className="relative overflow-hidden rounded-2xl border border-zinc-200 bg-white p-2 shadow-sm">
-              <div className="relative aspect-[4/3] w-full overflow-hidden rounded-xl bg-zinc-100">
-                <SafeImage
-                  src={current.url}
-                  alt={`${tool.name} — sample ${idx + 1}`}
-                  gradient={GOAL_GRADIENT[goal.id]}
-                  label={tool.name}
-                  onClick={() => setZoomed(true)}
-                  className="absolute inset-0 h-full w-full cursor-zoom-in object-cover"
-                />
-                {slides.length > 1 && (
-                  <>
-                    <button
-                      type="button"
-                      aria-label="Previous"
-                      onClick={() => setIdx((i) => (i - 1 + slides.length) % slides.length)}
-                      className="absolute left-2 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-zinc-700 shadow"
-                    >
-                      <ChevronLeft className="h-4 w-4" aria-hidden />
-                    </button>
-                    <button
-                      type="button"
-                      aria-label="Next"
-                      onClick={() => setIdx((i) => (i + 1) % slides.length)}
-                      className="absolute right-2 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-zinc-700 shadow"
-                    >
-                      <ChevronRight className="h-4 w-4" aria-hidden />
-                    </button>
-                  </>
-                )}
-              </div>
-              {slides.length > 1 && (
-                <div className="mt-2 flex items-center justify-center gap-1">
-                  {slides.map((s, i) => (
-                    <span key={s.url + i} className={cn("block h-1.5 rounded-full transition-all", i === idx ? "w-5 bg-orange-600" : "w-1.5 bg-zinc-300")} />
-                  ))}
-                </div>
-              )}
-            </div>
-            <Dialog open={zoomed} onOpenChange={setZoomed}>
-              <DialogContent className="max-w-2xl border-zinc-200 bg-white p-2">
-                <SafeImage src={current.url} alt={`${tool.name} — sample ${idx + 1}`} gradient={GOAL_GRADIENT[goal.id]} label={tool.name} className="max-h-[75vh] w-full rounded-2xl object-contain" />
-              </DialogContent>
-            </Dialog>
-          </section>
-        )}
+        <div>
+          <OverlayTitle className="font-display text-xl font-bold">{tool.name}</OverlayTitle>
+          <p className={cn("mt-1.5 text-sm", TEXT_SOFT)}>{intro}</p>
+        </div>
 
-        <AboutCard
-          title={`About this ${isStudio ? "studio" : "app"}`}
-          giveItems={[info.give]}
-          getItems={[info.get, kind.line, `${cost} credit${cost === 1 ? "" : "s"} each time it gives you a result · nothing charged if it fails`]}
-          tags={[category, goal.name, isStudio ? "Guided studio" : "No install needed", ...personas.map((p) => p.label)].filter(Boolean).slice(0, 6)}
-        />
+        <dl className="space-y-2 rounded-2xl bg-cream p-4 text-xs dark:bg-black/30">
+          <Fact name="Credit cost" value={`${creditsLabel(cost)} (about ₹${rupeesFor(cost)}) per result`} />
+          <Fact name="Category" value={tool.category} />
+          <Fact name="You give" value={info.give} />
+          <Fact name="You get" value={info.get} />
+          <Fact name="Exports" value={formatSummary(toolId) ?? OUTPUT_FORMAT[appKindOf(toolId, tool.category)]} />
+        </dl>
+      </div>
 
-        <section>
-          <h3 className="font-display text-base font-bold text-zinc-900">How it works</h3>
-          <div className="mt-3 flex gap-3 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-            {howSteps.map((s, i) => (
-              <div key={s.title + i} className={cn("w-[78%] max-w-[260px] shrink-0 p-4", CARD)}>
-                <span className="flex h-8 w-8 items-center justify-center rounded-full bg-orange-100 font-display text-sm font-extrabold text-orange-700">{i + 1}</span>
-                <h4 className="mt-2 text-sm font-bold leading-snug text-zinc-900">{s.title}</h4>
-                <p className="mt-1 text-[13px] leading-relaxed text-zinc-600">{s.body}</p>
-              </div>
-            ))}
-          </div>
-        </section>
-
-        {related.length > 0 && (
-          <section>
-            <div className="flex items-center justify-between">
-              <h3 className="font-display text-base font-bold text-zinc-900">More like this</h3>
-              <Link to={isStudio ? "/studios" : `/ai-apps?category=${encodeURIComponent(category)}`} onClick={onClose} className="text-xs font-bold text-orange-600">
-                See all →
-              </Link>
-            </div>
-            <div className="mt-3 flex gap-3 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-              {related.map((t: CatalogTool) => (
-                <ToolCard key={t.id} tool={t} className="w-[62vw] max-w-[220px] shrink-0" />
-              ))}
-            </div>
-          </section>
-        )}
-
-        <Link to={`/promo/${pageSlug}`} onClick={onClose} className="block pb-1 text-center text-sm font-bold text-orange-600 underline decoration-2 underline-offset-4">
-          See the full page
+      <div className="mt-6 flex items-center gap-3 border-t border-black/[0.08] pt-5 dark:border-white/10">
+        <Link to={promoPath(tool)} onClick={onClose} className={cn(BTN_BASE, "flex-1 border border-black/15 py-2.5 text-xs font-bold hover:border-black/40 dark:border-white/20 dark:hover:border-white/50")}>
+          Full listing
+        </Link>
+        <Link to={`/tool/${toolId}`} onClick={onClose} className={cn(BTN_BASE, "flex-1 bg-[#111111] py-2.5 text-xs font-bold text-white hover:opacity-90 dark:bg-limePill dark:text-black")}>
+          Open tool ↗
         </Link>
       </div>
 
       <LoginPromptDialog open={loginOpen} onOpenChange={setLoginOpen} returnTo={typeof window !== "undefined" ? window.location.pathname : "/"} />
-    </div>
+    </>
   );
 }

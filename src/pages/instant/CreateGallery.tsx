@@ -1,6 +1,5 @@
-import { useMemo, useState } from "react";
+import { Suspense, lazy, useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { ArrowRight, Search } from "lucide-react";
 import { PageSeo } from "@/components/seo/PageSeo";
 import { CATEGORIES } from "@/instant/catalog";
 import { GROUPS, groupOf } from "@/instant/catalog/groups";
@@ -11,12 +10,14 @@ import { fmtCredits } from "@/lib/creditRate";
 import { CARD_CATEGORIES, WEBSITE_CATEGORIES } from "@/components/brand/nav";
 import { seoFor } from "@/lib/seo/pages";
 import { ModernPage } from "@/components/modern/ModernPage";
-import { ModernSteps } from "@/components/modern/ModernSteps";
-import { DesignCard } from "@/components/modern/DesignCard";
+import { Kinetic } from "@/components/modern/motion/Kinetic";
+import { DesignCard, designBackdrop } from "@/components/modern/DesignCard";
 import { toDesignLite, type DesignLite } from "@/components/modern/designLite";
-import { EmptyState, PageHeader, SectionHead } from "@/components/modern/ui";
-import { FOCUS_RING, pillClass, subPillClass } from "@/components/modern/styles";
+import { EmptyState, SearchField, SectionHead, ShowMore } from "@/components/modern/ui";
+import { BTN_BASE, BTN_PRIMARY, CARD, FOCUS_RING, HERO_PANEL, HERO_TITLE, PILL_ROW, STICKER, TEXT_FAINT, TEXT_SOFT, pillClass, subPillClass } from "@/components/modern/styles";
 import { Container } from "@/components/Container";
+
+const DesignPreview = lazy(() => import("@/components/modern/DesignPreview"));
 
 type Sort = "recommended" | "price-asc" | "price-desc" | "name";
 const PRICES = [
@@ -32,34 +33,41 @@ const SORTS: { id: Sort; name: string }[] = [
   { id: "price-desc", name: "Price: high to low" },
   { id: "name", name: "Name (A–Z)" },
 ];
-/** Designs per category before "See all" when every category is shown. */
-const PER_CATEGORY = 8;
-// Below md: a single-row snap-scroll strip so cards peek in from the right; at md+ this is the same grid the page used before.
-const CAROUSEL = "flex overflow-x-auto snap-x snap-mandatory gap-3.5 pb-3 scroll-px-4 -mx-4 px-4 no-scrollbar md:grid md:overflow-visible md:gap-4 md:pb-0 md:mx-0 md:px-0 md:grid-cols-2 lg:grid-cols-4 lg:gap-5 2xl:grid-cols-5";
-const CAROUSEL_CARD = "w-[82%] shrink-0 snap-start sm:w-[65%] md:w-auto md:min-w-0";
-// Single-line horizontal scroll strip for filter/category chips on mobile; wraps normally at md+.
-const FILTER_STRIP = "flex flex-nowrap overflow-x-auto no-scrollbar gap-2 -mx-4 px-4 md:mx-0 md:px-0 md:flex-wrap";
+/** Designs per batch of the grid. */
+const BATCH = 18;
+const GRID = "grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3";
 
 const COPY = {
   websites: {
-    title: "Make a website",
-    line: "A website stays online. You get one link to put on WhatsApp, Google and your shop board, with call and WhatsApp buttons built in.",
+    sticker: "ready business websites",
+    title: "Launch a fast, WhatsApp-ready website in 5 minutes.",
+    line: "Pick a design for your kind of business, add your logo, services and WhatsApp number, and publish. No coding and no agency. You get one link to put on WhatsApp, Google and your shop board.",
     search: "Try “gym”, “salon”, “menu”, “visiting card”",
     path: "/websites",
   },
   cards: {
-    title: "Send a card or invite",
-    line: "A card is made for one moment. Add names, a photo and your message, pay once, and send the link on WhatsApp.",
+    sticker: "cards & digital invites",
+    title: "Wedding, festival & birthday cards built for WhatsApp sharing.",
+    line: "Add names, a photo, the date and your message, see it live, pay once, and send one link on WhatsApp. Invites can collect RSVPs too.",
     search: "Try “birthday”, “wedding”, “diwali”, “anniversary”",
     path: "/cards",
   },
   all: {
-    title: "Websites, cards and invites",
+    sticker: "ready-made designs",
+    title: "Websites, cards and invites, ready in minutes.",
     line: "Ready-made designs for your business and your celebrations. Add your details, see it live, pay once and share one link.",
     search: "Try “birthday”, “gym”, “menu”, “wedding”",
     path: "/create",
   },
 } as const;
+
+/** The four occasions in the cards hero; each one opens that filter. */
+const OCCASIONS: { label: string; sub: string; cat: CategoryId; type: string | null; tone: string }[] = [
+  { label: "Wedding", sub: "Invites, engagement & save the date", cat: "events", type: "wedding", tone: "bg-amber-500/20" },
+  { label: "Festival", sub: "Diwali, Holi, Eid & more", cat: "festivals", type: null, tone: "bg-purple-500/20" },
+  { label: "Family functions", sub: "Housewarming, puja & naming", cat: "events", type: "family", tone: "bg-orange-500/20" },
+  { label: "Birthday", sub: "A surprise link with photos", cat: "celebrations", type: "birthday", tone: "bg-emerald-500/20" },
+];
 
 const isSite = (category: string) => (WEBSITE_CATEGORIES as readonly string[]).includes(category);
 
@@ -107,7 +115,6 @@ export default function CreateGallery({ kind }: { kind?: "websites" | "cards" })
     else if (sort === "name") out.sort((a, b) => a.product.name.localeCompare(b.product.name));
     return out;
   }, [list, cat, group, priceTest, popular, sort, q]);
-  const featured = list.filter((l) => l.featured).slice(0, PER_CATEGORY);
   const filtered = cat !== "all" || group !== "all" || price !== "all" || popular || sort !== "recommended" || !!q.trim();
   const clear = () => {
     setQ("");
@@ -126,15 +133,16 @@ export default function CreateGallery({ kind }: { kind?: "websites" | "cards" })
       .filter((g) => g.count > 0);
   }, [cat, list]);
 
-  // Unsorted views keep sections (category, then group); a sort shows one flat, ordered grid.
-  const sections =
-    sort !== "recommended"
-      ? [{ key: "sorted", title: SORTS.find((x) => x.id === sort)!.name, blurb: "", items: shown, more: null as CategoryId | null }]
-      : cat === "all"
-        ? CATS.map((c) => ({ key: c.id, title: c.name, blurb: c.blurb, items: shown.filter((l) => l.product.category === c.id), more: c.id as CategoryId | null }))
-        : groupsOfCat
-            .filter((g) => group === "all" || g.id === group)
-            .map((g) => ({ key: g.id, title: g.name, blurb: "", items: shown.filter((l) => groupOf(l.product.id) === g.id), more: null as CategoryId | null }));
+  // Everything: our picks first, then the store's order.
+  const ordered = filtered ? shown : [...shown.filter((l) => l.featured), ...shown.filter((l) => !l.featured)];
+  const [limit, setLimit] = useState(BATCH);
+  useEffect(() => setLimit(BATCH), [kind, cat, group, price, sort, popular, q]);
+  const [preview, setPreview] = useState<DesignLite | null>(null);
+  const top = list.length ? liteOf((kind === "cards" ? list.find((l) => groupOf(l.product.id) === "wedding" && l.product.category === "events") : null)?.product.id ?? ordered[0]?.product.id ?? list[0].product.id) : null;
+  const jump = (patch: Record<string, string | null>) => {
+    set(patch);
+    document.getElementById("designs")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
 
   const tabs = [
     { to: "/create", label: "All", count: all.length, on: !kind },
@@ -142,125 +150,176 @@ export default function CreateGallery({ kind }: { kind?: "websites" | "cards" })
     { to: "/cards", label: "Cards & invites", count: all.length - siteCount, on: kind === "cards" },
   ];
 
+  const heroCopy = (
+    <div className="min-w-0 space-y-4 lg:col-span-7">
+      <span className={cn(STICKER, kind === "cards" && "bg-[#111111] text-white dark:bg-limePill dark:text-black")}>
+        {list.length} {copy.sticker}
+      </span>
+      <Kinetic as="h1" key={copy.path} className={HERO_TITLE}>
+        {copy.title}
+      </Kinetic>
+      <p className={cn("max-w-xl text-sm sm:text-base", TEXT_SOFT)}>
+        {copy.line}
+        {from ? ` From ${fmtCredits(from)}, paid once.` : ""}
+      </p>
+      <div className="flex flex-wrap items-center gap-3 pt-1">
+        {top && (
+          <button type="button" onClick={() => setPreview(top)} className={cn(kind === "cards" ? BTN_PRIMARY : cn(BTN_BASE, "magnetic-btn bg-[#111111] font-bold text-white dark:bg-limePill dark:text-black"), "px-5 py-2.5 text-xs")}>
+            {kind === "cards" ? "Preview a wedding invite" : "Preview the top design"}
+          </button>
+        )}
+        <Link
+          to={kind === "cards" ? "/websites?cat=profiles&type=cards" : "/cards"}
+          className={cn(BTN_BASE, "chip-pop border border-black/15 px-5 py-2.5 text-xs font-semibold dark:border-white/15", kind === "cards" && "bg-white dark:bg-surfaceDark")}
+        >
+          {kind === "cards" ? "Digital visiting card" : "Looking for cards & invites? →"}
+        </Link>
+      </div>
+    </div>
+  );
+
   return (
     <ModernPage section={kind ?? null}>
       <PageSeo {...seoFor(copy.path, "")} />
 
-      <main className="min-h-[75vh] overflow-x-hidden py-12">
-        <Container className="space-y-8">
-          <PageHeader
-            eyebrow={`${list.length} ready-made designs${from ? ` · from ${fmtCredits(from)}, paid once` : ""}`}
-            title={copy.title}
-            line={copy.line}
-            asideClassName="md:w-auto"
-            aside={
-              <nav aria-label="Designs" className="flex max-w-full overflow-x-auto no-scrollbar rounded-xl border border-zinc-200 bg-zinc-100 p-1 text-xs font-semibold dark:border-zinc-800 dark:bg-zinc-900">
+      <main className="min-h-[75vh] pb-4 pt-8">
+        <Container className="space-y-9">
+          {kind === "cards" ? (
+            <section
+              className={cn(
+                HERO_PANEL,
+                "border border-black/[0.08] bg-gradient-to-br from-pinkCta/20 via-amber-100/50 to-white dark:border-white/10 dark:from-pinkCta/15 dark:via-surfaceDark dark:to-surfaceDark",
+              )}
+            >
+              {heroCopy}
+              <div className="grid min-w-0 grid-cols-2 gap-3 lg:col-span-5">
+                {OCCASIONS.map((o) => (
+                  <button
+                    key={o.label}
+                    type="button"
+                    onClick={() => jump({ cat: o.cat, type: o.type })}
+                    className={cn("occasion-card rounded-2xl border border-black/[0.07] bg-white/85 p-4 text-left hover:border-black/25 dark:border-white/10 dark:bg-surfaceDark dark:hover:border-white/30", FOCUS_RING)}
+                  >
+                    <span className={cn("inline-block rounded-md px-2 py-0.5 text-[11px] font-bold", o.tone)}>{o.label}</span>
+                    <span className={cn("mt-1.5 block text-xs", TEXT_SOFT)}>{o.sub}</span>
+                  </button>
+                ))}
+              </div>
+            </section>
+          ) : (
+            <section className={cn(CARD, HERO_PANEL)}>
+              {heroCopy}
+              <div className="min-w-0 lg:col-span-5">
+                <div className="browser-float overflow-hidden rounded-2xl border border-black/15 bg-[#141416] text-white shadow-xl dark:border-white/15">
+                  <div className="flex items-center justify-between gap-2 border-b border-white/10 bg-white/5 px-3.5 py-2.5">
+                    <span className="flex items-center gap-1.5" aria-hidden>
+                      <span className="h-2.5 w-2.5 rounded-full bg-rose-500" />
+                      <span className="h-2.5 w-2.5 rounded-full bg-amber-400" />
+                      <span className="h-2.5 w-2.5 rounded-full bg-emerald-400" />
+                    </span>
+                    <span className="min-w-0 truncate rounded-full bg-white/5 px-2.5 py-0.5 font-mono text-[10px] text-white/70">ezyourlife.com/p/your-shop</span>
+                    <span className="inline-flex shrink-0 items-center gap-1.5 text-[10px] font-bold text-limePill">
+                      <span className="live-dot-pulse" aria-hidden /> LIVE
+                    </span>
+                  </div>
+                  <div className="space-y-3 bg-gradient-to-br from-[#2C1E18] via-[#1C1614] to-[#0E0E10] p-5">
+                    {top && (
+                      <>
+                        <span className="inline-block rounded-full bg-orangeCta px-2 py-0.5 text-[10px] font-bold uppercase text-white">{top.name}</span>
+                        <div className="relative aspect-video overflow-hidden rounded-xl" style={{ background: designBackdrop(top) }}>
+                          {top.image && <img src={top.image} alt={`${top.name}: what the design looks like`} className="h-full w-full object-cover" />}
+                        </div>
+                      </>
+                    )}
+                    <div className="grid grid-cols-3 gap-2 text-[10px]">
+                      <div className="rounded-xl bg-white/10 p-2">
+                        <div className="font-bold text-limePill">1. Pick</div>A design
+                      </div>
+                      <div className="rounded-xl bg-white/10 p-2">
+                        <div className="font-bold text-pinkCta">2. Edit</div>Your details
+                      </div>
+                      <div className="rounded-xl bg-white/10 p-2">
+                        <div className="font-bold text-white">3. Go live</div>About 5 min
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </section>
+          )}
+
+          <div id="designs" className="scroll-mt-24 space-y-3">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <nav aria-label="Designs" className="no-scrollbar flex max-w-full shrink-0 self-start overflow-x-auto rounded-full bg-black/[0.06] p-1 text-xs font-semibold dark:bg-white/10">
                 {tabs.map((t) => (
                   <Link
                     key={t.to}
                     to={t.to}
                     aria-current={t.on ? "page" : undefined}
-                    className={cn(
-                      "shrink-0 whitespace-nowrap rounded-lg px-3 py-2 transition sm:px-4",
-                      FOCUS_RING,
-                      t.on ? "bg-white text-zinc-950 shadow-soft-sm dark:bg-zinc-800 dark:text-white" : "text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-white",
-                    )}
+                    className={cn("shrink-0 whitespace-nowrap rounded-full px-3.5 py-2 transition", FOCUS_RING, t.on ? "bg-white shadow-soft dark:bg-limePill dark:text-black" : "opacity-70 hover:opacity-100")}
                   >
-                    {t.label} <span className="hidden tabular-nums opacity-70 lg:inline">({t.count})</span>
+                    {t.label} <span className="tabular-nums opacity-65">{t.count}</span>
                   </Link>
                 ))}
               </nav>
-            }
-          />
-
-          <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)] lg:items-center">
-            <div className="relative">
-              <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400" aria-hidden />
-              <input
-                value={q}
-                onChange={(e) => setQ(e.target.value)}
-                placeholder={copy.search}
-                aria-label="Search designs"
-                className="w-full rounded-xl border border-zinc-200 bg-white py-2.5 pl-10 pr-4 text-base placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-orange-500 sm:text-sm dark:border-zinc-800 dark:bg-zinc-900"
-              />
+              <SearchField value={q} onChange={setQ} placeholder={copy.search} label="Search designs" className="bg-white sm:max-w-sm dark:bg-surfaceDark" />
             </div>
-            <ModernSteps flow={kind === "cards" ? "card" : "website"} step={1} />
-          </div>
-
-          <div className="space-y-3">
-            <div className={FILTER_STRIP} role="group" aria-label="Kind of design">
+            <div className={PILL_ROW} role="group" aria-label="Kind of design">
               <button type="button" aria-pressed={cat === "all"} onClick={() => set({ cat: null, type: null })} className={pillClass(cat === "all")}>
-                All designs <span className="tabular-nums opacity-70">({list.length})</span>
+                All <span className="tabular-nums opacity-65">{list.length}</span>
               </button>
               {CATS.map((c) => (
                 <button key={c.id} type="button" aria-pressed={cat === c.id} onClick={() => set({ cat: c.id, type: null })} className={pillClass(cat === c.id)}>
-                  {c.name} <span className="tabular-nums opacity-70">({list.filter((l) => l.product.category === c.id).length})</span>
+                  {c.name} <span className="tabular-nums opacity-65">{list.filter((l) => l.product.category === c.id).length}</span>
                 </button>
               ))}
             </div>
             {groupsOfCat.length > 1 && (
-              <div className={FILTER_STRIP} role="group" aria-label="Type">
+              <div className={PILL_ROW} role="group" aria-label="Type">
                 <button type="button" aria-pressed={group === "all"} onClick={() => set({ type: null })} className={subPillClass(group === "all")}>
                   All
                 </button>
                 {groupsOfCat.map((g) => (
                   <button key={g.id} type="button" aria-pressed={group === g.id} onClick={() => set({ type: group === g.id ? null : g.id })} className={subPillClass(group === g.id)}>
-                    {g.name} <span className="tabular-nums opacity-70">{g.count}</span>
+                    {g.name} <span className="tabular-nums opacity-65">{g.count}</span>
                   </button>
                 ))}
               </div>
             )}
+            {filtered && (
+              <div className={cn("flex items-center justify-between gap-3 text-xs", TEXT_FAINT)} aria-live="polite">
+                <span>
+                  Showing <strong className="text-foreground">{shown.length}</strong> matching designs
+                  {price !== "all" && ` · ${PRICES.find((x) => x.id === price)?.name ?? ""}`}
+                  {sort !== "recommended" && ` · ${SORTS.find((x) => x.id === sort)?.name ?? ""}`}
+                </span>
+                <button type="button" onClick={clear} className={cn("rounded font-semibold text-orangeCta hover:underline", FOCUS_RING)}>
+                  Reset filters
+                </button>
+              </div>
+            )}
           </div>
 
-          {!filtered && featured.length > 0 && (
-            <section aria-labelledby="pop-h">
-              <SectionHead id="pop-h" eyebrow="Our picks" title="Most loved" className="mb-5" />
-              <div className={CAROUSEL}>
-                {featured.map((l) => (
-                  <DesignCard key={l.product.id} d={liteOf(l.product.id)} className={CAROUSEL_CARD} />
+          {ordered.length > 0 ? (
+            <section aria-label="Designs">
+              {!filtered && <SectionHead eyebrow="Our picks first" title={kind === "cards" ? "All cards & invites" : kind === "websites" ? "All website designs" : "All designs"} />}
+              <div className={GRID} key={`${cat}-${group}-${price}-${popular ? 1 : 0}`}>
+                {ordered.slice(0, limit).map((l) => (
+                  <DesignCard key={l.product.id} d={liteOf(l.product.id)} />
                 ))}
               </div>
+              <ShowMore shown={Math.min(limit, ordered.length)} total={ordered.length} what="designs" onMore={() => setLimit((n) => n + BATCH)} />
             </section>
-          )}
-
-          {sections.map((sh) => {
-            if (!sh.items.length) return null;
-            const capped = cat === "all" && sort === "recommended" && sh.items.length > PER_CATEGORY;
-            return (
-              <section key={sh.key} className="pt-2" aria-labelledby={`shelf-${sh.key}`}>
-                <div className="mb-5 flex items-end justify-between gap-4 border-b border-zinc-200 pb-3 dark:border-zinc-800">
-                  <div className="min-w-0">
-                    <h2 id={`shelf-${sh.key}`} className="font-display text-2xl font-bold tracking-tight md:text-3xl">
-                      {sh.title}
-                    </h2>
-                    {sh.blurb && <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">{sh.blurb}</p>}
-                  </div>
-                  {capped && sh.more ? (
-                    <button
-                      type="button"
-                      onClick={() => set({ cat: sh.more, type: null })}
-                      className={cn("-my-1.5 inline-flex min-h-6 shrink-0 items-center gap-1 rounded py-1.5 text-xs font-semibold text-orange-700 underline-offset-4 hover:underline dark:text-orange-400", FOCUS_RING)}
-                    >
-                      See all {sh.items.length} <ArrowRight className="h-3.5 w-3.5" aria-hidden />
-                    </button>
-                  ) : (
-                    <span className="shrink-0 text-xs tabular-nums text-zinc-500 dark:text-zinc-400">{sh.items.length}</span>
-                  )}
-                </div>
-                <div className={CAROUSEL} key={`${price}-${popular ? 1 : 0}-${q}`}>
-                  {(capped ? sh.items.slice(0, PER_CATEGORY) : sh.items).map((l) => (
-                    <DesignCard key={l.product.id} d={liteOf(l.product.id)} className={CAROUSEL_CARD} />
-                  ))}
-                </div>
-              </section>
-            );
-          })}
-
-          {!shown.length && (
+          ) : (
             <EmptyState message={q.trim() ? `Nothing matches “${q}” with these filters.` : "Nothing matches these filters."} action="Clear filters" onAction={clear} />
           )}
         </Container>
       </main>
+      {preview && (
+        <Suspense fallback={null}>
+          <DesignPreview d={preview} onClose={() => setPreview(null)} />
+        </Suspense>
+      )}
     </ModernPage>
   );
 }

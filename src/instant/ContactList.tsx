@@ -65,7 +65,7 @@ export function ContactList({ rows, setRows, reachable }: { rows: ContactRow[]; 
         <div className="grid gap-2 rounded-2xl border-2 border-ink bg-sun/40 p-3">
           <p className="text-sm"><b>{counts.workOn} {counts.workOn === 1 ? "contact is" : "contacts are"} saved with a job or shop label</b> ({tags}). We took the label out of their greeting.</p>
           <div className="flex flex-wrap gap-2">
-            <button type="button" onClick={skipWork} className="h-10 rounded-xl border-2 border-ink bg-card px-4 text-sm font-bold shadow-[2px_2px_0_0_hsl(var(--ink))]">Skip all {counts.workOn}</button>
+            <button type="button" onClick={skipWork} className="h-10 rounded-xl border-2 border-ink bg-card px-4 text-sm font-bold shadow-soft">Skip all {counts.workOn}</button>
             <button type="button" onClick={() => { setView(`tag:${tagGroups.find(([t]) => t !== "Family")?.[0] ?? ""}`); setShown(PAGE); }} className="h-10 rounded-xl px-3 text-sm font-semibold underline">Look through them</button>
           </div>
         </div>
@@ -91,7 +91,7 @@ export function ContactList({ rows, setRows, reachable }: { rows: ContactRow[]; 
           <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
             {tagGroups.map(([t, g]) => (
               <button key={t} type="button" onClick={() => { setView(activeTag === t ? "all" : `tag:${t}`); setShown(PAGE); }} aria-pressed={activeTag === t}
-                className={cn("flex h-10 shrink-0 items-center gap-1.5 rounded-full border-2 px-3 text-sm font-semibold", activeTag === t ? "border-ink bg-sun shadow-[2px_2px_0_0_hsl(var(--ink))]" : "border-ink/30 bg-card")}>
+                className={cn("flex h-10 shrink-0 items-center gap-1.5 rounded-full border-2 px-3 text-sm font-semibold", activeTag === t ? "border-ink bg-sun shadow-soft" : "border-ink/30 bg-card")}>
                 <span aria-hidden="true">{TAG_ICON[t] ?? "🏷️"}</span>{t}
                 <span className="tabular-nums text-xs opacity-70">{g.on === g.n ? g.n : `${g.on}/${g.n}`}</span>
               </button>

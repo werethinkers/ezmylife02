@@ -32,6 +32,11 @@ import { planFacts } from "../_shared/planFacts.ts";
 import { MUSIC_VIDEO_APP, withLyricsOutline } from "../_shared/lyricsOutline.ts";
 import { FOUNDER_FILM_APP, voiceOverProblems } from "../_shared/voiceOverCheck.ts";
 import { HEALTH_CHECK_APP, healthProblems } from "../_shared/healthScore.ts";
+import { INVESTOR_APP, NEWSLETTER_APP, RULES_IN_SECTION_APPS, appProblems, priceNotCost } from "../_shared/appChecks.ts";
+import { FESTIVE_APP } from "../_shared/festivalDates.ts";
+import { LIFE_PLAN_APP } from "../_shared/lifePlan.ts";
+import { indianMoney } from "../_shared/planMoney.ts";
+import { MOCK_INTERVIEW_APP, storyFacts, storyProblems } from "../_shared/storyCheck.ts";
 // TEMPORARY job-match diagnostics for LinkedIn Profile Makeover (logging only; switch: DEBUG_JOBMATCH in jobmatchDebug.ts).
 import { jmLog, jmRunStart, jmTry, logInputs, logRaw } from "../_shared/linkedin/jobmatchDebug.ts";
 
@@ -40,10 +45,12 @@ export const LIVE_MARKET_APPS = new Set([PITCH_DECK_APP, "market-sizing-lab"]);
 
 /** Apps whose result is meant to keep blanks for the customer to fill in: a minutes template's [meeting date]
  *  and outcomes, an annual report's lines missing from the accounts, a proof point or brand story not given,
- *  the [date] of an event in a consumer complaint that the customer did not date.
+ *  the [date] of an event in a consumer complaint that the customer did not date, the [₹ amount] of a newsletter's
+ *  sample news story, the [price] of a festive bundle item that was never entered (batch 7: sent back as
+ *  unfinished, these were asked for as "the real value", which nobody has).
  *  Their blanks are not sent back as unfinished figures, which would have a date or figure made up to fill
  *  them (dev-site bug report, Dec 27 2026). */
-export const BLANKS_KEPT_APPS = new Set(["board-meeting-pack", "annual-report-maker", "account-based-outreach-studio", "a-plus-content-builder", "consumer-complaint-builder"]);
+export const BLANKS_KEPT_APPS = new Set(["board-meeting-pack", "annual-report-maker", "account-based-outreach-studio", "a-plus-content-builder", "consumer-complaint-builder", NEWSLETTER_APP, FESTIVE_APP]);
 
 /** Its scorecard is for weeks still to come: whatever the model writes under "Actual" is emptied. */
 const MARKETING_PLAN_APP = "90-day-marketing-plan";
@@ -566,6 +573,8 @@ Deno.serve(
                 // Voice-over that fits its seconds, as narration (Founder Story Video Studio, batch 5).
                 ...(toolId === HEALTH_CHECK_APP && !newFigures ? healthProblems(md, body.inputs) : []),
                 ...(toolId === FOUNDER_FILM_APP ? voiceOverProblems(md, String(body.inputs?.["Film length"] ?? "2 minutes")) : []),
+                // Invented news figures, a missing Day 2, claims and prices not entered, life cover (batch 7).
+                ...(newFigures ? [] : appProblems(toolId, md, body.inputs, change)),
               ];
               const problems = problemsOf(finalOut);
               if (problems.length) {
@@ -594,6 +603,7 @@ Deno.serve(
               finalOut = tidyResult(finalOut);
               if (toolId === MARKETING_PLAN_APP) finalOut = emptyActualColumns(finalOut);
               if (toolId === CAROUSEL_APP) finalOut = cleanCarousels(finalOut);
+              if (toolId === LIFE_PLAN_APP) finalOut = indianMoney(finalOut);
             }
             if (li) {
               jmT = Date.now();
@@ -636,6 +646,8 @@ Deno.serve(
             const prompt = [
               `Here is the result already made, in full, for context:\n${previous}`,
               `Task: rewrite ONLY the "${sectionName}" section (the "## ${sectionName}" heading and what follows it), matching this shape: ${shape}.`,
+              // The app's own rules (every line of its task after the first two), so a remade section keeps to them.
+              RULES_IN_SECTION_APPS.has(toolId) ? `Rules for the whole result; keep to those that touch this section:\n${(spec.task ?? "").split("\n").slice(2).join("\n")}` : "",
               instruction ? `Specific change the customer asked for in this section: ${instruction}` : "",
               "Stay exactly consistent with the rest of the result above — same name, numbers, colours and voice; do not change what any other section says.",
               `Return ONLY that one section — start with its own "## ${sectionName}" heading line and nothing before it, and write nothing after the section ends. No preamble, no other sections.`,
@@ -649,7 +661,7 @@ Deno.serve(
               if (rejection) return rejection;
             }
             const done = plainMaths(out.trim());
-            return json({ ok: true, output: toolId === MARKETING_PLAN_APP ? emptyActualColumns(done) : toolId === CAROUSEL_APP ? cleanCarousels(done) : done });
+            return json({ ok: true, output: toolId === MARKETING_PLAN_APP ? emptyActualColumns(done) : toolId === CAROUSEL_APP ? cleanCarousels(done) : toolId === LIFE_PLAN_APP ? indianMoney(done) : done });
           }
 
           // Paid per picture: one photo studio option.
@@ -725,13 +737,25 @@ Deno.serve(
             const heldToFacts = answered
               ? `\n\nThe person answered ${answers} time${answers === 1 ? "" : "s"}. Use every one of those answers: each appears in the answer-by-answer review, including the last one even if the coach never replied to it. Never invent a date, a meeting, an event, a name or a number they did not give (no "your next pitch meeting on Monday 4 January"): say "your next meeting" without a date unless they gave one. A model, stronger or rewritten answer uses only facts from their set-up and their own answers; where it needs a story, an example or a figure they did not give, write [your example] or [your figure] for them to fill in.${answers < 5 ? ` This was a short session (${answers} answer${answers === 1 ? "" : "s"}): say so in one line at the top. Give no overall score and no hire, invest or pass verdict: write "Not enough answers for an overall verdict" where they belong, score only the answers given, and suggest a longer session.` : ""}`
               : "";
-            const out = await chat(
-              [
-                { role: "system", content: system },
-                { role: "user", content: `${todayLine()}\n\n${inputs ? `About the customer:\n${inputs}\n\n` : ""}Session transcript:\n${transcript(history, "Coach", "Customer")}\n\nTask:\n${spec.task}${ownWords}${heldToFacts}${answered ? "" : "\n\nThe customer gave no answers in this session. Score nothing: write \"Not scored: no answers were given\" wherever a score, a result or a review of their work belongs, and never describe anything they said or did. Fill the other sections with what still helps them: how to work through the exercise the coach opened with, and a practice plan for what they told us."}` },
-              ],
-              { model: spec.model, maxTokens: 3000 },
-            );
+            // Mock Interview Coach: the questions they gave no story to get a STAR template, not a made-up story (batch 7).
+            const mock = toolId === MOCK_INTERVIEW_APP;
+            const ask: ChatMessage[] = [
+              { role: "system", content: system },
+              { role: "user", content: `${todayLine()}\n\n${inputs ? `About the customer:\n${inputs}\n\n` : ""}Session transcript:\n${transcript(history, "Coach", "Customer")}\n\nTask:\n${spec.task}${ownWords}${heldToFacts}${mock ? storyFacts(history) : ""}${answered ? "" : "\n\nThe customer gave no answers in this session. Score nothing: write \"Not scored: no answers were given\" wherever a score, a result or a review of their work belongs, and never describe anything they said or did. Fill the other sections with what still helps them: how to work through the exercise the coach opened with, and a practice plan for what they told us."}` },
+            ];
+            const opts = { model: spec.model, maxTokens: 3000 };
+            let out = await chat(ask, opts);
+            const invented = mock ? storyProblems(out, history) : [];
+            if (invented.length) {
+              try {
+                const retry = await chat([...ask, { role: "assistant", content: out }, { role: "user", content: `Fix these problems and return the WHOLE report again, otherwise unchanged:\n- ${invented.join("\n- ")}` }], opts);
+                if (retry.trim() && storyProblems(retry, history).length < invented.length) out = retry;
+              } catch {
+                // Keep the first report rather than fail the summary over the retry.
+              }
+            }
+            // Investor Q&A Rehearsal: the ₹150 customers pay is a price, not a "cost per test" (batch 7).
+            if (toolId === INVESTOR_APP) out = priceNotCost(out, `${inputs}\n${history.filter((m) => m.role === "user").map((m) => m.content).join("\n")}`);
             return json({ ok: true, output: plainMaths(toolId === CODING_COACH_APP ? fixChildAppend(out) : out) });
           }
 

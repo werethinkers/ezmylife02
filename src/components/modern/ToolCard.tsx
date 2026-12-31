@@ -3,10 +3,13 @@ import type { CatalogTool } from "@/hooks/useToolsCatalog";
 import { usePricingMap } from "@/hooks/usePricingMap";
 import { resolveToolMedia } from "@/lib/toolMedia";
 import { giveGetFor } from "@/data/goals";
+import { STUDIO_IDS } from "@/data/studios";
 import { useQuickLook } from "@/components/store/QuickLook";
+import { promoPath } from "@/lib/promoPath";
 import { cn } from "@/lib/utils";
-import { ShowcaseCard } from "./ShowcaseCard";
-import { CARD_PHOTO, creditsLabel, toolChip, toolGradient, toolInk } from "./styles";
+import { toolFacts } from "./cardFacts";
+import { STAGE_DOTS, ShowcaseCard } from "./ShowcaseCard";
+import { CARD_PHOTO, priceBadge, toolGradient, toolInk } from "./styles";
 
 const initials = (name: string) =>
   name
@@ -26,8 +29,7 @@ const onImgLoad = (set: (s: LoadState) => void) => (e: SyntheticEvent<HTMLImageE
 /**
  * What fills an app card: the app's original preview, over a panel in its goal's gradient with its
  * icon and what it does. The panel shows until the preview has loaded, and stays if it never does.
- * `inCard`: the background of a showcase card. The preview covers the card, and the panel keeps to the strip between
- * the card's chip row and its caption.
+ * `inCard`: the background of a showcase card. The preview covers the stage.
  */
 export function ToolMedia({ tool, inCard, className }: { tool: CatalogTool; inCard?: boolean; className?: string }) {
   const media = useMemo(() => resolveToolMedia(tool.id, tool.category, tool), [tool]);
@@ -37,7 +39,7 @@ export function ToolMedia({ tool, inCard, className }: { tool: CatalogTool; inCa
   const ink = toolInk(tool);
   return (
     <div className={cn("relative h-full w-full overflow-hidden", className)}>
-      <div className={cn("flex h-full w-full bg-gradient-to-br p-3 pt-12", inCard ? "items-start gap-2.5" : "flex-col", toolGradient(tool), ink === "dark" ? "text-zinc-950" : "text-white")}>
+      <div className={cn("flex h-full w-full bg-gradient-to-br", inCard ? "items-center gap-3 p-5" : "flex-col p-3 pt-12", toolGradient(tool), ink === "dark" ? "text-zinc-950" : "text-white")}>
         <span
           className={cn(
             "relative flex shrink-0 items-center justify-center overflow-hidden font-display font-bold",
@@ -79,21 +81,28 @@ export function ToolMedia({ tool, inCard, className }: { tool: CatalogTool; inCa
   );
 }
 
-/** An app or studio in the modern catalogue. Tapping it opens Quick Look (screenshots, price, Open). */
-export function ToolCard({ tool, rank, chip, className }: { tool: CatalogTool; rank?: number; chip?: string; className?: string }) {
+/** An app or studio in the catalogue. The card leads to its landing page, "Quick preview" opens the side drawer, the button goes straight to the app. */
+export function ToolCard({ tool, className }: { tool: CatalogTool; className?: string }) {
   const { openQuickLook } = useQuickLook();
   const { costOf } = usePricingMap();
+  const info = giveGetFor(tool.category, { toolTypes: tool.tool_types });
+  const studio = STUDIO_IDS.has(tool.id);
+  const cost = costOf(tool.id);
+  const facts = toolFacts(tool);
   return (
     <ShowcaseCard
       media={<ToolMedia tool={tool} inCard />}
       title={tool.name}
-      price={creditsLabel(costOf(tool.id))}
-      chip={chip ?? toolChip(tool)}
-      rank={rank}
-      gradient={toolGradient(tool)}
-      action="Try it"
-      onOpen={() => openQuickLook(tool.id)}
-      label={`${tool.name}, quick look`}
+      facts={facts}
+      price={priceBadge(cost)}
+      free={cost <= 0}
+      tag={facts.tag}
+      colors={STAGE_DOTS}
+      line={tool.description?.trim() || `You give ${info.give}, you get ${info.get}.`}
+      page={promoPath(tool)}
+      preview={{ label: "Quick preview", onClick: () => openQuickLook(tool.id), name: `Quick preview of ${tool.name}` }}
+      open={{ label: studio ? "Open Studio" : "Open", to: `/tool/${tool.id}`, name: `Open ${tool.name}` }}
+      label={tool.name}
       className={className}
     />
   );
