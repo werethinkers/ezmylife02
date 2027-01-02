@@ -17,9 +17,6 @@ export interface StepInfo {
   sub: string;
 }
 
-/** Which steps are open when the page first shows: the two required ones. */
-export const FIRST_OPEN: Record<StepKey, boolean> = { s1: true, s2: true, s3: false, s4: false, s5: false };
-
 const filled = (s: string | undefined) => !!s && s.trim().length > 0;
 const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
 
@@ -105,24 +102,12 @@ export interface Readiness {
   hasGoal: boolean;
   /** Both required steps are done: the report can be made. */
   ready: boolean;
-  /** The required steps still to do, in order, for opening them and for the message. */
+  /** The required steps still to do, in order. */
   missing: StepKey[];
 }
 
 export function readiness(hasProfile: boolean, hasGoal: boolean): Readiness {
   return { hasProfile, hasGoal, ready: hasProfile && hasGoal, missing: [...(hasProfile ? [] : (["s1"] as StepKey[])), ...(hasGoal ? [] : (["s2"] as StepKey[]))] };
-}
-
-/** The open steps after a submit that found something missing: those steps open, the rest are left as they are. */
-export function openMissing(open: Record<StepKey, boolean>, missing: StepKey[]): Record<StepKey, boolean> {
-  const next = { ...open };
-  for (const k of missing) next[k] = true;
-  return next;
-}
-
-/** "Fill in an example" opens the steps its answers go in: the goal and the real numbers. */
-export function openForExample(open: Record<StepKey, boolean>): Record<StepKey, boolean> {
-  return { ...open, s2: true, s3: true };
 }
 
 /** The initials badge: "LinkedIn Profile Makeover" → "LP" (the first letters of the first two words). */

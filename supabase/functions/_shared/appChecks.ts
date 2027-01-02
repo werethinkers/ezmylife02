@@ -6,7 +6,18 @@ import { FREELANCER_APP, freelancerFigures } from "./freelancerFacts.ts";
 import { FESTIVE_APP } from "./festivalDates.ts";
 import { LIFE_PLAN_APP, lifeCover } from "./lifePlan.ts";
 import { MUSIC_VIDEO_APP } from "./lyricsOutline.ts";
+import { MOCK_INTERVIEW_APP } from "./storyCheck.ts";
 import { inr, rupeeList } from "./planMoney.ts";
+import {
+  CASE_APP, LAUNCH_APP, PODCAST_APP, PORTFOLIO_SITE_APP, POSH_APP, PRESS_APP, PRICING_APP, RENTAL_APP, RTI_APP, SOP_APP, VIDEO_AD_APP,
+  fixCaseDrills, fixDateline, fixMixedGroups, fixPortfolioSite, fixPosh, fixPress, fixRental, fixRti, notAttempted,
+  launchProblems, podcastProblems, portfolioSiteProblems, pressProblems, pricingProblems, rentalProblems, rtiProblems, sopProblems, videoAdProblems,
+} from "./kitChecks.ts";
+import { PORTFOLIO_APP, portfolioProblems } from "./portfolioFacts.ts";
+import { PRODUCT_IDEA_APP, productProblems } from "./productIdea.ts";
+import { RETIREMENT_APP, retirementProblems } from "./retirementFacts.ts";
+import { RETURNS_APP, returnProblems } from "./returnFacts.ts";
+import { SPEAKING_APP, fixSpeechScore, speechProblems } from "./speechFacts.ts";
 
 type Inputs = Record<string, unknown> | undefined;
 
@@ -122,26 +133,105 @@ export function coverProblems(md: string, inputs: Inputs): string[] {
   return has(c.need) && has(c.gap) ? [] : [`"Insurance check" must show the life cover worked out in code: needed ${inr(c.need)}, cover now ${inr(c.life)}, gap ${inr(c.gap)}`];
 }
 
+/** The promised bundle, early-bird and corporate offers (the offers table once only repeated the price list). */
+export function offerProblems(md: string): string[] {
+  const offers = sectionText(md, /offers?/i);
+  if (!offers) return [];
+  const missing = [
+    /bundle|combo|hamper|gift (?:set|box|pack)|pack of|बंडल|कॉम्बो/i.test(offers) ? "" : "a bundle",
+    /early|first \d+|pre-?book|pre-?order|before (?:\d|the)|se pehle|अर्ली|पहले/i.test(offers) ? "" : "an early-bird offer",
+    /corporate|bulk|office|company|कॉर्पोरेट/i.test(offers) ? "" : "a corporate or bulk offer",
+  ].filter(Boolean);
+  return missing.length ? [`"Offers" promises 3 offer structures; it has no ${missing.join(" and no ")}: build each from the prices entered`] : [];
+}
+
+export interface Source {
+  /** The text they uploaded or pasted. */
+  context?: string;
+  /** Their own answers in an interview. */
+  answers?: string;
+  /** A photo or recording came too, so the text is not all the app was given. */
+  media?: boolean;
+}
+
 /** Everything the single-app checks find. `change` is the customer's own change request, if this is a revision. */
-export function appProblems(toolId: string, md: string, inputs: Inputs, change = ""): string[] {
+export function appProblems(toolId: string, md: string, inputs: Inputs, change = "", from: Source = {}): string[] {
+  const context = from.media ? "" : from.context ?? "";
   switch (toolId) {
     case NEWSLETTER_APP:
       return newsletterProblems(md, inputs);
     case MUSIC_VIDEO_APP:
       return /\bdays?\b/i.test(change) ? [] : scheduleProblems(md);
     case FESTIVE_APP:
-      return festiveProblems(md, inputs, change);
+      return [...festiveProblems(md, inputs, change), ...offerProblems(md)];
     case FREELANCER_APP:
       return routineProblems(md, inputs);
     case LIFE_PLAN_APP:
       return coverProblems(md, inputs);
+    case RETIREMENT_APP:
+      return retirementProblems(md, inputs);
+    case PORTFOLIO_APP:
+      return portfolioProblems(md, context);
+    case PRODUCT_IDEA_APP:
+      return productProblems(md, inputs);
+    case SPEAKING_APP:
+      return speechProblems(md, from.context ?? "", !!from.media);
+    case RETURNS_APP:
+      return returnProblems(md, inputs, context);
+    case PRICING_APP:
+      return pricingProblems(md);
+    case RTI_APP:
+      return rtiProblems(md, inputs);
+    case PRESS_APP:
+      return pressProblems(md, inputs, change);
+    case LAUNCH_APP:
+      return launchProblems(md, inputs);
+    case VIDEO_AD_APP:
+      return videoAdProblems(md, inputs);
+    case RENTAL_APP:
+      return rentalProblems(md, inputs);
+    case PORTFOLIO_SITE_APP:
+      return portfolioSiteProblems(md);
+    case PODCAST_APP:
+      return podcastProblems(md, context);
+    case SOP_APP:
+      return sopProblems(md, from.answers ?? "");
     default:
       return [];
   }
 }
 
+/** Repairs with one right answer, made on the finished result, a remade section and a coach's report. */
+export function fixApp(toolId: string, md: string, inputs: Inputs, change = ""): string {
+  switch (toolId) {
+    case SPEAKING_APP:
+      return fixSpeechScore(md);
+    case RTI_APP:
+      return fixRti(md, inputs, change);
+    case POSH_APP:
+      return fixPosh(md, inputs, change);
+    case PRESS_APP:
+      return fixPress(md, inputs, change);
+    case LAUNCH_APP:
+      return fixDateline(md, `${Object.values(inputs ?? {}).join(" ")} ${change}`);
+    case RENTAL_APP:
+      return fixRental(md);
+    case PORTFOLIO_SITE_APP:
+      return fixPortfolioSite(md);
+    case CASE_APP:
+      return notAttempted(fixCaseDrills(fixMixedGroups(md)));
+    case MOCK_INTERVIEW_APP:
+      return notAttempted(md);
+    default:
+      return md;
+  }
+}
+
 /** Apps checked here also get their own rules when a single section is made again. */
-export const RULES_IN_SECTION_APPS = new Set<string>([NEWSLETTER_APP, MUSIC_VIDEO_APP, FESTIVE_APP, FREELANCER_APP, LIFE_PLAN_APP]);
+export const RULES_IN_SECTION_APPS = new Set<string>([
+  NEWSLETTER_APP, MUSIC_VIDEO_APP, FESTIVE_APP, FREELANCER_APP, LIFE_PLAN_APP,
+  RETIREMENT_APP, PORTFOLIO_APP, PRODUCT_IDEA_APP, SPEAKING_APP, RETURNS_APP, PRICING_APP, RTI_APP, POSH_APP, PRESS_APP, LAUNCH_APP, VIDEO_AD_APP, RENTAL_APP, PORTFOLIO_SITE_APP, PODCAST_APP, SOP_APP,
+]);
 
 // ---- Investor Q&A Rehearsal: a price is not a cost ------------------------------------------------------------
 

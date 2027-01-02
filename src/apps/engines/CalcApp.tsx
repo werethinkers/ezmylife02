@@ -6,7 +6,7 @@ import { useToolsCatalog } from "@/hooks/useToolsCatalog";
 import { useToolPricing } from "@/hooks/useToolPricing";
 import { cn } from "@/lib/utils";
 import { AppShell } from "../shell/AppShell";
-import { EDIT_COL, PREVIEW_COL, SPLIT } from "../shell/Workspace";
+import { EDIT_COL, PREVIEW_COL, SPLIT, showInPreview } from "../shell/Workspace";
 import { OutputPanel } from "../shell/OutputPanel";
 import { useWorkspace } from "../lib/workspace";
 import { docFromCalc } from "../output/buildDoc";
@@ -120,7 +120,7 @@ export default function CalcApp({ toolId, def }: { toolId: string; def: CalcDef 
       if (out.table) inputs["Breakdown (first rows)"] = [out.table.columns.join(" | "), ...out.table.rows.slice(0, 12).map((r) => r.join(" | "))].join("\n");
       const text = await runApp<string>(toolId, { inputs, action: "generate" });
       setExplanation(text);
-      requestAnimationFrame(() => document.getElementById(`${toolId}-explain`)?.scrollIntoView({ behavior: "smooth", block: "start" }));
+      showInPreview(`${toolId}-explain`);
     } catch (e) {
       if (!(e instanceof NeedsCredits)) toast.error(errorText(e));
     } finally {

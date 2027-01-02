@@ -109,12 +109,14 @@ export default function SmartDiagram({ toolId }: { toolId: string }) {
             {err && <p className="mt-2 text-xs text-destructive">{err}</p>}
           </div>
         </div>
-        <div className="min-w-0 rounded-2xl border border-border/60 bg-white p-4 dark:bg-white">
-          <div className="mb-2 flex justify-end gap-2">
-            <Button size="sm" variant="outline" className="gap-1.5" disabled={!svg} onClick={() => downloadText(svg, "diagram.svg", "image/svg+xml")}><Download className="h-3.5 w-3.5" /> SVG</Button>
-            <Button size="sm" variant="outline" className="gap-1.5" disabled={!svg} onClick={png}><Download className="h-3.5 w-3.5" /> PNG</Button>
+        <div className="preview-pane min-w-0">
+          <div className="min-w-0 rounded-2xl border border-border/60 bg-white p-4 dark:bg-white">
+            <div className="mb-2 flex justify-end gap-2">
+              <Button size="sm" variant="outline" className="gap-1.5" disabled={!svg} onClick={() => downloadText(svg, "diagram.svg", "image/svg+xml")}><Download className="h-3.5 w-3.5" /> SVG</Button>
+              <Button size="sm" variant="outline" className="gap-1.5" disabled={!svg} onClick={png}><Download className="h-3.5 w-3.5" /> PNG</Button>
+            </div>
+            <div className="flex min-h-[420px] items-center justify-center overflow-auto [&_svg]:h-auto [&_svg]:max-w-full" dangerouslySetInnerHTML={{ __html: svg }} />
           </div>
-          <div className="flex min-h-[420px] items-center justify-center overflow-auto [&_svg]:h-auto [&_svg]:max-w-full" dangerouslySetInnerHTML={{ __html: svg }} />
         </div>
       </div>
     </AppShell>

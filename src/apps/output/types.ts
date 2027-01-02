@@ -31,6 +31,8 @@ export type PdfBlock =
   | { t: "note"; text: string }
   | { t: "sign"; lines: string[] }
   | { t: "hr" }
+  /** A ``` code block, drawn line by line exactly as written. */
+  | { t: "code"; text: string }
   /** A picture (data: URL or a CORS-readable link), at most `maxH` px tall. */
   | { t: "img"; src: string; alt?: string; maxH?: number }
   /** Start a new page here. */

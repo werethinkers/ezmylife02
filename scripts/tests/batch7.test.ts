@@ -69,7 +69,7 @@ check("investor: the price is a price, a real cost stays a cost", priceNotCost("
 
 // 10. Freelancer Money Studio
 const free = { "Income in the last 6–12 months (per month)": "Apr 80k, May 1.4L, Jun 30k, Jul 95k, Aug 1.1L, Sep 60k", "Personal spending per month (₹)": "55000", "Work costs per month (₹)": "8000" };
-check("freelancer: the facts give the routine", freelancerFacts(free).includes("transfer the salary of ₹52,083, never ₹55,000"), freelancerFacts(free));
+check("freelancer: the facts give the routine", freelancerFacts(free).includes("transfer the salary of ₹52,083 to the personal account, and keep the month's spending within ₹52,083 by cutting ₹2,917") && !freelancerFacts(free).includes("Never write"), freelancerFacts(free));
 check("freelancer: ₹55,000 paid from ₹52,083 is sent back", routineProblems("## Monthly money routine\n1. Pay salary ₹52,083\n2. Pay spending of ₹55,000", free).length === 1 && routineProblems("## Monthly money routine\n1. Pay salary ₹52,083\n2. Cut ₹2,917 from the ₹55,000 you spend", free).length === 0);
 
 // 11. Customer Follow-up

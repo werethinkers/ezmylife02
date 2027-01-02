@@ -136,7 +136,7 @@ export default function StoryBook({ toolId }: { toolId: string }) {
             </div>
           )}
         </div>
-        <div className="min-w-0">
+        <div className="preview-pane min-w-0">
           {write.busy ? (
             <div className="flex min-h-[420px] items-center justify-center rounded-2xl border-2 border-ink bg-card text-sm text-muted-foreground"><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Writing your story…</div>
           ) : story && cur ? (

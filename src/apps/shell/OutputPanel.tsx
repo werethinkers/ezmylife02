@@ -33,6 +33,9 @@ import { SharePitch } from "../pitchdeck/SharePitch";
 
 /** Markdown stripped back to something that reads correctly in WhatsApp or an email body. */
 function plainText(md: string): string {
+  // A code block is copied exactly as written, without its ``` lines.
+  const parts = md.split(/^[ \t]*```[^\n]*$/m);
+  if (parts.length > 1) return parts.map((p, i) => (i % 2 ? p.replace(/^\n|\n$/g, "") : plainText(p))).join("\n\n").trim();
   return md
     .replace(/^\s*#{1,6}\s*/gm, "")
     .replace(/\*\*(.+?)\*\*/g, "$1")
@@ -262,8 +265,8 @@ export function OutputPanel({
   };
 
   return (
-    <div data-output-ready="" className={cn("panel-surface overflow-hidden rounded-3xl", className)}>
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-black/[0.07] px-4 py-3 dark:border-white/10 sm:px-5">
+    <div data-output-ready="" className={cn("preview-card panel-surface overflow-hidden rounded-3xl lg:min-h-[18rem]", className)}>
+      <div className="preview-head flex flex-wrap items-center justify-between gap-2 border-b border-black/[0.07] px-4 py-3 dark:border-white/10 sm:px-5">
         <p className="flex min-w-0 items-center gap-2 text-xs font-bold uppercase tracking-wider">
           <span className="h-2 w-2 shrink-0 rounded-full bg-emerald-500" aria-hidden />
           <span className="truncate">{plainHeader ? "Your result" : "Live output preview"}</span>
@@ -496,9 +499,9 @@ export function OutputPanel({
           ))}
         </div>
       )}
-      {/* Mobile has no inner scrollbox; from sm up, a result beside its form keeps one so it can't stretch the page past the
-          form. A `flowing` result (below the form) never scrolls twice. */}
-      <div className={cn("px-4 pb-4 pt-5 sm:px-5", !flowing && "sm:max-h-[70vh] sm:overflow-y-auto")}>
+      {/* Phones and tablets have no inner scrollbox. On a wide screen a result keeps one so it can't stretch the page past the
+          form; beside a form, the pinned column sets its height (.preview-pane in index.css). A `flowing` result never scrolls twice. */}
+      <div className={cn("preview-body px-4 pb-4 pt-5 sm:px-5", !flowing && "lg:max-h-[70vh] lg:overflow-y-auto")}>
         {view === "slides" && hasDeck && !editing ? (
           <SlidesView slides={deckSlides!} theme={deckTheme!} name={deckName} style={deck!.style} onStyleChange={deck!.onStyleChange} onDownloadPptx={() => void downloadPptx()} pptxBusy={pptxBusy} />
         ) : showPdf ? (

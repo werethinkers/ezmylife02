@@ -113,6 +113,8 @@ function blockXml(b: PdfBlock, num: Numbering): string {
       return table(b.head, b.rows, b.foot);
     case "box":
       return b.blocks.map((inner) => (inner.t === "p" ? styled("Quote", runs(inner.text)) : blockXml(inner, num))).join("");
+    case "code":
+      return b.text.split("\n").map((l) => para(run(l, { code: true }), '<w:shd w:val="clear" w:color="auto" w:fill="F6F3EC"/><w:spacing w:before="0" w:after="0" w:line="240" w:lineRule="auto"/>')).join("") + para("");
     case "hr":
       return para("", '<w:pBdr><w:bottom w:val="single" w:sz="6" w:space="1" w:color="111111"/></w:pBdr>');
     case "note":

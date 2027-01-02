@@ -1610,6 +1610,15 @@ export const flagshipCareers: Record<string, AppDef> = {
         "label": "What you want to improve",
         "type": "text",
         "half": true
+      },
+      {
+        "key": "minutes",
+        "label": "Length in minutes (for a pasted transcript)",
+        "type": "number",
+        "half": true,
+        "help": "Used to work out your words a minute.",
+        "min": 0.5,
+        "max": 180
       }
     ],
     "sample": {

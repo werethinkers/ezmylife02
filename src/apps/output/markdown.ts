@@ -3,7 +3,7 @@ import type { PdfBlock } from "./types";
 /*
  * AI results are Markdown. This turns them into PDF blocks the templates lay out.
  * Kept small on purpose: headings, paragraphs (line breaks kept, for addresses), lists,
- * tick lists, tables, quotes and rules — what the app instructions ask the AI to write.
+ * tick lists, tables, quotes, rules and code blocks — what the app instructions ask the AI to write.
  */
 
 const TABLE_ROW = /^\s*\|.*\|\s*$/;
@@ -68,7 +68,26 @@ export function markdownToBlocks(md: string): { title?: string; blocks: PdfBlock
     list.items.push(text);
   };
 
+  // Inside a ``` block nothing is Markdown: "* { box-sizing }" is CSS, not a bullet (B7-04, Jan 1 2027).
+  let code: string[] | null = null;
+  const flushCode = () => {
+    if (code) blocks.push({ t: "code", text: code.join("\n") });
+    code = null;
+  };
+
   for (const raw of lines) {
+    if (/^\s*(?:```|~~~)/.test(raw)) {
+      if (code) flushCode();
+      else {
+        flushAll();
+        code = [];
+      }
+      continue;
+    }
+    if (code) {
+      code.push(raw);
+      continue;
+    }
     const line = raw.replace(/\s+$/, "");
     let m: RegExpMatchArray | null;
 
@@ -119,6 +138,7 @@ export function markdownToBlocks(md: string): { title?: string; blocks: PdfBlock
       para.push(line.trim());
     }
   }
+  flushCode();
   flushAll();
   return { title, blocks };
 }

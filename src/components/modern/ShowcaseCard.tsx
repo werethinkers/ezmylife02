@@ -4,6 +4,7 @@ import { ArrowUpRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { CardDoodles } from "./CardDoodles";
 import type { CardFacts } from "./cardFacts";
+import { useFromHub } from "./hubs";
 import { FOCUS_RING, TEXT_SOFT } from "./styles";
 
 /** One of a card's actions: a link when it has `to`, else a button. */
@@ -85,6 +86,7 @@ export function ShowcaseCard({
   className?: string;
 }) {
   const Icon = facts.icon;
+  const fromHub = useFromHub();
   const acts = !!(page || preview || open);
   const quiet = cn("whitespace-nowrap rounded py-1 text-xs font-semibold transition", FOCUS_RING);
   const stageClass = "card-stage relative flex min-h-[225px] w-full flex-col items-center justify-center overflow-hidden border-b border-black/[0.06] p-4 dark:border-white/10";
@@ -116,7 +118,7 @@ export function ShowcaseCard({
     <article aria-label={label} onClick={onCard} className={cn("ez-card card-reveal spotlight-card group flex flex-col overflow-hidden rounded-3xl [container-type:inline-size]", page && "cursor-pointer", className)}>
       {/* The name below is the same link, so keyboards and screen readers get it once. */}
       {page ? (
-        <Link to={page} tabIndex={-1} aria-hidden className={stageClass}>
+        <Link to={page} state={fromHub} tabIndex={-1} aria-hidden className={stageClass}>
           {stage}
         </Link>
       ) : (
@@ -127,7 +129,7 @@ export function ShowcaseCard({
           <div className="flex items-start justify-between gap-2">
             <h3 className="line-clamp-2 min-w-0 break-words font-display text-[15px] font-bold leading-snug [@container(max-width:310px)]:text-sm">
               {page ? (
-                <Link to={page} data-page-link className={cn("rounded transition hover:text-orangeCta", FOCUS_RING)}>
+                <Link to={page} state={fromHub} data-page-link className={cn("rounded transition hover:text-orangeCta", FOCUS_RING)}>
                   {title}
                 </Link>
               ) : (
@@ -161,7 +163,7 @@ export function ShowcaseCard({
           <div className="flex flex-wrap items-center justify-between gap-2 border-t border-black/[0.06] pt-3 dark:border-white/10">
             <div className="flex items-center gap-3 [@container(max-width:340px)]:gap-2">
               {page && (
-                <Link to={page} aria-label={`View page: ${title}`} className={cn(quiet, "text-black/70 hover:text-orangeCta dark:text-white/75 dark:hover:text-orangeCta [@container(max-width:340px)]:text-[11px]")}>
+                <Link to={page} state={fromHub} aria-label={`View page: ${title}`} className={cn(quiet, "text-black/70 hover:text-orangeCta dark:text-white/75 dark:hover:text-orangeCta [@container(max-width:340px)]:text-[11px]")}>
                   View page
                 </Link>
               )}

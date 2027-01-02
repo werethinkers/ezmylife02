@@ -31,6 +31,8 @@ import { LINKEDIN_APP } from "@/apps/flagship/linkedin";
 import { isDeveloperApp } from "@/lib/devApps";
 import DeveloperApp from "@/apps/hosted/DeveloperApp";
 import { hasRefinedChrome } from "@/data/refinedTools";
+import { STUDIO_IDS } from "@/data/studios";
+import { promoPath } from "@/lib/promoPath";
 import { ModernFooter } from "@/components/modern/ModernFooter";
 import { useStaticToolName } from "@/hooks/useStaticToolName";
 import { useAuth } from "@/contexts/AuthContext";
@@ -230,7 +232,9 @@ const ToolViewer = () => {
   const toolDescription = tool?.description || catalogInfo?.description || "";
   const toolCategory = tool?.category || catalogInfo?.category || "";
 
-  const backTo = toolTitle && toolTitle !== toolId ? `/promo/${toolTitle.toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "")}` : "/ai-apps";
+  // The landing page is filed under the catalogue's name, which can differ from the title in the header.
+  const landingName = catalogInfo?.name || staticName || tool?.title;
+  const backTo = toolId && landingName ? promoPath({ id: toolId, name: landingName }) : toolId && STUDIO_IDS.has(toolId) ? "/studios" : "/ai-apps";
   const goBack = () => navigate(backTo);
   // Studio tools keep an unsubmitted form as a draft (see PlanApp); check before leaving so an
   // accidental tap on the header "← Back" doesn't lose it silently.
@@ -299,7 +303,7 @@ const ToolViewer = () => {
           <span className="hidden sm:inline">Exit full screen</span>
         </Button>
       </div>
-      <div data-tool-page="" className="min-h-0 flex-1 overflow-auto [--tool-top:1rem]">
+      <div data-tool-page="" className="min-h-0 flex-1 overflow-auto [--tool-top:1rem] [--tool-view:calc(100dvh-3.5rem)]">
         <div ref={fullscreenSlotRef} className={isNativeTool && !uploadedToolUrl ? "min-h-full pb-8" : "h-full min-h-[500px]"} />
       </div>
     </div>
@@ -325,7 +329,7 @@ const ToolViewer = () => {
     : undefined;
 
   return (
-    <div className={cn("ez-modern ez-page flex min-h-screen flex-col overflow-x-clip antialiased [--tool-top:9.5rem] max-lg:[--tool-top:8rem]", dark && "dark")}>
+    <div className={cn("ez-modern ez-page flex min-h-screen flex-col overflow-x-clip antialiased [--tool-top:10.25rem] max-lg:[--tool-top:8.75rem]", dark && "dark")}>
       <PageSeo
         title={appSeoTitle(seoName, catalogInfo?.description || tool?.description || "")}
         description={seoDesc}

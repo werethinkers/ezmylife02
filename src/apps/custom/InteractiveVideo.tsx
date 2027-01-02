@@ -134,7 +134,7 @@ export default function InteractiveVideo({ toolId }: { toolId: string }) {
             </div>
           )}
         </div>
-        <div className="min-w-0 space-y-3">
+        <div className="preview-pane min-w-0 space-y-3">
           <div className="relative aspect-video overflow-hidden rounded-2xl border border-border/60 bg-black">
             <div ref={host} className="h-full w-full [&_iframe]:h-full [&_iframe]:w-full" />
             {!lesson && <p className="absolute inset-0 flex items-center justify-center p-6 text-center text-sm text-white/70">Your interactive video plays here.</p>}

@@ -16,6 +16,7 @@ import { seoFor } from "@/lib/seo/pages";
 import AppStoreBuyNotice from "@/components/wallet/AppStoreBuyNotice";
 import { canBuyInThisApp } from "@/lib/nativeApp";
 import { PhoneMockup } from "@/components/ui/phone-mockup";
+import { LandingBackButton } from "@/components/modern/LandingBackButton";
 import { Logo } from "@/components/brand/Logo";
 
 /*
@@ -278,7 +279,8 @@ export default function Kit() {
 
       {/* ---------- hero ---------- */}
       <section>
-        <div className={`${wrap} flex flex-wrap items-center gap-x-12 gap-y-[22px] py-11`}>
+        <div className={`${wrap} pt-6`}><LandingBackButton /></div>
+        <div className={`${wrap} flex flex-wrap items-center gap-x-12 gap-y-[22px] pb-11 pt-5`}>
           <div className="flex min-w-0 flex-[1_1_360px] flex-col gap-3.5">
             {community && (
               <span className="self-start rounded-full border-2 border-[#121212] px-3 py-1 text-[13.5px] font-bold" style={{ background: "#BEF434" }}>

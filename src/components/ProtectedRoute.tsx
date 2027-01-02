@@ -3,6 +3,7 @@ import { Link, Navigate, useLocation } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { Loader2 } from "lucide-react";
 import { Navbar } from "@/components/Navbar";
+import { LandingBackButton } from "@/components/modern/LandingBackButton";
 import SEOFooter from "@/components/SEOFooter";
 import { Button } from "@/components/ui/button";
 import { PageSeo } from "@/components/seo/PageSeo";
@@ -43,7 +44,8 @@ function SignedOutIntro({ path }: { path: string }) {
     <div className="min-h-screen bg-background">
       <PageSeo {...seoFor(page.path, APP_COUNT)} />
       <Navbar />
-      <main className="mx-auto max-w-3xl px-4 py-12 md:py-16">
+      <main className="mx-auto max-w-3xl px-4 pb-12 pt-6 md:pb-16">
+        <LandingBackButton hub={path === "/mail-brain" ? "/studios" : "/ai-apps"} className="mb-3" />
         <div className="rounded-3xl border-2 border-ink bg-card p-6 shadow-block-lg md:p-10">
           <h1 className="text-3xl font-extrabold md:text-5xl">{page.h1}</h1>
           {page.text.map((p) => (

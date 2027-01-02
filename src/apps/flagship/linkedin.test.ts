@@ -18,7 +18,7 @@ import { appDetail } from "../../lib/appDetail";
 import { visibleHistory, whenFull } from "../shell/HistoryList";
 import { items as itemsOf } from "./linkedin";
 import { blockHtml } from "../output/render";
-import { FIRST_OPEN, STALE_SCORE_LINE, badgeInitials, dropExampleAnswers, formatStep, goalStep, mentionedIn, numbersStep, openForExample, openMissing, postsStep, profileStep, readiness, scoreIsStale } from "./intakeSteps";
+import { STALE_SCORE_LINE, badgeInitials, dropExampleAnswers, formatStep, goalStep, mentionedIn, numbersStep, postsStep, profileStep, readiness, scoreIsStale } from "./intakeSteps";
 import { NOT_A_PROFILE, profileInputProblem } from "./linkedinSections";
 import { areaTip, draftAfterParts, type ProfileScore } from "./profileScore";
 import { exampleTitle, inputKey, sameInputRun } from "./recentRuns";
@@ -1009,22 +1009,19 @@ test("18b. steps 3, 4, 5: optional until used; '1 of 3 added', 'N added', the ch
   assert.deepEqual(formatStep("Word file"), { done: false, chip: "Word file", kind: "set", sub: "Pick which of the 4 formats opens first" });
 });
 
-test("18c. the report is ready only with a profile and a goal; a failed submit opens just the missing steps", () => {
+test("18c. the report is ready only with a profile and a goal; which steps open is in stepLogic.test.ts", () => {
   assert.deepEqual(readiness(false, false), { hasProfile: false, hasGoal: false, ready: false, missing: ["s1", "s2"] });
   assert.deepEqual(readiness(true, false).missing, ["s2"]);
   assert.deepEqual(readiness(false, true).missing, ["s1"]);
   assert.equal(readiness(true, true).ready, true);
-  const closed = { s1: false, s2: false, s3: false, s4: false, s5: false };
-  assert.deepEqual(openMissing(closed, ["s2"]), { ...closed, s2: true });
-  assert.deepEqual(openMissing({ ...closed, s3: true }, ["s1", "s2"]), { s1: true, s2: true, s3: true, s4: false, s5: false }, "others stay as they were");
-  assert.deepEqual(FIRST_OPEN, { s1: true, s2: true, s3: false, s4: false, s5: false });
-  assert.deepEqual(openForExample(FIRST_OPEN), { s1: true, s2: true, s3: true, s4: false, s5: false });
   assert.equal(badgeInitials("LinkedIn Profile Makeover"), "LP");
 });
 
 test("18d. the page is wired for keyboards and screen readers, and other apps keep their layout", () => {
   const steps = readFileSync("src/apps/flagship/LinkedInIntake.tsx", "utf8");
-  assert.ok(/aria-expanded=\{open\}/.test(steps) && /aria-controls=\{panel\}/.test(steps) && /role="region"/.test(steps) && /aria-labelledby=\{head\}/.test(steps), "accordion step ARIA");
+  assert.ok(/aria-expanded=\{open\}/.test(steps) && /aria-controls=\{panel\}/.test(steps) && /labelledBy=\{head\}/.test(steps), "accordion step ARIA");
+  const shared = readFileSync("src/apps/shell/steps.tsx", "utf8");
+  assert.ok(/role="region" aria-labelledby=\{labelledBy\}/.test(shared), "the folding part is a named region");
   assert.ok(/role="radiogroup"/.test(steps) && /role="radio"/.test(steps) && /aria-checked=\{on\}/.test(steps), "pill radios");
   assert.ok(/focus-visible:outline-\[3px\]/.test(readFileSync("src/apps/flagship/intakeStyles.ts", "utf8")) && /#F472D0/.test(readFileSync("src/apps/flagship/intakeStyles.ts", "utf8")), "3px pink focus ring");
   assert.ok(/min-h-12/.test(steps), "48px touch targets");
@@ -1126,7 +1123,7 @@ test("19g. one set of job-post boxes: the form's step 4; the result only shows t
 
 test("19h. the report flows in the page (no box that scrolls inside the card); the tab bar is opaque; the green bar has no step numbers", () => {
   const panel = readFileSync("src/apps/shell/OutputPanel.tsx", "utf8");
-  assert.ok(/!flowing && "sm:max-h-\[70vh\] sm:overflow-y-auto"/.test(panel) && /flowing=\{toolId === LINKEDIN_APP\}/.test(readFileSync("src/apps/flagship/parts.tsx", "utf8")), "no nested scroll for this app; other apps keep theirs");
+  assert.ok(/!flowing && "lg:max-h-\[70vh\] lg:overflow-y-auto"/.test(panel) && /flowing=\{toolId === LINKEDIN_APP\}/.test(readFileSync("src/apps/flagship/parts.tsx", "utf8")), "no nested scroll for this app; other apps keep theirs");
   assert.ok(/relative z-20 flex gap-1\.5[^"]*bg-white [^"]*dark:bg-surfaceDark /.test(panel) && /px-4 pb-4 pt-5 sm:px-5/.test(panel), "opaque tab bar above a padded body");
   assert.ok(/plainHeader \? "Your result"/.test(panel) && !/aria-hidden>[34]<\/span>/.test(panel), "'Your result' and 'Save or share' without 3 and 4");
   assert.ok(/plainHeader=\{toolId === LINKEDIN_APP\}/.test(readFileSync("src/apps/flagship/parts.tsx", "utf8")), "only this app");

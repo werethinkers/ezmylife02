@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { Gift, Loader2, LogIn, Sparkles, UserPlus } from "lucide-react";
 import { toast } from "sonner";
 import { Navbar } from "@/components/Navbar";
+import { LandingBackButton } from "@/components/modern/LandingBackButton";
 import { SEOHead } from "@/components/SEOHead";
 import SEOFooter from "@/components/SEOFooter";
 import { Button } from "@/components/ui/button";
@@ -87,8 +88,9 @@ export default function CardLanding() {
     <>
       <SEOHead title="Your gift card | EZYOURLIFE" description="Claim your free credits on EZYOURLIFE." path="/card" noindex />
       <Navbar />
-      <main className="min-h-[70vh] bg-background px-4 py-10">
+      <main className="min-h-[70vh] bg-background px-4 pb-10 pt-6">
         <div className="mx-auto max-w-xl">
+          <LandingBackButton className="mb-3" />
           <div className="rounded-3xl border-2 border-ink bg-sun p-6 shadow-block-lg sm:p-8">
             <div className="inline-flex items-center gap-2 rounded-full border-2 border-ink bg-card px-3 py-1 text-xs font-bold uppercase tracking-wide">
               <Gift className="h-4 w-4" /> A gift from Abhijay

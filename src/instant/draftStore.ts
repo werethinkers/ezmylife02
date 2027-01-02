@@ -7,8 +7,8 @@
 // account that signs in from it (the sign-in round trip before publishing).
 import type { Content } from "./types";
 
-/** ownerId: who was signed in when it was saved (none for a guest). */
-export interface Draft { variantId: string; content: Content; pageId?: string; idb?: boolean; ownerId?: string }
+/** ownerId: who was signed in when it was saved (none for a guest). reached: the last step the person had got to. */
+export interface Draft { variantId: string; content: Content; pageId?: string; idb?: boolean; ownerId?: string; reached?: number }
 
 const GUEST = "guest";
 const key = (id: string, owner?: string) => `ip-draft:${owner ?? GUEST}:${id}`;

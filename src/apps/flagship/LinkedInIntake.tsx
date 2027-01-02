@@ -4,6 +4,7 @@ import { Check, ChevronDown, Loader2, Sparkles } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { FORMAT_TEXT, formatsFor, useOutputChoice } from "../output/choice";
 import { YouGet } from "./parts";
+import { ContinueButton, StepBody, type StepView } from "../shell/steps";
 import { STALE_SCORE_LINE, type ChipKind, type StepInfo } from "./intakeSteps";
 import { FOCUS, SURFACE } from "./intakeStyles";
 
@@ -28,33 +29,36 @@ const CHIP: Record<ChipKind, string> = {
   set: "bg-[#EEF7C9] text-[#3F4D0A] dark:bg-[#26300F] dark:text-[#C6EA5F]",
 };
 
-/** One accordion step: numbered badge (a green tick once done), title, live summary, status chip and chevron. */
+/** One step: numbered badge (a green tick once done), title, live summary, status chip and chevron. It is on the page
+ *  once it was reached, and ends in "Continue to Step N" (../shell/steps.tsx, like every other form). */
 export function Step({
   id,
-  n,
+  step,
   title,
   info,
-  open,
-  onToggle,
+  onContinue,
   children,
 }: {
   id: string;
-  n: number;
+  step: StepView;
   title: string;
   info: StepInfo;
-  open: boolean;
-  onToggle: () => void;
+  /** Checks this step, then calls step.next(). Left out: nothing here can be wrong. */
+  onContinue?: () => void;
   children: ReactNode;
 }) {
+  const { n, open, toggle: onToggle } = step;
   const uid = useId();
   const head = `${uid}-h`;
   const panel = `${uid}-p`;
+  if (!step.shown) return null;
   return (
-    <section id={id} className={cn(SURFACE, "overflow-hidden")}>
+    <section id={id} data-step={n} className={cn(SURFACE, "scroll-mt-[var(--tool-top,6rem)] overflow-hidden", n > 1 && "step-in")}>
       <h2 className="m-0">
         <button
           type="button"
           id={head}
+          data-step-head
           aria-expanded={open}
           aria-controls={panel}
           onClick={onToggle}
@@ -69,15 +73,18 @@ export function Step({
           <span className="min-w-0 flex-1">
             <span className={cn("block font-display text-[19px] font-semibold leading-tight sm:text-[21px]", INK)}>{title}</span>
             <span className={cn("mt-0.5 block text-[15px] leading-snug [overflow-wrap:anywhere]", MUTED)}>{info.sub}</span>
+            {/* On a phone the chip goes under the title, which needs the width. */}
+            <span className={cn("mt-2 inline-block rounded-full px-3 py-1 text-[13px] font-bold sm:hidden", CHIP[info.kind])}>{info.chip}</span>
           </span>
-          <span className={cn("shrink-0 rounded-full px-3 py-1 text-[13px] font-bold", CHIP[info.kind])}>{info.chip}</span>
+          <span className={cn("hidden shrink-0 rounded-full px-3 py-1 text-[13px] font-bold sm:inline-block", CHIP[info.kind])}>{info.chip}</span>
           <ChevronDown className={cn("h-6 w-6 shrink-0 transition-transform", INK, open && "rotate-180")} aria-hidden />
         </button>
       </h2>
-      {/* Kept in the page when closed (hidden), so what was typed and the fields stay where they are. */}
-      <div id={panel} role="region" aria-labelledby={head} hidden={!open} className={cn("li-panel px-5 pb-6 pt-1", INK)}>
+      {/* Kept in the page when closed (StepBody), so what was typed and the fields stay where they are. */}
+      <StepBody id={panel} labelledBy={head} open={open} className={cn("px-5 pb-6 pt-1", INK)}>
         {children}
-      </div>
+        {!step.last && <ContinueButton to={n + 1} onClick={onContinue ?? step.next} className="mt-6 min-h-12 text-[16px]" />}
+      </StepBody>
     </section>
   );
 }

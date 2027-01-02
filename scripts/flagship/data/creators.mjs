@@ -64,7 +64,7 @@ export const apps = [
     role: "You are a podcast producer and content strategist.",
     deliverable: "a podcast content pack",
     sections: ["Episode titles (5)", "Summary and show notes", "Chapters (timestamp, title)", "Clip moments (table: start, end, why it works, caption)", "Quotes (8, word for word)", "Blog post", "Newsletter edition", "Social posts (LinkedIn, Instagram, X)"],
-    rules: ["Quotes must be word for word from the recording. Timestamps must match the recording; if you are unsure, say 'approx.'."],
+    rules: ["Quotes must be word for word from the recording. Timestamps must match the recording; if you are unsure, say 'approx.'.", "Quotes come only from the guest's own strong lines: never the host's questions, a greeting or \"Thanks\". Give fewer than 8 when there are not 8 good ones.", "When the episode is too short for 10 clips or a 1,200-word blog post, give what it supports and say in one line why there is less.", "Never describe a moment with a claim nobody made (no \"viral\")."],
     maxTokens: 12000,
   },
   {
@@ -548,7 +548,7 @@ export const apps = [
     sample: { headline: "Grand Opening", sub: "Flat 30% off this weekend", details: "18–19 Oct · MG Road, Indore · 98270 00000", style: "Bold sale" },
     variants: [
       { key: "a4", label: "A4 poster", hint: "Print, portrait", prompt: "A portrait A4 poster design in the chosen style with the headline, sub-line and details spelt exactly as given, clear hierarchy, readable from a distance." },
-      { key: "square", label: "Instagram square", hint: "1:1", prompt: "A square social media poster in the chosen style with the headline and sub-line spelt exactly as given." },
+      { key: "square", label: "Instagram square", hint: "1:1", prompt: "A square 1:1 social media design, exactly as wide as it is tall, in the chosen style with the headline and sub-line spelt exactly as given. Keep all text well inside the frame, away from every edge." },
       { key: "story", label: "WhatsApp / Story", hint: "9:16", prompt: "A tall 9:16 story poster in the chosen style with the headline, sub-line and details spelt exactly as given." },
       { key: "banner", label: "Wide banner", hint: "Shop front or flex", prompt: "A wide horizontal shop banner in the chosen style with the headline and sub-line spelt exactly as given, large type." },
     ],

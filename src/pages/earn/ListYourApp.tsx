@@ -5,6 +5,7 @@ import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/
 import { PageSeo } from "@/components/seo/PageSeo";
 import { ToolCard } from "@/components/modern/ToolCard";
 import { ModernPage } from "@/components/modern/ModernPage";
+import { LandingBackButton } from "@/components/modern/LandingBackButton";
 import { CtaBand, SectionHead } from "@/components/modern/ui";
 import { Kinetic } from "@/components/modern/motion/Kinetic";
 import { BTN_OUTLINE, BTN_PRIMARY, BTN_QUIET, CARD, CARD_DARK, CARD_MOTION, EYEBROW, FOCUS_RING, HERO_PANEL, STICKER, TEXT_SOFT } from "@/components/modern/styles";
@@ -76,7 +77,8 @@ export default function ListYourApp() {
     <ModernPage main section="earn" className="overflow-x-clip">
       <PageSeo {...seoFor("/list-your-app", countLabel)} />
 
-      <Container className="space-y-10 pb-4 pt-8">
+      <Container className="pt-6"><LandingBackButton /></Container>
+      <Container className="space-y-10 pb-4 pt-3">
         {/* Hero */}
         <section className={cn(CARD, HERO_PANEL, "spotlight-card motion-card gap-7 p-7 sm:p-10")}>
           <div className="min-w-0 space-y-4 lg:col-span-7">

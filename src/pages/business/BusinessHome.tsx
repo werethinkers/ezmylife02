@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { ArrowRight, Check, ChevronDown, HardDrive, Search } from "lucide-react";
 import { ModernPage } from "@/components/modern/ModernPage";
+import { LandingBackButton } from "@/components/modern/LandingBackButton";
 import { PageSeo } from "@/components/seo/PageSeo";
 import { seoFor } from "@/lib/seo/pages";
 import { APP_COUNT } from "@/config/site";
@@ -52,8 +53,9 @@ function BusinessHome() {
   if (picked) return <Setup t={picked} onBack={() => setPicked(null)} />;
   return (
     <main className="bg-[#FAF7F2] dark:bg-[#0D0D0F]">
-      <Container as="header" className="relative pt-10 md:pt-16">
+      <Container as="header" className="relative pt-6">
         <div aria-hidden className="pointer-events-none absolute inset-x-0 -top-10 -z-10 h-80 bg-[radial-gradient(ellipse_60%_60%_at_50%_0%,rgba(250,204,21,0.14),rgba(244,114,208,0.08)_45%,transparent_75%)] dark:bg-[radial-gradient(ellipse_60%_60%_at_50%_0%,rgba(250,204,21,0.08),rgba(244,114,208,0.05)_45%,transparent_75%)]" />
+        <LandingBackButton className="mb-5" />
         <Eyebrow>My business · Free to start</Eyebrow>
         <h1 style={UNBOUNDED} className="mt-4 max-w-3xl text-3xl font-bold leading-tight tracking-tight text-[#111111] dark:text-white md:text-5xl">
           Your whole business, <span className="bg-gradient-to-r from-[#F472D0] via-[#FB923C] to-[#FACC15] bg-clip-text text-transparent">in one tab.</span>

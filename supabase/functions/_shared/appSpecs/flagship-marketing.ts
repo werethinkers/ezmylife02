@@ -216,7 +216,7 @@ export const flagshipMarketing: Record<string, AppSpec> = {
     "deliverable": "a product launch kit",
     "sections": [
       "Positioning (statement, 3 key messages, proof points)",
-      "Launch timeline (table: week −4 to +2, tasks, owner)",
+      "Launch timeline (table: weeks −4 to +1, where 0 is the launch week; tasks, owner)",
       "Landing page copy",
       "Launch emails (teaser, launch, reminder, last chance)",
       "Social posts (14, with day and channel)",
@@ -227,7 +227,10 @@ export const flagshipMarketing: Record<string, AppSpec> = {
       "Metrics to watch in week one"
     ],
     "rules": [
-      "Base every claim on what the customer gave; use [placeholders] for numbers not given."
+      "Base every claim on what the customer gave; use [placeholders] for numbers not given.",
+      "The timeline has exactly 6 rows, one per week: −4, −3, −2, −1, 0 (the launch week) and +1.",
+      "Start the press note with [City] unless the customer said where they are based.",
+      "People on a waitlist are waiting: never say they already use, trust or love the product."
     ],
     "maxTokens": 12000
   }),
@@ -273,7 +276,7 @@ export const flagshipMarketing: Record<string, AppSpec> = {
     "deliverable": "a festive campaign",
     "sections": [
       "Campaign idea and theme line",
-      "Offers (table: offer, price, margin check, who it is for)",
+      "Offers (3 in a table: bundle, early-bird, corporate; how the price is made, margin check, who it is for)",
       "Countdown calendar (table: day, channel, action)",
       "Social posts (15) and reel ideas (5)",
       "WhatsApp broadcasts (5)",
@@ -286,7 +289,8 @@ export const flagshipMarketing: Record<string, AppSpec> = {
       "Remind the customer to check delivery cut-off dates with their courier.",
       "Use the festival date given above. If no date is given for this festival and year, don't guess one: write the date as [confirm in the calendar] and plan the countdown by days before the festival (D-14, D-7, D-day).",
       "Price every bundle or combo below the sum of its items' prices. Show the items' total and the saving only when the customer entered the price of every item in it, and add them up from those prices. For an item with no price entered, write [price of the item] and give no total and no saving; never make up an item's price.",
-      "Say about the products only what the customer wrote. Never add an ingredient, a purity, a material or a quality claim they did not enter (no \"pure desi ghee\", \"pure silver varq\", \"handmade\", \"no preservatives\")."
+      "Say about the products only what the customer wrote. Never add an ingredient, a purity, a material or a quality claim they did not enter (no \"pure desi ghee\", \"pure silver varq\", \"handmade\", \"no preservatives\").",
+      "Give 3 offers, one of each kind: a bundle of items the customer entered, an early-bird offer (a discount on an entered price for orders before a date), and a corporate or bulk offer. Work each price out from the prices entered and show how. Repeating the price list is not an offer."
     ],
     "imageStyle": "Festive Indian celebration product photo, warm diyas and colours, premium look, space for text."
   }),
@@ -422,7 +426,12 @@ export const flagshipMarketing: Record<string, AppSpec> = {
     ],
     "rules": [
       "Quotes attributed to people must be marked 'draft quote for approval'.",
-      "Do not name specific journalists."
+      "Do not name specific journalists.",
+      "Never make up a contact: write [email], [phone] and [website] unless the customer gave them.",
+      "Use only the numbers and facts given. No statistic, share or descriptive name of your own (no \"25%\", no \"lab-on-wheels\").",
+      "Give exactly 5 story angles, and one pitch email for each.",
+      "Put \"(Draft quote for approval)\" right after every quote from a named person, wherever it appears.",
+      "In Hindi or another language, keep each number with the thing it counts (6,200 tests stays tests, never farmers), and leave the names of people, companies and investors as they are, untranslated (Rural Ventures)."
     ]
   }),
 };

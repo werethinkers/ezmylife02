@@ -164,7 +164,9 @@ html {
 
   body {
     @apply bg-background text-foreground antialiased;
+    /* clip, not hidden: hidden can turn the page into a scroll box, which breaks everything pinned inside it. */
     overflow-x: hidden;
+    overflow-x: clip;
     background-image: radial-gradient(rgba(17, 17, 17, 0.045) 1px, transparent 1px);
     background-size: 24px 24px;
     font-family: var(--font-body);
@@ -685,6 +687,37 @@ html {
 [data-tool-page] [data-app-title] {
   display: none;
 }
+/*
+ * The preview beside a form (PREVIEW_COL in src/apps/shell/Workspace.tsx). From 1024px it is pinned under the page's bar,
+ * never taller than the window, and what does not fit scrolls inside it. Below that it is an ordinary block in the page.
+ * --tool-top: where the space under the bar starts. --tool-view: the height of the box the page scrolls in.
+ */
+@media (min-width: 1024px) {
+  .preview-pane {
+    position: sticky;
+    top: var(--tool-top, 6rem);
+    align-self: start;
+    display: flex;
+    flex-direction: column;
+    max-height: calc(var(--tool-view, 100dvh) - var(--tool-top, 6rem));
+    overflow-y: auto;
+    scrollbar-width: thin;
+    /* Room for the cards' shadows, which the scroll box would cut off. */
+    margin-inline: -0.75rem;
+    padding-inline: 0.75rem;
+    padding-bottom: 1rem;
+  }
+  .preview-pane > * { flex-shrink: 0; }
+  /* One card: it takes the height there is, its head stays and only its body scrolls. */
+  .preview-pane > .preview-card { display: flex; flex-direction: column; flex-shrink: 1; }
+  .preview-pane > .preview-card > * { flex-shrink: 0; }
+  .preview-pane > .preview-card > .preview-body { flex: 0 1 auto; min-height: 0; max-height: none; overflow-y: auto; scrollbar-width: thin; }
+  /* A longer column of cards scrolls as one, never a box inside a box, and a card's head stays while its card goes by. */
+  .preview-pane > :not(.preview-card) .preview-card { overflow: clip; }
+  .preview-pane > :not(.preview-card) .preview-body { max-height: none; overflow-y: visible; }
+  .preview-pane > :not(.preview-card) .preview-head { position: sticky; top: 0; z-index: 30; background: #ffffff; }
+  .dark .preview-pane > :not(.preview-card) .preview-head { background: #161618; }
+}
 /* A phone shows one side of an app at a time: the tab chosen in that bar (marks: src/apps/shell/panes.ts). */
 @media (max-width: 1023.98px) {
   [data-mobile-pane="edit"] [data-pane="preview"],
@@ -714,3 +747,11 @@ html {
 @keyframes li-pin { from { opacity: 0; transform: translateY(-4px); } }
 .li-panel:not([hidden]) { animation: li-pin 0.2s ease-out; }
 @media (prefers-reduced-motion: reduce) { .li-panel:not([hidden]) { animation: none; } }
+
+/* A form's step folding and unfolding, and the next one coming in (src/apps/shell/steps.tsx; FOLD_MS there is the 0.32s here).
+   Closed, it is out of reach of the keyboard and screen readers (visibility), but still holds what was typed. */
+.step-body { display: grid; grid-template-rows: 0fr; visibility: hidden; opacity: 0; transition: grid-template-rows 0.32s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.2s ease-out, visibility 0s linear 0.32s; }
+.step-body[data-open] { grid-template-rows: 1fr; visibility: visible; opacity: 1; transition-delay: 0s; }
+.step-in { animation: step-in 0.36s cubic-bezier(0.16, 1, 0.3, 1); }
+@keyframes step-in { from { opacity: 0; transform: translateY(14px); } }
+@media (prefers-reduced-motion: reduce) { .step-body { transition: none; } .step-in { animation: none; } }

@@ -1336,6 +1336,13 @@ export const flagshipBusiness: Record<string, AppDef> = {
         "half": true
       },
       {
+        "key": "tierCosts",
+        "label": "Cost of a bigger or smaller version, if you know it",
+        "type": "textarea",
+        "placeholder": "e.g. Basic ₹1,350, with sofa cleaning ₹1,750, full package ₹2,200",
+        "rows": 2
+      },
+      {
         "key": "rivals",
         "label": "Rival prices",
         "type": "textarea",
@@ -1386,6 +1393,7 @@ export const flagshipBusiness: Record<string, AppDef> = {
           "product",
           "unitCost",
           "currentPrice",
+          "tierCosts",
           "rivals",
           "segments",
           "goal"

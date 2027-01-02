@@ -142,11 +142,12 @@ export const flagshipEcommerce: Record<string, AppSpec> = {
     "deliverable": "pictures",
     "sections": [],
     "rules": [
-      "Never add or remove permanent features (walls, windows, views, damp, cracks). Tell the customer to label staged photos as 'virtually staged' in listings."
+      "Never add or remove permanent features (walls, windows, views, damp, cracks). Tell the customer to label staged photos as 'virtually staged' in listings.",
+      "In every picture except the staged one, never add, replace, move or restyle furniture, art, curtains, rugs, plants, lamps or décor."
     ],
     "variants": {
       "bright": "Enhance this property photo: balanced bright exposure, true colours, straightened vertical lines, clear windows. Do not change walls, windows, flooring, fittings or the view.",
-      "declutter": "This room with loose clutter removed (clothes, bags, boxes, wires), tidy and clean. Keep all walls, windows, doors, floor, fittings and built-in furniture exactly as they are.",
+      "declutter": "Edit this exact photo: remove only loose clutter such as boxes, bags, clothes, papers, wires and other loose items, and fill the space behind them with the floor, wall or furniture already there. Keep every piece of furniture, wall, window, door, curtain, picture and fixture exactly where it is, in the same size, colour and design, from the same camera angle. Do not add, replace, move or restyle anything: no new furniture, art, plants, rugs, lamps or décor.",
       "staged": "Virtually stage this empty room with furniture and décor in the chosen style, realistic scale and shadows. Keep the room's walls, windows, floor and fittings exactly as they are.",
       "twilight": "This building exterior at dusk with warm interior lights on and a soft blue sky. Keep the building's structure and surroundings exactly as they are.",
       "sky": "This exterior photo with a clear blue sky and soft daylight. Keep the building and surroundings exactly as they are."
@@ -176,10 +177,14 @@ export const flagshipEcommerce: Record<string, AppSpec> = {
       "Scripts 1 to 5 (### each: hook in first 2 seconds, table of time / shot / on-screen text / voice-over, call to action)",
       "Shooting kit and phone settings",
       "Editing notes (cuts, music mood, captions)",
+      "Which script to test first (name one, and why)",
       "Testing plan"
     ],
     "rules": [
-      "No fake reviews or exaggerated claims; use only the proof given."
+      "No fake reviews or exaggerated claims; use only the proof given.",
+      "Keep every number on the thing it counts: 12k reviews are reviews, never 12,000 women, customers or buyers.",
+      "No guarantee or promise the customer did not write (no \"No Tears Guaranteed\").",
+      "In each script's table, the on-screen text column holds only the words shown on screen and the voice-over column only the words spoken; never mix them, and write \"none\" where there is nothing."
     ]
   }),
   "online-store-launch-kit": flagship("pack", {
@@ -228,7 +233,7 @@ export const flagshipEcommerce: Record<string, AppSpec> = {
     "deliverable": "a product validation report",
     "sections": [
       "Verdict in one line (go / tweak / drop) and why",
-      "Unit economics (table per channel: price, cost, fees [assumed %], shipping, returns, ad cost per order, profit)",
+      "Unit economics (table per channel: price before GST, cost, fees [assumed %], shipping, returns, ad cost per order, profit, break-even ad cost)",
       "Competition and how to stand out",
       "Price recommendation",
       "Risks (table)",
@@ -236,7 +241,11 @@ export const flagshipEcommerce: Record<string, AppSpec> = {
       "Go / no-go numbers"
     ],
     "rules": [
-      "Marketplace fees and shipping costs change by category and weight; state the percentage you assumed and tell the seller to check the current fee calculator."
+      "Marketplace fees and shipping costs change by category and weight; state the percentage you assumed and tell the seller to check the current fee calculator.",
+      "Use the figures worked out in code above exactly, in every section, and show their working as given; never give another figure for the same thing.",
+      "GST in the price is not the seller's money. When the price includes GST, take the GST out first and work every margin and channel from the price before GST; never call a price \"inclusive of GST\" and then use all of it.",
+      "One break-even ad cost per channel, from that channel's own column, used everywhere the report gives a maximum CAC.",
+      "Give a break-even number of units only when the customer gave their fixed costs; otherwise say which fixed costs are needed."
     ]
   }),
   "return-reduction-analyser": flagship("analyse", {
@@ -251,6 +260,11 @@ export const flagshipEcommerce: Record<string, AppSpec> = {
       "Fixes (table: fix, type, effort, expected effect)",
       "Listing lines to rewrite",
       "Tracking plan"
+    ],
+    "rules": [
+      "Work the return rate out from the data. When it differs from the rate the customer typed, use the data's and say in the summary that the two differ.",
+      "Money lost = the returns in the data × what one return costs. Never make up a number of orders or a monthly volume; where one is needed, write [your monthly orders].",
+      "The \"By product\" table lists only products that are in the data."
     ]
   }),
   "size-chart-and-fit-guide-builder": flagship("pack", {

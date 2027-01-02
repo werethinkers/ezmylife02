@@ -402,29 +402,31 @@ export default function MindMapMaker({ toolId }: { toolId: string }) {
         </div>
 
         {/* Map */}
-        <div className="block-card min-w-0 bg-card p-2 sm:p-4">
-          <svg ref={svgRef} viewBox={`0 0 ${W} ${H}`} className="h-auto w-full" style={{ minHeight: 360 }} role="img" aria-label={`Mind map for ${topic || "your topic"}`}>
-            <rect x={0} y={0} width={W} height={H} fill="none" />
-            {ready &&
-              layout.map((b) => (
-                <g key={b.id}>
-                  <line x1={cx} y1={cy} x2={b.x} y2={b.y} stroke={hsl("ink")} strokeWidth={2} strokeOpacity={0.55} />
-                  {b.points.map((p) => (
-                    <line key={p.id} x1={b.x} y1={b.y} x2={p.x} y2={p.y} stroke={hsl("ink")} strokeWidth={1.5} strokeOpacity={0.35} strokeDasharray="3 3" />
-                  ))}
-                </g>
-              ))}
-            {ready && <TopicNode x={cx} y={cy} label={topic || "Your topic"} fill={hsl("sun")} stroke={hsl("ink")} />}
-            {ready &&
-              layout.map((b) => (
-                <g key={`n-${b.id}`}>
-                  <BranchNode x={b.x} y={b.y} label={b.hiddenCount ? `${b.label} (+${b.hiddenCount})` : b.label} fill={hsl(b.color)} stroke={hsl("ink")} />
-                  {b.points.map((p) => (
-                    <PointNode key={p.id} x={p.x} y={p.y} label={p.label} fill={hsl("card")} stroke={hsl("ink")} />
-                  ))}
-                </g>
-              ))}
-          </svg>
+        <div className="preview-pane min-w-0">
+          <div className="block-card min-w-0 bg-card p-2 sm:p-4">
+            <svg ref={svgRef} viewBox={`0 0 ${W} ${H}`} className="h-auto w-full" style={{ minHeight: 360 }} role="img" aria-label={`Mind map for ${topic || "your topic"}`}>
+              <rect x={0} y={0} width={W} height={H} fill="none" />
+              {ready &&
+                layout.map((b) => (
+                  <g key={b.id}>
+                    <line x1={cx} y1={cy} x2={b.x} y2={b.y} stroke={hsl("ink")} strokeWidth={2} strokeOpacity={0.55} />
+                    {b.points.map((p) => (
+                      <line key={p.id} x1={b.x} y1={b.y} x2={p.x} y2={p.y} stroke={hsl("ink")} strokeWidth={1.5} strokeOpacity={0.35} strokeDasharray="3 3" />
+                    ))}
+                  </g>
+                ))}
+              {ready && <TopicNode x={cx} y={cy} label={topic || "Your topic"} fill={hsl("sun")} stroke={hsl("ink")} />}
+              {ready &&
+                layout.map((b) => (
+                  <g key={`n-${b.id}`}>
+                    <BranchNode x={b.x} y={b.y} label={b.hiddenCount ? `${b.label} (+${b.hiddenCount})` : b.label} fill={hsl(b.color)} stroke={hsl("ink")} />
+                    {b.points.map((p) => (
+                      <PointNode key={p.id} x={p.x} y={p.y} label={p.label} fill={hsl("card")} stroke={hsl("ink")} />
+                    ))}
+                  </g>
+                ))}
+            </svg>
+          </div>
         </div>
       </div>
     </AppShell>

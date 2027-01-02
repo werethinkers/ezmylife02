@@ -15,6 +15,9 @@ import { emitCreditPrompt } from "@/lib/creditPrompt";
  */
 
 const USE_WINDOW_MS = 30 * 60 * 1000;
+/** Apps whose AI actions are charged on top of the 30-minute use, so their price lines must say so (B7-19, Jan 1 2027). */
+const AI_CHARGED_TOO = new Set(["rich-editor"]);
+const credits = (n: number) => `${n} credit${n === 1 ? "" : "s"}`;
 // Per signed-in person, so someone else signing in on the same tab doesn't inherit the paid window.
 const key = (id: string, uid: string | undefined) => `ez.use.${uid ?? "anon"}.${id}`;
 const stillPaid = (id: string, uid: string | undefined) => {
@@ -132,7 +135,7 @@ export function UsageGate({ toolId, children }: { toolId: string; children: Reac
         /* ignore */
       }
       emitCreditPrompt({ kind: "charged" });
-      if (charged > 0) toast.success(`${charged} credit${charged === 1 ? "" : "s"} used — use this app freely for the next 30 minutes`);
+      if (charged > 0) toast.success(`${credits(charged)} used — ${AI_CHARGED_TOO.has(toolId) ? `write freely for the next 30 minutes. Each AI action costs ${credits(creditCost)}` : "use this app freely for the next 30 minutes"}`);
       setState("paid");
       return true;
     } catch (e) {
@@ -142,7 +145,7 @@ export function UsageGate({ toolId, children }: { toolId: string; children: Reac
     } finally {
       busy.current = false;
     }
-  }, [toolId, user]);
+  }, [toolId, user, creditCost]);
 
   const onWork = (e: React.SyntheticEvent<HTMLDivElement>) => {
     if (state !== "idle" || deferred.current || !isRealUse(e)) return;
@@ -164,7 +167,9 @@ export function UsageGate({ toolId, children }: { toolId: string; children: Reac
       {/* The price, before anything is added (retest B004, B037): the first sign of cost used to be the toast after it. */}
       {creditCost > 0 && state !== "paid" && (
         <p className="mx-auto mt-4 w-fit rounded-full border border-ink/20 bg-sand/70 px-3 py-1 text-center text-xs font-semibold text-ink/80">
-          {creditCost} credit{creditCost === 1 ? "" : "s"} per use · charged when you start, then free for 30 minutes
+          {AI_CHARGED_TOO.has(toolId)
+            ? `${credits(creditCost)} to start, for 30 minutes of writing · each AI action costs ${credits(creditCost)} more`
+            : `${credits(creditCost)} per use · charged when you start, then free for 30 minutes`}
         </p>
       )}
       {children}

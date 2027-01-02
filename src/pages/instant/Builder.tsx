@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CONTAINER_CLASS } from "@/components/Container";
 import { Navigate, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { ArrowLeft, ArrowRight, Check, ChevronDown, Eye, Loader2, PencilLine, RotateCcw, Eraser } from "lucide-react";
+import { ArrowLeft, Check, ChevronDown, Eye, Loader2, PencilLine, RotateCcw, Eraser } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/contexts/AuthContext";
@@ -14,6 +14,8 @@ import { DesignRail, styleLabel } from "@/instant/DesignPreview";
 import { FieldInput } from "@/instant/builder/FieldInput";
 import { clearDraft, clearPaying, markPaying, readDraft, readFullDraft, wasPaying, writeDraft, type Draft } from "@/instant/draftStore";
 import { FieldMemory } from "@/apps/shell/FieldMemory";
+import { ContinueButton, StepBody, StepProgress, showField, useSteps } from "@/apps/shell/steps";
+import { summaryLine } from "@/apps/shell/stepLogic";
 import { useProducts } from "@/instant/useProducts";
 import { useRefreshWallet, useWallet } from "@/hooks/useWallet";
 import { fmtCredits } from "@/lib/creditRate";
@@ -37,9 +39,10 @@ const plainName = (raw: string | null) => (raw ?? "").replace(/[<>{}\\]/g, "").r
 
 const SAMPLE_GUARDED = ["reviews", "rating", "reviews_count", "team", "stats"];
 
-function validate(p: Product, c: Content): { step: number; errors: Record<string, string> } | null {
-  const errors: Record<string, string> = {}; let step = -1;
-  p.steps.forEach((s, i) => s.fields.forEach((f: Field) => {
+/** What is wrong with each field as it stands, by field id. */
+function problems(p: Product, c: Content): Record<string, string> {
+  const errors: Record<string, string> = {};
+  p.steps.forEach((s) => s.fields.forEach((f: Field) => {
     const v = c[f.id];
     let e = "";
     if (f.required && (v == null || String(v).trim() === "")) e = "Required";
@@ -49,9 +52,22 @@ function validate(p: Product, c: Content): { step: number; errors: Record<string
     // Example reviews, ratings and people must never go live as if they were real.
     else if (SAMPLE_GUARDED.includes(f.id) && v && JSON.stringify(v) === JSON.stringify(p.sample[f.id]) && (!Array.isArray(v) || v.length > 0))
       e = "This is sample text. Replace it with your real details, or clear it.";
-    if (e) { errors[f.id] = e; if (step < 0) step = i; }
+    if (e) errors[f.id] = e;
   }));
-  return step < 0 ? null : { step, errors };
+  return errors;
+}
+
+const isEmpty = (v: unknown) => (Array.isArray(v) ? v.length === 0 : v == null || String(v).trim() === "");
+
+/** A finished step in one line: "Priya · Happy Birthday · 3 photos". Photos and lists are counted, never spelled out. */
+function stepSummary(fields: Field[], c: Content): string {
+  return summaryLine(fields.map((f) => {
+    const v = c[f.id];
+    if (isEmpty(v) || f.type === "toggle") return "";
+    if (f.type === "photo") return "Photo added";
+    if (Array.isArray(v)) return `${v.length} ${f.type === "gallery" ? "photo" : f.itemLabel ?? "item"}${v.length === 1 ? "" : "s"}`;
+    return typeof v === "string" || typeof v === "number" ? String(v) : "";
+  })) || "Nothing added";
 }
 
 // /create/:productId is kept only so old bookmarks and shared links still work: the 7-step form
@@ -113,22 +129,30 @@ export function BuilderInner({ product, onBack }: { product: Product; onBack: ()
   const [offline, setOffline] = useState(false);
   // A draft with many photos keeps them in IndexedDB; publishing waits until they are back (see below).
   const [draftReady, setDraftReady] = useState(() => !!editId || (!authLoading && !initial.idb));
-  // -1: every step closed (how the form starts).
-  const [step, setStep] = useState(-1);
-  // Which step has its "More details" fold open (it closes when another step opens).
+  // Which step has its "More details" fold open.
   const [moreOpen, setMoreOpen] = useState(-1);
-  // Open one step and bring it into view (opening it closes the one that was open).
-  const openStep = useCallback((i: number) => {
-    setStep(i);
-    setMoreOpen(-1);
-    if (i >= 0) requestAnimationFrame(() => document.getElementById(`step-${i}`)?.scrollIntoView({ behavior: "smooth", block: "start" }));
-  }, []);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [tab, setTab] = useState<"edit" | "preview">("edit");
   const [busy, setBusy] = useState<string | null>(null);
   const [loginOpen, setLoginOpen] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
   const theme = product.themes.find((t) => t.id === variantId) ?? product.themes[0];
+
+  // One step on the page at a time. The form starts with example text in every field, so for placing someone who comes
+  // back only what differs from the example, or a step they had already passed, counts as theirs.
+  const passed = useRef(editId ? product.steps.length - 1 : initial.reached ?? 0);
+  const wrong = useMemo(() => problems(product, content), [product, content]);
+  const steps = useSteps(product.steps.map((st, i) => {
+    const changed = (f: Field) => JSON.stringify(content[f.id] ?? "") !== JSON.stringify(product.sample[f.id] ?? "");
+    const ok = !st.fields.some((f) => wrong[f.id]);
+    const theirs = st.fields.some((f) => changed(f) && !isEmpty(content[f.id]));
+    return { id: `step-${i}`, ok, filled: theirs || (passed.current > 0 && i <= passed.current), settled: ok && (i < passed.current || (theirs && st.fields.every((f) => !f.required || changed(f)))) };
+  }));
+  // A draft, or ?sender= and the like, filled something in: open where the person left off.
+  useEffect(() => {
+    if (!editId) steps.arrive();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // A shop QR: remember the shop for this person, and show its name so they can keep or remove the offer.
   const shopSlug = typeof content.shop === "string" ? content.shop : null;
@@ -157,6 +181,8 @@ export function BuilderInner({ product, onBack }: { product: Product; onBack: ()
     if (owner !== initialOwner.current) {
       const start = startFor(owner);
       setContent(start.content); setVariantId(start.variantId); setPageId(start.pageId);
+      passed.current = start.reached ?? 0;
+      steps.arrive();
       initialOwner.current = owner;
     }
     if (!readDraft(product.id, owner)?.idb) { setDraftReady(true); return; }
@@ -164,6 +190,8 @@ export function BuilderInner({ product, onBack }: { product: Product; onBack: ()
     readFullDraft(product.id, owner).then((d) => {
       if (!d || loadedFor.current !== (owner ?? null)) return; // someone else signed in meanwhile
       setContent(d.content);
+      passed.current = d.reached ?? 0;
+      steps.arrive();
       setVariantId(wantedDesign && product.themes.some((t) => t.id === wantedDesign) ? wantedDesign : d.variantId);
     }).finally(() => { if (loadedFor.current === (owner ?? null)) setDraftReady(true); });
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -175,11 +203,13 @@ export function BuilderInner({ product, onBack }: { product: Product; onBack: ()
     getMyPage(editId).then((row) => {
       if (!row || row.product_id !== product.id) return;
       setContent(row.content); setVariantId(row.variant_id); setPageId(row.id);
+      steps.unlockAll();
       if ((row.status === "published" || row.status === "unpublished") && row.slug) {
         setPublished({ slug: row.slug });
         setOffline(row.status === "unpublished");
       }
     }).catch(() => toast({ title: "Couldn't open that page", variant: "destructive" }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editId, user, product.id, toast]);
 
   useEffect(() => {
@@ -188,20 +218,35 @@ export function BuilderInner({ product, onBack }: { product: Product; onBack: ()
   }, [user]);
 
   // Autosave the draft on this device.
+  const reached = steps.reached;
   useEffect(() => {
     if (editId) return;
     if (authLoading || !draftReady) return; // don't overwrite a saved draft before it has been checked and restored
-    const t = setTimeout(() => { void writeDraft(product.id, { variantId, content, pageId, ownerId: user?.id }); }, 400);
+    const t = setTimeout(() => { void writeDraft(product.id, { variantId, content, pageId, ownerId: user?.id, reached }); }, 400);
     return () => clearTimeout(t);
-  }, [product.id, variantId, content, pageId, editId, user?.id, authLoading, draftReady]);
+  }, [product.id, variantId, content, pageId, editId, user?.id, authLoading, draftReady, reached]);
 
   const set = (id: string, v: unknown) => { setContent((c) => ({ ...c, [id]: v })); if (errors[id]) setErrors((e) => { const n = { ...e }; delete n[id]; return n; }); };
 
+  const revealRef = useRef(steps.reveal);
+  revealRef.current = steps.reveal;
+  /** "Continue" on step i: its own fields have to be right first. */
+  const advance = (i: number) => {
+    const ids = product.steps[i].fields.map((f) => f.id).filter((id) => wrong[id]);
+    if (ids.length) {
+      setErrors((e) => ({ ...e, ...Object.fromEntries(ids.map((id) => [id, wrong[id]])) }));
+      showField(`field-${ids[0]}`);
+      return;
+    }
+    steps.next(i);
+  };
+
   const publish = useCallback(async (free = false) => {
-    const bad = validate(product, content);
-    if (bad) { setErrors(bad.errors); openStep(bad.step); setTab("edit"); toast({ title: "A few details are missing", description: "Fill the highlighted fields to publish." }); return; }
+    const bad = problems(product, content);
+    const badStep = product.steps.findIndex((st) => st.fields.some((f) => bad[f.id]));
+    if (badStep >= 0) { setErrors(bad); setTab("edit"); revealRef.current(badStep); showField(`field-${product.steps[badStep].fields.find((f) => bad[f.id])!.id}`); toast({ title: "A few details are missing", description: "Fill the highlighted fields to publish." }); return; }
     if (!user) {
-      await writeDraft(product.id, { variantId, content, pageId });
+      await writeDraft(product.id, { variantId, content, pageId, reached });
       try { localStorage.setItem("auth_redirect_to", `/make/${product.id}?publish=1`); } catch { /* ignore */ }
       setLoginOpen(true); return;
     }
@@ -230,7 +275,7 @@ export function BuilderInner({ product, onBack }: { product: Product; onBack: ()
       setContent(uploaded);
       await savePage(id, variantId, title, uploaded);
       // Only a new page's draft lives on this device; editing a saved page never touches it.
-      if (!editId) await writeDraft(product.id, { variantId, content: uploaded, pageId: id, ownerId: user.id });
+      if (!editId) await writeDraft(product.id, { variantId, content: uploaded, pageId: id, ownerId: user.id, reached });
 
       if (published) {
         setBusy(offline ? "Putting your page back online…" : "Updating your live page…");
@@ -297,7 +342,7 @@ export function BuilderInner({ product, onBack }: { product: Product; onBack: ()
       setBusy(null);
       toast({ title: "Couldn't publish", description: e instanceof Error ? e.message : "Please try again.", variant: "destructive" });
     }
-  }, [product, content, user, variantId, pageId, published, offline, editId, navigate, toast, canPayCredits, needCredits, balance, wallet, refreshWallet, openStep]);
+  }, [product, content, user, variantId, pageId, published, offline, editId, navigate, toast, canPayCredits, needCredits, balance, wallet, refreshWallet, reached]);
 
   // Coming back from sign-in with ?publish=1 continues straight to checkout.
   useEffect(() => {
@@ -321,7 +366,7 @@ export function BuilderInner({ product, onBack }: { product: Product; onBack: ()
             <p className="truncate font-bold">{product.glyph} {product.name}</p>
             <p className="truncate text-xs text-muted-foreground">{published ? `Live at ${pageUrlFor(published.slug).replace("https://", "")}` : `${needCredits ? `${fmtCredits(needCredits)}, paid once${user ? ` · you have ${fmtCredits(balance)}` : ""}` : "Free"} · online for a year`}</p>
           </div>
-          <Button className="hidden h-11 md:inline-flex" disabled={!!busy || !draftReady} onClick={() => publish()}>{busy ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Check className="h-4 w-4 mr-2" />}{busy ?? cta}</Button>
+          {steps.atEnd && <Button className="hidden h-11 md:inline-flex" disabled={!!busy || !draftReady} onClick={() => publish()}>{busy ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Check className="h-4 w-4 mr-2" />}{busy ?? cta}</Button>}
         </div>
       </header>
       <div className={cn(CONTAINER_CLASS, "pt-5")}>
@@ -336,8 +381,8 @@ export function BuilderInner({ product, onBack }: { product: Product; onBack: ()
             <h1 className="font-display text-2xl font-extrabold md:text-3xl">{product.name}</h1>
             <p className="text-[16px] text-muted-foreground">{product.description}</p>
             <p className="text-sm font-semibold">
-              <span className="md:hidden">Open each step to fill it, then tap Preview to see your {isSite ? "website" : "card"}.</span>
-              <span className="hidden md:inline">Open a step on the left to fill it. Your {isSite ? "website" : "card"} changes on the right as you type.</span>
+              <span className="md:hidden">Fill one step at a time. Tap Preview any time to see your {isSite ? "website" : "card"}.</span>
+              <span className="hidden md:inline">Fill one step at a time on the left. Your {isSite ? "website" : "card"} changes on the right as you type.</span>
             </p>
           </div>
 
@@ -371,30 +416,30 @@ export function BuilderInner({ product, onBack }: { product: Product; onBack: ()
             </div>
           )}
 
-          {/* The steps are an accordion: all closed at first so the form never feels long, one open at a time,
-              Next opens the following step, and a missing field opens the step it is in. */}
+          {/* One step at a time (src/apps/shell/steps.tsx): the next one appears when this one is right, a finished one
+              folds to a line, and a missing field opens the step it is in. */}
           <FieldMemory className="grid grid-cols-1 gap-3">
-            <p className="text-sm font-bold">{product.steps.length} steps <span className="font-semibold text-muted-foreground">· tap a step to fill it</span></p>
+            <StepProgress steps={steps} />
             {product.steps.map((st, i) => {
-              const isOpen = i === step;
+              const view = steps.at(i);
+              if (!view.shown) return null;
+              const isOpen = view.open;
               const errs = st.fields.filter((f) => errors[f.id]).length;
-              const filled = st.fields.filter((f) => { const v = content[f.id]; return Array.isArray(v) ? v.length > 0 : v != null && String(v).trim() !== ""; }).length;
-              const isLast = i === product.steps.length - 1;
+              const line = errs ? `${errs} to fix` : !isOpen && view.done ? stepSummary(st.fields, content) : "";
               return (
-                <div key={st.title} id={`step-${i}`} className={cn("scroll-mt-24 rounded-3xl border-2 bg-card transition-shadow", errs ? "border-destructive" : "border-ink", isOpen ? "shadow-block" : "shadow-soft")}>
-                  <button type="button" aria-expanded={isOpen} aria-controls={`step-body-${i}`} onClick={() => openStep(isOpen ? -1 : i)}
+                <div key={st.title} id={`step-${i}`} data-step={view.n} className={cn("scroll-mt-24 rounded-3xl border-2 bg-card transition-shadow", i > 0 && "step-in", errs ? "border-destructive" : "border-ink", isOpen ? "shadow-block" : "shadow-soft")}>
+                  <button type="button" id={`step-head-${i}`} data-step-head aria-expanded={isOpen} aria-controls={`step-body-${i}`} onClick={view.toggle}
                     className="flex w-full items-center gap-3 rounded-3xl px-4 py-4 text-left md:px-5">
-                    <span className={cn("flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border-2 border-ink text-sm font-bold tabular-nums", errs ? "bg-destructive text-white" : isOpen ? "bg-ink text-cream" : filled === st.fields.length && filled > 0 ? "bg-lime" : "bg-card")}>
-                      {errs ? "!" : filled === st.fields.length && filled > 0 && !isOpen ? <Check className="h-4 w-4" /> : i + 1}
+                    <span className={cn("flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border-2 border-ink text-sm font-bold tabular-nums", errs ? "bg-destructive text-white" : view.done ? "bg-emerald-600 text-white" : isOpen ? "bg-ink text-cream" : "bg-card")}>
+                      {errs ? "!" : view.done ? <><Check className="h-4 w-4" aria-hidden /><span className="sr-only">Done</span></> : view.n}
                     </span>
                     <span className="grid min-w-0 flex-1">
                       <span className="truncate font-bold">{st.title}</span>
-                      <span className={cn("truncate text-xs font-semibold", errs ? "text-destructive" : "text-muted-foreground")}>{errs ? `${errs} to fix` : `${filled} of ${st.fields.length} filled`}</span>
+                      {line && <span className={cn("truncate text-xs font-semibold", errs ? "text-destructive" : "text-muted-foreground")}>{line}</span>}
                     </span>
                     <ChevronDown className={cn("h-5 w-5 shrink-0 transition-transform", isOpen && "rotate-180")} aria-hidden="true" />
                   </button>
-                  {isOpen && (
-                    <div id={`step-body-${i}`} className="grid grid-cols-1 gap-5 border-t-2 border-ink/15 px-4 pb-5 pt-4 md:px-5">
+                  <StepBody id={`step-body-${i}`} labelledBy={`step-head-${i}`} open={isOpen} className="grid grid-cols-1 gap-5 border-t-2 border-ink/15 px-4 pb-5 pt-4 md:px-5">
                       {st.hint && <p className="-mt-1 text-sm text-muted-foreground">{st.hint}</p>}
                       {(() => {
                         // A long step shows its first fields and anything required or wrong; the other optional
@@ -402,7 +447,7 @@ export function BuilderInner({ product, onBack }: { product: Product; onBack: ()
                         const long = st.fields.length > 5;
                         const main = st.fields.filter((f, k) => !long || k < 4 || f.required || errors[f.id]);
                         const more = st.fields.filter((f) => !main.includes(f));
-                        const input = (f: Field) => <FieldInput key={f.id} field={f} value={content[f.id]} onChange={(v) => set(f.id, v)} error={errors[f.id]} />;
+                        const input = (f: Field) => <div key={f.id} id={`field-${f.id}`} className="min-w-0"><FieldInput field={f} value={content[f.id]} onChange={(v) => set(f.id, v)} error={errors[f.id]} /></div>;
                         return (
                           <>
                             {main.map(input)}
@@ -421,35 +466,31 @@ export function BuilderInner({ product, onBack }: { product: Product; onBack: ()
                           </>
                         );
                       })()}
-                      <div className="flex items-center justify-between gap-3 pt-1">
-                        <Button variant="outline" className="h-11 shrink-0" onClick={() => openStep(-1)}>Close</Button>
-                        {isLast ? (
-                          // On a phone the bottom bar already carries the publish button, so it isn't repeated here.
-                          <>
-                            <Button className="hidden h-11 md:inline-flex" disabled={!!busy || !draftReady} onClick={() => publish()}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}{busy ?? cta}</Button>
-                            <p className="min-w-0 text-right text-sm font-semibold text-muted-foreground md:hidden">All set. Check Preview, then publish below.</p>
-                          </>
-                        ) : (
-                          <Button className="h-11" onClick={() => openStep(i + 1)}>Next step <ArrowRight className="h-4 w-4" /></Button>
-                        )}
-                      </div>
-                    </div>
-                  )}
+                      {!view.last ? (
+                        <ContinueButton to={view.n + 1} onClick={() => advance(i)} className="mt-0" />
+                      ) : (
+                        // On a phone the bottom bar already carries the publish button, so it isn't repeated here.
+                        <>
+                          <Button className="hidden h-11 md:inline-flex" disabled={!!busy || !draftReady} onClick={() => publish()}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}{busy ?? cta}</Button>
+                          <p className="text-sm font-semibold text-muted-foreground md:hidden">All set. Check Preview, then publish below.</p>
+                        </>
+                      )}
+                  </StepBody>
                 </div>
               );
             })}
           </FieldMemory>
 
           <div className="flex flex-wrap gap-2 text-sm">
-            <Button variant="ghost" size="sm" onClick={() => { setContent((c) => ({ ...blank(product), ...(typeof c.shop === "string" && c.shop ? { shop: c.shop } : {}) })); openStep(0); }}><Eraser className="h-4 w-4" /> Clear the example text</Button>
-            <Button variant="ghost" size="sm" onClick={() => { setContent({ ...product.sample }); setErrors({}); }}><RotateCcw className="h-4 w-4" /> Bring back the example</Button>
+            <Button variant="ghost" size="sm" onClick={() => { setContent((c) => ({ ...blank(product), ...(typeof c.shop === "string" && c.shop ? { shop: c.shop } : {}) })); setErrors({}); passed.current = 0; steps.reset(); }}><Eraser className="h-4 w-4" /> Clear the example text</Button>
+            <Button variant="ghost" size="sm" onClick={() => { setContent({ ...product.sample }); setErrors({}); steps.unlockAll(); }}><RotateCcw className="h-4 w-4" /> Bring back the example</Button>
             {isAdmin && !published && <Button variant="outline" size="sm" disabled={!!busy || !draftReady} onClick={() => publish(true)}>Publish free (admin test)</Button>}
           </div>
         </section>
 
-        <aside className={cn("md:sticky md:top-24 self-start", tab === "edit" && "hidden md:block")} aria-label="Live preview">
+        <aside className={cn("self-start md:sticky md:top-20", tab === "edit" && "hidden md:block")} aria-label="Live preview">
           <p className="mb-3 hidden items-center gap-2 text-sm font-bold md:flex"><Eye className="h-4 w-4" /> Live preview · this is what people will see</p>
-          <PhoneMockup className="max-w-[400px]" screenBg={theme.c.bg} screenFg={theme.c.tx} screenClassName="h-[calc(100svh-254px)] md:h-[686px]" screenStyle={{ ["--ip-vh" as string]: "640px" }}>
+          <PhoneMockup className="max-w-[400px]" screenBg={theme.c.bg} screenFg={theme.c.tx} screenClassName="h-[calc(100svh-254px)] md:h-[min(686px,calc(100dvh-196px))]" screenStyle={{ ["--ip-vh" as string]: "640px" }}>
             <div className="h-full overflow-y-auto overflow-x-hidden">
               <ProductRenderer product={product} theme={theme} content={content} mode="preview" pageUrl={pageUrlFor(published?.slug)} />
             </div>
@@ -462,7 +503,11 @@ export function BuilderInner({ product, onBack }: { product: Product; onBack: ()
           <button type="button" onClick={() => setTab("edit")} aria-pressed={tab === "edit"} className={cn("inline-flex h-10 items-center gap-1.5 whitespace-nowrap rounded-lg px-3 text-sm font-bold", tab === "edit" && "bg-ink text-cream")}><PencilLine className="h-4 w-4" /> Edit</button>
           <button type="button" onClick={() => setTab("preview")} aria-pressed={tab === "preview"} className={cn("inline-flex h-10 items-center gap-1.5 whitespace-nowrap rounded-lg px-3 text-sm font-bold", tab === "preview" && "bg-ink text-cream")}><Eye className="h-4 w-4" /> Preview</button>
         </div>
-        <Button className="h-12 min-w-0 flex-1 px-3" disabled={!!busy || !draftReady} onClick={() => publish()}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null}<span className="truncate">{busy ? "Working…" : ctaShort}</span></Button>
+        {steps.atEnd ? (
+          <Button className="h-12 min-w-0 flex-1 px-3" disabled={!!busy || !draftReady} onClick={() => publish()}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null}<span className="truncate">{busy ? "Working…" : ctaShort}</span></Button>
+        ) : (
+          <p className="min-w-0 flex-1 text-right text-sm font-bold tabular-nums">Step {(steps.open >= 0 ? steps.open : steps.reached) + 1} of {steps.count}</p>
+        )}
       </nav>
 
       <LoginPromptDialog open={loginOpen} onOpenChange={setLoginOpen} returnTo={`/make/${product.id}?publish=1`} />

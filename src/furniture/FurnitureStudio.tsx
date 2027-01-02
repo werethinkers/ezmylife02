@@ -5,6 +5,7 @@ import {
   Armchair, Boxes, Check, ClipboardCopy, Download, FileSpreadsheet, FileText, Images, Layers, Loader2, Palette, PencilRuler,
   Printer, Ruler, Share2, Sofa, Sparkles, Stamp, Trash2, Wand2, WandSparkles, FolderArchive, ScrollText, History,
 } from "lucide-react";
+import { LandingBackButton } from "@/components/modern/LandingBackButton";
 import { Accordion } from "@/components/ui/accordion";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -236,7 +237,8 @@ export function FurnitureStudio() {
 
   // ─── screen ───────────────────────────────────────────────────────────────────────────────
   return (
-    <div className="mx-auto max-w-7xl px-4 pb-20 pt-8 md:pt-12">
+    <div className="mx-auto max-w-7xl px-4 pb-20 pt-6">
+      <LandingBackButton hub="/studios" className="mb-5" />
       <header className="mb-8">
         <span className="inline-flex items-center gap-1.5 rounded-full border-2 border-ink bg-lime px-3 py-1 text-[13px] font-bold"><PencilRuler className="h-3.5 w-3.5" /> Studio for furniture makers and designers</span>
         <h1 className="mt-4 text-[2rem] font-extrabold leading-[1.08] sm:text-5xl">
@@ -418,7 +420,7 @@ export function FurnitureStudio() {
         </div>
 
         {/* ───────── Right: result and extras ───────── */}
-        <div className="min-w-0 space-y-5 lg:col-span-7">
+        <div className="preview-pane min-w-0 space-y-5 lg:col-span-7">
           {active && current ? (
             <>
               <div className="flex items-center justify-between gap-3">

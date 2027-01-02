@@ -13,10 +13,12 @@ import { blocksToMarkdown } from "@/apps/output/fromElement";
 import { usePreparedPdf } from "@/apps/output/usePreparedPdf";
 import { CONTROL, LABEL } from "@/apps/flagship/softInputs";
 import { AppShell } from "@/apps/shell/AppShell";
-import { EDIT_COL, EXAMPLE_BTN, FormHead, FormSection, MAIN_CTA, PREVIEW_COL, PREVIEW_STICKY, PreviewFrame, SPLIT, TEXT_BTN, exportBtn } from "@/apps/shell/Workspace";
+import { StepProgress, onEnterKey, showField, useSteps } from "@/apps/shell/steps";
+import { summaryLine } from "@/apps/shell/stepLogic";
+import { EDIT_COL, EXAMPLE_BTN, FormHead, FormSection, MAIN_CTA, PREVIEW_COL, PreviewFrame, SPLIT, TEXT_BTN, exportBtn } from "@/apps/shell/Workspace";
 
 /*
- * Invoice Generator's own screen for /tool/tool-1: three form sections on the left, the invoice as it will print on
+ * Invoice Generator's own screen for /tool/tool-1: three form steps on the left, one at a time, the invoice as it will print on
  * the right. The separate "invoice-generator"/"ai-invoice-generator" catalogue ids use InvoiceGenerator.tsx.
  * It is a plain native tool, not an engine app; UsageGate charges it per use. The document it builds comes from
  * docFromInvoice.
@@ -74,8 +76,16 @@ export const InvoiceGeneratorRefined = () => {
   const [notes, setNotes] = useState("");
   const [showExample, setShowExample] = useState(false);
   const [copied, setCopied] = useState(false);
-  /** Which part of the form is open (0: none). */
-  const [open, setOpen] = useState(1);
+  /** "Continue" or an export found something empty: say so under each empty box. */
+  const [flagged, setFlagged] = useState(false);
+
+  const peopleOk = !!companyName.trim() && !!clientName.trim();
+  const itemsOk = items.every((item) => item.description.trim() && item.rate > 0);
+  const steps = useSteps([
+    { id: "invoice-people", ok: peopleOk, filled: [companyName, companyAddress, companyGST, clientName, clientAddress, clientGST].some((v) => v.trim()) },
+    { id: "invoice-items", ok: itemsOk, filled: items.some((item) => item.description.trim() || item.rate > 0) },
+    { id: "invoice-terms", ok: !!invoiceNumber && !!invoiceDate, filled: !!notes.trim() || !!dueDate },
+  ]);
 
   // Workspace: your business details and the current client fill in automatically, and the
   // client + invoice totals flow on to Expense Tracker, Tax Estimator, Profit Calculator and
@@ -91,6 +101,7 @@ export const InvoiceGeneratorRefined = () => {
     setClientGST((v) => v || ctx.client?.gstin || "");
     if (ctx.engagement?.service && ctx.engagement.fee)
       setItems((it) => (it.length === 1 && !it[0].description ? [{ ...it[0], description: ctx.engagement!.service!, rate: parseFloat(ctx.engagement!.fee!) || 0 }] : it));
+    steps.arrive();
   });
   useWriteBack({ clientName, clientAddress, clientGST, invoiceNumber, items }, (v) => {
     const subtotal = v.items.reduce((s, i) => s + i.quantity * i.rate, 0);
@@ -136,6 +147,8 @@ export const InvoiceGeneratorRefined = () => {
     setDueDate("");
     setItems([{ id: Date.now(), description: "", quantity: 1, rate: 0, gstRate: 18 }]);
     setNotes("");
+    setFlagged(false);
+    steps.reset();
   };
 
   const fillExample = () => {
@@ -149,9 +162,11 @@ export const InvoiceGeneratorRefined = () => {
       { id: 1, description: "Website design", quantity: 1, rate: 25000, gstRate: 18 },
       { id: 2, description: "1 year hosting", quantity: 1, rate: 3000, gstRate: 18 },
     ]);
+    setFlagged(false);
+    steps.unlockAll();
   };
 
-  const ready = !!companyName && !!clientName && items.every((item) => item.description && item.rate > 0);
+  const ready = peopleOk && itemsOk;
   const invoiceDoc = useMemo(
     () => (ready ? docFromInvoice({ companyName, companyAddress, companyGST, clientName, clientAddress, clientGST, invoiceNumber, invoiceDate, dueDate, items, notes, profile }) : null),
     [ready, companyName, companyAddress, companyGST, clientName, clientAddress, clientGST, invoiceNumber, invoiceDate, dueDate, items, notes, profile],
@@ -159,7 +174,28 @@ export const InvoiceGeneratorRefined = () => {
   const preparedPdf = usePreparedPdf(invoiceDoc, { wait: 1200 });
   const markdown = invoiceDoc ? blocksToMarkdown(invoiceDoc.title, invoiceDoc.blocks) : "";
 
-  const needFirst = () => toast.error("Please fill in your business name, the customer and every item's description and rate");
+  /** The first box that still needs something, on one step or on all of them. */
+  const firstEmpty = (only?: number): { step: number; field: string } | null => {
+    if (only !== 1 && !peopleOk) return { step: 0, field: companyName.trim() ? "invoice-client" : "invoice-company" };
+    const item = only === 0 ? undefined : items.find((i) => !i.description.trim() || !(i.rate > 0));
+    return item ? { step: 1, field: `invoice-${item.description.trim() ? "rate" : "item"}-${item.id}` } : null;
+  };
+  const goTo = (empty: { step: number; field: string }) => {
+    setFlagged(true);
+    steps.reveal(empty.step);
+    showField(empty.field);
+  };
+  const advance = (i: number) => {
+    const empty = i < 2 ? firstEmpty(i) : null;
+    if (empty) return goTo(empty);
+    setFlagged(false);
+    steps.next(i);
+  };
+  const needFirst = () => {
+    toast.error("Please fill in your business name, the customer and every item's description and rate");
+    const empty = firstEmpty();
+    if (empty) goTo(empty);
+  };
 
   const savePdf = () => {
     if (!invoiceDoc) return needFirst();
@@ -186,7 +222,8 @@ export const InvoiceGeneratorRefined = () => {
     }
   };
 
-  const toggle = (n: number) => setOpen((o) => (o === n ? 0 : n));
+  /** The line under a box left empty. */
+  const need = (empty: boolean, text: string) => flagged && empty && <span role="alert" className="mt-1 block text-xs font-semibold text-red-700 dark:text-red-300">{text}</span>;
   const grid = "grid grid-cols-1 gap-3 sm:grid-cols-2";
   const pdfBusy = preparedPdf.state === "making" && !preparedPdf.previous;
 
@@ -195,7 +232,7 @@ export const InvoiceGeneratorRefined = () => {
       <ContextBanner show={["client"]} tone="soft" />
 
       <div className={cn(SPLIT, "mt-4")}>
-        <div className={EDIT_COL} data-pane="edit">
+        <div className={EDIT_COL} data-pane="edit" onKeyDown={onEnterKey(() => steps.open >= 0 && advance(steps.open))}>
           <FormHead title="Invoice details">
             <button type="button" onClick={fillExample} className={EXAMPLE_BTN}>
               Fill an example
@@ -204,13 +241,15 @@ export const InvoiceGeneratorRefined = () => {
               Clear
             </button>
           </FormHead>
+          <StepProgress steps={steps} />
 
-          <FormSection id="invoice-people" n={1} title="Business and client details" done={!!companyName && !!clientName} open={open === 1} onToggle={() => toggle(1)}>
+          <FormSection id="invoice-people" step={steps.at(0)} title="Business and client details" summary={summaryLine([companyName, clientName])} onContinue={() => advance(0)}>
             <div className="space-y-5">
               <div className={grid}>
                 <label className={LABEL}>
                   Your business name *
-                  <input value={companyName} onChange={(e) => setCompanyName(e.target.value)} placeholder="Your company name" className={INPUT} />
+                  <input id="invoice-company" value={companyName} onChange={(e) => setCompanyName(e.target.value)} placeholder="Your company name" className={INPUT} aria-invalid={(flagged && !companyName.trim()) || undefined} />
+                  {need(!companyName.trim(), "Add your business name.")}
                 </label>
                 <label className={LABEL}>
                   GSTIN
@@ -224,7 +263,8 @@ export const InvoiceGeneratorRefined = () => {
               <div className={cn(grid, "border-t border-black/[0.06] pt-4 dark:border-white/10")}>
                 <label className={LABEL}>
                   Bill to (client) *
-                  <input value={clientName} onChange={(e) => setClientName(e.target.value)} onBlur={clearEarlierClient} placeholder="Client/company name" className={INPUT} />
+                  <input id="invoice-client" value={clientName} onChange={(e) => setClientName(e.target.value)} onBlur={clearEarlierClient} placeholder="Client/company name" className={INPUT} aria-invalid={(flagged && !clientName.trim()) || undefined} />
+                  {need(!clientName.trim(), "Add who the invoice is for.")}
                 </label>
                 <label className={LABEL}>
                   Client GSTIN
@@ -238,13 +278,14 @@ export const InvoiceGeneratorRefined = () => {
             </div>
           </FormSection>
 
-          <FormSection id="invoice-items" n={2} title="Items and GST rate" done={items.every((item) => item.description && item.rate > 0)} open={open === 2} onToggle={() => toggle(2)}>
+          <FormSection id="invoice-items" step={steps.at(1)} title="Items and GST rate" summary={summaryLine([`${items.length} ${items.length === 1 ? "item" : "items"}`, `${money(total)} with GST`])} onContinue={() => advance(1)}>
             <div className="space-y-3">
               {items.map((item) => (
                 <div key={item.id} className="space-y-3 border-b border-black/[0.06] pb-3 dark:border-white/10">
                   <label className={LABEL}>
                     Item or service *
-                    <input value={item.description} onChange={(e) => updateItem(item.id, "description", e.target.value)} placeholder="Description" className={INPUT} />
+                    <input id={`invoice-item-${item.id}`} value={item.description} onChange={(e) => updateItem(item.id, "description", e.target.value)} placeholder="Description" className={INPUT} aria-invalid={(flagged && !item.description.trim()) || undefined} />
+                    {need(!item.description.trim(), "Say what this is for.")}
                   </label>
                   <div className="grid grid-cols-3 gap-2.5">
                     <label className={LABEL}>
@@ -260,8 +301,10 @@ export const InvoiceGeneratorRefined = () => {
                       />
                     </label>
                     <label className={LABEL}>
-                      Rate (₹)
+                      Rate (₹) *
                       <input
+                        id={`invoice-rate-${item.id}`}
+                        aria-invalid={(flagged && !(item.rate > 0)) || undefined}
                         type="number"
                         min={0}
                         step={0.01}
@@ -271,6 +314,7 @@ export const InvoiceGeneratorRefined = () => {
                         placeholder="Rate (₹)"
                         className={INPUT}
                       />
+                      {need(!(item.rate > 0), "Add a rate.")}
                     </label>
                     <label className={LABEL}>
                       GST (%)
@@ -302,7 +346,7 @@ export const InvoiceGeneratorRefined = () => {
             </div>
           </FormSection>
 
-          <FormSection id="invoice-terms" n={3} title="Dates and notes" done={!!invoiceNumber && !!invoiceDate} open={open === 3} onToggle={() => toggle(3)}>
+          <FormSection id="invoice-terms" step={steps.at(2)} title="Dates and notes" summary={summaryLine([invoiceNumber, fmtDate(invoiceDate), dueDate && `Due ${fmtDate(dueDate)}`])}>
             <div className={grid}>
                 <label className={cn(LABEL, "sm:col-span-2")}>
                   Invoice number
@@ -323,15 +367,17 @@ export const InvoiceGeneratorRefined = () => {
             </div>
           </FormSection>
 
-          <div data-export="">
-            <button type="button" onClick={savePdf} className={MAIN_CTA}>
-              {pdfBusy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <FileText className="h-4 w-4" aria-hidden />}
-              Download invoice PDF · {money(total)}
-            </button>
-          </div>
+          {steps.atEnd && (
+            <div data-export="" className="step-in">
+              <button type="button" onClick={savePdf} className={MAIN_CTA}>
+                {pdfBusy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <FileText className="h-4 w-4" aria-hidden />}
+                Download invoice PDF · {money(total)}
+              </button>
+            </div>
+          )}
         </div>
 
-        <div className={cn(PREVIEW_COL, PREVIEW_STICKY)} data-pane="preview" data-output-ready={ready || undefined}>
+        <div className={PREVIEW_COL} data-pane="preview" data-output-ready={ready || undefined}>
           <PreviewFrame
             actions={
               <div className="flex flex-wrap items-center gap-1.5" data-export="">
@@ -350,7 +396,7 @@ export const InvoiceGeneratorRefined = () => {
               </div>
             }
           >
-            <div className="max-h-[70vh] space-y-5 overflow-y-auto rounded-2xl border border-black/10 bg-white p-5 text-sm text-neutral-900 shadow-sm sm:p-6">
+            <div className="space-y-5 rounded-2xl border border-black/10 bg-white p-5 text-sm text-neutral-900 shadow-sm sm:p-6">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="min-w-0">
                 <p className="font-display text-lg font-bold leading-tight">

@@ -159,7 +159,7 @@ export default function SoulMirror({ toolId }: { toolId: string }) {
             </div>
           </div>
         </div>
-        <div className="space-y-4">
+        <div className="preview-pane space-y-4">
           <div className="grid grid-cols-2 gap-2">
             {([["Open", "Known to you and others", "bg-emerald-500/10"], ["Blind", "Others see, you don't", "bg-amber-500/10"], ["Hidden", "You see, others don't", "bg-sky-500/10"], ["Unknown", "Not picked by anyone", "bg-muted/50"]] as const).map(([k, sub, cls]) => (
               <div key={k} className={`min-h-[140px] rounded-2xl p-3 ${cls}`}>

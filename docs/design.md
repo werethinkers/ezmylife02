@@ -50,10 +50,14 @@ Every app, studio, website and card has its own page: `/promo/<name>` (`src/page
 (`src/pages/instant/ProductPromo.tsx`). They share the parts in `src/components/modern/landing.tsx`. Link to them with the helpers
 in `src/lib/promoPath.ts`: an app's address uses its name, because pages written in Admin are stored under it.
 
-- **One hero for all four:** `LandingHero` in `landing.tsx`, a light `CARD` right under the header (no breadcrumb or step pills over it).
+- **One hero for all four:** `LandingHero` in `landing.tsx`, a light `CARD` right under the header. Only the Back button sits
+  over it (no breadcrumb or step pills).
   Left: three pills (kind, "By EZYOURLIFE", pink category) and share, the name, two or three lines of text, four lime ticks, then the
   pink button with the price beside it. Right: the phone, with its label and "Slide 1/5" on top, words, one pink button, and dots under it.
   Change it there, never on one page only.
+- **Back button:** `LandingBackButton` (`src/components/modern/LandingBackButton.tsx`) is over the hero of every landing page, also the
+  ones with their own layout. It returns to the page the visitor came from; opened straight from a link or a search, it goes to
+  `fallbackTo`, the page's own section. `LandingHero` and `LandingBody` already draw it, so a page that uses them must not add another.
 - **Apps and studios:** slide 1 is the app's catalogue picture, framed on its photo or document (`CARD_FOCUS`), then up to four store
   pictures. Ticks are only what is true of the app (`SPLIT_ENGINES`, `exportLine`). Text written in Admin
   (`tool_promo_pages`) is used when there is any, except closing lines that claim users nobody counted.
@@ -67,6 +71,31 @@ in `src/lib/promoPath.ts`: an app's address uses its name, because pages written
 built from `src/apps/shell/Workspace.tsx`: the form on the left as sections that open and close, the live result on the right
 (`OutputPanel`) with Copy, PDF, Word and WhatsApp, then "Pairs well with". On a phone the two sides are tabs. Mark the sides with
 `data-pane="edit"` and `data-pane="preview"`; `src/apps/shell/panes.ts` lists the other marks the bar reads.
+
+### The pinned preview
+
+Beside a form, the preview column (`PREVIEW_COL`, class `.preview-pane` in `src/index.css`) is pinned under the bar from 1024px up
+and is never taller than the window. In a single card (`PreviewFrame`, `OutputPanel`) the head stays and only the body scrolls; a column
+of several cards scrolls as one. Below 1024px it is an ordinary block: no pinning and no box that scrolls inside the page. `--tool-top`
+(set in `src/pages/ToolViewer.tsx`) is where the space under the bar starts. Never put `overflow-hidden` on something around a pinned
+part; use `overflow-x-clip`.
+
+### Back buttons
+
+Back always goes up one level, never through the browser's history: app or builder → its landing page → its hub (`/ai-apps`,
+`/studios`, `/websites`, `/cards`). Landing pages use `<LandingBackButton hub="…" />`. Cards on a hub pass `state={useFromHub()}`
+(`src/components/modern/hubs.ts`), so Back returns to the same search or filter.
+
+### Step by step
+
+A form with more than one step shows one step at a time. This is the same on tools, studios, websites and cards, and it comes from
+`useSteps` in `src/apps/shell/steps.tsx` (the rules are in `stepLogic.ts`, checked by `npm run test:steps`). Don't build it again on a page.
+
+- At first only step 1 is on the page. "Continue to Step 2" checks that step's own fields and shows what is missing under each field.
+- A finished step closes to a green tick and one line of what was typed. It opens again on a tap, and nothing typed is lost.
+- The main button (Generate, Download, Publish) comes with the last step. A form with one step shows it straight away.
+- "Fill an example" opens everything (`unlockAll`), a saved draft or Recent opens the first unfinished step (`arrive`, `resume`), and
+  "Clear" goes back to step 1 (`reset`).
 
 ## Words
 

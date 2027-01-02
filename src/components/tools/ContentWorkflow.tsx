@@ -56,6 +56,8 @@ export const ContentWorkflow = () => {
   const [copied, setCopied] = useState<string | null>(null);
 
   const stepIndex = steps.findIndex(s => s.id === currentStep);
+  // A later step can be opened only once the ones before it are done; earlier ones stay open for changes.
+  const [reached, setReached] = useState(0);
   const progress = ((stepIndex + 1) / steps.length) * 100;
 
   const generateIdea = async () => {
@@ -183,6 +185,7 @@ export const ContentWorkflow = () => {
 
   const resetWorkflow = () => {
     setCurrentStep("idea");
+    setReached(0);
     setGeneratedContent({});
     setCustomIdea("");
     toast.success("Workflow reset");
@@ -192,6 +195,7 @@ export const ContentWorkflow = () => {
     const currentIndex = steps.findIndex(s => s.id === currentStep);
     if (currentIndex < steps.length - 1) {
       setCurrentStep(steps[currentIndex + 1].id as WorkflowStep);
+      setReached((r) => Math.max(r, currentIndex + 1));
     }
   };
 
@@ -225,7 +229,7 @@ export const ContentWorkflow = () => {
             <Progress value={progress} className="h-2" />
             <div className="flex justify-between">
               {steps.map((step, index) => {
-                const isCompleted = index < stepIndex;
+                const isCompleted = index < reached && index !== stepIndex;
                 const isCurrent = step.id === currentStep;
                 const StepIcon = step.icon;
                 
@@ -234,6 +238,7 @@ export const ContentWorkflow = () => {
                     key={step.id}
                     onClick={() => goToStep(step.id as WorkflowStep)}
                     aria-label={step.label}
+                    disabled={index > reached}
                     className={`-m-1 flex items-center gap-1 p-1 text-xs transition-colors ${
                       isCompleted ? "text-primary" : isCurrent ? "text-foreground" : "text-muted-foreground"
                     }`}

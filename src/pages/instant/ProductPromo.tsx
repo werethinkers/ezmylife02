@@ -61,9 +61,19 @@ export default function ProductPromo({ productIdOverride, pathOverride }: { prod
   // new pages, not changes to existing ones.
   const switchedOff = (row && !row.is_active) || (!productsLoading && rows.size > 0 && !row);
   if (switchedOff && !searchParams.has("page")) return <Navigate to="/create" replace />;
+  // Back from the builder: the address becomes the landing page's own, so a reload or the browser's Back does not open the
+  // builder again. ?page= stays: it says which saved page is being edited.
+  const backToLanding = () => {
+    setStep(1);
+    const next = new URLSearchParams(searchParams);
+    next.delete("design");
+    next.delete("publish");
+    setSearchParams(next, { replace: true });
+    window.scrollTo(0, 0);
+  };
   // Step 2 — the 7-step form editor + live preview (formerly its own page at /create/:id). Reused
   // as-is: same form state, credit pricing and publish/Supabase calls, just nested in this wizard.
-  if (step === 2) return <BuilderInner product={product} onBack={() => setStep(1)} />;
+  if (step === 2) return <BuilderInner product={product} onBack={backToLanding} />;
   const price = row?.price_credits ?? creditsForInr(row?.price_inr ?? product.price); // credits
   const days = row?.hosting_days ?? 365;
   const promo = promoFor(product);
@@ -135,6 +145,7 @@ export default function ProductPromo({ productIdOverride, pathOverride }: { prod
 
       <Container as="main" id="main-content" className="space-y-10 pb-28 pt-6 md:pb-12">
         <LandingHero
+          backTo={home}
           type={isSite ? "Website" : "Card & invite"}
           tag={`${promo.eyebrow}${product.seasonal ? ` · ${product.seasonal}` : ""}`}
           sharePath={seoPath}

@@ -17,6 +17,7 @@ import { ShareButton } from "@/components/modern/ShareButton";
 import { CLOSE_BTN, OverlayClose, OverlayTitle, SidePanel } from "@/components/modern/Overlay";
 import { BTN_BASE, LIME_CHIP, TEXT_SOFT, creditsLabel, rupeesFor, toolChip, toolGradient } from "@/components/modern/styles";
 import { promoPath } from "@/lib/promoPath";
+import { useFromHub } from "@/components/modern/hubs";
 import { cn } from "@/lib/utils";
 
 
@@ -47,6 +48,7 @@ function QuickLookBody({ toolId, onClose }: { toolId: string; onClose: () => voi
   const { favorites } = useFavorites();
   const { toggle, loginOpen, setLoginOpen } = useToggleFavorite();
   const isFav = favorites.has(toolId);
+  const fromHub = useFromHub();
   const [idx, setIdx] = useState(0);
   const [broken, setBroken] = useState<ReadonlySet<string>>(new Set());
 
@@ -144,7 +146,7 @@ function QuickLookBody({ toolId, onClose }: { toolId: string; onClose: () => voi
       </div>
 
       <div className="mt-6 flex items-center gap-3 border-t border-black/[0.08] pt-5 dark:border-white/10">
-        <Link to={promoPath(tool)} onClick={onClose} className={cn(BTN_BASE, "flex-1 border border-black/15 py-2.5 text-xs font-bold hover:border-black/40 dark:border-white/20 dark:hover:border-white/50")}>
+        <Link to={promoPath(tool)} state={fromHub} onClick={onClose} className={cn(BTN_BASE, "flex-1 border border-black/15 py-2.5 text-xs font-bold hover:border-black/40 dark:border-white/20 dark:hover:border-white/50")}>
           Full listing
         </Link>
         <Link to={`/tool/${toolId}`} onClick={onClose} className={cn(BTN_BASE, "flex-1 bg-[#111111] py-2.5 text-xs font-bold text-white hover:opacity-90 dark:bg-limePill dark:text-black")}>

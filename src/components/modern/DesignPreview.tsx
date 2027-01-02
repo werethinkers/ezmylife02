@@ -8,10 +8,12 @@ import { designFacts } from "./cardFacts";
 import { OverlayClose, OverlayTitle, SidePanel } from "./Overlay";
 import { BTN_BASE, LIME_CHIP, TEXT_SOFT, creditsLabel } from "./styles";
 import { customizePath, designPath } from "@/lib/promoPath";
+import { useFromHub } from "./hubs";
 import { cn } from "@/lib/utils";
 
 /** The quick preview drawer of a design: the real page with its sample details, which can be scrolled, and the ways on. */
 export default function DesignPreview({ d, onClose }: { d: DesignLite; onClose: () => void }) {
+  const fromHub = useFromHub();
   const product = getProduct(d.id);
   const theme = product?.themes[0];
   const facts = designFacts(d);
@@ -52,7 +54,7 @@ export default function DesignPreview({ d, onClose }: { d: DesignLite; onClose: 
         </ul>
       </div>
       <div className="mt-5 flex items-center gap-3 border-t border-black/[0.08] pt-4 dark:border-white/10">
-        <Link to={designPath(d)} onClick={onClose} className={cn(BTN_BASE, "flex-1 border border-black/15 px-4 py-2.5 text-xs font-bold hover:border-black/40 dark:border-white/20 dark:hover:border-white/50")}>
+        <Link to={designPath(d)} state={fromHub} onClick={onClose} className={cn(BTN_BASE, "flex-1 border border-black/15 px-4 py-2.5 text-xs font-bold hover:border-black/40 dark:border-white/20 dark:hover:border-white/50")}>
           View page
         </Link>
         <Link to={customizePath(d)} onClick={onClose} className={cn(BTN_BASE, "flex-1 bg-[#111111] px-4 py-2.5 text-xs font-bold text-white hover:opacity-90 dark:bg-limePill dark:text-black")}>

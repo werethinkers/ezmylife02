@@ -506,6 +506,24 @@ I'm a product manager with 5 years in payments. I work with engineering, design 
   f = await post({ tool_id: "investor-q-a-rehearsal", action: "wrap", ticket, inputs: { "Short summary: problem, solution, traction, ask": "Our village operators test in 10 minutes for ₹150." }, messages: talk }, [say("# Report\n\n- **Cost per test:** ₹150")]);
   check("24f investor prep sheet: the ₹150 is a price", f.data.output.includes("**Price per test:** ₹150"), f.data.output);
 
+  // List of Jan 1 2027. B7-06: the square poster asks for a square; B7-12: the staging style stays out of "Decluttered".
+  v = await post({ tool_id: "poster-and-flyer-studio", action: "variant", variant: "square", inputs: { Headline: "Grand Opening" } }, [okGateway]);
+  check("25a square poster -> 1:1", v.data.aspect === "1:1" && JSON.stringify(v.gw[0]).includes("square 1:1 frame"), v.data.aspect);
+  check("25b poster shapes", aspectOfLook("A square social media poster") === "1:1" && aspectOfLook("A portrait A4 poster") === "3:4" && aspectOfLook("A tall 9:16 story poster") === "9:16" && aspectOfLook("A wide horizontal shop banner") === "16:9");
+  v = await post({ tool_id: "property-photo-enhancer", action: "variant", variant: "declutter", inputs: { Space: "Hall", "Staging style": "Premium" } }, [okGateway]);
+  const staged = await post({ tool_id: "property-photo-enhancer", action: "variant", variant: "staged", inputs: { Space: "Hall", "Staging style": "Premium" } }, [okGateway]);
+  check("25c staging style only for the staged picture", !JSON.stringify(v.gw[0]).includes("Premium") && JSON.stringify(v.gw[0]).includes("Hall") && JSON.stringify(staged.gw[0]).includes("Premium"), JSON.stringify(v.gw[0]).slice(0, 300));
+  // B7-16: the worked-out figures reach the prompt, and a report without them is sent back once.
+  const retire = { "Current age": "41", "Retire at age": "58", "Monthly spending today that will continue after retiring (₹)": "65000", "Retirement savings now (₹)": "2400000", "Saving towards retirement each month (₹)": "30000" };
+  f = await post({ tool_id: "retirement-readiness-studio", action: "final", inputs: retire }, [say("# Report\n\nSIP grows to ₹3,97,52,675."), say("# Report\n\n₹1,82,71,386 + ₹1,98,39,233 = ₹3,81,10,619")]);
+  check("25d retirement: facts sent, wrong sums redone", f.gw.length === 2 && JSON.stringify(f.gw[0]).includes("₹3,81,10,619") && JSON.stringify(f.gw[1]).includes("₹1,98,39,233") && f.data.output.includes("₹3,81,10,619"), { n: f.gw.length, out: f.data.output });
+  // B7-14: nothing is filed yet, so the kit keeps its blanks and is not sent back for them.
+  f = await post({ tool_id: "rti-application-studio", action: "final", inputs: { Government: "State" } }, [say("# Pack\n\n## Tracking sheet\n\n| Step | Date | Status |\n|---|---|---|\n| File RTI | 1 January 2027 | Completed |")]);
+  check("25e rti: blanks and Pending, one call", f.gw.length === 1 && f.data.output.includes("| File RTI | [date] | Pending |"), { n: f.gw.length, out: f.data.output });
+  ticket = await begin("mock-interview-coach");
+  f = await post({ tool_id: "mock-interview-coach", action: "wrap", ticket, inputs: { Role: "PM" }, messages: talk }, [say("# Report\n\n| Question | Score | Missing |\n|---|---|---|\n| Why us | 0/10 | No answer given |")]);
+  check("25f mock: Not attempted, not 0/10", f.data.output.includes("| Why us | Not attempted |"), f.data.output);
+
   console.error = quiet;
   console.log(`\n${passed} passed, ${failed} failed`);
   if (failed) process.exit(1);

@@ -1313,6 +1313,21 @@ export const flagshipEcommerce: Record<string, AppDef> = {
         "half": true
       },
       {
+        "key": "gst",
+        "label": "GST in the selling price",
+        "type": "select",
+        "half": true,
+        "help": "GST is not your income, so it comes out before the margin is worked out.",
+        "options": [
+          "Not sure",
+          "Price is before GST",
+          "Includes 5% GST",
+          "Includes 18% GST",
+          "Includes 40% GST",
+          "Not registered for GST"
+        ]
+      },
+      {
         "key": "channels",
         "label": "Where you will sell",
         "type": "chips",
@@ -1348,6 +1363,7 @@ export const flagshipEcommerce: Record<string, AppDef> = {
       "source": "Local manufacturer",
       "cost": "260",
       "price": "799",
+      "gst": "Includes 18% GST",
       "channels": "Amazon|Own website (Shopify etc.)|Instagram shop",
       "rivals": "Milton ₹600–900, Borosil ₹1,100, unbranded ₹300 on Meesho",
       "budget": "150000"
@@ -1377,6 +1393,7 @@ export const flagshipEcommerce: Record<string, AppDef> = {
         "keys": [
           "cost",
           "price",
+          "gst",
           "channels",
           "budget"
         ]

@@ -6,6 +6,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { AppShell } from "../shell/AppShell";
+import { FormSection } from "../shell/Workspace";
+import { StepProgress, onEnterKey, showField, useSteps } from "../shell/steps";
+import { summaryLine } from "../shell/stepLogic";
 import { RowsEditor, inr, num } from "../shell/Fields";
 import { OutputPanel } from "../shell/OutputPanel";
 import { WorkspaceCard } from "../shell/WorkspaceCard";
@@ -82,19 +85,40 @@ export default function PurchaseOrder({ toolId }: { toolId: string }) {
     setPo((p) => (p.deliverTo ? p : { ...p, deliverTo: ws.profile.address ?? "" }));
   }, [ws.profile.address]);
 
+  const filled = po.items.filter((r) => r.item.trim() && num(r.qty));
+  const supplierOk = !!po.supplier.trim();
+  // "Continue" found no supplier name: say so under the box.
+  const [flagged, setFlagged] = useState(false);
+  const steps = useSteps([
+    { id: "po-step-supplier", ok: supplierOk, filled: [po.supplier, po.supplierGstin, po.supplierAddress, po.deliveryDate].some((v) => v.trim()) },
+    { id: "po-step-items", ok: filled.length > 0, filled: filled.length > 0 || !!po.notes.trim() },
+  ]);
+  const needSupplier = () => {
+    setFlagged(true);
+    steps.reveal(0);
+    showField("po-supplier");
+  };
+  const advance = () => {
+    if (!supplierOk) return needSupplier();
+    setFlagged(false);
+    steps.next(0);
+  };
+
   useEffect(() => {
     const h = takeHandoff(toolId);
     if (h) {
       setPo((p) => ({ ...p, notes: h.text.slice(0, 3000) }));
+      steps.resume();
       toast.success(`Added the reorder list from ${h.fromName} to notes — copy the items into the table.`);
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [toolId]);
 
   const set = (k: keyof PO, v: string) => setPo((p) => ({ ...p, [k]: v }));
-  const filled = po.items.filter((r) => r.item.trim() && num(r.qty));
 
   const saveOrder = () => {
-    if (!po.supplier.trim() || !filled.length) return toast.error("Add the supplier and at least one item.");
+    if (!supplierOk) needSupplier();
+    if (!supplierOk || !filled.length) return toast.error("Add the supplier and at least one item.");
     store.update((d) => ({ orders: [po, ...(d.orders ?? []).filter((o) => o.id !== po.id)].slice(0, 50) }));
     toast.success(`${po.number} saved`);
   };
@@ -126,7 +150,8 @@ export default function PurchaseOrder({ toolId }: { toolId: string }) {
   };
 
   const draftEmail = async () => {
-    if (!po.supplier.trim() || !filled.length) return toast.error("Add the supplier and at least one item.");
+    if (!supplierOk) needSupplier();
+    if (!supplierOk || !filled.length) return toast.error("Add the supplier and at least one item.");
     const out = await run<string>({
       inputs: {
         "Buyer": `${ws.profile.businessName ?? ""} ${ws.profile.phone ?? ""}`.trim(),
@@ -147,8 +172,10 @@ export default function PurchaseOrder({ toolId }: { toolId: string }) {
   return (
     <AppShell toolId={toolId} intro={def.intro} related={def.related} syncState={store.syncState} steps={["Add supplier & items", "Print or save the PO", "Send with the AI email"]}>
       <div className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[minmax(0,8fr)_minmax(0,4fr)]">
-        <div className="space-y-4">
-          <div className="grid grid-cols-1 gap-3 rounded-2xl border-2 border-ink bg-card p-4 sm:grid-cols-2">
+        <div className="space-y-4" onKeyDown={onEnterKey(() => steps.open === 0 && advance())}>
+          <StepProgress steps={steps} />
+          <FormSection id="po-step-supplier" step={steps.at(0)} title="Supplier and delivery" summary={summaryLine([po.supplier, po.number])} onContinue={advance}>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             {([
               ["number", "PO number"], ["date", "PO date", "date"], ["supplier", "Supplier name *"], ["supplierGstin", "Supplier GSTIN"],
               ["supplierAddress", "Supplier address"], ["deliveryDate", "Deliver by", "date"], ["deliverTo", "Deliver to"], ["terms", "Payment terms"],
@@ -156,11 +183,12 @@ export default function PurchaseOrder({ toolId }: { toolId: string }) {
               <div key={k} className="space-y-1">
                 <Label htmlFor={`po-${k}`} className="text-xs">{label}</Label>
                 <Input id={`po-${k}`} type={type ?? "text"} value={po[k] as string} onChange={(e) => set(k, e.target.value)} />
+                {k === "supplier" && flagged && !supplierOk && <p role="alert" className="text-xs font-semibold text-red-700 dark:text-red-300">Add the supplier's name.</p>}
               </div>
             ))}
           </div>
-          <div className="rounded-2xl border-2 border-ink bg-card p-4">
-            <p className="mb-2 text-sm font-semibold">Items</p>
+          </FormSection>
+          <FormSection id="po-step-items" step={steps.at(1)} title="Items and notes" summary={summaryLine([`${filled.length} ${filled.length === 1 ? "item" : "items"}`, inr(t.total)])}>
             <RowsEditor columns={COLS} rows={po.items} onChange={(items) => setPo((p) => ({ ...p, items }))} />
             <div className="mt-3 flex flex-wrap justify-end gap-x-6 gap-y-1 text-sm tabular-nums">
               <span>Subtotal <strong>{inr(t.sub)}</strong></span>
@@ -171,19 +199,21 @@ export default function PurchaseOrder({ toolId }: { toolId: string }) {
               <Label htmlFor="po-notes" className="text-xs">Notes</Label>
               <Textarea id="po-notes" rows={2} value={po.notes} onChange={(e) => set("notes", e.target.value)} />
             </div>
-            <div className="mt-4 flex flex-wrap gap-2">
+          </FormSection>
+          {steps.atEnd && (
+            <div className="step-in flex flex-wrap gap-2">
               <Button onClick={() => void print()} disabled={making} variant="outline" className="gap-1.5">{making ? <Loader2 className="h-4 w-4 animate-spin" /> : <Printer className="h-4 w-4" />} Download PO PDF</Button>
               <Button onClick={saveOrder} variant="outline" className="gap-1.5"><Save className="h-4 w-4" /> Save PO</Button>
               <Button onClick={draftEmail} disabled={busy} className="gap-1.5">
                 {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Mail className="h-4 w-4" />} Write email to supplier
               </Button>
-              <Button variant="ghost" onClick={() => { setPo(blank(orders.length)); setEmail(""); }}>New PO</Button>
+              <Button variant="ghost" onClick={() => { setPo({ ...blank(orders.length), deliverTo: ws.profile.address ?? "" }); setEmail(""); setFlagged(false); steps.reset(); }}>New PO</Button>
             </div>
-          </div>
-          <SaveBar toolId={toolId} appName="Purchase Order" doc={poDoc} />
+          )}
+          {steps.atEnd && <SaveBar toolId={toolId} appName="Purchase Order" doc={poDoc} />}
           {email && <OutputPanel toolId={toolId} text={email} title="Email to supplier" fileName={`${po.number}-email`} editable onEdit={setEmail} />}
         </div>
-        <aside className="space-y-4">
+        <aside className="preview-pane space-y-4">
           <WorkspaceCard />
           <div className="rounded-2xl border-2 border-ink bg-card p-3">
             <p className="px-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Saved orders</p>
@@ -191,7 +221,7 @@ export default function PurchaseOrder({ toolId }: { toolId: string }) {
               <ul className="mt-2 space-y-1">
                 {orders.map((o) => (
                   <li key={o.id} className="flex items-center gap-1">
-                    <button type="button" className="min-w-0 flex-1 rounded-lg px-2 py-1.5 text-left text-sm hover:bg-muted" onClick={() => setPo(o)}>
+                    <button type="button" className="min-w-0 flex-1 rounded-lg px-2 py-1.5 text-left text-sm hover:bg-muted" onClick={() => { setPo(o); setFlagged(false); steps.resume(); }}>
                       <span className="block truncate font-medium">{o.number} · {o.supplier}</span>
                       <span className="text-[11px] text-muted-foreground">{o.date} · {inr(totals(o).total)}</span>
                     </button>

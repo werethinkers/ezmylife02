@@ -23,7 +23,8 @@ export const flagshipMoney: Record<string, AppSpec> = {
       "State the inflation and return rates you assume in a table at the top, and keep them conservative.",
       "Where figures worked out in code are given above (marked \"Worked out in code\"), use them exactly and only explain them; never redo the arithmetic or show a different figure for the same thing.",
       "Use one retirement spending figure throughout, and show the retirement corpus and SIP working as given. Where the goal SIPs add up to more than the monthly surplus, or the EMIs given don't match the loans listed, say so plainly.",
-      "The insurance check shows the life cover needed, the cover now and the gap as worked out above, in a table with the working under it. Write rupees with Indian digit grouping (₹50,00,000 is ₹50 lakh; ₹1,00,00,000 is ₹1 crore), never ₹5,000,000."
+      "The insurance check shows the life cover needed, the cover now and the gap as worked out above, in a table with the working under it. Write rupees with Indian digit grouping (₹50,00,000 is ₹50 lakh; ₹1,00,00,000 is ₹1 crore), never ₹5,000,000.",
+      "A goal due this calendar year is a lump sum due now, not a monthly SIP: show it on its own line, say so, and keep it out of the total of monthly SIPs."
     ],
     "notes": [
       "money"
@@ -46,7 +47,9 @@ export const flagshipMoney: Record<string, AppSpec> = {
       "Checklist"
     ],
     "rules": [
-      "Do not recommend specific stocks, funds, policies or lenders by name to buy, and do not promise returns. Explain options by type and show the maths with the customer's own numbers and clearly stated assumed rates."
+      "Do not recommend specific stocks, funds, policies or lenders by name to buy, and do not promise returns. Explain options by type and show the maths with the customer's own numbers and clearly stated assumed rates.",
+      "Use the figures worked out in code above exactly, in every section, and show their working as given; never give another figure for the same thing.",
+      "Never say the money lasts to the planning age when there is a gap: say at what age it runs out on the current path, and that it lasts only if the gap is closed."
     ],
     "notes": [
       "money"
@@ -68,7 +71,10 @@ export const flagshipMoney: Record<string, AppSpec> = {
     ],
     "rules": [
       "Do not recommend specific stocks, funds, policies or lenders by name to buy, and do not promise returns. Explain options by type and show the maths with the customer's own numbers and clearly stated assumed rates.",
-      "Use only data in the statement; where fund holdings are not shown, say overlap cannot be measured and judge by category."
+      "Use only data in the statement; where fund holdings are not shown, say overlap cannot be measured and judge by category.",
+      "Use the figures worked out in code above exactly, in every section, and show their working as given; never give another figure for the same thing.",
+      "Work the asset mix out from the values of the holdings: shares and equity funds are both equity, liquid and overnight funds are not. The shares of the mix add up to 100%.",
+      "Give an unrealised gain only for holdings whose cost is in the statement (value minus cost, added up over those alone). For a holding with no cost given, say its cost was not given and leave it out of the gain; never count its whole value as a gain."
     ],
     "notes": [
       "money"
@@ -275,7 +281,8 @@ export const flagshipMoney: Record<string, AppSpec> = {
       "Do not state tax rates, thresholds or due dates; point to the official sites.",
       "Where figures worked out in code are given above (marked \"Worked out in code\"), use them exactly and only explain them; never redo the arithmetic or show a different figure for the same thing.",
       "The salary is the personal bucket: average income × the personal share. Never add work costs on top of the salary, and state the pricing check once, as given above.",
-      "The monthly money routine pays the salary figure into the personal account and nothing more. Where personal spending is higher than the salary, no step pays the full spending from it: say how much to cut, as given above."
+      "The monthly money routine pays the salary figure into the personal account and nothing more. Where personal spending is higher than the salary, no step pays the full spending from it: say how much to cut, as given above.",
+      "Write the monthly routine as plain steps for the customer. Never repeat an instruction from this task in the result."
     ],
     "notes": [
       "money",

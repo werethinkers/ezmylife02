@@ -206,6 +206,9 @@ export function blocksToMarkdown(title: string | undefined, blocks: PdfBlock[]):
       case "sign":
         out.push(b.lines.map((l) => `\n______________________\n${l}`).join("\n"));
         break;
+      case "code":
+        out.push(`\`\`\`\n${b.text}\n\`\`\``);
+        break;
       case "hr":
         out.push("---");
         break;

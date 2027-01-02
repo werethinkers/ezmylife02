@@ -28,7 +28,7 @@ export function Markdown({ children, className }: { children: string; className?
   return (
     <div
       className={cn(
-        "prose prose-sm max-w-none dark:prose-invert prose-p:my-2 prose-headings:mt-4 prose-headings:mb-2 prose-li:my-0.5 prose-pre:whitespace-pre-wrap prose-table:text-xs",
+        "prose prose-sm max-w-none dark:prose-invert prose-p:my-2 prose-headings:mt-4 prose-headings:mb-2 prose-li:my-0.5 prose-pre:whitespace-pre-wrap prose-code:before:content-none prose-code:after:content-none prose-table:text-xs",
         className,
       )}
     >

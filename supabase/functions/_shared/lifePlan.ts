@@ -35,10 +35,10 @@ export function ageOf(v: string): number | null {
   return n ? +n[0] : null;
 }
 
-export interface GoalRow { name: string; year: number; years: number; today: number; inflation: number; future: number; ret: number; sip: number }
+export interface GoalRow { name: string; year: number; years: number; today: number; inflation: number; future: number; ret: number; sip: number; /** Months left to save for a goal due this year (it is kept out of the monthly SIPs); null for later goals. */ monthsLeft: number | null }
 
 /** "Elder child's engineering 2035 ₹20 lakh today" -> a goal; lines with no year or amount are skipped. */
-export function readGoals(text: string, thisYear: number): GoalRow[] {
+export function readGoals(text: string, thisYear: number, monthsLeftThisYear = 12): GoalRow[] {
   const out: GoalRow[] = [];
   for (const raw of text.split(/\n|;/)) {
     const line = raw.trim();
@@ -51,7 +51,7 @@ export function readGoals(text: string, thisYear: number): GoalRow[] {
     const inflation = /college|school|education|engineering|degree|mba|medical|study|studies|course/i.test(line) ? ASSUMED.education : ASSUMED.general;
     const future = amount * Math.pow(1 + inflation / 100, years);
     const ret = returnFor(years);
-    out.push({ name: line.replace(/\b20\d{2}\b.*$/, "").replace(/[:,–-]\s*$/, "").trim() || line, year, years, today: amount, inflation, future, ret, sip: sipFor(future, ret, years * 12) });
+    out.push({ name: line.replace(/\b20\d{2}\b.*$/, "").replace(/[:,–-]\s*$/, "").trim() || line, year, years, today: amount, inflation, future, ret, sip: years ? sipFor(future, ret, years * 12) : 0, monthsLeft: years ? null : Math.max(1, year < thisYear ? 1 : monthsLeftThisYear) });
   }
   return out;
 }
@@ -118,7 +118,8 @@ export function loanEmi(text: string): { balance: number; rate: number; years: n
 export function lifeFacts(inputs: Record<string, unknown> | undefined, today = new Date()): string {
   const thisYear = today.getUTCFullYear();
   const goalsText = String(inputs?.[FIELD.goals] ?? "");
-  const goals = readGoals(goalsText, thisYear);
+  const goals = readGoals(goalsText, thisYear, 12 - today.getUTCMonth());
+  const dueNow = goals.filter((g) => g.monthsLeft !== null);
   const ret = retirement(goalsText, String(inputs?.[FIELD.age] ?? ""), String(inputs?.[FIELD.assets] ?? ""));
   const income = rupees(inputs?.[FIELD.income]);
   const spend = rupees(inputs?.[FIELD.expenses]) ?? 0;
@@ -139,7 +140,9 @@ export function lifeFacts(inputs: Record<string, unknown> | undefined, today = n
   if (surplus !== null) lines.push(`Monthly surplus: take-home ${inr(income!)} − spending ${inr(spend)} − EMIs ${inr(emis)} = ${inr(surplus)}.`);
   if (goals.length) {
     lines.push("| Goal | Year | Years | Today's cost | Inflation | Future cost | Return assumed | Monthly SIP needed |\n|---|---|---|---|---|---|---|---|");
-    for (const g of goals) lines.push(`| ${g.name} | ${g.year} | ${g.years} | ${inr(g.today)} | ${g.inflation}% | ${inr(g.future)} | ${g.ret}% | ${inr(g.sip)} |`);
+    for (const g of goals) lines.push(`| ${g.name} | ${g.year} | ${g.years} | ${inr(g.today)} | ${g.inflation}% | ${inr(g.future)} | ${g.monthsLeft === null ? `${g.ret}% | ${inr(g.sip)}` : `none | ${g.year < thisYear ? "Date has passed: not a SIP" : "Due this year: not a SIP"}`} |`);
+    // B7 follow-up (Jan 1 2027): a car due in 2027 was given 0 years and a ₹10,00,000 monthly SIP.
+    for (const g of dueNow) lines.push(g.year < thisYear ? `${g.name} is dated ${g.year}, which has passed: say so, ask for the new year, and leave it out of the monthly SIP total.` : `${g.name} is due this year: it is a lump sum of ${inr(g.today)}, not a long-term SIP. Say so and show it on its own line: pay it from money already saved, or put aside ${inr(g.today / g.monthsLeft!)} a month for the ${g.monthsLeft} month${g.monthsLeft === 1 ? "" : "s"} left. It is not part of the monthly SIP total below.`);
     lines.push("Use this table as the Goals table (add the column for money already set aside only where the customer said which money is for which goal). The SIPs are before counting money already set aside.");
   }
   if (ret) {
@@ -152,7 +155,7 @@ export function lifeFacts(inputs: Record<string, unknown> | undefined, today = n
   if (surplus !== null && totalSip > 0) {
     const over = goals.filter((g) => g.sip > surplus).map((g) => g.name);
     if (ret && ret.sip > surplus) over.push("Retirement");
-    lines.push(`All goal SIPs together: ${inr(totalSip)} a month against a surplus of ${inr(surplus)}.${totalSip > surplus ? ` That is ${inr(totalSip - surplus)} more than the surplus: say so plainly and show which goals to delay, shrink or fund later.` : ""}${over.length ? ` Each of these needs more than the whole surplus on its own: ${over.join(", ")}.` : ""}`);
+    lines.push(`All goal SIPs together${dueNow.length ? ` (without ${dueNow.map((g) => g.name).join(", ")}, due this year or earlier)` : ""}: ${inr(totalSip)} a month against a surplus of ${inr(surplus)}.${totalSip > surplus ? ` That is ${inr(totalSip - surplus)} more than the surplus: say so plainly and show which goals to delay, shrink or fund later.` : ""}${over.length ? ` Each of these needs more than the whole surplus on its own: ${over.join(", ")}.` : ""}`);
   }
   // Batch 7 (Dec 31 2026): the insurance check promised the cover needed and the gap but gave neither, and wrote
   // ₹50 lakh of cover as ₹50,000,000.

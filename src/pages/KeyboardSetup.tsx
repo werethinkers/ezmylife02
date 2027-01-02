@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Navbar } from "@/components/Navbar";
+import { LandingBackButton } from "@/components/modern/LandingBackButton";
 import { SEOHead } from "@/components/SEOHead";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
@@ -75,7 +76,8 @@ const KeyboardSetup = () => {
     <div className="min-h-screen bg-background">
       <SEOHead {...seoFor("/keyboard", "")} />
       <Navbar />
-      <main className="container max-w-2xl space-y-8 px-4 py-10">
+      <main className="container max-w-2xl space-y-8 px-4 pb-10 pt-6">
+        <LandingBackButton />
         <header className="space-y-3">
           <h1 className="font-display text-3xl font-bold md:text-4xl">Your shortcuts and apps in every app on your iPhone</h1>
           <p className="text-lg text-muted-foreground">

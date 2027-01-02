@@ -25,6 +25,7 @@ import { Container } from "@/components/Container";
 import { CroppedShot } from "@/components/store/HeroShowcaseCarousel";
 import { ToolCard, ToolMedia } from "@/components/modern/ToolCard";
 import { ModernPage } from "@/components/modern/ModernPage";
+import { LandingBackButton } from "@/components/modern/LandingBackButton";
 import { Kinetic } from "@/components/modern/motion/Kinetic";
 import { BTN_ON_DARK, FeatureCards, LandingHero, LandingTitle, PriceBand, StepCards } from "@/components/modern/landing";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
@@ -204,6 +205,7 @@ export default function PromoPage() {
     return (
       <ModernPage>
         <SEOHead title="Not found — EZYOURLIFE" description="This page could not be found." path={`/promo/${slug}`} noindex />
+        <Container className="pt-6"><LandingBackButton hub="/ai-apps" /></Container>
         <Container className="flex flex-col items-center py-24 text-center">
           <h1 className="font-display text-3xl font-bold">We couldn't find that</h1>
           <p className="mt-3 max-w-md text-black/65 dark:text-white/65">It may have been renamed. Browse the store to find it.</p>
@@ -315,6 +317,7 @@ export default function PromoPage() {
 
       <Container as="main" id="main-content" className="space-y-10 pb-12 pt-6">
         <LandingHero
+          backTo={isStudio ? "/studios" : "/ai-apps"}
           type={typeLabel}
           tag={tag}
           sharePath={`/promo/${pageSlug}`}

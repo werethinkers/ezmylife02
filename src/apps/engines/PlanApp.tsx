@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { AlertTriangle, ArrowRight, Loader2, Sparkles } from "lucide-react";
+import { AlertTriangle, Loader2, Sparkles } from "lucide-react";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -26,7 +25,9 @@ import { resolveTheme, type DeckStyle } from "../pitchdeck/themes";
 import { useDeckStyle } from "../pitchdeck/useDeckStyle";
 import { cn } from "@/lib/utils";
 import { AppShell } from "../shell/AppShell";
-import { EDIT_COL, EXAMPLE_BTN, FormHead, FormSection, MAIN_CTA, PREVIEW_COL, PREVIEW_STICKY, PreviewFrame, SPLIT, TEXT_BTN } from "../shell/Workspace";
+import { EDIT_COL, EXAMPLE_BTN, FormHead, FormSection, MAIN_CTA, PREVIEW_COL, PreviewFrame, SPLIT, TEXT_BTN } from "../shell/Workspace";
+import { StepProgress, onEnterKey, showField, useSteps } from "../shell/steps";
+import { anyFilled, fieldsSummary } from "../shell/stepLogic";
 import { HistoryList } from "../shell/HistoryList";
 import { FieldInput } from "../shell/Fields";
 import { NeedsCredits, errorText, failureText } from "../lib/api";
@@ -40,7 +41,7 @@ import type { MarketData } from "@/lib/mindcase";
 import { ResultView, emptyValues, inputsOf, missingFields, numberErrors } from "../flagship/parts";
 import { WhatYouGet, fieldLabelParts } from "../flagship/studioUi";
 import { OutputChoice } from "../output/OutputChoice";
-import { formatsFor } from "../output/choice";
+import { FORMAT_TEXT, formatsFor, useOutputChoice } from "../output/choice";
 import { useResults } from "../flagship/useResults";
 import type { LogoState } from "../output/logoConcepts";
 
@@ -66,7 +67,6 @@ export default function PlanApp({ toolId, def }: { toolId: string; def: PlanDef 
   const r = useResults(toolId);
   const draft = r.draft as { values?: FormValues; page?: number } | undefined;
   const [values, setValues] = useState<FormValues>(() => ({ ...emptyValues(def.fields), ...draft?.values }));
-  const [page, setPage] = useState(() => draft?.page ?? 0);
   const [busy, setBusy] = useState<"final" | "refine" | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   // The result-area copy of a failed run (batch 6, F115): "Not made, you were not charged, try again".
@@ -74,8 +74,7 @@ export default function PlanApp({ toolId, def }: { toolId: string; def: PlanDef 
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [confirmRegenerate, setConfirmRegenerate] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
-  // "Result format" opens by itself with the last questions, until the person opens or closes it.
-  const [formatOpen, setFormatOpen] = useState<boolean | null>(null);
+  const [format] = useOutputChoice(toolId);
   // Another app's result sent here ("Use in…"): fills this form (see ../lib/handoffPrefill.ts) and says so.
   const [handoff, setHandoff] = useState<{ fromName: string; stillNeeded?: string } | null>(null);
   // Live competitor / market rows fetched for this form (sent with the request; the server labels them as live data).
@@ -102,8 +101,17 @@ export default function PlanApp({ toolId, def }: { toolId: string; def: PlanDef 
   const touchedRef = useRef(false);
   const formRef = useRef<HTMLFormElement>(null);
 
-  const pageFields = def.fields.filter((f) => def.pages[page]?.keys.includes(f.key));
-  const last = page === def.pages.length - 1;
+  // One step per page of questions, then the format. Nothing is said about a step until "Continue" checks it.
+  const fieldsOn = (i: number) => def.fields.filter((f) => def.pages[i]?.keys.includes(f.key));
+  const offersFormats = isDeck || formatsFor(toolId).length > 1;
+  const steps = useSteps([
+    ...def.pages.map((_, i) => {
+      const fields = fieldsOn(i);
+      const ok = !missingFields(fields, values).length && !meaninglessFields(fields, values).length && !Object.keys(numberErrors(fields, values)).length;
+      return { id: `${toolId}-page-${i}`, ok, filled: anyFilled(fields, values) };
+    }),
+    ...(offersFormats ? [{ id: `${toolId}-format`, ok: true, filled: false }] : []),
+  ]);
   const titleFor = () => (Object.values(values).find((v) => typeof v === "string" && v.trim()) as string | undefined) ?? appName;
   const showPreview = busy === "final" || !r.output;
   const str = (k: string) => (typeof values[k] === "string" ? (values[k] as string) : "");
@@ -121,7 +129,7 @@ export default function PlanApp({ toolId, def }: { toolId: string; def: PlanDef 
   const isDirty = def.fields.some((f) => JSON.stringify(values[f.key] ?? "") !== JSON.stringify(blank[f.key] ?? ""));
   const startAgain = () => {
     setValues(emptyValues(def.fields));
-    setPage(0);
+    steps.reset();
     setFormError(null);
     setFieldErrors({});
     setLiveData(null);
@@ -140,7 +148,7 @@ export default function PlanApp({ toolId, def }: { toolId: string; def: PlanDef 
   useEffect(() => {
     if (touchedRef.current || !draft) return;
     if (draft.values) setValues({ ...emptyValues(def.fields), ...draft.values });
-    if (typeof draft.page === "number") setPage(draft.page);
+    steps.arrive();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [draft]);
 
@@ -151,7 +159,7 @@ export default function PlanApp({ toolId, def }: { toolId: string; def: PlanDef 
     if (!Object.keys(p.values).length) return;
     touchedRef.current = true; // a draft arriving later from the account must not overwrite what was just loaded
     setValues((v) => ({ ...v, ...p.values }));
-    setPage(0);
+    steps.resume();
     setHandoff({ fromName: h.fromName, stillNeeded: p.stillNeeded });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [toolId]);
@@ -160,10 +168,10 @@ export default function PlanApp({ toolId, def }: { toolId: string; def: PlanDef 
   // closing the tab, a crash — and reopening this app restores them, same as a saved result.
   useEffect(() => {
     if (!touchedRef.current || r.output) return;
-    const t = setTimeout(() => r.saveDraft({ values, page }), 500);
+    const t = setTimeout(() => r.saveDraft({ values, page: Math.min(steps.reached, def.pages.length - 1) }), 500);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [values, page]);
+  }, [values, steps.reached]);
 
   const setField = (key: string, x: string | FormValues[string]) => {
     touchedRef.current = true;
@@ -178,14 +186,7 @@ export default function PlanApp({ toolId, def }: { toolId: string; def: PlanDef 
     }
   };
 
-  /** Puts the first invalid field on screen, focused, instead of leaving the person to find it. */
-  const scrollToField = (key: string) => {
-    requestAnimationFrame(() => {
-      const el = document.getElementById(`${toolId}-${key.replace(/\W+/g, "-")}`);
-      el?.scrollIntoView({ behavior: "smooth", block: "center" });
-      el?.focus({ preventScroll: true });
-    });
-  };
+  const scrollToField = (key: string) => showField(`${toolId}-${key.replace(/\W+/g, "-")}`);
 
   /** Shared by next() and generate(): checks a set of fields, highlights and reports the bad ones
    *  (missing first, then present-but-meaningless), without deciding what to do about it. */
@@ -212,13 +213,12 @@ export default function PlanApp({ toolId, def }: { toolId: string; def: PlanDef 
     return bad;
   };
 
-  const next = () => {
-    const bad = validate(pageFields, false);
+  /** "Continue" on step i: its own questions have to be answered first. */
+  const next = (i: number) => {
+    const bad = validate(fieldsOn(i), false);
     if (bad.length) return scrollToField(bad[0].key);
-    setPage((p) => Math.min(p + 1, def.pages.length - 1));
-    // So Step 2's fields are visible right away, not wherever the page happened to be scrolled
-    // to after filling in Step 1 (easy to miss on a long mobile page otherwise).
-    requestAnimationFrame(() => formRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
+    setFormError(null);
+    steps.next(i);
   };
 
   const generate = async (instruction?: string) => {
@@ -227,7 +227,7 @@ export default function PlanApp({ toolId, def }: { toolId: string; def: PlanDef 
     if (bad.length) {
       // The first invalid field may be on an earlier page — jump there so it's actually visible.
       const badPage = def.pages.findIndex((p) => p.keys.includes(bad[0].key));
-      if (badPage !== -1 && badPage !== page) setPage(badPage);
+      if (badPage !== -1) steps.reveal(badPage);
       scrollToField(bad[0].key);
       return;
     }
@@ -269,24 +269,10 @@ export default function PlanApp({ toolId, def }: { toolId: string; def: PlanDef 
     }
   };
 
-  const goToPage = (i: number) => {
-    if (i <= page) return setPage(i);
-    // Moving ahead checks everything on the way, the same as pressing Next through it.
-    const between = def.fields.filter((f) => def.pages.slice(page, i).some((p) => p.keys.includes(f.key)));
-    const bad = validate(between, false);
-    if (!bad.length) return setPage(i);
-    setPage(Math.max(0, def.pages.findIndex((p) => p.keys.includes(bad[0].key))));
-    scrollToField(bad[0].key);
-  };
   const make = () => {
     if (r.output) return setConfirmRegenerate(true);
     void generate();
   };
-  const pageDone = (i: number) => {
-    const fields = def.fields.filter((f) => def.pages[i].keys.includes(f.key));
-    return i < page || (fields.some((f) => str(f.key).trim()) && !missingFields(fields, values).length && !fields.some((f) => fieldErrors[f.key]));
-  };
-  const offersFormats = isDeck || formatsFor(toolId).length > 1;
 
   return (
     <AppShell toolId={toolId} intro={def.intro} related={def.related} syncState={r.store.syncState}>
@@ -295,12 +281,14 @@ export default function PlanApp({ toolId, def }: { toolId: string; def: PlanDef 
           {handoff && <HandoffBanner fromName={handoff.fromName} stillNeeded={handoff.stillNeeded} onDismiss={() => setHandoff(null)} />}
           <form
             ref={formRef}
+            noValidate
             className="scroll-mt-[var(--tool-top,6rem)] space-y-3"
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (!last) return next();
-              make();
-            }}
+            onSubmit={(e) => e.preventDefault()}
+            onKeyDown={onEnterKey(() => {
+              if (busy) return;
+              if (steps.open >= 0 && steps.open < steps.count - 1) next(steps.open);
+              else if (steps.atEnd) make();
+            })}
           >
             <FormHead>
               {def.sample && (
@@ -315,6 +303,7 @@ export default function PlanApp({ toolId, def }: { toolId: string; def: PlanDef 
                     // left by an earlier Next / Make click are stale now.
                     setFieldErrors({});
                     setFormError(null);
+                    steps.unlockAll();
                   }}
                 >
                   Fill an example
@@ -325,52 +314,36 @@ export default function PlanApp({ toolId, def }: { toolId: string; def: PlanDef 
               </button>
             </FormHead>
 
+            <StepProgress steps={steps} />
+
             {def.pages.map((p, i) => (
-              <FormSection key={p.title} id={`${toolId}-page-${i}`} n={i + 1} title={p.title} done={pageDone(i)} open={i === page} onToggle={() => goToPage(i)}>
-                {i === page && (
-                  <>
-                    {/* No row gap: each field is three subgrid rows (label, box, help), so the two boxes in a
-                        half-width pair sit on the same line whether a label or helper wraps or not. */}
-                    <div className="grid grid-cols-1 gap-x-4 gap-y-0 sm:grid-cols-2">
-                      {pageFields.map((f: Field) => {
-                        const { label, hint, prefix, suffix } = fieldLabelParts(f);
-                        return (
-                          <FieldInput
-                            key={f.key}
-                            field={{ ...f, label, help: f.help ?? hint }}
-                            idPrefix={toolId}
-                            value={values[f.key]}
-                            onChange={(x) => setField(f.key, x)}
-                            error={fieldErrors[f.key]}
-                            prefix={prefix}
-                            suffix={suffix}
-                            subgrid
-                          />
-                        );
-                      })}
-                    </div>
-                    {livePage === page && <LiveMarketData className="mt-3" value={liveData} onChange={setLiveData} disabled={!!busy} />}
-                    {!last && (
-                      <div className="mt-2 flex justify-end">
-                        <Button type="submit" variant="outline" size="sm" className="gap-1.5" disabled={!!busy}>
-                          Next <ArrowRight className="h-4 w-4" aria-hidden />
-                        </Button>
-                      </div>
-                    )}
-                  </>
-                )}
+              <FormSection key={p.title} id={`${toolId}-page-${i}`} step={steps.at(i)} title={p.title} summary={fieldsSummary(fieldsOn(i), values)} onContinue={() => next(i)} disabled={!!busy}>
+                {/* No row gap: each field is three subgrid rows (label, box, help), so the two boxes in a
+                    half-width pair sit on the same line whether a label or helper wraps or not. */}
+                <div className="grid grid-cols-1 gap-x-4 gap-y-0 sm:grid-cols-2">
+                  {fieldsOn(i).map((f: Field) => {
+                    const { label, hint, prefix, suffix } = fieldLabelParts(f);
+                    return (
+                      <FieldInput
+                        key={f.key}
+                        field={{ ...f, label, help: f.help ?? hint }}
+                        idPrefix={toolId}
+                        value={values[f.key]}
+                        onChange={(x) => setField(f.key, x)}
+                        error={fieldErrors[f.key]}
+                        prefix={prefix}
+                        suffix={suffix}
+                        subgrid
+                      />
+                    );
+                  })}
+                </div>
+                {livePage === i && <LiveMarketData className="mt-3" value={liveData} onChange={setLiveData} disabled={!!busy} />}
               </FormSection>
             ))}
 
             {offersFormats && (
-              <FormSection
-                id={`${toolId}-format`}
-                n={def.pages.length + 1}
-                title={isDeck ? "Look and format" : "Result format"}
-                done
-                open={formatOpen ?? last}
-                onToggle={() => setFormatOpen(!(formatOpen ?? last))}
-              >
+              <FormSection id={`${toolId}-format`} step={steps.at(def.pages.length)} title={isDeck ? "Look and format" : "Result format"} summary={FORMAT_TEXT[format].label}>
                 {isDeck && <DeckStylePicker className="mb-5" style={deckStyle} onChange={changeDeckStyle} startup={str("startup")} oneLiner={str("oneLiner")} />}
                 <OutputChoice toolId={toolId} />
               </FormSection>
@@ -383,11 +356,12 @@ export default function PlanApp({ toolId, def }: { toolId: string; def: PlanDef 
               </div>
             )}
 
-            {/* Before the last section this makes the result from what is filled in, and opens the section that still needs something. */}
-            <button type={last ? "submit" : "button"} onClick={last ? undefined : make} className={MAIN_CTA} disabled={!!busy}>
-              {busy === "final" ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Sparkles className="h-4 w-4" aria-hidden />}
-              {r.output ? "Make a new version" : def.cta} · {def.credits} credits
-            </button>
+            {steps.atEnd && (
+              <button type="button" onClick={make} className={cn(MAIN_CTA, steps.count > 1 && "step-in")} disabled={!!busy}>
+                {busy === "final" ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Sparkles className="h-4 w-4" aria-hidden />}
+                {r.output ? "Make a new version" : def.cta} · {def.credits} credits
+              </button>
+            )}
           </form>
           <HistoryList
             items={r.history}
@@ -400,12 +374,13 @@ export default function PlanApp({ toolId, def }: { toolId: string; def: PlanDef 
                 // The saved deck's answers replace the form: earlier "This is needed." marks no longer apply.
                 setFieldErrors({});
                 setFormError(null);
+                steps.resume();
               }
             }}
             onDelete={r.remove}
           />
         </div>
-        <div id={`${toolId}-output`} data-pane="preview" className={cn(PREVIEW_COL, showPreview && PREVIEW_STICKY)}>
+        <div id={`${toolId}-output`} data-pane="preview" className={PREVIEW_COL}>
           {runError && !busy && <RunFailed message={runError} onRetry={() => void generate()} />}
           {showPreview ? (
             <PreviewFrame>

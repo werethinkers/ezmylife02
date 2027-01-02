@@ -77,6 +77,8 @@ export const PDF_CSS = `
 .ezpdf-check li{padding-left:24px;position:relative}
 .ezpdf-check li:before{content:"";position:absolute;left:0;top:3px;width:13px;height:13px;border:1.5px solid #121212;border-radius:3px}
 .ezpdf-check li.done:before{background:var(--acc)}
+.ezpdf-page .ezpdf-code{list-style:none;padding:12px 14px;margin:6px 0 14px;background:#f6f3ec;border:1px solid #e1dbd0;border-radius:8px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:10.5px;line-height:1.5}
+.ezpdf-page .ezpdf-code li{margin:0;min-height:1.5em;white-space:pre-wrap;overflow-wrap:anywhere}
 .ezpdf-split{display:flex;height:28px;border:1.8px solid #121212;border-radius:8px;overflow:hidden;margin:6px 0 16px}
 .ezpdf-split span{display:flex;align-items:center;padding-left:9px;font-size:11.5px;font-weight:600;white-space:nowrap;overflow:hidden}
 .ezpdf-hr{border:0;border-top:1.4px solid #121212;margin:16px 0}
@@ -176,6 +178,9 @@ export function blockHtml(b: PdfBlock): string {
       return `<p class="ezpdf-note">${inline(b.text)}</p>`;
     case "sign":
       return `<div class="ezpdf-sign">${b.lines.map((l) => `<div>${inline(l)}</div>`).join("")}</div>`;
+    case "code":
+      // One list item per line, so a long file is cut between lines at a page end (see splitOff).
+      return `<ul class="ezpdf-code">${b.text.split("\n").map((l) => `<li>${esc(l)}</li>`).join("")}</ul>`;
     case "hr":
       return `<hr class="ezpdf-hr">`;
     case "img":

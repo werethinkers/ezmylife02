@@ -13,13 +13,13 @@ import { FieldInput } from "../shell/Fields";
 import type { Field, FormValues } from "../types";
 import type { StudioDef } from "../flagship/types";
 import { runFlagship } from "../flagship/api";
-import { emptyValues, inputsOf, missingFields } from "../flagship/parts";
+import { emptyValues, inputsOf, missingFields, numberErrors } from "../flagship/parts";
 import { cropToAspect } from "@/lib/cropToAspect";
 import { CONTROL, HINT, LABEL, WhatYouGet } from "../flagship/studioUi";
 import { AppShell } from "../shell/AppShell";
-import { EDIT_COL, MAIN_CTA, PREVIEW_COL, PreviewFrame, SPLIT } from "../shell/Workspace";
-
-const CARD = "panel-surface rounded-2xl p-4";
+import { EDIT_COL, EXAMPLE_BTN, FormHead, FormSection, MAIN_CTA, PREVIEW_COL, PreviewFrame, SPLIT, TEXT_BTN } from "../shell/Workspace";
+import { StepProgress, onEnterKey, showField, useSteps } from "../shell/steps";
+import { anyFilled, fieldsSummary, summaryLine } from "../shell/stepLogic";
 
 interface Shot {
   key: string;
@@ -35,10 +35,24 @@ export default function StudioApp({ toolId, def }: { toolId: string; def: Studio
   const appCategory = catalog.find((t) => t.id === toolId)?.category;
   const [photo, setPhoto] = useState<string | null>(null);
   const [values, setValues] = useState<FormValues>(() => emptyValues(def.fields));
-  const [picked, setPicked] = useState<string[]>(def.variants.slice(0, Math.min(3, def.variants.length)).map((v) => v.key));
+  const firstPicks = () => def.variants.slice(0, Math.min(3, def.variants.length)).map((v) => v.key);
+  const [picked, setPicked] = useState<string[]>(firstPicks);
   const [shots, setShots] = useState<Shot[]>([]);
   const [busy, setBusy] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
+  // A "Continue" or a run found something empty: say so beside it.
+  const [flagged, setFlagged] = useState(false);
+
+  // The steps: the photo, the details (when the studio asks for any), then which pictures to make.
+  const missing = missingFields(def.fields, values);
+  const numErr = numberErrors(def.fields, values);
+  const photoOk = !def.photo.required || !!photo;
+  const hasDetails = def.fields.length > 0;
+  const steps = useSteps([
+    { id: `${toolId}-photo`, ok: photoOk, filled: !!photo },
+    ...(hasDetails ? [{ id: `${toolId}-details`, ok: !missing.length && !Object.keys(numErr).length, filled: anyFilled(def.fields, values) }] : []),
+    { id: `${toolId}-pictures`, ok: picked.length > 0, filled: false },
+  ]);
 
   // Brand context sent from another app ("Use in…", e.g. Brand Identity Kit) — matched onto
   // whichever of this tool's own fields look like a brand-name / colours field, by label, so it
@@ -55,6 +69,7 @@ export default function StudioApp({ toolId, def }: { toolId: string; def: Studio
       if (!Object.keys(p.values).length && !looks.length) return;
       setValues((v) => ({ ...v, ...p.values }));
       if (looks.length) setPicked(looks);
+      steps.resume();
       setHandoff({ fromName: h.fromName, stillNeeded: p.stillNeeded });
       return;
     }
@@ -66,6 +81,7 @@ export default function StudioApp({ toolId, def }: { toolId: string; def: Studio
       ...(colourField && h.brand!.colors.length ? { [colourField.key]: h.brand!.colors.join(", ") } : {}),
     }));
     if (h.brand.logoUrl) setPhoto(h.brand.logoUrl);
+    steps.resume();
     toast.success(`Brought in your brand from ${h.fromName}`);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [toolId]);
@@ -82,10 +98,38 @@ export default function StudioApp({ toolId, def }: { toolId: string; def: Studio
 
   const toggle = (k: string) => setPicked((p) => (p.includes(k) ? p.filter((x) => x !== k) : [...p, k]));
 
+  /** Checks one step (or, with none given, the photo and the details), and opens the one that still needs something. */
+  const check = (only?: number): boolean => {
+    if (only !== 1 && !photoOk) {
+      setFlagged(true);
+      steps.reveal(0);
+      toast.error(`Add ${def.photo.label.toLowerCase()} first.`);
+      return false;
+    }
+    const bad = only === 0 ? [] : def.fields.filter((f) => missing.includes(f) || numErr[f.key]);
+    if (!bad.length) return true;
+    setFlagged(true);
+    steps.reveal(1);
+    showField(`${toolId}-${bad[0].key.replace(/\W+/g, "-")}`);
+    toast.error(missing.length ? `Please fill: ${missing.map((f) => f.label).join(", ")}` : `Please fix: ${bad.map((f) => `${f.label} (${numErr[f.key]})`).join(", ")}`);
+    return false;
+  };
+  const advance = (i: number) => {
+    if (!check(i)) return;
+    setFlagged(false);
+    steps.next(i);
+  };
+  const clear = () => {
+    setPhoto(null);
+    setValues(emptyValues(def.fields));
+    setPicked(firstPicks());
+    setHandoff(null);
+    setFlagged(false);
+    steps.reset();
+  };
+
   const make = async () => {
-    if (def.photo.required && !photo) return toast.error(`Add ${def.photo.label.toLowerCase()} first.`);
-    const miss = missingFields(def.fields, values);
-    if (miss.length) return toast.error(`Please fill: ${miss.map((f) => f.label).join(", ")}`);
+    if (!check()) return;
     if (!picked.length) return toast.error("Pick at least one picture to make.");
     const list: Shot[] = def.variants.filter((v) => picked.includes(v.key)).map((v) => ({ key: v.key, label: v.label, status: "waiting" }));
     setShots(list);
@@ -123,10 +167,29 @@ export default function StudioApp({ toolId, def }: { toolId: string; def: Studio
   return (
     <AppShell toolId={toolId} intro={def.intro} related={def.related}>
       <div className={SPLIT} data-busy={busy || undefined}>
-        <div className={EDIT_COL} data-pane="edit">
+        <div className={EDIT_COL} data-pane="edit" onKeyDown={onEnterKey(() => !busy && steps.open >= 0 && steps.open < steps.count - 1 && advance(steps.open))}>
           {handoff && <HandoffBanner fromName={handoff.fromName} stillNeeded={handoff.stillNeeded} onDismiss={() => setHandoff(null)} />}
-          <div className={CARD}>
-            <p className={cn("mb-3", LABEL)}>{def.photo.label}</p>
+          <FormHead>
+            {hasDetails && def.sample && (
+              <button
+                type="button"
+                className={EXAMPLE_BTN}
+                disabled={busy}
+                onClick={() => {
+                  setValues({ ...values, ...def.sample });
+                  setFlagged(false);
+                  steps.unlockAll();
+                }}
+              >
+                Fill an example
+              </button>
+            )}
+            <button type="button" className={TEXT_BTN} disabled={busy} onClick={clear}>
+              Clear
+            </button>
+          </FormHead>
+          <StepProgress steps={steps} />
+          <FormSection id={`${toolId}-photo`} step={steps.at(0)} title={def.photo.label} note={def.photo.required ? undefined : "Optional"} summary={photo ? "Photo added" : "No photo"} onContinue={() => advance(0)} disabled={busy}>
             <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={(e) => { void addPhoto(e.target.files?.[0]); e.target.value = ""; }} />
             {photo ? (
               <div className="relative overflow-hidden rounded-xl border border-black/10 dark:border-white/15">
@@ -145,8 +208,11 @@ export default function StudioApp({ toolId, def }: { toolId: string; def: Studio
                 <span className={cn("font-normal", HINT)}>{def.photo.hint}</span>
               </button>
             )}
-            {def.fields.length > 0 && (
-              <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 sm:items-end">
+            {flagged && !photoOk && <p role="alert" className="mt-2 text-xs font-semibold text-red-700 dark:text-red-300">Add a photo to go on.</p>}
+          </FormSection>
+          {hasDetails && (
+            <FormSection id={`${toolId}-details`} step={steps.at(1)} title="Your details" summary={fieldsSummary(def.fields, values)} onContinue={() => advance(1)} disabled={busy}>
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:items-end">
                 {def.fields.map((f) => (
                   <div key={f.key} className={cn(f.half ? "sm:col-span-1" : "sm:col-span-2")}>
                     <FieldInput
@@ -157,26 +223,19 @@ export default function StudioApp({ toolId, def }: { toolId: string; def: Studio
                       controlClassName={CONTROL}
                       labelClassName={LABEL}
                       hintClassName={HINT}
+                      error={numErr[f.key] ?? (flagged && missing.includes(f) ? "This is needed." : undefined)}
                     />
                   </div>
                 ))}
-                {def.sample && (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    className="gap-1.5 text-[#111111] hover:bg-black/5 dark:text-white dark:hover:bg-white/10 sm:col-span-2 sm:w-fit"
-                    disabled={busy}
-                    onClick={() => setValues({ ...values, ...def.sample })}
-                  >
-                    <Sparkles className="h-3.5 w-3.5" /> Fill in an example
-                  </Button>
-                )}
               </div>
-            )}
-          </div>
-          <div className={CARD}>
-            <p className={cn("mb-3", LABEL)}>Pick the pictures to make</p>
+            </FormSection>
+          )}
+          <FormSection
+            id={`${toolId}-pictures`}
+            step={steps.at(steps.count - 1)}
+            title="Pick the pictures to make"
+            summary={summaryLine(def.variants.filter((v) => picked.includes(v.key)).map((v) => v.label))}
+          >
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               {def.variants.map((v) => {
                 const on = picked.includes(v.key);
@@ -207,12 +266,16 @@ export default function StudioApp({ toolId, def }: { toolId: string; def: Studio
                 );
               })}
             </div>
-            <button type="button" className={cn("mt-4", MAIN_CTA)} onClick={make} disabled={busy || !picked.length}>
-              {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
-              Make {picked.length} picture{picked.length === 1 ? "" : "s"} · {picked.length * def.credits} credits
-            </button>
-            <p className={cn("mt-2", HINT)}>{def.credits} credits a picture, charged only for pictures that come out. Your photo is not stored.</p>
-          </div>
+          </FormSection>
+          {steps.atEnd && (
+            <div className="step-in">
+              <button type="button" className={MAIN_CTA} onClick={make} disabled={busy || !picked.length}>
+                {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
+                Make {picked.length} picture{picked.length === 1 ? "" : "s"} · {picked.length * def.credits} credits
+              </button>
+              <p className={cn("mt-2 px-1", HINT)}>{def.credits} credits a picture, charged only for pictures that come out. Your photo is not stored.</p>
+            </div>
+          )}
         </div>
         <div id={`${toolId}-output`} data-pane="preview" className={PREVIEW_COL}>
           {showPreview ? (
@@ -220,8 +283,8 @@ export default function StudioApp({ toolId, def }: { toolId: string; def: Studio
               <WhatYouGet items={def.youGet} working={false} sample={false} />
             </PreviewFrame>
           ) : (
-            <div className="panel-surface rounded-3xl p-4 sm:p-5" data-output-ready={shots.some((s) => s.url) || undefined}>
-              <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-black/[0.07] pb-3 dark:border-white/10">
+            <div className="preview-card panel-surface rounded-3xl p-4 sm:p-5 lg:min-h-0" data-output-ready={shots.some((s) => s.url) || undefined}>
+              <div className="preview-head mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-black/[0.07] pb-3 dark:border-white/10">
                 <p className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider">
                   <span className="h-2 w-2 rounded-full bg-emerald-500" aria-hidden /> Your pictures
                 </p>
@@ -236,7 +299,7 @@ export default function StudioApp({ toolId, def }: { toolId: string; def: Studio
                   </Button>
                 </div>
               </div>
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2" data-export="">
+              <div className="preview-body grid grid-cols-1 gap-3 sm:grid-cols-2" data-export="">
                 {shots.map((s) => (
                   <figure key={s.key} className="overflow-hidden rounded-xl border border-black/10 bg-[#F3F4F6] dark:border-white/15 dark:bg-[#1F1F24]">
                     <div className="flex aspect-square items-center justify-center">

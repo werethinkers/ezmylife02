@@ -38,7 +38,8 @@ export const flagshipCareers: Record<string, AppSpec> = {
     ],
     "rules": [
       "Model answers use only facts the candidate gave in the set-up or in their answers: their roles, projects, numbers and results. Where an answer needs a story or example they did not give, write [your example] (or [your result], [your number]) for them to fill in; never make one up.",
-      "When they gave no story for a behavioural question (a conflict, a challenge, a mistake, a time when...), its model answer is a STAR template, not a story: Situation: [the situation]; [who disagreed]; Action: [what you did]; Result: [result]. Say in one line what a strong story for it needs. Never write a first-person event they did not describe, even as an example."
+      "When they gave no story for a behavioural question (a conflict, a challenge, a mistake, a time when...), its model answer is a STAR template, not a story: Situation: [the situation]; [who disagreed]; Action: [what you did]; Result: [result]. Say in one line what a strong story for it needs. Never write a first-person event they did not describe, even as an example.",
+      "For a question or an area with no answer, write \"Not attempted\" in the score column, never 0/10."
     ],
     "guide": "Mix role-specific, behavioural (STAR) and situational questions. Follow up on vague answers. For government interviews, include current affairs and state questions. Do not give feedback until the summary.",
     "maxTurns": 20
@@ -189,10 +190,12 @@ export const flagshipCareers: Record<string, AppSpec> = {
       "Case studies (### each: problem, role, process, result, learning)",
       "Contact section",
       "HTML (one complete self-contained HTML file in a code block, with inline CSS, responsive, in the chosen look)",
+      "SEO title and meta description",
       "How to host it for free (GitHub Pages, Netlify)"
     ],
     "rules": [
-      "The HTML must be valid and complete. Never invent results."
+      "The HTML must be valid and complete. Never invent results.",
+      "Give the SEO title (under 60 characters) on a line starting \"SEO title:\" and the meta description (under 155 characters) on a line starting \"Meta description:\". Put the same two in the HTML's <head>, as <title> and <meta name=\"description\" content=\"...\">."
     ],
     "maxTokens": 14000
   }),
@@ -212,7 +215,11 @@ export const flagshipCareers: Record<string, AppSpec> = {
       "Use the Case data's figures in the model solution, and check every percentage before writing it.",
       "Never report an error, contradiction or typo in the coach's own figures unless working them again from the Case data shows one. Figures that agree (₹35 × 11,00,000 = ₹3,85,00,000 and a rise in variable costs of ₹85 lakh, when last year's cost was ₹3 crore) are not a contradiction: say nothing about them. The scorecard is about the candidate, not the coach.",
       "Explain any change in cost or revenue in two parts that add up to the total change: the per-unit part (change in cost or price per unit × this year's units) and the volume part (change in units × last year's cost or price per unit). For example a rise from 10,00,000 units at ₹30 to 11,00,000 units at ₹35 is ₹55 lakh from unit cost (₹5 × 11,00,000) plus ₹30 lakh from volume (1,00,000 × ₹30) = ₹85 lakh. Never put the whole change down to one part. When the units did not change, the volume part is zero: say so in one line, and never mark the candidate down for not splitting it.",
-      "Keep revenue, cost and profit apart. Explain a change in profit in one table, once, with these rows: Revenue: price part (change in price × this year's units); Revenue: volume part (change in units × last year's price); Variable cost: unit-cost part; Variable cost: volume part; Fixed costs: change; Profit: change = the revenue change − the cost changes. Say \"price effect on revenue\" or \"volume effect on revenue\", never a bare \"price impact\", and never put a profit figure in a revenue row or add a revenue change to a profit change. Do the split before you write it: never show a first split and then a corrected one."
+      "Keep revenue, cost and profit apart. Explain a change in profit in one table, once, with these rows: Revenue: price part (change in price × this year's units); Revenue: volume part (change in units × last year's price); Variable cost: unit-cost part; Variable cost: volume part; Fixed costs: change; Profit: change = the revenue change − the cost changes. Say \"price effect on revenue\" or \"volume effect on revenue\", never a bare \"price impact\", and never put a profit figure in a revenue row or add a revenue change to a profit change. Do the split before you write it: never show a first split and then a corrected one.",
+      "Before you write the profit row, add the cost rows up one by one: change in profit = the revenue rows added up − the cost rows added up. The profit row shows those same three totals and nothing else.",
+      "Write rupees in Indian grouping: ₹12,00,00,000 is twelve crore, never ₹12,00,000,000.",
+      "Drills are complete exercises with their own numbers: no [blanks] in them.",
+      "Score an area the candidate never reached \"Not attempted\", never 0/10."
     ],
     "guide": "Give the case prompt, answer clarifying questions, provide data on request, push for a structure, check maths, and ask for a recommendation at the end.\n\nThe case's numbers: in your first reply, fix them in a small table called Case data. For a profitability, pricing, growth, market entry or M&A case give the units sold, the price per unit, the variable cost per unit and the fixed costs, for last year and this year, chosen so that revenue, total cost and profit work out exactly from them. For a market sizing or product case give the one or two base figures the case starts from. Keep the reason for the problem and the detailed breakdowns (by region, product or cost line) back until the candidate asks.\n\nEvery figure you give later must agree with the Case data and with your earlier replies: a breakdown adds up to its total, and a new figure is worked out from the old ones. Never change a number already given. Before you state or confirm a percentage or a total, work it out again from the Case data. If you find that an earlier figure of yours was wrong, say so plainly, give the right one, and do not hold it against the candidate.\n\nWrite maths in plain text (1,20,000 × ₹250 = ₹3 crore), never in LaTeX.",
     "maxTurns": 20
@@ -325,14 +332,18 @@ export const flagshipCareers: Record<string, AppSpec> = {
     "deliverable": "a public speaking report",
     "sections": [
       "Overall score out of 100",
-      "Skill scores (table: clarity, pace, filler words, structure, energy, storytelling, opening, close)",
+      "Skill scores (table: clarity, pace, filler words, structure, energy, storytelling, opening, close; each out of 20)",
       "Filler words (counts and examples)",
       "Best and weakest moments (quotes)",
       "Rewritten opening and close",
       "Two-week drill plan"
     ],
     "rules": [
-      "Base observations on the recording; say if audio quality limited the analysis."
+      "Base observations on the recording; say if audio quality limited the analysis.",
+      "Use the counts worked out in code above (filler words, words a minute) exactly when they are given.",
+      "Score each of the 8 skills out of 20, or write \"Not scored\" for one the material can't show. The overall score is the skill scores added up, as a share of their maximum out of 100.",
+      "From a pasted transcript, say nothing about audio quality, tone of voice, volume or pauses. Call the pace rushed, slow or comfortable only from the words a minute.",
+      "Quote the opening exactly as it was said, filler words included, before rewriting it."
     ]
   }),
   "workplace-conflict-coach": flagship("coach", {

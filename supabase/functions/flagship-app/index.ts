@@ -32,8 +32,10 @@ import { planFacts } from "../_shared/planFacts.ts";
 import { MUSIC_VIDEO_APP, withLyricsOutline } from "../_shared/lyricsOutline.ts";
 import { FOUNDER_FILM_APP, voiceOverProblems } from "../_shared/voiceOverCheck.ts";
 import { HEALTH_CHECK_APP, healthProblems } from "../_shared/healthScore.ts";
-import { INVESTOR_APP, NEWSLETTER_APP, RULES_IN_SECTION_APPS, appProblems, priceNotCost } from "../_shared/appChecks.ts";
+import { INVESTOR_APP, NEWSLETTER_APP, RULES_IN_SECTION_APPS, appProblems, fixApp, priceNotCost } from "../_shared/appChecks.ts";
 import { FESTIVE_APP } from "../_shared/festivalDates.ts";
+import { CASE_APP, LAUNCH_APP, POSH_APP, PRESS_APP, PRICING_APP, RENTAL_APP, RTI_APP, SOP_APP, caseProblems } from "../_shared/kitChecks.ts";
+import { RETURNS_APP } from "../_shared/returnFacts.ts";
 import { LIFE_PLAN_APP } from "../_shared/lifePlan.ts";
 import { indianMoney } from "../_shared/planMoney.ts";
 import { MOCK_INTERVIEW_APP, storyFacts, storyProblems } from "../_shared/storyCheck.ts";
@@ -47,13 +49,15 @@ export const LIVE_MARKET_APPS = new Set([PITCH_DECK_APP, "market-sizing-lab"]);
  *  and outcomes, an annual report's lines missing from the accounts, a proof point or brand story not given,
  *  the [date] of an event in a consumer complaint that the customer did not date, the [₹ amount] of a newsletter's
  *  sample news story, the [price] of a festive bundle item that was never entered (batch 7: sent back as
- *  unfinished, these were asked for as "the real value", which nobody has).
+ *  unfinished, these were asked for as "the real value", which nobody has), the forms of a POSH kit, the dates of
+ *  an RTI that is not filed yet, a press contact, the time a step takes ([time]) when no one said.
  *  Their blanks are not sent back as unfinished figures, which would have a date or figure made up to fill
  *  them (dev-site bug report, Dec 27 2026). */
-export const BLANKS_KEPT_APPS = new Set(["board-meeting-pack", "annual-report-maker", "account-based-outreach-studio", "a-plus-content-builder", "consumer-complaint-builder", NEWSLETTER_APP, FESTIVE_APP]);
+export const BLANKS_KEPT_APPS = new Set(["board-meeting-pack", "annual-report-maker", "account-based-outreach-studio", "a-plus-content-builder", "consumer-complaint-builder", NEWSLETTER_APP, FESTIVE_APP, POSH_APP, RTI_APP, PRESS_APP, LAUNCH_APP, SOP_APP, RENTAL_APP, PRICING_APP, RETURNS_APP]);
 
 /** Its scorecard is for weeks still to come: whatever the model writes under "Actual" is emptied. */
 const MARKETING_PLAN_APP = "90-day-marketing-plan";
+const PROPERTY_PHOTO_APP = "property-photo-enhancer";
 
 const SERVICE_ROLE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
 const MAX_FIELD = 6000;
@@ -163,13 +167,15 @@ export function todayLine(now = new Date()): string {
  *  portrait, banners wide, stories tall (retest B049). undefined: no particular shape. */
 export function aspectOfLook(text: string): string | undefined {
   const t = text.toLowerCase();
-  // A ratio written in the option itself ("Vertical 2:3") wins.
+  // A ratio written in the option itself ("Vertical 2:3") wins, and "square" comes before the kind of thing it is:
+  // "a square social media poster" was drawn as a 3:4 poster (B7-06, Jan 1 2027).
   const written = t.match(/\b(1:1|2:3|3:2|3:4|4:3|4:5|5:4|9:16|16:9|21:9)\b/);
   if (written) return written[1];
+  if (/\b(square|instagram post)\b/.test(t)) return "1:1";
   if (/\b(story|stories|reel|vertical|9:16|phone wallpaper)\b/.test(t)) return "9:16";
   if (/\b(wide|banner|landscape|header|16:9|youtube thumbnail|cover photo|social image)\b/.test(t)) return "16:9";
   if (/\b(book cover|cover design|poster|flyer|portrait orientation|a4|2:3|3:4|4:5)\b/.test(t)) return "3:4";
-  if (/\b(square|1:1|dp|profile picture|instagram post)\b/.test(t)) return "1:1";
+  if (/\b(dp|profile picture)\b/.test(t)) return "1:1";
   return undefined;
 }
 /** A finished interview question: ends in a question mark (any script) and is more than a heading. */
@@ -574,7 +580,7 @@ Deno.serve(
                 ...(toolId === HEALTH_CHECK_APP && !newFigures ? healthProblems(md, body.inputs) : []),
                 ...(toolId === FOUNDER_FILM_APP ? voiceOverProblems(md, String(body.inputs?.["Film length"] ?? "2 minutes")) : []),
                 // Invented news figures, a missing Day 2, claims and prices not entered, life cover (batch 7).
-                ...(newFigures ? [] : appProblems(toolId, md, body.inputs, change)),
+                ...(newFigures ? [] : appProblems(toolId, md, body.inputs, change, { context, answers: history.filter((m) => m.role === "user").map((m) => m.content).join("\n"), media: imgs.length > 0 || !!audio })),
               ];
               const problems = problemsOf(finalOut);
               if (problems.length) {
@@ -604,6 +610,8 @@ Deno.serve(
               if (toolId === MARKETING_PLAN_APP) finalOut = emptyActualColumns(finalOut);
               if (toolId === CAROUSEL_APP) finalOut = cleanCarousels(finalOut);
               if (toolId === LIFE_PLAN_APP) finalOut = indianMoney(finalOut);
+              // Repairs with one right answer: blanks in a form, a total made of its parts, a tag in the HTML (Jan 1 2027).
+              if (!newFigures) finalOut = fixApp(toolId, finalOut, body.inputs, change);
             }
             if (li) {
               jmT = Date.now();
@@ -660,7 +668,7 @@ Deno.serve(
               const rejection = taxSectionRejection(out, previous);
               if (rejection) return rejection;
             }
-            const done = plainMaths(out.trim());
+            const done = fixApp(toolId, plainMaths(out.trim()), body.inputs, instruction);
             return json({ ok: true, output: toolId === MARKETING_PLAN_APP ? emptyActualColumns(done) : toolId === CAROUSEL_APP ? cleanCarousels(done) : toolId === LIFE_PLAN_APP ? indianMoney(done) : done });
           }
 
@@ -672,10 +680,16 @@ Deno.serve(
             const photos = cleanImages(body.images, 2);
             // The option's shape (book cover portrait, wide banner) goes into the prompt and the request (retest B049).
             const aspect = aspectOfLook(`${String(body.variant ?? "")} ${look}`);
+            // The staging style is for the staged picture only: sent with "Decluttered", it brought in new furniture and
+            // art (B7-12, Jan 1 2027).
+            const details =
+              toolId === PROPERTY_PHOTO_APP && body.variant !== "staged" && body.inputs
+                ? renderInputs(Object.fromEntries(Object.entries(body.inputs).filter(([k]) => !/staging style/i.test(k))))
+                : inputs;
             const prompt = [
               look,
               aspect ? `Frame: ${ASPECT_WORDS[aspect]}.` : "",
-              inputs ? `Details from the customer:\n${inputs}` : "",
+              details ? `Details from the customer:\n${details}` : "",
               spec.task ?? "",
               "High quality, no watermark. Spell any title or name exactly as given.",
             ]
@@ -735,7 +749,7 @@ Deno.serve(
             // model answers with stories the person never told, and gave a hire verdict after two answers.
             const answers = history.filter((m) => m.role === "user").length;
             const heldToFacts = answered
-              ? `\n\nThe person answered ${answers} time${answers === 1 ? "" : "s"}. Use every one of those answers: each appears in the answer-by-answer review, including the last one even if the coach never replied to it. Never invent a date, a meeting, an event, a name or a number they did not give (no "your next pitch meeting on Monday 4 January"): say "your next meeting" without a date unless they gave one. A model, stronger or rewritten answer uses only facts from their set-up and their own answers; where it needs a story, an example or a figure they did not give, write [your example] or [your figure] for them to fill in.${answers < 5 ? ` This was a short session (${answers} answer${answers === 1 ? "" : "s"}): say so in one line at the top. Give no overall score and no hire, invest or pass verdict: write "Not enough answers for an overall verdict" where they belong, score only the answers given, and suggest a longer session.` : ""}`
+              ? `\n\nThe person answered ${answers} time${answers === 1 ? "" : "s"}. Use every one of those answers: each appears in the answer-by-answer review, including the last one even if the coach never replied to it. Never invent a date, a meeting, an event, a name or a number they did not give (no "your next pitch meeting on Monday 4 January"): say "your next meeting" without a date unless they gave one. A model, stronger or rewritten answer uses only facts from their set-up and their own answers; where it needs a story, an example or a figure they did not give, write [your example] or [your figure] for them to fill in; such a blank belongs in an answer only, never in a drill, a score, a case figure or a tip. Where something was not reached or not answered, write "Not attempted" as its score, never 0/10.${answers < 5 ? ` This was a short session (${answers} answer${answers === 1 ? "" : "s"}): say so in one line at the top. Give no overall score and no hire, invest or pass verdict: write "Not enough answers for an overall verdict" where they belong, score only the answers given, and suggest a longer session.` : ""}`
               : "";
             // Mock Interview Coach: the questions they gave no story to get a STAR template, not a made-up story (batch 7).
             const mock = toolId === MOCK_INTERVIEW_APP;
@@ -745,18 +759,19 @@ Deno.serve(
             ];
             const opts = { model: spec.model, maxTokens: 3000 };
             let out = await chat(ask, opts);
-            const invented = mock ? storyProblems(out, history) : [];
+            const reportProblems = (md: string) => (mock ? storyProblems(md, history) : toolId === CASE_APP ? caseProblems(md) : []);
+            const invented = reportProblems(out);
             if (invented.length) {
               try {
                 const retry = await chat([...ask, { role: "assistant", content: out }, { role: "user", content: `Fix these problems and return the WHOLE report again, otherwise unchanged:\n- ${invented.join("\n- ")}` }], opts);
-                if (retry.trim() && storyProblems(retry, history).length < invented.length) out = retry;
+                if (retry.trim() && reportProblems(retry).length < invented.length) out = retry;
               } catch {
                 // Keep the first report rather than fail the summary over the retry.
               }
             }
             // Investor Q&A Rehearsal: the ₹150 customers pay is a price, not a "cost per test" (batch 7).
             if (toolId === INVESTOR_APP) out = priceNotCost(out, `${inputs}\n${history.filter((m) => m.role === "user").map((m) => m.content).join("\n")}`);
-            return json({ ok: true, output: plainMaths(toolId === CODING_COACH_APP ? fixChildAppend(out) : out) });
+            return json({ ok: true, output: fixApp(toolId, plainMaths(toolId === CODING_COACH_APP ? fixChildAppend(out) : out), body.inputs) });
           }
 
           // 2 credits: a follow-up question on a finished result.

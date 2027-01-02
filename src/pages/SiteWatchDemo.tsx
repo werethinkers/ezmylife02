@@ -4,6 +4,7 @@ import { Navbar } from "@/components/Navbar";
 import SEOFooter from "@/components/SEOFooter";
 import { PageSeo } from "@/components/seo/PageSeo";
 import { SitesCta } from "@/components/sites/SitesCta";
+import { LandingBackButton } from "@/components/modern/LandingBackButton";
 import { seoFor } from "@/lib/seo/pages";
 import {
   ARCHIVE_SOURCES, CATCOL, CHECKLIST, CREW, EXTRA, INITIAL_SETUP, SITES, STOP_WORDS, SUGGESTED_SEARCHES, SYNONYMS,
@@ -62,12 +63,12 @@ export default function SiteWatchDemo() {
       <Navbar />
       <main className="sw mx-auto max-w-7xl px-4">
         <section className="sec" style={{ paddingBottom: 0, paddingTop: 24 }}>
+          <LandingBackButton hub="/studios" className="mb-3" />
           <div className="bar">
             <div>
               <span className="badge"><Link to="/studios" style={{ textDecoration: "none", color: "inherit" }}>Studios</Link> › <Link to="/studios#sites" style={{ textDecoration: "none", color: "inherit" }}>Sites</Link> › Site Watch</span>
               <h1 style={{ marginTop: 10, fontSize: "clamp(24px,4vw,38px)" }}>Site Watch <mark>demo</mark></h1>
             </div>
-            <Link className="btn" to="/studios#sites">Back to Studios</Link>
           </div>
         </section>
 

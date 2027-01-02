@@ -40,7 +40,10 @@ export const flagshipCreators: Record<string, AppSpec> = {
       "Social posts (LinkedIn, Instagram, X)"
     ],
     "rules": [
-      "Quotes must be word for word from the recording. Timestamps must match the recording; if you are unsure, say 'approx.'."
+      "Quotes must be word for word from the recording. Timestamps must match the recording; if you are unsure, say 'approx.'.",
+      "Quotes come only from the guest's own strong lines: never the host's questions, a greeting or \"Thanks\". Give fewer than 8 when there are not 8 good ones.",
+      "When the episode is too short for 10 clips or a 1,200-word blog post, give what it supports and say in one line why there is less.",
+      "Never describe a moment with a claim nobody made (no \"viral\")."
     ],
     "maxTokens": 12000
   }),
@@ -334,7 +337,7 @@ export const flagshipCreators: Record<string, AppSpec> = {
     ],
     "variants": {
       "a4": "A portrait A4 poster design in the chosen style with the headline, sub-line and details spelt exactly as given, clear hierarchy, readable from a distance.",
-      "square": "A square social media poster in the chosen style with the headline and sub-line spelt exactly as given.",
+      "square": "A square 1:1 social media design, exactly as wide as it is tall, in the chosen style with the headline and sub-line spelt exactly as given. Keep all text well inside the frame, away from every edge.",
       "story": "A tall 9:16 story poster in the chosen style with the headline, sub-line and details spelt exactly as given.",
       "banner": "A wide horizontal shop banner in the chosen style with the headline and sub-line spelt exactly as given, large type."
     }

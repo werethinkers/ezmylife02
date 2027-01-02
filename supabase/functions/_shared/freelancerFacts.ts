@@ -73,10 +73,11 @@ export function freelancerFacts(inputs: Record<string, unknown> | undefined): st
     gap >= 0
       ? `The salary covers personal spending of ${inr(f.spending)} with ${inr(gap)} to spare.`
       : `The salary is ${inr(-gap)} short of personal spending of ${inr(f.spending)}: say so and show the two ways to close it (cut spending, or raise income to the figure below).`,
-    // Batch 7 (Dec 31 2026): the routine paid ₹55,000 of spending from a ₹52,083 salary.
+    // Batch 7 (Dec 31 2026): the routine paid ₹55,000 of spending from a ₹52,083 salary. Written as a plain step,
+    // because an instruction here ("Never write a step that...") was copied into the customer's report.
     gap >= 0
       ? `Monthly routine: transfer the salary of ${inr(f.salary)} to the personal account; the ${inr(f.spending)} of spending is paid from it.`
-      : `Monthly routine: transfer the salary of ${inr(f.salary)}, never ${inr(f.spending)}. Until income rises, spending has to fit ${inr(f.salary)}: name the ${inr(-gap)} to cut. Never write a step that pays ${inr(f.spending)} from this salary.`,
+      : `Monthly routine: transfer the salary of ${inr(f.salary)} to the personal account, and keep the month's spending within ${inr(f.salary)} by cutting ${inr(-gap)} until income rises.`,
     `Pricing check (state it once, in "Pricing check"): income needed each month = (personal spending ${inr(f.spending)} + work costs ${inr(f.work)}) ÷ (1 − ${TAX_SHARE}% tax − ${SAVINGS_SHARE}% savings) = ${inr(f.needed)}. That is the salary + tax set-aside + work costs + savings together. At ${BILLABLE_HOURS} billable hours a month (an assumption to adjust) that is ${inr(f.hourly)} an hour.`,
     `Emergency fund target: 6 months of personal spending and work costs = ${inr(f.emergency)}${savings !== null ? `; savings now ${inr(savings)}${savings < f.emergency ? `, ${inr(f.emergency - savings)} to go` : ", already there"}` : ""}.`,
   ].join("\n");

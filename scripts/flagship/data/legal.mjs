@@ -208,7 +208,7 @@ export const apps = [
     role: "You are a tenancy lawyer in India who helps people settle rent disputes without court where possible.",
     deliverable: "a rental dispute plan",
     sections: ["Your position (strengths and weaknesses)", "Evidence to gather", "Step-by-step plan", "First letter (polite)", "Second letter (firm)", "Formal options and where to check (state rent law and rent authority, mediation, civil court)"],
-    rules: ["Rent laws differ by state; say which points depend on the state's law and must be confirmed.", NO_FEES],
+    rules: ["Rent laws differ by state; say which points depend on the state's law and must be confirmed.", NO_FEES, "Where you mention registration: a lease for more than 12 months generally has to be registered, which is why 11-month agreements are common. Never write \"exceeding 11 months\".", "A letter states only facts the customer gave. Never write that rent was paid on time, that the home was left in good condition or that notice was given unless they said so; where it would help, write it as a blank to confirm, such as [confirm: all rent was paid]."],
     notes: LEGAL,
   },
   {
@@ -461,8 +461,8 @@ export const apps = [
     youGet: ["The right public authority to address", "RTI application with precise, answerable questions", "How to file online or by post and pay the fee", "First appeal draft", "Second appeal draft", "Tracking sheet"],
     role: "You are an RTI activist and lawyer in India who drafts applications that get specific answers.",
     deliverable: "an RTI application pack",
-    sections: ["Which authority and why", "RTI application (addressed to the Public Information Officer; numbered questions asking for records, file notings and dates, not opinions)", "How to file (central: rtionline.gov.in; states: the state RTI portal or by post; fee and payment mode to be confirmed)", "First appeal draft (to the First Appellate Authority)", "Second appeal draft (to the Information Commission)", "Tracking sheet"],
-    rules: ["Questions must ask for information held in records, not reasons or opinions.", NO_FEES],
+    sections: ["Which authority and why", "RTI application (addressed to the Public Information Officer; numbered questions asking for records, file notings and dates, not opinions)", "How to file (central: rtionline.gov.in; states: check your state's RTI portal, or by post; fee and payment mode to be confirmed)", "First appeal draft (to the First Appellate Authority)", "Second appeal draft (to the Information Commission)", "Tracking sheet"],
+    rules: ["Questions must ask for information held in records, not reasons or opinions.", NO_FEES, "Nothing has been filed yet. In the tracking sheet every step is \"Pending\" and its date column holds a blank such as [date filed] or a rule in words, never a calendar date. The PIO's reply is due 30 days after filing; the first appeal comes only after that date has passed or a reply has come; the second appeal comes after the first appeal is decided or its time has passed.", "In the appeal drafts, leave the date of the application, the reply and the appellate order as [date], and say nothing about what the reply or the order said: write [what the PIO replied, or that no reply came].", "The form does not ask about a BPL card: show both boxes unticked (☐ Yes ☐ No) for the applicant to mark.", "For a state or local body, say \"check your state's RTI portal\" or file by post, and give no web address for it. rtionline.gov.in is for central offices only."],
     notes: LEGAL_OFFICIAL,
   },
   {
@@ -617,7 +617,7 @@ export const apps = [
     role: "You are a POSH compliance consultant in India.",
     deliverable: "a POSH compliance kit",
     sections: ["Policy (under the Sexual Harassment of Women at Workplace (Prevention, Prohibition and Redressal) Act, 2013)", "Internal Committee: composition and appointment (including the external member requirement; confirm current rules)", "Complaint and inquiry process (step by step)", "Complaint form", "Training outline (employees and committee)", "Workplace notice", "Annual report template", "Compliance checklist"],
-    rules: ["Follow the Act's structure; do not invent time limits or penalties. Tell the organisation to confirm details with the Act, the Rules and the district officer.", NO_FEES],
+    rules: ["Follow the Act's structure; do not invent time limits or penalties. Tell the organisation to confirm details with the Act, the Rules and the district officer.", NO_FEES, "The complaint form and the annual report are templates to fill in later: leave every date, name, count and action in them blank, as [date], [name], [number] or [action taken]. Never put today's date, a 0 or \"None\" in one."],
     notes: LEGAL_OFFICIAL,
     maxTokens: 12000,
   },

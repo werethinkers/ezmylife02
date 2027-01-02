@@ -84,6 +84,11 @@ export default function TrackerApp({ toolId, def }: { toolId: string; def: Track
       toast.error(`Please fill: ${missing.map((c) => c.label).join(", ")}`);
       return;
     }
+    const wrong = def.rowError?.(draft);
+    if (wrong) {
+      toast.error(wrong);
+      return;
+    }
     if (editingId) setRows(rows.map((r) => (r.id === editingId ? { ...r, ...draft } : r)));
     else setRows([{ id: uid(), ...draft } as TrackerRow, ...rows]);
     setDraft(blank());
@@ -117,6 +122,8 @@ export default function TrackerApp({ toolId, def }: { toolId: string; def: Track
     }
     setRows([...added, ...rows]);
     toast.success(`Imported ${added.length} ${def.itemName}${added.length === 1 ? "" : "s"} ${label}${skipped ? `. ${skipped} row${skipped === 1 ? "" : "s"} skipped: a required column was empty` : ""}`);
+    const wrong = added.filter((r) => def.rowError?.(r)).length;
+    if (wrong) toast.error(`${wrong} imported row${wrong === 1 ? " has" : "s have"} a mistake to correct, marked in red. ${def.rowError!(added.find((r) => def.rowError!(r))!)}`);
   };
 
   const { profile } = useWorkspace();

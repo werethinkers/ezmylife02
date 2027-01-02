@@ -1,6 +1,6 @@
 import { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { FileAudio, FileText, Image as ImageIcon, Loader2, RotateCcw, Sparkles } from "lucide-react";
+import { FileAudio, FileText, Image as ImageIcon, Loader2, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -8,21 +8,22 @@ import { Progress } from "@/components/ui/progress";
 import { useToolsCatalog } from "@/hooks/useToolsCatalog";
 import { cn } from "@/lib/utils";
 import { AppShell } from "../shell/AppShell";
-import { EDIT_COL, PREVIEW_COL, SPLIT } from "../shell/Workspace";
+import { EDIT_COL, EXAMPLE_BTN, FormHead, FormSection, MAIN_CTA, PREVIEW_COL, SPLIT, TEXT_BTN } from "../shell/Workspace";
+import { StepProgress, onEnterKey, showField, useSteps } from "../shell/steps";
+import { anyFilled, fieldsSummary, summaryLine as joinSummary } from "../shell/stepLogic";
 import { HistoryList } from "../shell/HistoryList";
-import { StepLabel } from "../shell/StepLabel";
 import { NeedsCredits, errorText, failureText } from "../lib/api";
 import { RunFailed } from "../shell/RunFailed";
 import { acceptedFormats, imageToDataUrl, openPdf, pdfPageImage, pdfPageText, slug } from "../lib/files";
 import type { FormValues } from "../types";
 import type { AnalyseDef } from "../flagship/types";
 import { runFlagship } from "../flagship/api";
-import { FieldGrid, ResultView, YouGet, card, emptyValues, inputsOf, missingFields, moneyErrors } from "../flagship/parts";
+import { FieldGrid, ResultView, YouGet, emptyValues, inputsOf, missingFields, moneyErrors } from "../flagship/parts";
 import { OutputChoice } from "../output/OutputChoice";
-import { FORMAT_TEXT, useOutputChoice } from "../output/choice";
+import { FORMAT_TEXT, formatsFor, useOutputChoice } from "../output/choice";
 import { FieldInput } from "../shell/Fields";
 import { BeforeYouStart, ExampleCard, FormatCards, PillRadios, ResultSummary, Step, WhatYouGet } from "../flagship/LinkedInIntake";
-import { FIRST_OPEN, dropExampleAnswers, formatStep, goalStep, numbersStep, openForExample, openMissing, postsStep, profileStep, readiness, scoreIsStale, type StepKey } from "../flagship/intakeSteps";
+import { dropExampleAnswers, formatStep, goalStep, numbersStep, postsStep, profileStep, readiness, scoreIsStale, type StepKey } from "../flagship/intakeSteps";
 import { useResults } from "../flagship/useResults";
 import { LINKEDIN_APP, linkedinPdfSubtitle, linkedinTitle } from "../flagship/linkedin";
 import type { HistoryItem } from "../shell/HistoryList";
@@ -140,10 +141,9 @@ export default function AnalyseApp({ toolId, def }: { toolId: string; def: Analy
   // The paste box was filled by "Import from LinkedIn URL" (shows "Imported from LinkedIn ✓" while it has text).
   const [importedProfile, setImportedProfile] = useState(false);
   const formats = acceptedFormats(kinds);
-  // LinkedIn Profile Makeover's page: a stepped form (accordion) with a readiness rail beside it.
+  // LinkedIn Profile Makeover's page: its own look for the steps, with a readiness rail beside them.
   const LI = toolId === LINKEDIN_APP;
-  const [open, setOpen] = useState<Record<StepKey, boolean>>(FIRST_OPEN);
-  // A submit found a required step missing: those steps open and show what is needed.
+  // "Continue" or a submit found a required step missing: it opens and shows what is needed.
   const [flagged, setFlagged] = useState(false);
   // With a finished report open, the form folds into a summary bar (the report comes first); this brings it back.
   const [editInputs, setEditInputs] = useState(false);
@@ -317,15 +317,21 @@ export default function AnalyseApp({ toolId, def }: { toolId: string; def: Analy
   };
 
   const run = async (instruction?: string, thinConfirmed = false) => {
-    if (hasBadAmounts) return toast.error("Fix the amounts marked in red first.");
+    if (hasBadAmounts) {
+      goToMissing();
+      return toast.error("Fix the amounts marked in red first.");
+    }
     // Everything missing in one message ("Please add: Your LinkedIn profile, Goal"), not one at a time.
     const miss = [...(def.upload.required && !hasInput ? [def.upload.label] : []), ...missingFields(def.fields, values).map((f) => f.label)];
-    if (miss.length) return toast.error(`Please add: ${miss.join(", ")}`);
+    if (miss.length) {
+      goToMissing();
+      return toast.error(`Please add: ${miss.join(", ")}`);
+    }
     // LinkedIn Profile Makeover: not a profile → nothing is sent (and nothing charged); the reason shows under the paste box.
     if (LI && !instruction && profileProblem) {
       setFlagged(true);
       setPasteTouched(true);
-      setOpen((o) => ({ ...o, s1: true }));
+      steps.reveal(0);
       return;
     }
     // LinkedIn Profile Makeover: a profile with no About and no experience gets a warning before any credits are spent.
@@ -436,6 +442,8 @@ export default function AnalyseApp({ toolId, def }: { toolId: string; def: Analy
     setImportedProfile(false);
     setJobPosts(saved?.jobPosts ?? EMPTY_POSTS);
     setItems([]);
+    setFlagged(false);
+    steps.resume();
     if (saved?.files?.length && !quiet) toast.info(`To make a new version, add ${saved.files.join(", ")} again. Files are not stored.`);
   };
 
@@ -461,6 +469,7 @@ export default function AnalyseApp({ toolId, def }: { toolId: string; def: Analy
       else setItems((x) => [...x, { name: `From ${h.fromName}`, kind: "text", data: p.text! }]);
     }
     setHandoff({ fromName: h.fromName, stillNeeded: p.stillNeeded });
+    steps.resume();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [toolId]);
 
@@ -483,7 +492,7 @@ export default function AnalyseApp({ toolId, def }: { toolId: string; def: Analy
     setUploadErrors([]);
     setJobPosts(EMPTY_POSTS);
     setResultParam(null);
-    setOpen(FIRST_OPEN);
+    steps.reset();
     setFlagged(false);
     setEditInputs(false);
     setExampleLoaded(false);
@@ -491,15 +500,16 @@ export default function AnalyseApp({ toolId, def }: { toolId: string; def: Analy
     setImportedProfile(false);
   };
 
-  /** "Fill in an example": the goal, target and real numbers, and an example profile in the paste box; opens the steps they go in. */
+  /** "Fill in an example": the goal, target and real numbers, and an example text in the paste box; every step is unlocked. */
   const fillExample = () => {
     if (def.sample) setValues((v) => ({ ...v, ...def.sample }));
     if (def.upload.sample && kinds.includes("text")) {
       setPasted(def.upload.sample);
       setImportedProfile(false);
     }
-    setExampleLoaded(!!def.sample);
-    setOpen((o) => openForExample(o));
+    if (LI) setExampleLoaded(!!def.sample);
+    setFlagged(false);
+    steps.unlockAll();
   };
   // The result's "Edit job posts" button asks for step 4 (where the posts are typed) to open and come into view.
   useEffect(() => {
@@ -509,7 +519,7 @@ export default function AnalyseApp({ toolId, def }: { toolId: string; def: Analy
       if (d?.toolId !== toolId || !d.step) return;
       const step = d.step;
       setEditInputs(true);
-      setOpen((o) => ({ ...o, [step]: true }));
+      revealRef.current(Number(step.slice(1)) - 1);
       requestAnimationFrame(() => document.getElementById(`${toolId}-${step}`)?.scrollIntoView({ block: "start", behavior: "smooth" }));
     };
     window.addEventListener("ez:open-step", on);
@@ -538,6 +548,55 @@ export default function AnalyseApp({ toolId, def }: { toolId: string; def: Analy
   const goal = typeof values.goal === "string" ? values.goal : "";
   const targetField = def.fields.find((f) => f.key === "target");
   const goalField = def.fields.find((f) => f.key === "goal");
+
+  // ───── the steps: LinkedIn's five, or the files, the details, any extra block, and the format ─────
+  const missingNow = missingFields(def.fields, values);
+  const fieldStep = (id: string, fields: typeof def.fields) => ({
+    id: `${toolId}-${id}`,
+    ok: !fields.some((f) => missingNow.includes(f) || badAmounts[f.key]),
+    filled: anyFilled(fields, values),
+  });
+  const offersFormats = formatsFor(toolId).length > 1;
+  const steps = useSteps(
+    LI
+      ? [
+          { id: `${toolId}-s1`, ok: hasProfile, filled: hasInput },
+          { id: `${toolId}-s2`, ok: hasGoal, filled: anyFilled(mainFields, values) },
+          { id: `${toolId}-s3`, ok: true, filled: anyFilled(blockFields, values) },
+          { id: `${toolId}-s4`, ok: true, filled: jobPosts.some((p) => p.trim()) },
+          { id: `${toolId}-s5`, ok: true, filled: false },
+        ]
+      : [
+          { id: `${toolId}-files`, ok: !reading && (!def.upload.required || hasInput), filled: hasInput },
+          ...(mainFields.length ? [fieldStep("details", mainFields)] : []),
+          ...(blockFields.length ? [fieldStep("block", blockFields)] : []),
+          ...(offersFormats ? [{ id: `${toolId}-format`, ok: true, filled: false }] : []),
+        ],
+  );
+  const revealRef = useRef(steps.reveal);
+  revealRef.current = steps.reveal;
+  const stepFields = [[], ...(mainFields.length ? [mainFields] : []), ...(blockFields.length ? [blockFields] : [])];
+  const fieldErrors: Record<string, string> = { ...(flagged ? Object.fromEntries(missingNow.map((f) => [f.key, "This is needed."])) : {}), ...badAmounts };
+  /** Opens the first step (or looks only at step `only`) that still needs something, and says what. False: nothing does. */
+  const goToMissing = (only?: number): boolean => {
+    const inputMissing = (only ?? 0) === 0 && ((def.upload.required && !hasInput) || !!profileProblem);
+    const i = inputMissing ? 0 : stepFields.findIndex((fields, k) => (only === undefined || only === k) && fields.some((f) => missingNow.includes(f) || badAmounts[f.key]));
+    if (i < 0) return false;
+    setFlagged(true);
+    steps.reveal(i);
+    const bad = inputMissing ? undefined : stepFields[i].find((f) => missingNow.includes(f) || badAmounts[f.key]);
+    if (bad) showField(`${toolId}-${bad.key.replace(/\W+/g, "-")}`);
+    else if (kinds.includes("text")) showField(`${toolId}-paste`);
+    return true;
+  };
+  const advance = (i: number) => {
+    if (i === 0 && reading) return;
+    if (i === 0) setPasteTouched(true);
+    if (goToMissing(i)) return;
+    setFlagged(false);
+    steps.next(i);
+  };
+  const enterKey = onEnterKey(() => !busy && steps.open >= 0 && steps.open < steps.count - 1 && advance(steps.open));
   const filesControls = kinds.some((k) => k !== "text") && (
     <>
       <input ref={fileRef} type="file" multiple accept={accept} className="hidden" onChange={(e) => { void addFiles(e.target.files); e.target.value = ""; }} />
@@ -646,12 +705,8 @@ export default function AnalyseApp({ toolId, def }: { toolId: string; def: Analy
           onClick={() => {
             setThinWarn(false);
             // Step 1 may be closed: open it first, then go to the paste box once it is showing.
-            setOpen((o) => ({ ...o, s1: true }));
-            requestAnimationFrame(() => {
-              const box = document.getElementById(`${toolId}-paste`);
-              box?.scrollIntoView({ block: "center", behavior: "smooth" });
-              box?.focus();
-            });
+            steps.reveal(0);
+            showField(`${toolId}-paste`);
           }}
         >
           Add more detail
@@ -711,7 +766,6 @@ export default function AnalyseApp({ toolId, def }: { toolId: string; def: Analy
   // What the job posts match, for the line under step 4 (the boxes work out the same thing again for their own display):
   // read from the same evidence as the report's Original % (profile, numbers answers, target role).
   const postsMatch = useMemo(() => (LI && profileSourceText.trim() && jobPosts.some((p) => p.trim()) ? keywordMatch(jobPosts, liEvidence) : null), [LI, jobPosts, profileSourceText, liEvidence]);
-  const toggle = (k: StepKey) => () => setOpen((o) => ({ ...o, [k]: !o[k] }));
   const fileNames = [...new Set(items.filter((i) => i.data).map((i) => i.name.replace(/ p\d+$/, "")))];
   const info = {
     s1: profileStep(fileNames, pasted.trim().length, profileProblem),
@@ -739,10 +793,8 @@ export default function AnalyseApp({ toolId, def }: { toolId: string; def: Analy
     .join(" · ");
   const submitLinkedIn = () => {
     if (!ready.ready) {
-      // Show what is missing right here: those steps open, the rows turn coral, the first one scrolls into view.
-      setFlagged(true);
-      setOpen((o) => openMissing(o, ready.missing));
-      requestAnimationFrame(() => document.getElementById(`${toolId}-${ready.missing[0]}`)?.scrollIntoView({ block: "center", behavior: "smooth" }));
+      // Show what is missing right here: its step opens and comes into view, the rows turn coral.
+      goToMissing();
       return;
     }
     setFlagged(false);
@@ -760,14 +812,17 @@ export default function AnalyseApp({ toolId, def }: { toolId: string; def: Analy
               <form
                 id={`${toolId}-form`}
                 className="space-y-4"
+                noValidate
+                onKeyDown={enterKey}
                 onSubmit={(e) => {
                   e.preventDefault();
                   submitLinkedIn();
                 }}
               >
                 {!showResult && <ExampleCard onFill={fillExample} disabled={!!busy} />}
+                <StepProgress steps={steps} />
 
-                <Step id={`${toolId}-s1`} n={1} title="Your LinkedIn profile" info={info.s1} open={open.s1} onToggle={toggle("s1")}>
+                <Step id={`${toolId}-s1`} step={steps.at(0)} onContinue={() => advance(0)} title="Your LinkedIn profile" info={info.s1}>
                   <p className="mb-4 text-[17px] text-black/75 dark:text-[#D4D4DC]">
                     On LinkedIn, open your profile and choose <strong className="font-bold text-[#111111] dark:text-[#F4F4F7]">More → Save to PDF</strong>, then add the file here. Or paste your profile text or screenshots.
                   </p>
@@ -784,7 +839,7 @@ export default function AnalyseApp({ toolId, def }: { toolId: string; def: Analy
                   {longDocEl}
                 </Step>
 
-                <Step id={`${toolId}-s2`} n={2} title="What you want from LinkedIn" info={info.s2} open={open.s2} onToggle={toggle("s2")}>
+                <Step id={`${toolId}-s2`} step={steps.at(1)} onContinue={() => advance(1)} title="What you want from LinkedIn" info={info.s2}>
                   {goalField && <PillRadios label="Goal" options={goalField.options ?? []} value={goal} onChange={(g) => setValues((v) => ({ ...v, goal: g }))} disabled={!!busy} />}
                   {flagged && !hasGoal && (
                     <p role="alert" className="mt-3 text-[17px] font-semibold text-[#B4350E] dark:text-[#FF9B7A]">
@@ -804,7 +859,7 @@ export default function AnalyseApp({ toolId, def }: { toolId: string; def: Analy
                   )}
                 </Step>
 
-                <Step id={`${toolId}-s3`} n={3} title={def.optionalBlock?.title.replace(/\s*\(.*$/, "") ?? "Add real numbers"} info={info.s3} open={open.s3} onToggle={toggle("s3")}>
+                <Step id={`${toolId}-s3`} step={steps.at(2)} title={def.optionalBlock?.title.replace(/\s*\(.*$/, "") ?? "Add real numbers"} info={info.s3}>
                   <p className="mb-5 text-[17px] text-black/75 dark:text-[#D4D4DC]">{def.optionalBlock?.hint}</p>
                   <div className="space-y-5">
                     {def.fields
@@ -815,7 +870,7 @@ export default function AnalyseApp({ toolId, def }: { toolId: string; def: Analy
                   </div>
                 </Step>
 
-                <Step id={`${toolId}-s4`} n={4} title="Compare with target job posts" info={info.s4} open={open.s4} onToggle={toggle("s4")}>
+                <Step id={`${toolId}-s4`} step={steps.at(3)} title="Compare with target job posts" info={info.s4}>
                   <p className="mb-4 text-[17px] text-black/75 dark:text-[#D4D4DC]">Paste up to 3 job posts you are aiming for. This check is free and runs in your browser.</p>
                   <div className="mb-5">
                     <JobPostImport idPrefix={toolId} look="soft" slots={EMPTY_POSTS.length - jobPosts.filter((p) => p.trim()).length} disabled={!!busy} onJobs={jobsImported} />
@@ -823,14 +878,14 @@ export default function AnalyseApp({ toolId, def }: { toolId: string; def: Analy
                   <JobPostMatch bare posts={jobPosts} onChange={setJobPosts} profileText={profileSourceText} profileLabel="Your profile" />
                 </Step>
 
-                <Step id={`${toolId}-s5`} n={5} title="Open first as" info={info.s5} open={open.s5} onToggle={toggle("s5")}>
+                <Step id={`${toolId}-s5`} step={steps.at(4)} title="Open first as" info={info.s5}>
                   <FormatCards toolId={toolId} />
                 </Step>
               </form>
               {history}
             </div>
 
-            <aside className="flex min-w-0 flex-[1_1_360px] flex-col gap-4 lg:sticky lg:top-[var(--tool-top,6rem)] lg:self-start">
+            <aside data-preview-rail="" className="preview-pane flex min-w-0 flex-[1_1_360px] flex-col gap-4">
               <WhatYouGet items={def.youGet} working={busy === "final"} score={scoreStale ? undefined : scoreNow} stale={scoreStale} />
               <BeforeYouStart
                 hasProfile={hasProfile}
@@ -858,89 +913,91 @@ export default function AnalyseApp({ toolId, def }: { toolId: string; def: Analy
       ) : (
       <div className={SPLIT} data-busy={busy === "final" || undefined}>
         <div className={EDIT_COL} data-pane="edit">
-          <form
-            className={card}
-            onSubmit={(e) => {
-              e.preventDefault();
-              void run();
-            }}
-          >
-            {handoff && <HandoffBanner className="mb-4" fromName={handoff.fromName} stillNeeded={handoff.stillNeeded} onDismiss={() => setHandoff(null)} />}
-            <StepLabel n={2}>
-              {def.upload.label}
-              {def.upload.required && (
-                <span className="-ml-1.5 text-destructive" aria-hidden>
-                  *
-                </span>
+          {handoff && <HandoffBanner fromName={handoff.fromName} stillNeeded={handoff.stillNeeded} onDismiss={() => setHandoff(null)} />}
+          <form id={`${toolId}-form`} noValidate className="scroll-mt-[var(--tool-top,6rem)] space-y-3" onSubmit={(e) => e.preventDefault()} onKeyDown={enterKey}>
+            <FormHead>
+              {def.sample && (
+                <button type="button" className={EXAMPLE_BTN} disabled={!!busy} onClick={fillExample}>
+                  Fill an example
+                </button>
               )}
-              {def.upload.required && <span className="sr-only">(required)</span>}
-            </StepLabel>
-            <p className="-mt-2 mb-3 text-sm text-muted-foreground">{def.upload.hint}</p>
-            {filesControls}
-            {readingEl}
-            {chipsEl}
-            {urlImport && (
-              <div className="mt-4 space-y-4">
-                {profileImportEl}
-                <JobPostImport idPrefix={toolId} look="block" slots={3} disabled={!!busy} onJobs={jobsImported} />
-              </div>
-            )}
-            {pasteEl}
-            {longDocEl}
+              <button type="button" className={TEXT_BTN} disabled={!!busy} onClick={clearAll}>
+                Clear
+              </button>
+            </FormHead>
+            <StepProgress steps={steps} />
+            <FormSection
+              id={`${toolId}-files`}
+              step={steps.at(0)}
+              title={def.upload.label}
+              note={def.upload.required ? undefined : "Optional"}
+              summary={joinSummary([fileNames[0], fileNames.length > 1 && `${fileNames.length - 1} more`, pasted.trim() && `${pasted.trim().length.toLocaleString("en-IN")} characters pasted`]) || "Nothing added"}
+              onContinue={() => advance(0)}
+              disabled={!!busy || !!reading}
+            >
+              <p className="mb-3 text-sm text-muted-foreground">{def.upload.hint}</p>
+              {filesControls}
+              {readingEl}
+              {chipsEl}
+              {urlImport && (
+                <div className="mt-4 space-y-4">
+                  {profileImportEl}
+                  <JobPostImport idPrefix={toolId} look="block" slots={3} disabled={!!busy} onJobs={jobsImported} />
+                </div>
+              )}
+              {pasteEl}
+              {longDocEl}
+              {flagged && def.upload.required && !hasInput && (
+                <p role="alert" className="mt-2 text-xs font-semibold text-red-700 dark:text-red-300">
+                  {kinds.length === 1 && kinds.includes("text") ? "Paste the text to go on." : `Add a file${kinds.includes("text") ? " or paste the text" : ""} to go on.`}
+                </p>
+              )}
+              <p className="mt-3 text-xs text-muted-foreground">Files are read on your device and sent only to make this report. They are not stored. Pasted text is saved with the result in Recent, so you can reopen it.</p>
+            </FormSection>
             {mainFields.length > 0 && (
-              <div className="mt-5 border-t-2 border-ink/10 pt-4">
+              <FormSection id={`${toolId}-details`} step={steps.at(1)} title="Your details" summary={fieldsSummary(mainFields, values)} onContinue={() => advance(1)} disabled={!!busy}>
                 {isTax ? (
                   <Suspense fallback={null}>
-                    <TaxForm toolId={toolId} fields={def.fields} values={values} onChange={setValues} sample={def.sample} disabled={!!busy} errors={badAmounts} />
+                    <TaxForm toolId={toolId} fields={def.fields} values={values} onChange={setValues} disabled={!!busy} errors={fieldErrors} />
+                    {/* Below lg the preview sits here; at lg+ it is the sticky sidebar until a report exists. */}
+                    <TaxLivePanel values={values} className={cn("mt-5", !r.output && "lg:hidden")} />
                   </Suspense>
                 ) : (
-                  <FieldGrid
-                    toolId={toolId}
-                    fields={mainFields}
-                    values={values}
-                    onChange={setValues}
-                    sample={def.sample}
-                    disabled={!!busy}
-                    errors={badAmounts}
-                    onFillExample={def.upload.sample && kinds.includes("text") ? () => setPasted(def.upload.sample ?? "") : undefined}
-                  />
+                  <FieldGrid toolId={toolId} fields={mainFields} values={values} onChange={setValues} disabled={!!busy} errors={fieldErrors} />
                 )}
+              </FormSection>
+            )}
+            {blockFields.length > 0 && def.optionalBlock && (
+              <FormSection id={`${toolId}-block`} step={steps.at(stepFields.length - 1)} title={def.optionalBlock.title} summary={fieldsSummary(blockFields, values)} onContinue={() => advance(stepFields.length - 1)} disabled={!!busy}>
+                {def.optionalBlock.hint && <p className="mb-3 text-xs text-muted-foreground">{def.optionalBlock.hint}</p>}
+                <FieldGrid toolId={toolId} fields={blockFields} values={values} onChange={setValues} disabled={!!busy} errors={fieldErrors} />
+              </FormSection>
+            )}
+            {offersFormats && (
+              <FormSection id={`${toolId}-format`} step={steps.at(steps.count - 1)} title="Result format" summary={FORMAT_TEXT[outputChoice].label}>
+                <OutputChoice toolId={toolId} />
+              </FormSection>
+            )}
+            {steps.atEnd && (
+              <div className={cn("space-y-3", steps.count > 1 && "step-in")}>
+                {isTax && (
+                  <Suspense fallback={null}>
+                    <TaxReportPitch credits={def.credits} />
+                  </Suspense>
+                )}
+                <button type="button" onClick={() => void run()} className={MAIN_CTA} disabled={!!busy || !!reading}>
+                  {busy === "final" ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Sparkles className="h-4 w-4" aria-hidden />}
+                  {def.cta} · {def.credits} credits
+                </button>
               </div>
             )}
-            {isTax && (
-              <Suspense fallback={null}>
-                <div className="mt-5 space-y-3">
-                  {/* Below lg the preview sits here, above the button; at lg+ it is the sticky sidebar until a report exists. */}
-                  <TaxLivePanel values={values} className={cn(!r.output && "lg:hidden")} />
-                  <TaxReportPitch credits={def.credits} />
-                </div>
-              </Suspense>
-            )}
-            <OutputChoice toolId={toolId} className="mt-5" />
-            {blockFields.length > 0 && def.optionalBlock && (
-              <fieldset className="mt-5 rounded-xl border-2 border-dashed border-foreground/30 p-4">
-                <legend className="px-1 text-[15px] font-bold">{def.optionalBlock.title}</legend>
-                {def.optionalBlock.hint && <p className="mb-3 text-xs text-muted-foreground">{def.optionalBlock.hint}</p>}
-                <FieldGrid toolId={toolId} fields={blockFields} values={values} onChange={setValues} disabled={!!busy} errors={badAmounts} />
-              </fieldset>
-            )}
-            <div className="mt-5 flex flex-wrap items-center gap-2">
-              <Button type="submit" className="gap-2" disabled={!!busy || !!reading || hasBadAmounts}>
-                {busy === "final" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
-                {def.cta} · {def.credits} credits
-              </Button>
-              <Button type="button" variant="ghost" size="sm" className="gap-1.5" onClick={clearAll} disabled={!!busy}>
-                <RotateCcw className="h-3.5 w-3.5" /> Clear
-              </Button>
-            </div>
-            <p className="mt-2 text-xs text-muted-foreground">Files are read on your device and sent only to make this report. They are not stored. Pasted text is saved with the result in Recent, so you can reopen it.</p>
           </form>
           {history}
         </div>
         <div id={`${toolId}-output`} data-pane="preview" className={PREVIEW_COL}>
           {failNote && !busy && <RunFailed className="mb-4" message={failNote} onRetry={() => void run()} />}
           {busy === "final" || !r.output ? (
-            <div className="space-y-4 lg:sticky lg:top-[var(--tool-top,6rem)]">
+            <div className="space-y-4">
               {isTax && (
                 <Suspense fallback={null}>
                   <TaxLivePanel values={values} className="hidden lg:block" />

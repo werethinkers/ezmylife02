@@ -112,6 +112,8 @@ export interface TrackerDef extends BaseDef {
   columns: TrackerColumn[];
   summary?: (rows: TrackerRow[]) => { label: string; value: string; tone?: "good" | "warn" | "bad" }[];
   rowTone?: (row: TrackerRow) => "warn" | "bad" | undefined;
+  /** Why a row can't be right (shown when it is saved or imported), or null. */
+  rowError?: (row: Record<string, string>) => string | null;
   aiLabel: string;
   /** Extra settings sent with the AI request (e.g. shift timings). */
   settings?: Field[];

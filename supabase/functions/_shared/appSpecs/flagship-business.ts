@@ -233,11 +233,14 @@ export const flagshipBusiness: Record<string, AppSpec> = {
     "sections": [
       "Purpose and scope",
       "Roles",
-      "Step-by-step procedure (numbered; who, what, how long)",
+      "Step-by-step procedure (numbered; who, what, how long or [time])",
       "Printable checklists",
       "Quality standards",
       "When things go wrong",
       "Training quiz (10 questions with answers)"
+    ],
+    "rules": [
+      "Give how long a step takes only when they said it. For every other step write [time]; never estimate one yourself."
     ],
     "guide": "Find out the steps in order, who does each, tools and materials, timings, quality standards, common mistakes, safety points and what to do when something goes wrong. Ask for real examples.",
     "maxTurns": 18
@@ -284,7 +287,9 @@ export const flagshipBusiness: Record<string, AppSpec> = {
       "Price tests to run"
     ],
     "rules": [
-      "Compute margins from the customer's cost figure and show the arithmetic."
+      "Compute margins from the customer's cost figure and show the arithmetic.",
+      "When a tier adds services, it costs more to deliver. Use the cost the customer gave for each tier. Where they gave only one cost, use it for the basic tier, say that the same cost was assumed for the others, and that the margins of the higher tiers are overstated until their own cost is known.",
+      "A launch or festive offer never gives away something the tier already includes. Anything given free has a cost: include it in the margin after the offer, or write [cost of the free item] and say the margin falls by that much."
     ]
   }),
   "customer-interview-analyser": flagship("analyse", {

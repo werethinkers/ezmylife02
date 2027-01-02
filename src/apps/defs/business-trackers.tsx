@@ -1,6 +1,7 @@
 // Business trackers (tracker engine). Prices mirror supabase/functions/_shared/appSpecs/business-trackers.ts.
 import { p, sum, isoToday, daysFrom, num, inr } from "./shared";
-import type { AppDef, TrackerRow } from "../types";
+import type { AppDef } from "../types";
+import { payOf, payRowError, payTotals } from "../../../supabase/functions/_shared/payroll";
 
 export const businessTrackers: Record<string, AppDef> = {
   "tool-21": {
@@ -130,18 +131,20 @@ export const businessTrackers: Record<string, AppDef> = {
       { key: "otRate", label: "OT ₹/hr", type: "money", minor: true },
       { key: "advance", label: "Advance", type: "money" },
       { key: "deductions", label: "PF/ESI/other", type: "money", minor: true },
-      { key: "net", label: "Net pay", type: "money", computed: (r) => {
-        const wd = num(r.workDays) || 26, d = r.days === "" || r.days === undefined ? wd : num(r.days);
-        return Math.round(num(r.salary) * Math.min(1, d / wd) + num(r.otHours) * num(r.otRate) - num(r.advance) - num(r.deductions));
-      } },
+      { key: "net", label: "Net pay", type: "money", computed: (r) => payOf(r).net },
     ],
-    rowTone: (r) => (num(r.salary) && num(r.advance) > num(r.salary) / 2 ? "warn" : undefined),
+    rowTone: (r) => (payOf(r).tooManyDays ? "bad" : num(r.salary) && num(r.advance) > num(r.salary) / 2 ? "warn" : undefined),
+    rowError: payRowError,
     summary: (rows) => {
-      const net = (r: TrackerRow) => { const wd = num(r.workDays) || 26, d = r.days ? num(r.days) : wd; return num(r.salary) * Math.min(1, d / wd) + num(r.otHours) * num(r.otRate) - num(r.advance) - num(r.deductions); };
+      const pays = rows.map(payOf);
+      const t = payTotals(pays);
+      const wrong = pays.filter((p) => p.tooManyDays).length;
       return [
-        { label: "Total payout", value: inr(Math.round(sum(rows, net))) },
-        { label: "Gross salaries", value: inr(sum(rows, (r) => num(r.salary))) },
-        { label: "Advances recovered", value: inr(sum(rows, (r) => num(r.advance))) },
+        { label: "Total payout", value: inr(t.net) },
+        // What was earned for the days worked, with overtime: not the contract pay.
+        { label: "Gross salaries", value: inr(t.gross) },
+        { label: "Advances recovered", value: inr(t.advance) },
+        ...(wrong ? [{ label: "Days to correct", value: String(wrong), tone: "bad" as const }] : []),
         { label: "Employees", value: String(rows.length) },
       ];
     },

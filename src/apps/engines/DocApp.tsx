@@ -8,10 +8,12 @@ import { creditsLabel } from "@/components/modern/styles";
 import { cn } from "@/lib/utils";
 import { AppShell } from "../shell/AppShell";
 import { showPane } from "../shell/panes";
-import { EDIT_COL, EXAMPLE_BTN, FormHead, FormSection, MAIN_CTA, PREVIEW_COL, PREVIEW_STICKY, PreviewFrame, SPLIT, TEXT_BTN } from "../shell/Workspace";
+import { EDIT_COL, EXAMPLE_BTN, FormHead, FormSection, MAIN_CTA, PREVIEW_COL, PreviewFrame, SPLIT, TEXT_BTN } from "../shell/Workspace";
+import { StepProgress, onEnterKey, showField, useSteps } from "../shell/steps";
+import { anyFilled, fieldsSummary } from "../shell/stepLogic";
 import { OutputPanel } from "../shell/OutputPanel";
 import { OutputChoice } from "../output/OutputChoice";
-import { formatsFor } from "../output/choice";
+import { FORMAT_TEXT, formatsFor, useOutputChoice } from "../output/choice";
 import { FieldInput, serializeValues } from "../shell/Fields";
 import { numberErrors } from "../flagship/parts";
 import { WorkspaceCard } from "../shell/WorkspaceCard";
@@ -38,7 +40,6 @@ function initialValues(def: DocAppDef, profile: WorkspaceProfile): FormValues {
 // "FINANCE TOOL", "HR & Staffing" becomes "HR TOOL", and so on for every doc-engine category.
 const kindWord = (category?: string) => `${(category ? category.split(/\s*&\s*/)[0] : "Business").toUpperCase()} TOOL`;
 
-type Section = "main" | "extra" | "format";
 const hasValue = (v: FormValues[string] | undefined) => !!(typeof v === "string" ? v.trim() : v?.length);
 
 /** Form → AI document, with revise, save, share and history. Used by most business apps. */
@@ -55,11 +56,29 @@ export default function DocApp({ toolId, def }: { toolId: string; def: DocAppDef
   const [busy, setBusy] = useState<"generate" | "refine" | null>(null);
   // Why the last run made nothing, shown in the result area (batch 6, F115: Notice Reply Bot fell back to the empty preview).
   const [failNote, setFailNote] = useState("");
-  // The form's sections, one open at a time: what is required first, the rest under "Extra details" (when there is enough of both).
-  const [open, setOpen] = useState<Section | null>("main");
+  // Fields a "Continue" or a run found empty; each clears once it is filled in.
+  const [needed, setNeeded] = useState<string[]>([]);
+  const [format] = useOutputChoice(toolId);
+  // The form's steps: what is required first, the rest under "Extra details" (when there is enough of both), then the format.
   const split = def.fields.some((f) => f.required) && def.fields.filter((f) => !f.required).length > 1;
   const mainFields = split ? def.fields.filter((f) => f.required) : def.fields;
   const extraFields = split ? def.fields.filter((f) => !f.required) : [];
+  const offersFormats = formatsFor(toolId).length > 1;
+
+  const computed = useMemo(() => def.compute?.(values) ?? {}, [def, values]);
+  const missing = def.fields.filter((f) => f.required && !hasValue(values[f.key]));
+  // Numbers out of range (an NDA for 0 years, a negative count): shown under the field and refused before any charge.
+  const numErr = numberErrors(def.fields, values);
+  const wrongIn = (fields: Field[]) => fields.filter((f) => missing.includes(f) || numErr[f.key]);
+
+  const pages = [
+    { id: `${toolId}-main`, title: extraFields.length ? "The essentials" : "Fill in your details", fields: mainFields },
+    ...(extraFields.length ? [{ id: `${toolId}-extra`, title: "Extra details", note: "Optional", fields: extraFields }] : []),
+  ];
+  const steps = useSteps([
+    ...pages.map((p) => ({ id: p.id, ok: !wrongIn(p.fields).length, filled: anyFilled(p.fields, values) })),
+    ...(offersFormats ? [{ id: `${toolId}-format`, ok: true, filled: false }] : []),
+  ]);
 
   // Prefill from the business profile once it loads (only empty fields).
   useEffect(() => {
@@ -68,6 +87,8 @@ export default function DocApp({ toolId, def }: { toolId: string; def: DocAppDef
       for (const f of def.fields) if (f.profile && !prev[f.key] && ws.profile[f.profile]) next[f.key] = ws.profile[f.profile] as string;
       return next;
     });
+    steps.arrive();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ws.profile, def.fields]);
 
   // Client / invoice details from the shared workspace context.
@@ -81,6 +102,7 @@ export default function DocApp({ toolId, def }: { toolId: string; def: DocAppDef
       }
       return next;
     });
+    steps.arrive();
   });
 
   // Text sent from another app ("Use in…"), or a filled form from the website guide's agent.
@@ -98,38 +120,43 @@ export default function DocApp({ toolId, def }: { toolId: string; def: DocAppDef
         return next;
       });
       autorunRef.current = !!h.autorun;
+      steps.resume();
       toast.success(`${h.fromName} filled in your details`);
       return;
     }
     const target = def.fields.find((f) => f.acceptsHandoff) ?? def.fields.find((f) => f.type === "textarea");
     if (target) {
       setValues((v) => ({ ...v, [target.key]: h.text.slice(0, 6000) }));
+      steps.resume();
       toast.success(`Brought in your result from ${h.fromName}`);
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [toolId, def.fields]);
-
-  const computed = useMemo(() => def.compute?.(values) ?? {}, [def, values]);
-  const missing = def.fields.filter((f) => f.required && !hasValue(values[f.key]));
-  // Numbers out of range (an NDA for 0 years, a negative count): shown under the field and refused before any charge.
-  const numErr = numberErrors(def.fields, values);
 
   const titleFor = () => {
     const first = def.fields.map((f) => values[f.key]).find((v) => typeof v === "string" && v.trim()) as string | undefined;
     return (first ?? appName).slice(0, 60);
   };
 
+  /** Marks what is empty or out of range in these fields, opens its step and goes to the first one. True when all is well. */
+  const check = (fields: Field[]): boolean => {
+    const bad = wrongIn(fields);
+    if (!bad.length) return true;
+    const empty = bad.filter((f) => missing.includes(f));
+    setNeeded((n) => [...new Set([...n, ...empty.map((f) => f.key)])]);
+    toast.error(
+      empty.length ? `Please fill: ${empty.map((f) => f.label).join(", ")}` : `Please fix: ${bad.map((f) => `${f.label} (${numErr[f.key]})`).join(", ")}`,
+    );
+    steps.reveal(Math.max(0, pages.findIndex((p) => p.fields.includes(bad[0]))));
+    showField(`${toolId}-${bad[0].key.replace(/\W+/g, "-")}`);
+    return false;
+  };
+  const advance = (i: number) => {
+    if (!pages[i] || check(pages[i].fields)) steps.next(i);
+  };
+
   const generate = async () => {
-    if (missing.length) {
-      setOpen("main");
-      toast.error(`Please fill: ${missing.map((f) => f.label).join(", ")}`);
-      return;
-    }
-    const badNum = def.fields.filter((f) => numErr[f.key]);
-    if (badNum.length) {
-      setOpen(extraFields.includes(badNum[0]) ? "extra" : "main");
-      toast.error(`Please fix: ${badNum.map((f) => `${f.label} (${numErr[f.key]})`).join(", ")}`);
-      return;
-    }
+    if (!check(def.fields)) return;
     setBusy("generate");
     setFailNote("");
     try {
@@ -196,63 +223,73 @@ export default function DocApp({ toolId, def }: { toolId: string; def: DocAppDef
   const hasProfileFields = def.fields.some((f) => f.profile);
 
   const field = (f: Field) => (
-    <FieldInput key={f.key} field={f} idPrefix={toolId} value={values[f.key]} onChange={(v) => setValues((prev) => ({ ...prev, [f.key]: v }))} error={numErr[f.key]} />
+    <FieldInput key={f.key} field={f} idPrefix={toolId} value={values[f.key]} onChange={(v) => setValues((prev) => ({ ...prev, [f.key]: v }))} error={numErr[f.key] ?? (needed.includes(f.key) && missing.includes(f) ? "This is needed." : undefined)} />
   );
   const grid = "grid grid-cols-1 gap-4 sm:grid-cols-2";
-  const toggle = (id: Section) => setOpen((o) => (o === id ? null : id));
-  const offersFormats = formatsFor(toolId).length > 1;
 
   return (
     <AppShell toolId={toolId} intro={def.intro} related={def.related} syncState={store.syncState}>
       <div className={SPLIT} data-busy={busy === "generate" || undefined}>
         <div className={EDIT_COL} data-pane="edit">
-          {/* noValidate: generate() checks every field itself, also those in a closed section, before anything is charged. */}
+          {/* noValidate: check() looks at every field itself, also those in a closed step, before anything is charged. */}
           <form
             id={`${toolId}-form`}
             noValidate
             className="scroll-mt-[var(--tool-top,6rem)] space-y-3"
-            onSubmit={(e) => {
-              e.preventDefault();
-              void generate();
-            }}
+            onSubmit={(e) => e.preventDefault()}
+            onKeyDown={onEnterKey(() => {
+              if (busy) return;
+              if (steps.open >= 0 && steps.open < steps.count - 1) advance(steps.open);
+              else if (steps.atEnd) void generate();
+            })}
           >
             <FormHead>
               {def.sample && (
-                <button type="button" className={EXAMPLE_BTN} disabled={!!busy} onClick={() => setValues((v) => ({ ...v, ...def.sample }))}>
+                <button
+                  type="button"
+                  className={EXAMPLE_BTN}
+                  disabled={!!busy}
+                  onClick={() => {
+                    setValues((v) => ({ ...v, ...def.sample }));
+                    setNeeded([]);
+                    steps.unlockAll();
+                  }}
+                >
                   Fill an example
                 </button>
               )}
-              <button type="button" className={TEXT_BTN} disabled={!!busy} onClick={() => setValues(initialValues(def, ws.profile))}>
+              <button
+                type="button"
+                className={TEXT_BTN}
+                disabled={!!busy}
+                onClick={() => {
+                  setValues(initialValues(def, ws.profile));
+                  setNeeded([]);
+                  steps.reset();
+                }}
+              >
                 Clear
               </button>
             </FormHead>
-            <FormSection id={`${toolId}-main`} n={1} title={extraFields.length ? "The essentials" : "Fill in your details"} done={!missing.length} open={open === "main"} onToggle={() => toggle("main")}>
-              <div className={grid}>{mainFields.map(field)}</div>
-            </FormSection>
-            {extraFields.length > 0 && (
-              <FormSection
-                id={`${toolId}-extra`}
-                n={2}
-                title="Extra details"
-                note="Optional"
-                done={extraFields.every((f) => hasValue(values[f.key]))}
-                open={open === "extra"}
-                onToggle={() => toggle("extra")}
-              >
-                <div className={grid}>{extraFields.map(field)}</div>
+            <StepProgress steps={steps} />
+            {pages.map((p, i) => (
+              <FormSection key={p.id} id={p.id} step={steps.at(i)} title={p.title} note={p.note} summary={fieldsSummary(p.fields, values)} onContinue={() => advance(i)} disabled={!!busy}>
+                <div className={grid}>{p.fields.map(field)}</div>
               </FormSection>
-            )}
+            ))}
             {offersFormats && (
-              <FormSection id={`${toolId}-format`} n={extraFields.length ? 3 : 2} title="Result format" done open={open === "format"} onToggle={() => toggle("format")}>
+              <FormSection id={`${toolId}-format`} step={steps.at(pages.length)} title="Result format" summary={FORMAT_TEXT[format].label}>
                 <OutputChoice toolId={toolId} />
               </FormSection>
             )}
-            {def.preview && <div>{def.preview(values)}</div>}
-            <button type="submit" disabled={!!busy} className={MAIN_CTA}>
-              {busy === "generate" ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Sparkles className="h-4 w-4" aria-hidden />}
-              {def.cta}
-              {creditCost > 0 && ` · ${creditsLabel(creditCost)}`}
-            </button>
+            {def.preview && (steps.atEnd || steps.reached > 0) && <div>{def.preview(values)}</div>}
+            {steps.atEnd && (
+              <button type="button" onClick={() => void generate()} disabled={!!busy} className={cn(MAIN_CTA, steps.count > 1 && "step-in")}>
+                {busy === "generate" ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Sparkles className="h-4 w-4" aria-hidden />}
+                {def.cta}
+                {creditCost > 0 && ` · ${creditsLabel(creditCost)}`}
+              </button>
+            )}
           </form>
           {hasProfileFields && <WorkspaceCard pill onApply={applyProfile} />}
           <HistoryList
@@ -261,7 +298,11 @@ export default function DocApp({ toolId, def }: { toolId: string; def: DocAppDef
             onOpen={(h) => {
               setOutput(h.output);
               setActiveId(h.id);
-              if (h.inputs) setValues({ ...initialValues(def, ws.profile), ...h.inputs });
+              if (h.inputs) {
+                setValues({ ...initialValues(def, ws.profile), ...h.inputs });
+                setNeeded([]);
+                steps.resume();
+              }
             }}
             onDelete={(id) => {
               store.update((d) => ({ history: (d.history ?? []).filter((h) => h.id !== id) }));
@@ -273,7 +314,7 @@ export default function DocApp({ toolId, def }: { toolId: string; def: DocAppDef
           />
         </div>
 
-        <div id={`${toolId}-output`} data-pane="preview" className={cn(PREVIEW_COL, PREVIEW_STICKY)} aria-live="polite">
+        <div id={`${toolId}-output`} data-pane="preview" className={PREVIEW_COL} aria-live="polite">
           {failNote && !busy && <RunFailed message={failNote} onRetry={() => void generate()} />}
           {output ? (
             <OutputPanel

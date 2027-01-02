@@ -6,7 +6,7 @@ import { useToolPricing } from "@/hooks/useToolPricing";
 import { cn } from "@/lib/utils";
 import { CONTROL, LABEL } from "../flagship/studioUi";
 import { AppShell } from "../shell/AppShell";
-import { EDIT_COL, EXAMPLE_BTN, FormHead, MAIN_CTA, PREVIEW_COL, PreviewHead, SPLIT, TEXT_BTN, exportBtn } from "../shell/Workspace";
+import { EDIT_COL, EXAMPLE_BTN, FormHead, MAIN_CTA, PREVIEW_COL, PreviewHead, SPLIT, TEXT_BTN, exportBtn, showInPreview } from "../shell/Workspace";
 import { useWorkspace } from "../lib/workspace";
 import { docFromCalc } from "../output/buildDoc";
 import { usePreparedPdf } from "../output/usePreparedPdf";
@@ -184,7 +184,7 @@ export default function EmiCalculator({ toolId }: { toolId: string }) {
       if (out.table) inputs["Breakdown (first rows)"] = [out.table.columns.join(" | "), ...out.table.rows.slice(0, 12).map((r) => r.join(" | "))].join("\n");
       const text = await runApp<string>(toolId, { inputs, action: "generate" });
       setExplanation(text);
-      requestAnimationFrame(() => document.getElementById(`${toolId}-explain`)?.scrollIntoView({ behavior: "smooth", block: "start" }));
+      showInPreview(`${toolId}-explain`);
     } catch (e) {
       if (!(e instanceof NeedsCredits)) toast.error(errorText(e));
     } finally {

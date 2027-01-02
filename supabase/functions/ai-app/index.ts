@@ -8,6 +8,8 @@ import { APP_SPECS, COMMON_RULES } from "../_shared/appSpecs.ts";
 import { cacheKey, cachedAnswer, saveAnswer } from "../_shared/answerCache.ts";
 import { cleanPlaceholders, fixDaysAfter, fixWeekdays } from "../_shared/outputGuard.ts";
 import { docProblems, fixDoc } from "../_shared/bizFixes.ts";
+import { PAYROLL_APP } from "../_shared/payroll.ts";
+import { payrollFacts } from "../_shared/payrollReport.ts";
 
 const FLASH_DEFAULT = "google/gemini-3.5-flash-lite";
 // Every ratio the Gemini image API takes (4:5 is offered by Image Creator and 3D Images).
@@ -117,6 +119,8 @@ Deno.serve(
       const userPrompt = [
         inputs ? `Inputs:\n${inputs}` : "",
         context ? `Document text:\n${context}` : "",
+        // The payroll's own sums, worked out in code (B7-02, Jan 1 2027).
+        toolId === PAYROLL_APP ? payrollFacts(context) : "",
         `Task: ${spec.task ?? "Help with the request."}`,
       ]
         .filter(Boolean)
@@ -159,7 +163,8 @@ Deno.serve(
       });
       // Campaign Manager's business name and Loyalty Program's tiers and earning rule are checked, and the result
       // redone once when they are wrong. The redo is kept only if it is better; the run is still charged once.
-      const problems = docProblems(toolId, text, body.inputs);
+      const checked = (t: string) => docProblems(toolId, t, body.inputs, context);
+      const problems = checked(text);
       if (problems.length) {
         try {
           const retry = await chat(
@@ -170,7 +175,7 @@ Deno.serve(
             ],
             { model, maxTokens: spec.maxTokens ?? 8192 },
           );
-          if (retry.trim() && docProblems(toolId, retry, body.inputs).length < problems.length) text = retry;
+          if (retry.trim() && checked(retry).length < problems.length) text = retry;
         } catch {
           // Keep the first result rather than fail the whole request over the retry.
         }

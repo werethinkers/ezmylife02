@@ -4,6 +4,7 @@ import { CONTAINER_CLASS } from "@/components/Container";
 import { ArrowRight, Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { AppIcon } from "@/components/store/AppIcon";
+import { LandingBackButton } from "@/components/modern/LandingBackButton";
 import { giveGetFor } from "@/data/goals";
 import SEOFooter from "@/components/SEOFooter";
 
@@ -43,6 +44,7 @@ export function LandingBody({
   return (
     <>
       <main className={cn(CONTAINER_CLASS, "pb-16 pt-6 md:pt-10")}>
+        <LandingBackButton hub="/ai-apps" className="mb-3" />
         <nav aria-label="Breadcrumb" className="mb-3 text-sm font-medium text-muted-foreground">
           <Link to="/explore" className="-my-1.5 inline-flex min-h-6 items-center py-1.5 underline underline-offset-4 hover:text-ink">Find by business</Link>
           <span aria-hidden> › </span>

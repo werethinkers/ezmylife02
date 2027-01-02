@@ -742,7 +742,7 @@ const PromptMaster: React.FC = () => {
       {/* HEADER */}
       <div className="h-14 px-4 md:px-6 flex items-center justify-between bg-white border-b border-zinc-200 z-50 shadow-sm shrink-0">
         <div className="flex items-center gap-3">
-          <button onClick={() => navigate(-1)} className="p-2 hover:bg-zinc-100 rounded-xl transition-all">
+          <button onClick={() => navigate("/promo/promptmaster-ai")} aria-label="Back to what this app does" className="p-2 hover:bg-zinc-100 rounded-xl transition-all">
             <ArrowLeft size={16} />
           </button>
           <div className="w-8 h-8 bg-zinc-950 rounded-[12px] flex items-center justify-center text-white font-black italic shadow-xl">P</div>

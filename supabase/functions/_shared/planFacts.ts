@@ -10,6 +10,11 @@ import { HEALTH_CHECK_APP, healthFacts } from "./healthScore.ts";
 import { HOME_BUYING_APP, homeFacts } from "./homeBuying.ts";
 import { LABOUR_AUDIT_APP, labourFacts } from "./labourGaps.ts";
 import { LIFE_PLAN_APP, lifeFacts } from "./lifePlan.ts";
+import { PORTFOLIO_APP, portfolioFacts } from "./portfolioFacts.ts";
+import { PRODUCT_IDEA_APP, productFacts } from "./productIdea.ts";
+import { RETIREMENT_APP, retirementFacts } from "./retirementFacts.ts";
+import { RETURNS_APP, returnFacts } from "./returnFacts.ts";
+import { SPEAKING_APP, speechFacts } from "./speechFacts.ts";
 
 type Inputs = Record<string, unknown> | undefined;
 
@@ -24,6 +29,11 @@ const CALCULATORS: Record<string, (inputs: Inputs, context: string, today: Date)
   [HOME_BUYING_APP]: (i) => homeFacts(i),
   [LABOUR_AUDIT_APP]: (i) => labourFacts(i),
   [LIFE_PLAN_APP]: (i, _c, d) => lifeFacts(i, d),
+  [PORTFOLIO_APP]: (_i, c) => portfolioFacts(c),
+  [PRODUCT_IDEA_APP]: (i) => productFacts(i),
+  [RETIREMENT_APP]: (i) => retirementFacts(i),
+  [RETURNS_APP]: (i, c) => returnFacts(i, c),
+  [SPEAKING_APP]: (i, c) => speechFacts(i, c),
 };
 
 export const hasPlanFacts = (toolId: string) => toolId in CALCULATORS;

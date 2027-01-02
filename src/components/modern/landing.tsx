@@ -2,6 +2,7 @@ import { useState, type CSSProperties, type ReactNode } from "react";
 import { ArrowUpRight, Check, ChevronDown } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Kinetic } from "./motion/Kinetic";
+import { LandingBackButton } from "./LandingBackButton";
 import { ShareButton } from "./ShareButton";
 import { BTN_PRIMARY, CARD, CARD_DARK, CARD_MOTION, FOCUS_RING, LIME_CHIP, STICKER, TEXT_FAINT, TEXT_SOFT, TILE } from "./styles";
 
@@ -47,9 +48,10 @@ export interface HeroPhone {
 
 /**
  * The hero of every landing page: apps, studios, websites and cards all use this one, so they cannot drift apart.
- * Left: three pills and share, name, text, four ticks, the main button with the price beside it. Right: the phone and its dots.
+ * Over it: the Back button. Left: three pills and share, name, text, four ticks, the main button with the price beside it. Right: the phone and its dots.
  */
 export function LandingHero({
+  backTo,
   type,
   tag,
   sharePath,
@@ -64,6 +66,8 @@ export function LandingHero({
   at,
   onSlide,
 }: {
+  /** The section this page belongs to: where its Back button goes. */
+  backTo: string;
   /** "Studio", "Business app", "Website" or "Card & invite". */
   type: string;
   /** The pink pill: its category or kind. */
@@ -82,100 +86,103 @@ export function LandingHero({
   onSlide: (i: number) => void;
 }) {
   return (
-    <section className={cn(CARD, "hero-stagger spotlight-card motion-card grid grid-cols-1 items-center gap-8 p-6 sm:p-9 lg:grid-cols-12")}>
-      <div className="min-w-0 space-y-4 lg:col-span-7">
-        <div className="flex items-start justify-between gap-3">
-          <div className="flex min-w-0 flex-wrap items-center gap-2">
-            <span className={cn(STICKER, "px-3 text-[11px]")}>{type}</span>
-            <span className="rounded-full bg-black/[0.06] px-2.5 py-1 text-[11px] font-semibold dark:bg-white/10">By EZYOURLIFE</span>
-            {tag && <span className="rounded-full bg-pinkCta/25 px-2.5 py-1 text-[11px] font-bold uppercase text-black dark:text-pinkCta">{tag}</span>}
+    <div className="space-y-3">
+      <LandingBackButton hub={backTo} />
+      <section className={cn(CARD, "hero-stagger spotlight-card motion-card grid grid-cols-1 items-center gap-8 p-6 sm:p-9 lg:grid-cols-12")}>
+        <div className="min-w-0 space-y-4 lg:col-span-7">
+          <div className="flex items-start justify-between gap-3">
+            <div className="flex min-w-0 flex-wrap items-center gap-2">
+              <span className={cn(STICKER, "px-3 text-[11px]")}>{type}</span>
+              <span className="rounded-full bg-black/[0.06] px-2.5 py-1 text-[11px] font-semibold dark:bg-white/10">By EZYOURLIFE</span>
+              {tag && <span className="rounded-full bg-pinkCta/25 px-2.5 py-1 text-[11px] font-bold uppercase text-black dark:text-pinkCta">{tag}</span>}
+            </div>
+            <ShareButton
+              path={sharePath}
+              className={cn("chip-pop flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-black/[0.05] hover:bg-black/10 dark:bg-white/10 dark:hover:bg-white/20", FOCUS_RING)}
+            />
           </div>
-          <ShareButton
-            path={sharePath}
-            className={cn("chip-pop flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-black/[0.05] hover:bg-black/10 dark:bg-white/10 dark:hover:bg-white/20", FOCUS_RING)}
-          />
+
+          <Kinetic as="h1" className="text-balance break-words font-display text-2xl font-extrabold leading-[1.1] sm:text-4xl">
+            {name}
+          </Kinetic>
+          {text && <p className="max-w-xl text-sm leading-relaxed text-black/70 dark:text-white/70 sm:text-base">{text}</p>}
+
+          <ul className="grid grid-cols-1 gap-2 text-xs font-medium text-black/80 dark:text-white/80 sm:grid-cols-2 sm:text-sm">
+            {checks.map((x) => (
+              <li key={x} className="flex items-center gap-2">
+                <span aria-hidden className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-limePill text-black"><Check className="h-3 w-3" strokeWidth={3} /></span>
+                {x}
+              </li>
+            ))}
+          </ul>
+
+          <div className="flex flex-wrap items-center gap-3 pt-2">
+            <button type="button" onClick={onCta} className={cn(BTN_PRIMARY, "min-h-11 whitespace-normal")}>
+              {cta} <ArrowUpRight className="h-4 w-4 shrink-0" aria-hidden />
+            </button>
+            <span className={cn("text-xs font-semibold", TEXT_FAINT)}>{priceNote}</span>
+          </div>
         </div>
 
-        <Kinetic as="h1" className="text-balance break-words font-display text-2xl font-extrabold leading-[1.1] sm:text-4xl">
-          {name}
-        </Kinetic>
-        {text && <p className="max-w-xl text-sm leading-relaxed text-black/70 dark:text-white/70 sm:text-base">{text}</p>}
-
-        <ul className="grid grid-cols-1 gap-2 text-xs font-medium text-black/80 dark:text-white/80 sm:grid-cols-2 sm:text-sm">
-          {checks.map((x) => (
-            <li key={x} className="flex items-center gap-2">
-              <span aria-hidden className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-limePill text-black"><Check className="h-3 w-3" strokeWidth={3} /></span>
-              {x}
-            </li>
-          ))}
-        </ul>
-
-        <div className="flex flex-wrap items-center gap-3 pt-2">
-          <button type="button" onClick={onCta} className={cn(BTN_PRIMARY, "min-h-11 whitespace-normal")}>
-            {cta} <ArrowUpRight className="h-4 w-4 shrink-0" aria-hidden />
-          </button>
-          <span className={cn("text-xs font-semibold", TEXT_FAINT)}>{priceNote}</span>
-        </div>
-      </div>
-
-      <div className="flex min-w-0 flex-col items-center gap-3 lg:col-span-5">
-        <div className="browser-float w-full max-w-[270px] rounded-[2rem] border-2 border-white/15 bg-[#111111] p-2.5 shadow-2xl">
-          <div
-            className="relative flex h-[400px] flex-col justify-between overflow-hidden rounded-[1.4rem] bg-neutral-950 p-5 text-white transition-colors duration-300"
-            style={phone.screenStyle ?? { background: GLOW }}
-          >
-            {phone.picture && (
-              <>
-                <div key={at} className="absolute inset-0 overflow-hidden duration-300 animate-in fade-in">{phone.picture}</div>
-                <span
-                  aria-hidden
-                  className={cn(
-                    "absolute inset-0 bg-gradient-to-t",
-                    phone.low ? "from-[#17130F] from-30% via-[#17130F]/85 via-[42%] to-transparent to-65%" : "from-black/85 via-black/45 to-black/30",
-                  )}
+        <div className="flex min-w-0 flex-col items-center gap-3 lg:col-span-5">
+          <div className="browser-float w-full max-w-[270px] rounded-[2rem] border-2 border-white/15 bg-[#111111] p-2.5 shadow-2xl">
+            <div
+              className="relative flex h-[400px] flex-col justify-between overflow-hidden rounded-[1.4rem] bg-neutral-950 p-5 text-white transition-colors duration-300"
+              style={phone.screenStyle ?? { background: GLOW }}
+            >
+              {phone.picture && (
+                <>
+                  <div key={at} className="absolute inset-0 overflow-hidden duration-300 animate-in fade-in">{phone.picture}</div>
+                  <span
+                    aria-hidden
+                    className={cn(
+                      "absolute inset-0 bg-gradient-to-t",
+                      phone.low ? "from-[#17130F] from-30% via-[#17130F]/85 via-[42%] to-transparent to-65%" : "from-black/85 via-black/45 to-black/30",
+                    )}
+                  />
+                </>
+              )}
+              {phone.onPicture && (
+                <button
+                  type="button"
+                  onClick={phone.onPicture}
+                  aria-label={phone.pictureLabel}
+                  className="absolute inset-0 cursor-zoom-in rounded-[1.4rem] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-limePill"
                 />
-              </>
-            )}
-            {phone.onPicture && (
+              )}
+              <div className="pointer-events-none relative flex items-center justify-between gap-2 font-sans text-[10px] font-bold">
+                <span className={cn("min-w-0 truncate rounded-full px-2 py-0.5 text-white", phone.low ? "bg-black/80" : "bg-black/60")}>{phone.label}</span>
+                {slides.length > 1 && (
+                  <span aria-live="polite" className={cn("inline-flex shrink-0 items-center gap-1.5 rounded-full px-2 py-0.5 text-white", phone.low ? "bg-black/80" : "bg-black/60")}>
+                    <span className="live-dot-pulse" /> Slide {at + 1}/{slides.length}
+                  </span>
+                )}
+              </div>
+              <div key={at} className={cn("pointer-events-none relative my-4 min-h-0 space-y-2 overflow-hidden duration-300 animate-in fade-in slide-in-from-bottom-2", phone.low && "mt-auto")}>
+                {phone.children}
+              </div>
               <button
                 type="button"
-                onClick={phone.onPicture}
-                aria-label={phone.pictureLabel}
-                className="absolute inset-0 cursor-zoom-in rounded-[1.4rem] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-limePill"
-              />
-            )}
-            <div className="pointer-events-none relative flex items-center justify-between gap-2 font-sans text-[10px] font-bold">
-              <span className={cn("min-w-0 truncate rounded-full px-2 py-0.5 text-white", phone.low ? "bg-black/80" : "bg-black/60")}>{phone.label}</span>
-              {slides.length > 1 && (
-                <span aria-live="polite" className={cn("inline-flex shrink-0 items-center gap-1.5 rounded-full px-2 py-0.5 text-white", phone.low ? "bg-black/80" : "bg-black/60")}>
-                  <span className="live-dot-pulse" /> Slide {at + 1}/{slides.length}
-                </span>
-              )}
-            </div>
-            <div key={at} className={cn("pointer-events-none relative my-4 min-h-0 space-y-2 overflow-hidden duration-300 animate-in fade-in slide-in-from-bottom-2", phone.low && "mt-auto")}>
-              {phone.children}
-            </div>
-            <button
-              type="button"
-              onClick={phone.onButton}
-              className={cn("relative w-full shrink-0 rounded-full bg-pinkCta px-3 py-2 text-center text-xs font-extrabold text-black transition hover:brightness-95", FOCUS_RING)}
-              style={phone.buttonStyle}
-            >
-              {phone.button}
-            </button>
-          </div>
-        </div>
-        {slides.length > 1 && (
-          <div role="group" aria-label="Slides" className="flex items-center">
-            {slides.map((s, i) => (
-              <button key={s + i} type="button" onClick={() => onSlide(i)} aria-label={`Slide ${i + 1}: ${s}`} aria-pressed={i === at} className={cn("flex h-7 min-w-6 items-center justify-center rounded px-1", FOCUS_RING)}>
-                <span className={cn("block h-2 rounded-full transition-all", i === at ? "w-6 bg-[#111111] dark:bg-limePill" : "w-2 bg-black/20 dark:bg-white/25")} />
+                onClick={phone.onButton}
+                className={cn("relative w-full shrink-0 rounded-full bg-pinkCta px-3 py-2 text-center text-xs font-extrabold text-black transition hover:brightness-95", FOCUS_RING)}
+                style={phone.buttonStyle}
+              >
+                {phone.button}
               </button>
-            ))}
+            </div>
           </div>
-        )}
-      </div>
-    </section>
+          {slides.length > 1 && (
+            <div role="group" aria-label="Slides" className="flex items-center">
+              {slides.map((s, i) => (
+                <button key={s + i} type="button" onClick={() => onSlide(i)} aria-label={`Slide ${i + 1}: ${s}`} aria-pressed={i === at} className={cn("flex h-7 min-w-6 items-center justify-center rounded px-1", FOCUS_RING)}>
+                  <span className={cn("block h-2 rounded-full transition-all", i === at ? "w-6 bg-[#111111] dark:bg-limePill" : "w-2 bg-black/20 dark:bg-white/25")} />
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      </section>
+    </div>
   );
 }
 
